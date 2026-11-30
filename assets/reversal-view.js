@@ -157,30 +157,30 @@ export function revDetailHtml(r) {
 }
 
 /**
- * Nasdaq (QQQ) no pêndulo (30/11/2026, pedido do usuário: carteira concentrada em tech): risco de reversão da
- * tendência da última hora do QQQ (assets/reversal-risk.js, barras de 5 min com pré/pós) cruzado com o radar de
- * virada do pêndulo (`rev`). "Concordam" = radar em ⚠/‼ na mesma direção da virada do QQQ com risco ≥ médio.
+ * Nasdaq no pêndulo (30/11/2026, pedido do usuário: carteira concentrada em tech): risco de reversão da tendência
+ * da última hora do Nasdaq 100 (^NDX) no pregão e do futuro (NQ=F) fora dele (assets/reversal-risk.js, barras de
+ * 5 min) cruzado com o radar de virada do pêndulo (`rev`). "Concordam" = radar em ⚠/‼ na mesma direção com risco ≥ médio.
  * Modo sombra: só leitura, sem aviso nem ordem (estudo da reversão reprovado; hipótese registrada em
  * docs/MOTOR-REVERSAO.md).
  */
 export function nasdaqRevHtml(rev, nowMs = Date.now()) {
-  const e = useBars(barsKey({ symbol: "QQQ", prepost: true }), {
-    bg: true,
-    onUpdate: () => hooks.render(),
-  });
+  // pregão aberto: o próprio Nasdaq 100 (^NDX); fora dele, o futuro do Nasdaq (NQ=F, quase 24 h). Pedido do usuário.
+  const open = usSession(nowMs) === "open";
+  const sym = open ? "^NDX" : "NQ=F";
+  const e = useBars(barsKey({ symbol: sym, prepost: true }), { bg: true, onUpdate: () => hooks.render() }); // prettier-ignore
   const r = reversalRisk(e?.data?.bars, nowMs);
-  const line = reversalLine("Nasdaq (QQQ)", r);
+  const line = reversalLine(open ? "Nasdaq 100" : "Futuro do Nasdaq (NQ)", r);
   if (!line) return "";
   const agree = r?.dir && rev && (rev.stage === "watch" || rev.stage === "confirmed") && rev.dir === -r.dir && ["medio", "alto", "confirmado"].includes(r.level); // prettier-ignore
   const tip =
-    'Modo sombra: só leitura. Reversão da tendência da última hora do Nasdaq (QQQ) por 7 sinais de barras de 5 min (docs/MOTOR-REVERSAO.md); "concordam" = o radar de virada do pêndulo aponta a mesma volta.';
+    'Modo sombra: só leitura. Reversão da tendência da última hora do Nasdaq 100 no pregão e do futuro do Nasdaq (NQ) fora dele, por 7 sinais de barras de 5 min (docs/MOTOR-REVERSAO.md); "concordam" = o radar de virada do pêndulo aponta a mesma volta.';
   return `<p class="nq-rv ${line.tone === "warn" || agree ? "wait" : ""}" title="${esc(tip)}">${esc(line.text)}${agree ? ` · <b>⚠ radar do pêndulo concorda: possível virada para ${r.dir > 0 ? "baixo" : "cima"}</b>` : ""}</p>`; // prettier-ignore
 }
 
 let fcModel = null;
 let fcLoading = false;
 /**
- * Próxima hora do Nasdaq (QQQ) na Início (30/11/2026, modo sombra): direção pelo modelo enxuto quando confiante
+ * Próxima hora do Nasdaq 100 na Início (30/11/2026, modo sombra): direção pelo modelo enxuto quando confiante
  * (acertou ~58% fora da amostra nos 20% mais confiantes) e pelo sinal da nota no resto (~54,5%); só no pregão,
  * de 10:30 às 15:00 de NY (onde foi medido). Estudo: docs/ESTUDO-PREVISAO-60MIN.md. Não gera ordem nem aviso.
  */
@@ -195,7 +195,9 @@ export function nextHourHtml({ score, move1h, quotes, flow, nowMs = Date.now() }
   if (!fcModel) return "";
   const { min } = nyClock(nowMs);
   if (usSession(nowMs) !== "open" || min < 630 || min > 900) return `<p class="nq-rv">Próxima hora (Nasdaq): previsão só no pregão, das 10:30 às 15:00 de NY.</p>`; // prettier-ignore
-  const r = nextHour(fcModel, { score, move1h, q: quotes?.QQQ, vix: quotes?.["^VIX"], vix3: quotes?.["^VIX3M"], closeQQQ: flow?.close?.QQQ, closeVIX: flow?.close?.["^VIX"] }); // prettier-ignore
+  // no pregão, o próprio Nasdaq 100 (^NDX); sem ele, o QQQ (mesma variação em %)
+  const nd = quotes?.["^NDX"]?.p > 0 && flow?.close?.["^NDX"] ? "^NDX" : "QQQ";
+  const r = nextHour(fcModel, { score, move1h, q: quotes?.[nd], vix: quotes?.["^VIX"], vix3: quotes?.["^VIX3M"], closeQQQ: flow?.close?.[nd], closeVIX: flow?.close?.["^VIX"] }); // prettier-ignore
   if (!r?.dir) return "";
   const f = fcModel.family ?? {};
   const acc = r.strong ? f.R5?.acc : f.R1?.acc;
