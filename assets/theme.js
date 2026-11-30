@@ -73,7 +73,9 @@ export function applyUi(ui, root = document.documentElement) {
   root.dataset.motion = ui.motion;
   root.dataset.nav = NAV_POS.includes(ui.nav) ? ui.nav : "auto";
   root.style.setProperty("--fs", ui.fs);
-  const z = ZOOM_STEPS.includes(Number(ui.zoom)) ? Number(ui.zoom) : 1;
+  // celular/tablet: zoom do app desligado (o zoom por CSS desalinha a tela no iPhone; pedido do usuário 30/11/2026)
+  const touch = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
+  const z = !touch && ZOOM_STEPS.includes(Number(ui.zoom)) ? Number(ui.zoom) : 1;
   root.style.zoom = z === 1 ? "" : String(z);
   root.style.setProperty("--zoom", String(z));
   cache.clear();

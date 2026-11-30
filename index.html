@@ -9,7 +9,10 @@
 >
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
+    />
     <title>Pêndulo</title>
     <meta
       name="description"
@@ -49,7 +52,7 @@
         if (u.cb) document.documentElement.dataset.cb = "1";
         if (u.nav === "top" || u.nav === "bottom") document.documentElement.dataset.nav = u.nav;
         if (u.fs) document.documentElement.style.setProperty("--fs", u.fs);
-        if (u.zoom && u.zoom != 1) {
+        if (u.zoom && u.zoom != 1 && !matchMedia("(pointer: coarse)").matches) {
           document.documentElement.style.zoom = u.zoom;
           document.documentElement.style.setProperty("--zoom", u.zoom);
         }

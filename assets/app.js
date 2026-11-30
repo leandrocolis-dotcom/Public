@@ -817,7 +817,11 @@ document.addEventListener("visibilitychange", () => {
   if (((state.nextAt && now >= state.nextAt) || stale) && !state.loading) load();
   else redrawAll();
 });
-// zoom por pinça liberado (acessibilidade, docs/PLANO-OTIMIZACAO.md U6)
+// Zoom travado (pedido do usuário, 30/11/2026: "não quero a tela dançando"). O Safari do iPhone ignora
+// user-scalable=no do viewport, então a pinça é barrada aqui; o toque duplo já é barrado por touch-action.
+for (const ev of ["gesturestart", "gesturechange", "gestureend"])
+  document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
+document.addEventListener("touchmove", (e) => e.touches.length > 1 && e.preventDefault(), { passive: false }); // prettier-ignore
 window.addEventListener("pageshow", (e) => e.persisted && redrawAll());
 document.addEventListener("contextrestored", redrawAll, true);
 

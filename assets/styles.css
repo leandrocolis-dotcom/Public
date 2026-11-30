@@ -4428,7 +4428,7 @@ html.drawer-open body {
   .mkt-sw .mkt-auto {
     display: none;
   }
-  /* celular: o cabeçalho não tem espaço e a pinça já amplia a tela */
+  /* celular: o cabeçalho não tem espaço; zoom travado (sem pinça nem zoom do app) */
   .zoom-ctl {
     display: none;
   }
