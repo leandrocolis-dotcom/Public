@@ -1,11 +1,10 @@
 // Mercados › Watchlist (Offshore e Onshore, as mesmas listas): abas de listas como no Investing.com, colagem de
 // tickers ou da tabela do Investing, e uma tabela com preço, dia, decisão do trader, nota, confiança e a velocidade
 // do fluxo (quadrante, intensidade, força e momento contra o benchmark). Contas puras em watchlist.js.
-import { MAX_LISTS, SESS_LABEL, WATCH_DEFAULT_WIN, WATCH_LEVELS, WATCH_MAX, WATCH_MOMENTUM, WATCH_QUADS, WATCH_WINDOWS, activeList, currentSession, filterActive, normFilter, passFilter, toggleFilter, itemsOf, benchOf, dailyTail, deleteList, mergeItems, newList, parseWatchlist, removeItem, renameList, watchLists } from "./watchlist.js"; // prettier-ignore
-import { rotationIntraday, speedBoard } from "./rot-intraday.js";
+import { MAX_LISTS, SESS_LABEL, WATCH_DEFAULT_WIN, WATCH_MAX, WATCH_WINDOWS, activeList, currentSession, normFilter, toggleFilter, itemsOf, benchOf, dailyTail, deleteList, mergeItems, newList, parseWatchlist, removeItem, renameList, watchLists } from "./watchlist.js"; // prettier-ignore
+import { rotationIntraday } from "./rot-intraday.js";
 import { latestSessionSpeeds } from "./speed-learn.js";
 import { quadrantOf } from "./flow-engine.js";
-import { quadColor } from "./flow-view.js";
 import { an, ensureAnalysis } from "./analysis-data.js";
 import { traderDecision } from "./decision.js";
 import { quantOf } from "./quant-view.js";
@@ -14,6 +13,7 @@ import { quoteOf } from "./asset-pop.js";
 import { fetchQuotes, want } from "./quote-hub.js";
 import { mkt } from "./market.js";
 import { barsKey, useBars } from "./bars-hub.js";
+import { accelAt, accelSignal } from "./accel.js";
 import { esc, num, signed } from "./format.js";
 import { hooks, savePrefs, state } from "./state.js";
 import { pushLists } from "./cloud-sync.js";
@@ -135,6 +135,33 @@ const isoBR = (iso) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}` : "");
 const pctTxt = (x) => (Number.isFinite(x) ? `${signed(x * 100, 2)}%` : "–");
 const cls = (x) => (!Number.isFinite(x) || Math.abs(x) < 1e-9 ? "" : x > 0 ? "pos" : "neg");
 
+// Aceleração unificada (30/11/2026, assets/accel.js): uma métrica no lugar de quadrante/força/momento/velocidade.
+// Medida em 60 min só do pregão (lotes de 40 da api/intraday?win=hour), a mesma base do estudo scripts/accel-study.mjs.
+const ACC_TIP =
+  "Aceleração (−100 a +100): velocidade das últimas 6 h + quanto ela acelerou contra as últimas 24 h, em desvios da volatilidade do próprio ativo. Estudo em 2 anos da sua lista (docs/ESTUDO-ACELERACAO.md): comprar quando a aceleração dispara PERDEU para entradas ao acaso (−0,30 p.p. por operação); o único sinal com vantagem foi o repique depois de queda brusca (+0,11 p.p. no teste, 59% de acerto, não aprovado). Modo sombra.";
+const ACC_TXT = { entrar: ["▲ arrancou", "wait"], segurar: ["forte", ""], sair: ["▼ perdeu força: saída", "dn"], aguardar: ["fraca", "dim"], repique: ["↺ queda brusca: repique", "up"] }; // prettier-ignore
+function accelFor(syms) {
+  const out = {};
+  for (let k = 0; k < syms.length; k += 40) {
+    const e = useBars(barsKey({ symbols: syms.slice(k, k + 40), win: "hour" }), { bg: true, onUpdate: () => hooks.render() }); // prettier-ignore
+    for (const [s, b] of Object.entries(e?.data?.series ?? {})) {
+      const c = (b.c ?? []).filter((x) => x > 0);
+      const now = accelAt(c, c.length - 1);
+      const prev = accelAt(c, c.length - 2);
+      if (!now) continue;
+      const sig = now.U <= -40 && (prev?.U ?? 0) > -40 ? "repique" : accelSignal(prev, now);
+      out[s] = { ...now, sig };
+    }
+  }
+  return out;
+}
+function accCell(a) {
+  if (!a) return `<span class="dim">…</span>`;
+  const [txt, tone] = ACC_TXT[a.sig] ?? ["", "dim"];
+  const w = Math.min(50, Math.abs(a.U) / 2);
+  return `<span class="acc-bar"><i class="${a.U >= 0 ? "up" : "dn"}" style="${a.U >= 0 ? "left:50%" : `left:${50 - w}%`};width:${w}%"></i></span> <b class="${a.U >= 0 ? "up" : "dn"}">${Math.round(a.U)}</b> <span class="${tone}">${esc(txt)}</span>`; // prettier-ignore
+}
+
 export function viewWatch() {
   const p = state.prefs;
   const lists = watchLists(p);
@@ -146,30 +173,20 @@ export function viewWatch() {
   const benches = [...new Set(syms.map(benchOf))].flatMap((b) => (DAILY_BENCH[b] ? [b, DAILY_BENCH[b]] : [b])); // prettier-ignore
   loadAnalysis([...syms, ...benches]);
   loadQuotes(syms);
-  const { tails, pending, err } = items.length ? tailsFor(items, wk) : { tails: [] };
+  const { pending, err } = items.length ? tailsFor(items, wk) : { tails: [] };
   const ss = items.length ? sessionsFor(items) : { by: { pre: {}, reg: {}, post: {} }, iso: {} };
-  const speed = Object.fromEntries(speedBoard(tails, tails, { step: win.intra ? 1 : win.step }).map((r) => [r.sym, r])); // prettier-ignore
-  const quad = Object.fromEntries(tails.map((t) => [t.sym, t.quadrant]));
+  const acc = accelFor(syms.filter((s) => !/\.SA$|^\^/.test(s)));
   const unit = win.intra ? "h" : "pregão";
   // coluna única da sessão que está acontecendo agora (fora do horário: o último pós)
   const cur = currentSession(Date.now() / 1000, sessionInfo);
   const SESS_TIP = { pre: "pré-mercado (4h–9h30 de NY)", reg: "pregão regular (9h30–16h de NY)", post: "pós-mercado (16h–20h de NY)" }; // prettier-ignore
   const sessHead = `<th class="num" title="Velocidade no ${SESS_TIP[cur.id]}${cur.live ? ", até agora" : ", última sessão encerrada"}, contra o benchmark">${cur.live ? "● " : ""}${SESS_LABEL[cur.id]} ${isoBR(ss.iso[cur.id])}</th>`; // prettier-ignore
-  // filtros por coluna (quadrante, velocidade, momento)
-  const flt = normFilter(p.watchFilter);
-  const fOn = filterActive(flt);
-  const shown = fOn
-    ? items.filter((it) => passFilter({ quadrant: quad[it.sym], level: speed[it.sym]?.level?.id, vy: speed[it.sym]?.vy }, flt)) // prettier-ignore
-    : items;
-  const chip = (key, label, on, col) =>
-    `<button class="wl-chip" data-w-f="${esc(key)}" aria-pressed="${on}"${col ? ` style="--q:${col}"` : ""}>${esc(label)}</button>`;
+  // filtro único pelo sinal da aceleração (prefs.watchSig = lista de sinais marcados)
+  const sigs = Array.isArray(p.watchSig) ? p.watchSig : [];
+  const shown = sigs.length ? items.filter((it) => sigs.includes(acc[it.sym]?.sig)) : items;
+  const chip = (id) => `<button class="wl-chip" data-w-sig="${id}" aria-pressed="${sigs.includes(id)}">${esc(ACC_TXT[id][0])}</button>`; // prettier-ignore
   const filterBar = items.length
-    ? `<div class="wl-filters" role="group" aria-label="Filtrar a lista">
-        <span class="wl-fgrp"><span class="dim">Quadrante</span>${WATCH_QUADS.map((q) => chip(`q:${q}`, q, flt.q.includes(q), quadColor(q))).join("")}</span>
-        <span class="wl-fgrp"><span class="dim">Velocidade</span>${WATCH_LEVELS.map((l) => chip(`lv:${l.id}`, l.label, flt.lv.includes(l.id))).join("")}</span>
-        <span class="wl-fgrp"><span class="dim">Momento</span>${WATCH_MOMENTUM.map((m) => chip(`mo:${m.id}`, m.label, flt.mo.includes(m.id))).join("")}</span>
-        ${fOn ? `<span class="wl-fgrp"><b>${shown.length} de ${items.length}</b><button class="btn small ghost" data-w-f="clear">Limpar filtros</button></span>` : ""}
-      </div>`
+    ? `<div class="wl-filters" role="group" aria-label="Filtrar pela aceleração"><span class="wl-fgrp"><span class="dim">Aceleração</span>${["entrar", "segurar", "sair", "repique", "aguardar"].map(chip).join("")}</span>${sigs.length ? `<span class="wl-fgrp"><b>${shown.length} de ${items.length}</b><button class="btn small ghost" data-w-sig="clear">Limpar</button></span>` : ""}</div>` // prettier-ignore
     : "";
 
   const tabs = lists
@@ -185,19 +202,12 @@ export function viewWatch() {
       const price = q?.p > 0 ? q.p : (r?.price ?? null);
       const day = q?.p > 0 && q?.pc > 0 ? q.p / q.pc - 1 : null; // variação do dia = p / pc (igual em todas as telas)
       const dec = r ? traderDecision(price > 0 ? { ...r, price } : r, { regime: state.snap?.regime, spy: state.prices?.series?.SPY, quantOf }, { gate: true }) : null; // prettier-ignore
-      const sp = speed[it.sym];
-      const qd = quad[it.sym];
-      const col = qd ? quadColor(qd) : "var(--text-3)";
-      const max = 4;
       const fail = an.fail?.[it.sym];
       return `<tr class="click" data-an-sym="${esc(it.sym)}" tabindex="0">
         <td><b>${esc(it.sym)}</b> <span class="muted">${esc((it.name ?? r?.name ?? "").slice(0, 28))}</span>${it.note ? `<div class="dim wl-note">${esc(it.note)}</div>` : ""}</td>
         <td class="num">${price > 0 ? num(price, price < 10 ? 4 : 2) : "–"}</td>
         <td class="num ${cls(day)}">${pctTxt(day)}</td>
-        <td>${qd ? `<span class="wl-q" style="--q:${col}">${esc(qd)}</span>` : `<span class="dim">${fail ? "sem dados" : "…"}</span>`}</td>
-        <td class="wl-spd">${sp ? `<span class="rspd-bar"><span class="rspd-fill lv-${sp.level.id}" style="width:${Math.min(100, (sp.rel / max) * 100).toFixed(1)}%;--q:${col}"></span></span> <b>${num(sp.rel, 1)}x</b> <span class="rspd-lv lv-${sp.level.id}">${sp.level.label}</span>` : "–"}</td>
-        <td class="num ${cls(sp?.vx)}">${sp ? signed(sp.vx, 2) : "–"}</td>
-        <td class="num ${cls(sp?.vy)}">${sp ? signed(sp.vy, 2) : "–"}</td>
+        <td class="wl-acc">${accCell(acc[it.sym])}</td>
         <td class="num wl-sess">${sessCell(ss.by[cur.id][it.sym])}</td>
         <td>${dec?.now ? `<span class="tag ${dec.now.tone}">${esc(dec.now.label)}</span>` : r ? `<span class="dim">sem decisão</span>` : `<span class="dim">${fail ? esc(fail).slice(0, 30) : "carregando…"}</span>`}</td>
         <td class="num">${Number.isFinite(r?.score) ? Math.round(r.score) : "–"}</td>
@@ -240,9 +250,9 @@ export function viewWatch() {
       ${filterBar}
       ${
         items.length && !shown.length
-          ? `<div class="card empty">Nenhum ativo da lista passa nos filtros marcados. <button class="btn small ghost" data-w-f="clear">Limpar filtros</button></div>`
+          ? `<div class="card empty">Nenhum ativo da lista passa nos filtros marcados. <button class="btn small ghost" data-w-sig="clear">Limpar filtros</button></div>`
           : items.length
-            ? `<div class="tw"><table data-sortable="watch"><thead><tr><th>Ativo</th><th class="num">Preço</th><th class="num">Dia %</th><th>Quadrante</th><th>Velocidade <span class="dim">(× ritmo da lista)</span></th><th class="num">Força /${unit}</th><th class="num">Momento /${unit}</th>${sessHead}<th>Decisão do trader</th><th class="num">Nota</th><th>Confiança</th><th>Setor / tipo</th><th>Contra</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
+            ? `<div class="tw"><table data-sortable="watch"><thead><tr><th>Ativo</th><th class="num">Preço</th><th class="num">Dia %</th><th title="${esc(ACC_TIP)}">Aceleração <span class="dim">(60 min)</span></th>${sessHead}<th>Decisão do trader</th><th class="num">Nota</th><th>Confiança</th><th>Setor / tipo</th><th>Contra</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
             : `<div class="card empty">Lista vazia. Abra <b>Colar ativos</b> acima e cole os tickers ou a tabela do Investing.</div>`
       }
       <p class="note">Toque numa linha para ver a análise completa (decisão, escala de preço, motivos). <b>Quadrante e velocidade</b> usam a mesma conta da Rotação relativa da aba Fluxo, cada ativo contra o seu benchmark (S&P 500; ações da B3 contra o Ibovespa), na janela ${esc(win.label.toLowerCase())}: <b>força /${unit}</b> = pontos de força relativa ganhos (+) ou perdidos (−) por ${win.intra ? "hora" : "pregão"} (1 ponto ≈ 1% contra o benchmark); <b>momento</b> = acelerando (+) ou freando (−); <b>velocidade</b> = quanto o ativo andou no gráfico ÷ ritmo típico dos ativos da lista (lento &lt; 0,5x · normal · rápido ≥ 1,5x · muito rápido ≥ 3x). <b>Coluna da sessão</b> (Pré, Pregão ou Pós) = só a sessão que está acontecendo agora em Nova York (● = ao vivo; fora do horário, o último pós): velocidade (× ritmo típico da lista) em barras de 5 min, ↑ força subindo, ↓ caindo; "–" = o ativo não negociou nessa sessão (comum no pré e no pós de ETFs pequenos e nas ações da B3). <b>Filtros</b>: marque quadrante, velocidade ou momento (acelerando = momento positivo) para ver só quem se encaixa; dentro de um grupo vale qualquer um dos marcados, entre grupos valem todos; o clique no cabeçalho continua ordenando. Preço e dia % da cotação ao vivo (dia = preço ÷ fechamento anterior). Decisão e nota como na aba Análise (dados até 10 min). Material educacional; não é recomendação de investimento.</p>
@@ -273,9 +283,18 @@ export function initWatch() {
   document.addEventListener(
     "click",
     (e) => {
-      const t = e.target.closest("[data-w-act],[data-w-tab],[data-w-f]");
+      const t = e.target.closest("[data-w-act],[data-w-tab],[data-w-f],[data-w-sig]");
       if (!t) return;
       const p = state.prefs;
+      if (t.dataset.wSig) {
+        e.stopPropagation();
+        const cur = Array.isArray(p.watchSig) ? p.watchSig : [];
+        const id = t.dataset.wSig;
+        p.watchSig =
+          id === "clear" ? [] : cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id];
+        savePrefs();
+        return hooks.render();
+      }
       if (t.dataset.wF) {
         e.stopPropagation();
         p.watchFilter = t.dataset.wF === "clear" ? normFilter(null) : toggleFilter(p.watchFilter, t.dataset.wF); // prettier-ignore

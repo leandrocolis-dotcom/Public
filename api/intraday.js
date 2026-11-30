@@ -91,7 +91,8 @@ export async function fetchIntraday(
  * long = 5 pregões em barras de 30 min (2 e 5 dias). Só fechamento, horário e sessão (resposta enxuta).
  */
 export const MAX_BATCH = 40;
-export const BATCH_WIN = { short: ["2d", "5m"], long: ["5d", "30m"] };
+// hour = 1 mês em barras de 60 min SÓ do pregão regular: a aceleração da Watchlist (assets/accel.js), mesma base do estudo
+export const BATCH_WIN = { short: ["2d", "5m"], long: ["5d", "30m"], hour: ["1mo", "60m"] };
 export function parseSymbols(raw) {
   const out = [];
   for (const s of String(raw ?? "").split(",")) {
@@ -110,7 +111,10 @@ export async function fetchBatch(symbols, win = "short") {
   await Promise.all(
     symbols.map(async (sym) => {
       try {
-        const o = await fetchIntraday(sym, true, range, interval, { timeout: 6000, deadline });
+        const o = await fetchIntraday(sym, win !== "hour", range, interval, {
+          timeout: 6000,
+          deadline,
+        });
         const b = o.bars;
         series[sym] = { t: b.t, c: b.c.map(r6), s: b.s, g: o.gmtoffset ?? 0 };
       } catch {
@@ -131,7 +135,8 @@ export default async function handler(req, res) {
       res.setHeader("Cache-Control", "no-store");
       return res.status(400).json({ error: "nenhum símbolo válido" });
     }
-    const out = await fetchBatch(syms, params.get("win") === "long" ? "long" : "short");
+    const w = params.get("win");
+    const out = await fetchBatch(syms, w === "long" || w === "hour" ? w : "short");
     const ok = Object.keys(out.series).length > 0;
     res.setHeader("Cache-Control", ok ? "public, s-maxage=60, stale-while-revalidate=120" : "no-store"); // prettier-ignore
     return res.status(ok ? 200 : 502).json(out);

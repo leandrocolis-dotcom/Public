@@ -12959,3 +12959,36 @@ html[data-nav="bottom"] main {
 .nq-rv.wait {
   color: var(--wait);
 }
+
+/* Watchlist: aceleração unificada (assets/accel.js) */
+.acc-bar {
+  position: relative;
+  display: inline-block;
+  width: 64px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--line);
+  vertical-align: middle;
+}
+.acc-bar::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: -2px;
+  width: 1px;
+  height: 10px;
+  background: var(--text-3);
+}
+.acc-bar i {
+  position: absolute;
+  top: 0;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--up);
+}
+.acc-bar i.dn {
+  background: var(--down);
+}
+.wl-acc {
+  white-space: nowrap;
+}

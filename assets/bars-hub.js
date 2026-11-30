@@ -34,7 +34,7 @@ export function barsKey({ symbol, symbols, win = "short", prepost = false } = {}
 }
 
 /** Tamanho da barra (min) de uma chave: lote long = 30; o resto (short e ?symbol=) = 5. */
-export const barMinOf = (key) => (/[?&]win=long\b/.test(key) ? BAR_MIN.long : BAR_MIN.short);
+export const barMinOf = (key) => (/[?&]win=hour\b/.test(key) ? 60 : /[?&]win=long\b/.test(key) ? BAR_MIN.long : BAR_MIN.short); // prettier-ignore
 
 /** Próxima virada da barra no relógio (ms) depois de `now`, mais a folga. */
 export function validUntil(now, barMin, grace = GRACE) {
