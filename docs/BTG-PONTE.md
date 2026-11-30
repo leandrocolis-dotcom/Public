@@ -92,3 +92,10 @@ claude.ai (não automatizável); o app avisa e atualiza sozinho em volta disso (
   (chave `btg-exp:<login_at>`). Com o login válido, a linha de status mostra "login BTG até HH:MM".
 - Preferência `prefs.btglogin = false` desliga; respeita "Silenciar no fim de semana". Testes: `tests/btg-login.test.js`.
 - Solução definitiva depende do conector: refresh token no OAuth deixaria o Claude renovar a sessão sozinho.
+
+## Aviso "Carteira atualizada a partir da nuvem" (30/11/2026)
+
+O app avisava a cada abertura, porque a 1ª leitura da foto do BTG no aparelho contava como mudança, mesmo com foto de
+dias atrás. Agora (`cloudNews` em `assets/cloud-sync.js`, testes `tests/cloud-news.test.js`): só avisa "Foto nova do
+BTG de dd/mm hh:mm" quando a foto é mais nova que a última vista no aparelho (`pendulo.btgSeen`), ou "Carteira
+atualizada a partir de outro aparelho". Foto parcial (exterior só com totais) diz isso no aviso, também no botão.

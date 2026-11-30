@@ -101,12 +101,34 @@ export async function pushLists() {
   }
 }
 
+/**
+ * O que a sincronia trouxe de novo para avisar (null = nada que mereça aviso). Antes, qualquer diferença
+ * (inclusive a 1ª leitura da foto do BTG ao abrir o app) virava "Carteira atualizada a partir da nuvem", mesmo
+ * com a foto de dias atrás. Agora: só foto do BTG mais nova que a última já vista neste aparelho (`seen`), com a
+ * hora dela, ou carteira trocada em outro aparelho (havia carteira local e nenhuma foto nova explica a troca).
+ */
+export function cloudNews({ pulled = false, hadLocal = false, broker = null, seen = null } = {}) {
+  const at = Date.parse(broker?.syncedAt ?? "");
+  const fresh = broker?.status === "ok" && Number.isFinite(at) && !(at <= Date.parse(seen ?? ""));
+  if (fresh && seen) {
+    const d = new Date(broker.asOf ?? broker.syncedAt);
+    const when = `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")} ${fmtTime(d).slice(0, 5)}`; // prettier-ignore
+    const stale = broker.summary?.offshore?.positionsStale ? " (exterior: só totais; ativo a ativo da foto anterior)" : ""; // prettier-ignore
+    return `Foto nova do BTG de ${when}${stale}.`;
+  }
+  if (pulled && hadLocal && !fresh) return "Carteira atualizada a partir de outro aparelho.";
+  return null;
+}
+
 export async function syncCloud({ force = false } = {}) {
   if (!cloud.cloudUser()) return false;
   if (!force && Date.now() - state.cloud.pulledAt < 60000) return false;
   state.cloud.pulledAt = Date.now();
   state.cloud.busy = true;
   let changed = false;
+  let pulled = false;
+  const hadLocal = !!state.portfolio?.holdings?.length;
+  state.cloud.news = null;
   try {
     const remote = await cloud.pullPortfolio();
     const act = cloud.reconcile(state.portfolio, remote);
@@ -116,6 +138,7 @@ export async function syncCloud({ force = false } = {}) {
       if (!state.portfolio) state.valuation = null;
       store.set("pendulo.portfolio", state.portfolio);
       changed = true;
+      pulled = true;
     } else if (act === "push") {
       state.portfolio.updatedAt = await cloud.pushPortfolio(state.portfolio);
       store.set("pendulo.portfolio", state.portfolio);
@@ -138,6 +161,15 @@ export async function syncCloud({ force = false } = {}) {
       state.offPerf = broker ? await cloud.pullOffshorePerf().catch(() => state.offPerf ?? []) : [];
     }
     state.broker = broker;
+    const seen = store.get("pendulo.btgSeen", null);
+    state.cloud.news = cloudNews({ pulled, hadLocal, broker, seen });
+    // 1ª leitura neste aparelho só marca a foto como vista (sem aviso: não é novidade, é a foto vigente)
+    if (
+      broker?.status === "ok" &&
+      broker.syncedAt &&
+      !(Date.parse(broker.syncedAt) <= Date.parse(seen ?? ""))
+    )
+      store.set("pendulo.btgSeen", broker.syncedAt);
   } catch (e) {
     state.cloud.error = cloud.authMessage(e);
     if (!cloud.cloudUser())

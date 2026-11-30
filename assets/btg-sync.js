@@ -82,6 +82,11 @@ async function viaCloud(fire, onChanged) {
     return toast(failed ? `BTG não atualizado: ${failed} A Carteira segue com a última foto.` : BTG_SLOW_MSG, "err", 16000); // prettier-ignore
   if (await syncCloud({ force: true })) onChanged?.();
   if (b.status === "rejected") return toast(btgFailMsg(b.statusDetail), "err");
+  const pa = b.summary?.offshore?.positionsStale
+    ? new Date(b.summary.offshore.positionsAsOf ?? "")
+    : null;
+  if (pa && Number.isFinite(pa.getTime()))
+    return toast(`BTG atualizado: Brasil e totais do exterior. Ativo a ativo do exterior segue da foto de ${String(pa.getDate()).padStart(2, "0")}/${String(pa.getMonth() + 1).padStart(2, "0")} (o conector do BTG não traz mais as posições); operou depois disso, ajuste no ✎.`, "warn", 12000); // prettier-ignore
   toast("Posições e valores atualizados do BTG.", "ok");
 }
 

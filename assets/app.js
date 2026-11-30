@@ -468,7 +468,8 @@ async function load({ notify = false } = {}) {
   }
   const problems = [];
   let fatal = null;
-  if (await syncCloud()) toast("Carteira atualizada a partir da nuvem.", "ok");
+  await syncCloud();
+  if (state.cloud.news) toast(state.cloud.news, "ok");
   const held = (state.portfolio?.holdings ?? []).map((h) => h.sym);
   const qs = held.length ? `?extra=${encodeURIComponent(held.join(","))}` : "";
   // histórico publicado (~1 MB) muda no máximo a cada atualização do cron: rebaixa só a cada 10 min
