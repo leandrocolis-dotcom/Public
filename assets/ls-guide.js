@@ -81,8 +81,37 @@ export const TOUR = [
   },
 ];
 
-/** Manual curto (bloco “Como usar” da tela e docs/long-short/MANUAL.md). */
+/** Manual curto (bloco “Como usar” da tela e docs/long-short/MANUAL.md). `simple`/`ignore`: versão “para criança”
+ *  (pedido do usuário, 30/11/2026), no topo do bloco e em docs/long-short/MANUAL-SIMPLES.md. */
 export const MANUAL = {
+  simple: [
+    [
+      "Uma vez só: monte a dupla",
+      "A aba trabalha com duplas: um ETF que ganha se o mercado subir e outro que ganha se cair (ex.: SOXL e SQQQ). Os dois precisam estar na sua carteira. Monte a dupla em Carteira › Duplas L/S. Sem dupla, esta aba fica vazia.",
+    ],
+    [
+      "Todo dia, antes de operar: o plano (1 minuto)",
+      "Abra “Plano do dia”. O capital já vem preenchido. Para cada dupla escolha o que você acha: alta, baixa ou neutro. Escreva em poucas palavras o que te faria comprar (ex.: “SOXX acima de 250”). Em “Direcional”, deixe 0 se não souber. Toque em Salvar. Sem plano o app não deixa comprar.",
+    ],
+    [
+      "Durante o dia: olhe só “Ordens agora”",
+      "É uma lista de tarefas. Faça de cima para baixo. Rosa ▼ é vender (tira risco): faça primeiro. Verde ▲ é comprar. Cinza ⊘ é “ainda não pode”: espere, ela libera sozinha.",
+    ],
+    [
+      "Na corretora: copie o que a ordem diz",
+      "Quantidade, ativo e preço. Use ordem limitada nesse preço. Comprou? Coloque o stop que a ordem mostra. Apareceu “↥ SUBIR STOP”? Suba o stop na corretora para o valor indicado.",
+    ],
+    [
+      "Tela rosa cobrindo tudo: pare",
+      "Você bateu o limite de perda do dia ou uma trava importante. Venda o que ela mandar e não opere mais hoje.",
+    ],
+  ],
+  ignore: [
+    "“Cadastro e parâmetros”: já vem pronto. Não precisa mexer.",
+    "“Detalhes” do cartão do par, VWAP, ATR, R: são para quem quiser. A ordem já vem calculada com eles.",
+    "“Executei” e “Ignorar”: opcionais. Sem eles, o painel se acerta sozinho na próxima foto do BTG.",
+    "Alertas: são o motivo das ordens. Se a lista de ordens está em dia, pode não ler.",
+  ],
   routine: [
     [
       "Antes do pregão",

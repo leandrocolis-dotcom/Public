@@ -537,9 +537,11 @@ function demoCompute() {
 function guideBlock() {
   const on = state.lsTour != null && TOUR[state.lsTour]?.anchor === "guide";
   const li = (xs) => xs.map(([a, b]) => `<li><b>${esc(a)}</b> ${esc(b)}</li>`).join("");
-  return `<details class="ls-block ls-guide"${T("guide")}${on || state.lsOpen === "guide" ? " open" : ""}><summary><h3>Como usar</h3> rotina, cores e regras</summary>
+  return `<details class="ls-block ls-guide"${T("guide")}${on || state.lsOpen === "guide" ? " open" : ""}><summary><h3>Como usar</h3> o jeito simples em 5 passos</summary>
+    <h4>O jeito simples (5 passos)</h4><ol class="ls-man">${li(MANUAL.simple)}</ol>
+    <h4>Pode ignorar</h4><ul class="ls-man">${MANUAL.ignore.map((r) => `<li>${esc(r)}</li>`).join("")}</ul>
     <p><button class="btn" data-ls-tour-start>Fazer o tour guiado (2 min)</button></p>
-    <h4>Rotina do dia</h4><ol class="ls-man">${li(MANUAL.routine)}</ol>
+    <h4>Rotina do dia (resumo)</h4><ol class="ls-man">${li(MANUAL.routine)}</ol>
     <h4>O que cada cor quer dizer</h4><ul class="ls-man">${li(MANUAL.colors)}</ul>
     <h4>Regras que o app aplica sozinho</h4><ul class="ls-man">${MANUAL.rules.map((r) => `<li>${esc(r)}</li>`).join("")}</ul>
   </details>`; // prettier-ignore

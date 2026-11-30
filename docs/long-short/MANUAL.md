@@ -1,6 +1,6 @@
 # Long & Short — manual de uso
 
-Versão para imprimir: [`Manual-Long-Short.pdf`](Manual-Long-Short.pdf).
+Versão para imprimir: [`Manual-Long-Short.pdf`](Manual-Long-Short.pdf). **Achou complicado? Comece pelo [`MANUAL-SIMPLES.md`](MANUAL-SIMPLES.md)** (5 passos).
 
 Onde fica: **Carteira › Long & Short**. Para ver tudo funcionando com um exemplo (mesmo com o mercado fechado),
 toque em **“Fazer o tour guiado”** no bloco **“Como usar”** ou no convite que aparece na primeira visita. O tour não

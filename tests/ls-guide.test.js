@@ -34,6 +34,8 @@ describe("tour guiado", () => {
   });
   it("manual tem rotina, cores e regras", () => {
     expect(MANUAL.routine).toHaveLength(4);
+    expect(MANUAL.simple).toHaveLength(5);
+    expect(MANUAL.ignore.length).toBeGreaterThanOrEqual(3);
     expect(MANUAL.colors.length).toBeGreaterThanOrEqual(4);
     expect(MANUAL.rules.length).toBeGreaterThanOrEqual(4);
   });
