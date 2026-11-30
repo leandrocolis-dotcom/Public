@@ -6,7 +6,7 @@
 import { computeLs } from "./ls-engine.js";
 import { dedupeAlerts, evaluateAlerts, missingStops, ruleExits, sideText } from "./ls-alerts.js";
 import { buildInput, neededSyms, pairId, parseHistCsv } from "./ls-input.js";
-import { ackCritical, answerRemainder, liveOrders, loadBook, mergeBooks, positionFrom, noteTrips, reconcile, recordExecution, recordIgnore, rollDay, setStop, trackHwm } from "./ls-book.js"; // prettier-ignore
+import { ackCritical, answerRemainder, liveOrders, loadBook, mergeBooks, positionFrom, noteTrips, reconcile, recordExecution, recordIgnore, rollDay, setStop, syncLinks, trackHwm } from "./ls-book.js"; // prettier-ignore
 import { clocks, leftText, nextMark, tradingDay } from "./ls-clock.js";
 import { PARAMS } from "./ls-params.js";
 import { ETF_CATALOG, assetInfo } from "./ls-etfs.js";
@@ -201,6 +201,10 @@ function compute(now) {
     tradingDay(now),
     syms.filter((s) => posOf(s).qty > 0),
   );
+  // carteira atualizada: vínculos (stop, máxima, entrada, pregões) acompanham a posição atual
+  const synced = syncLinks(b, Object.fromEntries(syms.map((s) => [s, { ...posOf(s), openedOn: bySym[s]?.openedOn }])), photoMs, tradingDay(now), now); // prettier-ignore
+  const relinked = synced !== b;
+  b = synced;
   const quotes = state.lsQuotes ?? {};
   const maxValue = { ...(b.day.maxValue ?? {}) };
   for (const s of syms) {
@@ -252,7 +256,7 @@ function compute(now) {
     );
   if (out.portfolio?.flags?.rsk01 && !b.day.rsk01Locked) b = { ...b, day: { ...b.day, rsk01Locked: true } }; // prettier-ignore
   // mudanças daqui são derivadas (virada do dia, máximas, travas): ficam no aparelho; a nuvem recebe nas ações
-  if (b !== before && JSON.stringify(b) !== JSON.stringify(before)) saveBook(b, { push: b.day.date !== before.day?.date || (b.day.rsk01Locked && !before.day?.rsk01Locked) }); // prettier-ignore
+  if (b !== before && JSON.stringify(b) !== JSON.stringify(before)) saveBook(b, { push: relinked || b.day.date !== before.day?.date || (b.day.rsk01Locked && !before.day?.rsk01Locked) }); // prettier-ignore
   return { input, out, alerts, meta, rec, rows, pairs, plan, account, need };
 }
 

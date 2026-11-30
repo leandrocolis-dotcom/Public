@@ -31,6 +31,38 @@ export function rollDay(data, day, held = []) {
   return { ...data, links, day: emptyDay(day) };
 }
 
+/**
+ * A Carteira mudou (importação, ✎ ou foto do BTG mais nova que a base do vínculo) e a posição não é mais a
+ * mesma: o que era da posição antiga recomeça (stop, máxima, entrada, parcial). Ponta zerada perde o vínculo.
+ * Posição aberta hoje (`openedOn`) não conta pregão carregado. Pedido do usuário (30/11/2026): os pares refletem
+ * a carteira atual. `pos` = { SYM: { qty, avg, openedOn } } já com as execuções depois da foto; `photoMs` =
+ * horário em que as quantidades da Carteira valem. Sem `basis` (vínculo antigo), vale o horário do stop: stop
+ * anterior à carteira atual é da posição antiga. Devolve o mesmo objeto quando nada muda.
+ */
+export function syncLinks(data, pos, photoMs, today, now = Date.now()) {
+  if (!fin(photoMs)) return data;
+  const links = { ...data.links };
+  let changed = false;
+  const same = (a, b) => fin(a) && fin(b) && Math.abs(a - b) <= Math.max(1e-6, Math.abs(b) * 1e-4);
+  for (const sym of new Set([...Object.keys(links), ...Object.keys(pos)])) {
+    const p = pos[sym];
+    const l = links[sym];
+    if (!(p?.qty > 0)) {
+      if (l && (fin(l.stop) || fin(l.hwm) || l.basis))
+        ((links[sym] = { at: now }), (changed = true));
+      continue;
+    }
+    const basis = l?.basis;
+    const moved = basis ? (basis.photo ?? 0) < photoMs && !(same(basis.qty, p.qty) && same(basis.avg, p.avg)) : !!l && (l.at ?? 0) < photoMs && fin(l.stop); // prettier-ignore
+    const fresh = p.openedOn === today;
+    const next = moved
+      ? { at: now, sessions: fresh ? 0 : (l?.sessions ?? 0), basis: { qty: p.qty, avg: p.avg, photo: photoMs } }
+      : { ...(l ?? {}), basis: { qty: p.qty, avg: p.avg, photo: Math.max(photoMs, basis?.photo ?? 0) }, ...(fresh && (l?.sessions ?? 0) > 0 ? { sessions: 0 } : {}) }; // prettier-ignore
+    if (JSON.stringify(next) !== JSON.stringify(l)) ((links[sym] = next), (changed = true));
+  }
+  return changed ? { ...data, links } : data;
+}
+
 /** Variação de cotas por execuções registradas depois da foto da Carteira (`photoMs`). */
 export function deltaSince(data, sym, photoMs) {
   let d = 0;

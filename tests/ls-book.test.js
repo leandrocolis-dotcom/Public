@@ -2,7 +2,7 @@
 // montagem da entrada do motor a partir dos dados do app; todas as dicas da tela com texto.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { ackCritical, answerRemainder, dayForEngine, deltaSince, liveOrders, loadBook, noteTrips, reconcile, recordExecution, recordIgnore, registerReport, rollDay, setStop, trackHwm } from "../assets/ls-book.js"; // prettier-ignore
+import { ackCritical, answerRemainder, dayForEngine, deltaSince, liveOrders, loadBook, noteTrips, reconcile, recordExecution, recordIgnore, registerReport, rollDay, setStop, syncLinks, trackHwm } from "../assets/ls-book.js"; // prettier-ignore
 import {
   atrPercentile,
   buildInput,
@@ -314,5 +314,54 @@ describe("bid/ask de outra sessão", () => {
     expect(miss[0]).toMatch(/SQQQ/);
     expect(sanePair({ b: 45.77, a: 45.79 }, 45.78)).toEqual({ bid: 45.77, ask: 45.79 });
     expect(sanePair({ b: 0, a: 45.79 }, 45.78)).toEqual({ bid: null, ask: null });
+  });
+});
+
+describe("syncLinks (carteira atualizada → vínculos da posição atual)", () => {
+  const T = Date.parse("2026-11-30T12:23:00Z");
+  const base = (links) => ({ ...loadBook(null).data, links });
+  it("vínculo antigo com stop anterior à carteira atual recomeça; ponta zerada perde o stop", () => {
+    const d = base({
+      SOXL: { stop: 1, at: T - 3600e3, hwm: 39.5, hwmAvg: 37.26, sessions: 1 },
+      BRZU: { hwm: 74.47, hwmAvg: 74.47, sessions: 1 },
+    });
+    const r = syncLinks(
+      d,
+      { SOXL: { qty: 117.8, avg: 37.26, openedOn: "2026-11-30" } },
+      T,
+      "2026-11-30",
+      T + 1,
+    );
+    expect(r.links.SOXL.stop).toBeUndefined();
+    expect(r.links.SOXL.sessions).toBe(0);
+    expect(r.links.SOXL.basis).toEqual({ qty: 117.8, avg: 37.26, photo: T });
+    expect(r.links.BRZU).toEqual({ at: T + 1 });
+  });
+  it("stop digitado depois da carteira atual fica", () => {
+    const d = base({ SOXL: { stop: 35, at: T + 60e3, sessions: 0 } });
+    const r = syncLinks(d, { SOXL: { qty: 10, avg: 37 } }, T, "2026-11-30", T + 120e3);
+    expect(r.links.SOXL.stop).toBe(35);
+  });
+  it("mesma posição em foto nova não mexe; posição mudou zera stop e máxima", () => {
+    const d1 = syncLinks(base({ SNDU: { stop: 2.5, at: T + 1 } }), { SNDU: { qty: 1000, avg: 2.9 } }, T, "2026-11-30", T + 2); // prettier-ignore
+    expect(d1.links.SNDU.stop).toBe(2.5);
+    const same = syncLinks(d1, { SNDU: { qty: 1000, avg: 2.9 } }, T + 9e5, "2026-11-30", T + 9e5);
+    expect(same.links.SNDU.stop).toBe(2.5);
+    const moved = syncLinks(
+      same,
+      { SNDU: { qty: 1207, avg: 2.92 } },
+      T + 18e5,
+      "2026-12-01",
+      T + 18e5,
+    );
+    expect(moved.links.SNDU.stop).toBeUndefined();
+    expect(moved.links.SNDU.basis.qty).toBe(1207);
+    expect(syncLinks(moved, { SNDU: { qty: 1207, avg: 2.92 } }, T + 18e5, "2026-12-01")).toBe(
+      moved,
+    );
+  });
+  it("sem horário da carteira não faz nada", () => {
+    const d = base({ SOXL: { stop: 1, at: 0 } });
+    expect(syncLinks(d, {}, null, "2026-11-30")).toBe(d);
   });
 });
