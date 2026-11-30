@@ -18,6 +18,10 @@
 // 3ª rodada (REGISTRADA em 30/11/2026 antes de calcular; literatura: o momentum intradiário é mais forte com
 // volatilidade alta, Gao, Han, Li e Zhou 2018): R6 = R1 só em dias com VIX acima da mediana de 250 pregões;
 // R7 = R2 só nesses dias. Família passa a ter 7 testes: Bonferroni p < 0,007.
+// 4ª rodada (REGISTRADA em 30/11/2026 antes de calcular, em horas ainda não usadas): H8 = 1ª hora do pregão
+// (abertura 9:30 → 10:30) na direção da nota do pêndulo às 9:30 (pré-mercado, futuros); H9 = 1ª hora contra o gap
+// quando |gap| ≥ 1 desvio de um dia; H10 = momentum intradiário (Gao, Han, Li e Zhou 2018): às 14:30, direção do
+// QQQ desde o fechamento anterior prevê 14:30 → 15:30. Família com 10 testes: Bonferroni p < 0,005.
 // → data/pend-forecast-model.json (pesos para o app) + data/pend-forecast-study.json + docs/ESTUDO-PREVISAO-60MIN.md
 // Uso: node scripts/pend-forecast-study.mjs [--cache <pasta>]. Material educacional; não é recomendação.
 import { mkdir, readFile, writeFile } from "node:fs/promises";
@@ -155,6 +159,24 @@ async function main() {
     const y = q.c[i + 1] > q.c[i] ? 1 : 0;
     rows.push({ t, day: date, month: date.slice(0, 7), x: f, y, ret: q.c[i + 1] / q.c[i] - 1 });
   }
+  // 1ª hora do pregão (H8, H9): ponto às 9:30, entrada na abertura, saída no fim da 1ª barra regular
+  const openRows = [];
+  for (let j = 1; j < q.t.length; j++) {
+    if (q.s[j] !== "reg" || q.s[j - 1] === "reg") continue; // 1ª barra regular do dia
+    const t0 = q.t[j] - 3600;
+    const { date } = nyClock(t0 * 1000);
+    const rg = regimeAt(t0, daily, series);
+    let idx = daily.dates.indexOf(date) - 1;
+    if (idx < 0) idx = daily.dates.length - 1;
+    const pc = daily.close.QQQ[idx];
+    const r = [];
+    for (let k = Math.max(1, idx - 59); k <= idx; k++)
+      r.push(daily.close.QQQ[k] / daily.close.QQQ[k - 1] - 1);
+    const m = r.reduce((x, y) => x + y, 0) / r.length;
+    const sd = Math.sqrt(r.reduce((x, y) => x + (y - m) ** 2, 0) / (r.length - 1));
+    if (!rg || !(pc > 0) || !(sd > 0) || !(q.o[j] > 0)) continue;
+    openRows.push({ t: t0, day: date, month: date.slice(0, 7), score: rg.score, gapz: (q.o[j] / pc - 1) / sd, y: q.c[j] > q.o[j] ? 1 : 0 }); // prettier-ignore
+  }
   const months = [...new Set(rows.map((r) => r.month))].sort();
   const oos = [];
   const START = 6; // 6 meses de treino antes do primeiro mês previsto
@@ -233,18 +255,24 @@ async function main() {
     .map((r) => Math.abs(predict(wF, stF.z(pick(r.x))) - 0.5))
     .sort((a, b) => b - a);
   const small = { features: SMALL.map((j) => FEATURES[j]), w: wF, mean: stF.mean, sd: stF.sd, cut: confF[Math.floor(confF.length * 0.2)] }; // prettier-ignore
-  const PCUT = 0.05 / 7; // Bonferroni sobre as 7 regras registradas
+  const PCUT = 0.05 / 10; // Bonferroni sobre as 10 regras registradas
   const half = evalRows[Math.floor(evalRows.length / 2)]?.day;
+  const openEval = openRows.filter((r) => r.month >= months[START]);
+  const SETS = { H8: openEval, H9: openEval };
+  RULES.H8 = (r) => (r.score === 0 ? null : r.score > 0 ? 1 : 0);
+  RULES.H9 = (r) => (Math.abs(r.gapz) >= 1 ? (r.gapz > 0 ? 0 : 1) : null);
+  RULES.H10 = (r) => (nyClock(r.t * 1000).min === 870 && r.x[ixf("zDay")] !== 0 ? (r.x[ixf("zDay")] > 0 ? 1 : 0) : null); // prettier-ignore
   const family = Object.fromEntries(
     Object.entries(RULES).map(([id, f]) => {
-      const xs = evalRows.map((r) => ({ ...r, pr: f(r) })).filter((r) => r.pr != null).map((r) => ({ ...r, hit: r.pr === r.y, bUp: r.y === 1 })); // prettier-ignore
+      const set = SETS[id] ?? evalRows;
+      const xs = set.map((r) => ({ ...r, pr: f(r) })).filter((r) => r.pr != null).map((r) => ({ ...r, hit: r.pr === r.y, bUp: r.y === 1 })); // prettier-ignore
       const up = xs.length ? xs.filter((r) => r.y).length / xs.length : 0;
       const a = xs.length ? xs.filter((r) => r.hit).length / xs.length : 0;
       const h1 = xs.filter((r) => r.day < half);
       const h2 = xs.filter((r) => r.day >= half);
       const acc2 = (ys) => (ys.length ? Math.round((1000 * ys.filter((r) => r.hit).length) / ys.length) / 10 : null); // prettier-ignore
       const p = bootDiff(xs, "bUp");
-      const cov = xs.length / evalRows.length;
+      const cov = xs.length / set.length;
       const pass = cov >= 0.15 && a >= 0.56 && a - Math.max(up, 1 - up) >= 0.03 && p < PCUT && acc2(h1) >= 54 && acc2(h2) >= 54; // prettier-ignore
       return [id, { n: xs.length, cov: Math.round(cov * 1000) / 10, acc: Math.round(a * 1000) / 10, up: Math.round(up * 1000) / 10, p, h1: acc2(h1), h2: acc2(h2), pass }]; // prettier-ignore
     }),
@@ -315,7 +343,7 @@ async function main() {
   void last;
 }
 
-const FAM = { R1: "R1 sinal da nota", R2: "R2 fora do Neutro (|nota| ≥ 20)", R3: "R3 faixas fortes (|nota| ≥ 60)", R4: "R4 = R2 + nota andando a favor", R5: "R5 logística enxuta, 20% mais confiantes", R6: "R6 = R1 com VIX acima da mediana", R7: "R7 = R2 com VIX acima da mediana" }; // prettier-ignore
+const FAM = { R1: "R1 sinal da nota", R2: "R2 fora do Neutro (|nota| ≥ 20)", R3: "R3 faixas fortes (|nota| ≥ 60)", R4: "R4 = R2 + nota andando a favor", R5: "R5 logística enxuta, 20% mais confiantes", R6: "R6 = R1 com VIX acima da mediana", R7: "R7 = R2 com VIX acima da mediana", H8: "H8 1ª hora na direção da nota das 9:30", H9: "H9 1ª hora contra gap ≥ 1σ", H10: "H10 momentum do dia às 14:30" }; // prettier-ignore
 const NAMES = { bUp: "Sempre alta", bMaj: "Maioria do treino", bMom: "Momentum (última hora)", bRev: "Reversão (última hora)", bPend: "Sinal da nota do pêndulo" }; // prettier-ignore
 function renderDoc(o) {
   const ok = (b) => (b ? "sim" : "não");
@@ -331,7 +359,7 @@ function renderDoc(o) {
     `- A) acerto geral ≥ melhor referência + 3 p.p. com p < 0,05: **${ok(o.rules.A)}** (modelo ${o.model}% × ${NAMES[o.bestKey]} ${o.base[o.bestKey]}%, p = ${o.pA})`,
     `- B) 20% de maior confiança: acerto ≥ 58%, ≥ 150 pontos, p < 0,05: **${ok(o.rules.B)}** (${o.top.acc}% em ${o.top.n}; alta nesses pontos ${o.top.up}%; p = ${o.top.p})`,
     "",
-    "## Regras simples (2ª e 3ª rodadas, registradas antes de calcular; 7 testes, Bonferroni p < 0,007)",
+    "## Regras simples (2ª e 3ª rodadas, registradas antes de calcular; 10 testes, Bonferroni p < 0,005; H8/H9 sobre a 1ª hora do pregão)",
     "",
     "| Regra | Horas | Cobertura | Acerto | Horas em alta | 1ª metade | 2ª metade | p | Passa |",
     "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :---: |",
