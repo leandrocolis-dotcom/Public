@@ -12824,3 +12824,69 @@ html[data-nav="bottom"] main {
   letter-spacing: normal;
   color: var(--text);
 }
+
+/* Long & Short: modo simples "Dois Gestos" (docs/design/LS-SIMPLES.md) */
+.ls-mode {
+  display: inline-flex;
+  justify-self: end;
+  gap: 2px;
+  padding: 3px;
+  margin-bottom: 8px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+}
+.ls-mode button {
+  min-height: 40px;
+  padding: 0 18px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: none;
+  color: var(--text-3);
+  font: inherit;
+  cursor: pointer;
+}
+.ls-mode button.on {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  font-weight: 600;
+}
+.ls-simple {
+  display: grid;
+  max-width: 720px;
+  margin: 0 auto;
+}
+.ls-simple > .ls-col {
+  gap: 16px;
+  margin-top: 12px;
+}
+.ls-n {
+  display: inline-block;
+  min-width: 1.1em;
+  margin-right: 6px;
+  color: var(--accent);
+  font-family: var(--serif, Georgia, serif);
+  font-size: 1.5em;
+  line-height: 1;
+}
+.ls-hint {
+  margin-left: 6px;
+  color: var(--text-2);
+  font-family: var(--serif);
+  font-size: 1.05em;
+  font-weight: 400;
+  letter-spacing: normal;
+  text-transform: none;
+}
+.ls-more {
+  background: transparent;
+}
+.ls-more > summary {
+  flex-wrap: wrap;
+}
+.ls-more > summary .ls-sub {
+  display: block;
+  flex-basis: 100%;
+  margin-top: 4px;
+}

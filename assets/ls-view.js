@@ -17,7 +17,7 @@ import { fetchQuotes } from "./quote-hub.js";
 import { manualActive, positionsAsOf, withManual } from "./btg.js";
 import { detectPairs } from "./pairs.js";
 import { decSep, esc, num } from "./format.js";
-import { hooks, state, store } from "./state.js";
+import { hooks, savePrefs, state, store } from "./state.js";
 import { toast } from "./widgets.js";
 import * as cloud from "./cloud.js";
 
@@ -340,7 +340,7 @@ function orderRow(o, anchors = {}) {
 function stopRow(m, i) {
   return `<article class="ls-order stop"${i === 0 ? T("stop") : ""}><div class="ls-act">↥ SUBIR STOP ${esc(m.sym)} para <span class="ls-q">${px(m.to)}</span> ${info("stop_vigente")}</div><div class="ls-sub">de ${px(m.from)} · ${m.reason === "P3" ? "P3: vencedora protegida no preço médio" : "stop móvel: só se aproxima do preço"}</div><div class="ls-btns"><button class="btn" data-ls-stop="${esc(m.sym)}" data-to="${m.to}">Atualizei na corretora</button></div></article>`; // prettier-ignore
 }
-function ordersBlock(c) {
+function ordersBlock(c, simple = false) {
   const { out, input } = c;
   const list = out.orders ?? [];
   let body;
@@ -366,7 +366,8 @@ function ordersBlock(c) {
   if (live.length)
     body = live.map((o) => `<article class="ls-order"><div class="ls-sub">Saldo aberto ${info("residual")}: <b>${(o.qtySug ?? 0) - (o.qtyExec ?? 0)}</b> de ${o.qtySug} ${esc(o.sym)} (${esc(o.purpose)} · ${esc(o.reason ?? "")})</div><div class="ls-btns"><button class="btn" data-ls-execlive="${esc(o.id)}">Executou o saldo</button><button class="btn ghost" data-ls-rem="${esc(o.id)}" data-ans="cancelado">Foi cancelado</button></div></article>`).join("") + body; // prettier-ignore
   const err = out.errors?.length ? `<p class="ls-sub wait">⚠ ${esc(out.errors.map((e) => `${e.sym ? `${e.sym}: ` : ""}${e.why}`).join(" · "))}</p>` : ""; // prettier-ignore
-  return `<section class="ls-block"${T("orders")}><h3>Ordens agora ${info("ordens_agora")}</h3>${body}${err}</section>`;
+  const head = simple ? `<span class="ls-n">2</span>Ordens agora <i class="ls-hint">de cima para baixo</i>` : "Ordens agora"; // prettier-ignore
+  return `<section class="ls-block ls-ord"${T("orders")}><h3>${head} ${info("ordens_agora")}</h3>${body}${err}</section>`;
 }
 function checklist(chk) {
   const L = { pnl: "P&L da ponta ≥ +1R", oposta: "ponta oposta já reduzida", rompimento: "rompimento com volume e VWAP a favor", lote: "lote ≤ 50% do anterior", risco: "risco da ponta ≤ 1R", janela: "≤ 2 aumentos, antes do corte, pregão regular", correlacao: "correlação ≥ mínimo" }; // prettier-ignore
@@ -433,7 +434,7 @@ function alertsBlock(c) {
   const ico = { critico: "‼", acao: "→", atencao: "⚠", info: "·" };
   return `<section class="ls-block"${T("alerts")}><h3>Alertas (${feed.length}) ${info("alertas")}</h3>${feed.length ? `<ul class="ls-feed">${feed.map((a) => `<li class="${cls[a.prio]}"><span class="ls-num">${a.t}</span> <b>${ico[a.prio]} ${a.id}</b>${a.sym ? ` ${esc(a.sym)}` : ""} ${esc(a.msg)}</li>`).join("")}</ul>` : `<p class="ls-sub">Nenhum alerta.</p>`}</section>`; // prettier-ignore
 }
-function planBlock(c) {
+function planBlock(c, simple = false) {
   const plan = c.plan ?? {};
   const open =
     state.lsOpen === "plan" ||
@@ -450,7 +451,7 @@ function planBlock(c) {
   });
   if (fin(c.account) && !fin(state.lsPlanCap)) state.lsPlanCap = Math.round(c.account); // congelado: o campo não anda com os preços
   const cap = plan.date === c.input.date && fin(plan.capital) ? num(plan.capital, 0) : fin(state.lsPlanCap) ? num(state.lsPlanCap, 0) : ""; // prettier-ignore
-  return `<details class="ls-block ls-plan"${T("plan")}${open ? " open" : ""} id="ls-plan"><summary><h3>Plano do dia ${info("plano_dia")}</h3> ${c.input.plan.ok ? "✓ preenchido" : "✗ falta"}</summary>
+  return `<details class="ls-block ls-plan"${T("plan")}${open ? " open" : ""} id="ls-plan"><summary><h3>${simple ? `<span class="ls-n">1</span>Plano do dia <i class="ls-hint">antes de operar</i>` : "Plano do dia"} ${info("plano_dia")}</h3> ${c.input.plan.ok ? "✓ preenchido" : "✗ falta"}</summary>
     <label>Capital do dia (US$) <input data-ls-plancap inputmode="decimal" value="${cap}"></label>
     ${rows.join("") || `<p class="ls-sub">Monte as duplas em Carteira › Duplas L/S: elas viram os pares daqui.</p>`}
     <button class="btn" data-ls-plansave>Salvar plano de hoje</button>
@@ -557,6 +558,8 @@ function tourCard() {
     <div class="ls-btns">${i > 0 ? `<button class="btn ghost" data-ls-tour-prev>Voltar</button>` : ""}${last ? `<button class="btn" data-ls-tour-exit>Sair do tour</button>` : `<button class="btn" data-ls-tour-next>Próximo</button><button class="btn ghost" data-ls-tour-exit>Sair</button>`}</div>
   </div></div>`; // prettier-ignore
 }
+const invite = (demo) =>
+  !demo && !store.get(TOUR_KEY, false) ? `<div class="ls-band acc">Primeira vez aqui? <button class="btn small" data-ls-tour-start>Fazer o tour (2 min)</button> <button class="btn small ghost" data-ls-tour-skip>Agora não</button></div>` : ""; // prettier-ignore
 export function viewLongShort() {
   tick();
   const demo = state.lsTour != null;
@@ -568,11 +571,22 @@ export function viewLongShort() {
   const desktop = typeof window !== "undefined" && window.innerWidth >= 1100;
   const loading = !demo && !state.lsQuotes && c.input.session !== "FECHADO";
   const pairs = c.input.pairs.map((pr, i) => pairCard(c, pr, i, desktop)).join("");
+  // Modo simples (padrão, 30/11/2026, docs/design/LS-SIMPLES.md): só Plano do dia + Ordens agora à vista; o resto em
+  // "Mais detalhes". As regras e as contas são as mesmas. O tour usa sempre o modo completo (aponta para os blocos).
+  const simple = !demo && state.prefs.lsSimple !== false;
+  const modeSw = demo ? "" : `<div class="ls-mode" role="group" aria-label="Modo da tela"><button type="button" class="${simple ? "on" : ""}" data-ls-mode="simple" aria-pressed="${simple}">Simples</button><button type="button" class="${simple ? "" : "on"}" data-ls-mode="full" aria-pressed="${!simple}">Completo</button></div>`; // prettier-ignore
+  const pairsSec = `<section class="ls-block"${T("pairs")}><h3>Pares</h3>${pairs || `<p class="ls-sub">Nenhuma dupla com as duas pontas na carteira. Monte em Carteira › Duplas L/S.</p>`}</section>`; // prettier-ignore
+  if (simple) {
+    const orders = loading ? `<section class="ls-block ls-ord"><h3><span class="ls-n">2</span>Ordens agora</h3><p class="ls-sub">Carregando cotações com bid/ask…</p></section>` : ordersBlock(c, true); // prettier-ignore
+    const more = `<details class="ls-block ls-more" id="ls-more"${state.lsOpen === "guide" ? " open" : ""}><summary><h3>Mais detalhes</h3> <span class="ls-sub">números da carteira · pares · alertas · parâmetros · como usar</span></summary>${metrics(c)}${alertsBlock(c)}${pairsSec}${guideBlock()}${setupBlock(c)}</details>`; // prettier-ignore
+    return `<section class="ls ls-simple">${invite(demo)}${modeSw}${statusBar(c, now)}<div class="ls-col">${planBlock(c, true)}${orders}${more}</div>
+    <p class="ls-sub">O app não envia ordens: execute na corretora. Material educacional; não é recomendação de investimento.</p>
+    ${sheet(c)}${critical(c)}${tipPop()}${tourCard()}</section>`; // prettier-ignore
+  }
   const left = `${metrics(c)}${loading ? `<p class="ls-sub">Carregando cotações com bid/ask…</p>` : ordersBlock(c)}${alertsBlock(c)}`; // prettier-ignore
-  const right = `<section class="ls-block"${T("pairs")}><h3>Pares</h3>${pairs || `<p class="ls-sub">Nenhuma dupla com as duas pontas na carteira. Monte em Carteira › Duplas L/S.</p>`}</section>${planBlock(c)}${guideBlock()}${demo ? "" : setupBlock(c)}`; // prettier-ignore
-  const invite = !demo && !store.get(TOUR_KEY, false) ? `<div class="ls-band acc">Primeira vez aqui? <button class="btn small" data-ls-tour-start>Fazer o tour (2 min)</button> <button class="btn small ghost" data-ls-tour-skip>Agora não</button></div>` : ""; // prettier-ignore
+  const right = `${pairsSec}${planBlock(c)}${guideBlock()}${demo ? "" : setupBlock(c)}`; // prettier-ignore
   const demoBand = demo ? `<div class="ls-band acc">◆ EXEMPLO do tour: não são as suas posições e nenhum botão registra nada.</div>` : ""; // prettier-ignore
-  return `<section class="ls${demo ? " touring" : ""}">${demoBand}${invite}${statusBar(c, now)}<div class="ls-cols"><div class="ls-col">${left}</div><div class="ls-col">${right}</div></div>
+  return `<section class="ls${demo ? " touring" : ""}">${demoBand}${invite(demo)}${modeSw}${statusBar(c, now)}<div class="ls-cols"><div class="ls-col">${left}</div><div class="ls-col">${right}</div></div>
     <p class="ls-sub">O app não envia ordens: execute na corretora. Material educacional; não é recomendação de investimento.</p>
     ${demo ? "" : sheet(c)}${critical(c)}${tipPop()}${tourCard()}</section>`; // prettier-ignore
 }
@@ -605,6 +619,11 @@ export function lsClick(e) {
     hooks.render();
     requestAnimationFrame(() => document.querySelector("[data-tour-on]")?.scrollIntoView({ block: "center", behavior: "smooth" })); // prettier-ignore
   };
+  if (q("[data-ls-mode]")) {
+    state.prefs.lsSimple = q("[data-ls-mode]").dataset.lsMode === "simple";
+    savePrefs();
+    return hooks.render();
+  }
   if (q("[data-ls-tour-start]")) return go(0);
   if (q("[data-ls-tour-next]")) return go(Math.min(TOUR.length - 1, (state.lsTour ?? 0) + 1));
   if (q("[data-ls-tour-prev]")) return go(Math.max(0, (state.lsTour ?? 0) - 1));
