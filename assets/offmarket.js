@@ -150,6 +150,17 @@ export function offQuote(sym, q, quotes, nowSec = Date.now() / 1000, proxies = n
   const f = px ? quotes[px[0]] : null;
   let imp = null;
   let useP = px;
+  // VIX real das horas estendidas da CBOE (api/quotes grava gp/gt das 3:15 às 9:30): vence qualquer estimativa
+  if (q.gp > 0 && q.gt > (q.t ?? 0) && nowSec - q.gt < 1200)
+    return {
+      ...q,
+      regP: q.p,
+      regT: q.t,
+      offSrc: "gth",
+      offFut: null,
+      p: q.gp,
+      t: barTime(q, q.gt),
+    };
   if (px && px[3] === "vx") {
     imp = f ? impliedByVixEtf(q, f, px[1], nowSec) : null;
     if (!imp && quotes[px[4][0]]) {

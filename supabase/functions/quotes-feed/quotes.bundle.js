@@ -209,6 +209,147 @@ function activeContract(rootOrSym, date = /* @__PURE__ */ new Date()) {
   return null;
 }
 
+// assets/sessions.js
+var ET = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "America/New_York",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  weekday: "short",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23"
+});
+var SP = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "America/Sao_Paulo",
+  weekday: "short",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23"
+});
+var PRE = 240;
+var OPEN = 570;
+var CLOSE = 960;
+var POST_END = 1200;
+var FUT_OPEN = 1080;
+var FUT_CLOSE = 1020;
+var HOLIDAYS = {
+  "2026-01-01": "Ano Novo",
+  "2026-01-19": "Martin Luther King",
+  "2026-02-16": "Dia dos Presidentes",
+  "2026-04-03": "Sexta-feira Santa",
+  "2026-05-25": "Memorial Day",
+  "2026-06-19": "Juneteenth",
+  "2026-07-03": "Independ\xEAncia (observado)",
+  "2026-09-07": "Dia do Trabalho",
+  "2026-11-26": "A\xE7\xE3o de Gra\xE7as",
+  "2026-12-25": "Natal",
+  "2027-01-01": "Ano Novo",
+  "2027-01-18": "Martin Luther King",
+  "2027-02-15": "Dia dos Presidentes",
+  "2027-03-26": "Sexta-feira Santa",
+  "2027-05-31": "Memorial Day",
+  "2027-06-18": "Juneteenth (observado)",
+  "2027-07-05": "Independ\xEAncia (observado)",
+  "2027-09-06": "Dia do Trabalho",
+  "2027-11-25": "A\xE7\xE3o de Gra\xE7as",
+  "2027-12-24": "Natal (observado)"
+};
+var EARLY_CLOSE = /* @__PURE__ */ new Set(["2026-11-27", "2026-12-24", "2027-11-26"]);
+var EARLY_POST_END = 17 * 60;
+var FUT_CLOSED = /* @__PURE__ */ new Set(["2026-04-03", "2026-12-25", "2027-01-01", "2027-03-26", "2027-12-24"]);
+var FUT_HALT = 13 * 60;
+var FUT_EARLY = 13 * 60 + 15;
+function nyClock(ms) {
+  const p = Object.fromEntries(ET.formatToParts(new Date(ms)).map((x) => [x.type, x.value]));
+  return {
+    date: `${p.year}-${p.month}-${p.day}`,
+    wd: p.weekday,
+    min: Number(p.hour) * 60 + Number(p.minute)
+  };
+}
+function sessionInfo(date) {
+  const wd = (/* @__PURE__ */ new Date(`${date}T12:00:00Z`)).getUTCDay();
+  if (wd === 0 || wd === 6)
+    return { open: false, closeMin: CLOSE, postEnd: POST_END, reason: "fim de semana" };
+  if (HOLIDAYS[date])
+    return { open: false, closeMin: CLOSE, postEnd: POST_END, reason: `feriado nos EUA (${HOLIDAYS[date]})` };
+  const early = EARLY_CLOSE.has(date);
+  return {
+    open: true,
+    closeMin: early ? 13 * 60 : CLOSE,
+    postEnd: early ? EARLY_POST_END : POST_END,
+    early,
+    reason: early ? "preg\xE3o encurtado (fecha \xE0s 13:00 e o p\xF3s \xE0s 17:00 em Nova York)" : null
+  };
+}
+function usSession(ms = Date.now()) {
+  const { date, min } = nyClock(ms);
+  const info = sessionInfo(date);
+  if (!info.open) return "closed";
+  if (min >= OPEN && min < info.closeMin) return "open";
+  if (min >= PRE && min < OPEN) return "pre";
+  if (min >= info.closeMin && min < info.postEnd) return "post";
+  return "closed";
+}
+var nextDay = (date) => new Date(Date.parse(`${date}T12:00:00Z`) + 864e5).toISOString().slice(0, 10);
+function futuresOpen(ms) {
+  const { date, wd, min } = nyClock(ms);
+  if (wd === "Sat") return false;
+  const tomorrowShut = FUT_CLOSED.has(nextDay(date));
+  if (FUT_CLOSED.has(date)) return false;
+  if (wd === "Sun") return min >= FUT_OPEN && !tomorrowShut;
+  const evening = min >= FUT_OPEN && wd !== "Fri" && !tomorrowShut;
+  if (HOLIDAYS[date]) return min < FUT_HALT || evening;
+  if (EARLY_CLOSE.has(date)) return min < FUT_EARLY || evening;
+  if (wd === "Fri") return min < FUT_CLOSE;
+  return min < FUT_CLOSE || evening;
+}
+function fxOpen(ms) {
+  const { wd, min } = nyClock(ms);
+  if (wd === "Sat") return false;
+  if (wd === "Sun") return min >= FUT_CLOSE;
+  if (wd === "Fri") return min < FUT_CLOSE;
+  return true;
+}
+function b3Open(ms) {
+  const p = Object.fromEntries(SP.formatToParts(new Date(ms)).map((x) => [x.type, x.value]));
+  if (p.weekday === "Sat" || p.weekday === "Sun") return false;
+  const min = Number(p.hour) * 60 + Number(p.minute);
+  return min >= 585 && min < 1110;
+}
+function feedSession(ms = Date.now()) {
+  const s = usSession(ms);
+  if (s !== "closed") return s;
+  return futuresOpen(ms) ? "night" : null;
+}
+function symClass(sym) {
+  const s = String(sym ?? "");
+  if (/\.SA$/.test(s) || s === "^BVSP") return "b3";
+  if (/=F$|\.(NYM|CME|CBT|CMX|NYB)$/.test(s)) return "fut";
+  if (/=X$/.test(s)) return "fx";
+  if (/-USD$/.test(s)) return "crypto";
+  if (/\.(MI|SS|SZ|L|PA|DE|T|HK|TO)$/.test(s)) return "world";
+  if (/^\^(STOXX|GDAXI|FTSE|FCHI|IBEX|N225|HSI|KS11|TWII|NSEI|BSESN|AXJO|MXX|MERV|GSPTSE)/.test(s))
+    return "world";
+  return "us";
+}
+function symOpen(sym, ms = Date.now()) {
+  switch (symClass(sym)) {
+    case "b3":
+      return b3Open(ms);
+    case "fut":
+      return futuresOpen(ms);
+    case "fx":
+    case "world":
+      return fxOpen(ms);
+    case "crypto":
+      return true;
+    default:
+      return usSession(ms) !== "closed";
+  }
+}
+
 // api/quotes.js
 var SYMBOLS = [
   .../* @__PURE__ */ new Set([
@@ -389,6 +530,14 @@ async function fetchAll(symbols = SYMBOLS, extra = [], { deadline = null } = {})
     });
   }
   applyFutContracts(quotes, fut, new Set(asked));
+  if (quotes["^VIX"] && vixGthWindow(Date.now())) {
+    try {
+      const g = await vixGth(deadline);
+      if (g && g.t > (quotes["^VIX"].t ?? 0)) Object.assign(quotes["^VIX"], { gp: g.p, gt: g.t });
+    } catch (e) {
+      errors.push(`VIX estendido: ${e.message}`);
+    }
+  }
   symbols = asked;
   const viaNasdaq = Object.values(quotes).filter((q) => q.src === "nasdaq").length;
   return {
@@ -404,146 +553,18 @@ async function fetchAll(symbols = SYMBOLS, extra = [], { deadline = null } = {})
     calls
   };
 }
-
-// assets/sessions.js
-var ET = new Intl.DateTimeFormat("en-CA", {
-  timeZone: "America/New_York",
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-  weekday: "short",
-  hour: "2-digit",
-  minute: "2-digit",
-  hourCycle: "h23"
-});
-var SP = new Intl.DateTimeFormat("en-CA", {
-  timeZone: "America/Sao_Paulo",
-  weekday: "short",
-  hour: "2-digit",
-  minute: "2-digit",
-  hourCycle: "h23"
-});
-var PRE = 240;
-var OPEN = 570;
-var CLOSE = 960;
-var POST_END = 1200;
-var FUT_OPEN = 1080;
-var FUT_CLOSE = 1020;
-var HOLIDAYS = {
-  "2026-01-01": "Ano Novo",
-  "2026-01-19": "Martin Luther King",
-  "2026-02-16": "Dia dos Presidentes",
-  "2026-04-03": "Sexta-feira Santa",
-  "2026-05-25": "Memorial Day",
-  "2026-06-19": "Juneteenth",
-  "2026-07-03": "Independ\xEAncia (observado)",
-  "2026-09-07": "Dia do Trabalho",
-  "2026-11-26": "A\xE7\xE3o de Gra\xE7as",
-  "2026-12-25": "Natal",
-  "2027-01-01": "Ano Novo",
-  "2027-01-18": "Martin Luther King",
-  "2027-02-15": "Dia dos Presidentes",
-  "2027-03-26": "Sexta-feira Santa",
-  "2027-05-31": "Memorial Day",
-  "2027-06-18": "Juneteenth (observado)",
-  "2027-07-05": "Independ\xEAncia (observado)",
-  "2027-09-06": "Dia do Trabalho",
-  "2027-11-25": "A\xE7\xE3o de Gra\xE7as",
-  "2027-12-24": "Natal (observado)"
-};
-var EARLY_CLOSE = /* @__PURE__ */ new Set(["2026-11-27", "2026-12-24", "2027-11-26"]);
-var EARLY_POST_END = 17 * 60;
-var FUT_CLOSED = /* @__PURE__ */ new Set(["2026-04-03", "2026-12-25", "2027-01-01", "2027-03-26", "2027-12-24"]);
-var FUT_HALT = 13 * 60;
-var FUT_EARLY = 13 * 60 + 15;
-function nyClock(ms) {
-  const p = Object.fromEntries(ET.formatToParts(new Date(ms)).map((x) => [x.type, x.value]));
-  return {
-    date: `${p.year}-${p.month}-${p.day}`,
-    wd: p.weekday,
-    min: Number(p.hour) * 60 + Number(p.minute)
-  };
-}
-function sessionInfo(date) {
-  const wd = (/* @__PURE__ */ new Date(`${date}T12:00:00Z`)).getUTCDay();
-  if (wd === 0 || wd === 6)
-    return { open: false, closeMin: CLOSE, postEnd: POST_END, reason: "fim de semana" };
-  if (HOLIDAYS[date])
-    return { open: false, closeMin: CLOSE, postEnd: POST_END, reason: `feriado nos EUA (${HOLIDAYS[date]})` };
-  const early = EARLY_CLOSE.has(date);
-  return {
-    open: true,
-    closeMin: early ? 13 * 60 : CLOSE,
-    postEnd: early ? EARLY_POST_END : POST_END,
-    early,
-    reason: early ? "preg\xE3o encurtado (fecha \xE0s 13:00 e o p\xF3s \xE0s 17:00 em Nova York)" : null
-  };
-}
-function usSession(ms = Date.now()) {
+function vixGthWindow(ms) {
   const { date, min } = nyClock(ms);
-  const info = sessionInfo(date);
-  if (!info.open) return "closed";
-  if (min >= OPEN && min < info.closeMin) return "open";
-  if (min >= PRE && min < OPEN) return "pre";
-  if (min >= info.closeMin && min < info.postEnd) return "post";
-  return "closed";
+  return sessionInfo(date).open && min >= 195 && min < 570;
 }
-var nextDay = (date) => new Date(Date.parse(`${date}T12:00:00Z`) + 864e5).toISOString().slice(0, 10);
-function futuresOpen(ms) {
-  const { date, wd, min } = nyClock(ms);
-  if (wd === "Sat") return false;
-  const tomorrowShut = FUT_CLOSED.has(nextDay(date));
-  if (FUT_CLOSED.has(date)) return false;
-  if (wd === "Sun") return min >= FUT_OPEN && !tomorrowShut;
-  const evening = min >= FUT_OPEN && wd !== "Fri" && !tomorrowShut;
-  if (HOLIDAYS[date]) return min < FUT_HALT || evening;
-  if (EARLY_CLOSE.has(date)) return min < FUT_EARLY || evening;
-  if (wd === "Fri") return min < FUT_CLOSE;
-  return min < FUT_CLOSE || evening;
-}
-function fxOpen(ms) {
-  const { wd, min } = nyClock(ms);
-  if (wd === "Sat") return false;
-  if (wd === "Sun") return min >= FUT_CLOSE;
-  if (wd === "Fri") return min < FUT_CLOSE;
-  return true;
-}
-function b3Open(ms) {
-  const p = Object.fromEntries(SP.formatToParts(new Date(ms)).map((x) => [x.type, x.value]));
-  if (p.weekday === "Sat" || p.weekday === "Sun") return false;
-  const min = Number(p.hour) * 60 + Number(p.minute);
-  return min >= 585 && min < 1110;
-}
-function feedSession(ms = Date.now()) {
-  const s = usSession(ms);
-  if (s !== "closed") return s;
-  return futuresOpen(ms) ? "night" : null;
-}
-function symClass(sym) {
-  const s = String(sym ?? "");
-  if (/\.SA$/.test(s) || s === "^BVSP") return "b3";
-  if (/=F$|\.(NYM|CME|CBT|CMX|NYB)$/.test(s)) return "fut";
-  if (/=X$/.test(s)) return "fx";
-  if (/-USD$/.test(s)) return "crypto";
-  if (/\.(MI|SS|SZ|L|PA|DE|T|HK|TO)$/.test(s)) return "world";
-  if (/^\^(STOXX|GDAXI|FTSE|FCHI|IBEX|N225|HSI|KS11|TWII|NSEI|BSESN|AXJO|MXX|MERV|GSPTSE)/.test(s))
-    return "world";
-  return "us";
-}
-function symOpen(sym, ms = Date.now()) {
-  switch (symClass(sym)) {
-    case "b3":
-      return b3Open(ms);
-    case "fut":
-      return futuresOpen(ms);
-    case "fx":
-    case "world":
-      return fxOpen(ms);
-    case "crypto":
-      return true;
-    default:
-      return usSession(ms) !== "closed";
-  }
+async function vixGth(deadline = null) {
+  const r = await get("https://query1.finance.yahoo.com/v8/finance/chart/%5EVIX?interval=5m&range=1d&includePrePost=true", {}, deadline);
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  const res = (await r.json())?.chart?.result?.[0];
+  const t = res?.timestamp ?? [];
+  const c = res?.indicators?.quote?.[0]?.close ?? [];
+  for (let i = t.length - 1; i >= 0; i--) if (c[i] > 0) return { p: c[i], t: t[i] };
+  return null;
 }
 
 // assets/feed-tiers.js

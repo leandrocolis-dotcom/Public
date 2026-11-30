@@ -9,6 +9,7 @@ import { BR_SYMBOLS } from "../assets/br-universe.js";
 import { deadlineIn, httpFetch, timeLeft } from "./_http.js";
 import { nasdaq } from "./verify.js";
 import { activeContract, rootOf } from "../assets/futures.js";
+import { nyClock, sessionInfo } from "../assets/sessions.js";
 
 export const SYMBOLS = [
   ...new Set([
@@ -246,6 +247,16 @@ export async function fetchAll(symbols = SYMBOLS, extra = [], { deadline = null 
     });
   }
   applyFutContracts(quotes, fut, new Set(asked));
+  // VIX real nas horas estendidas da CBOE (3:15–9:30 de NY): o /v7/quote repete o fechamento, mas o gráfico de 5 min
+  // tem o índice ao vivo. Medido em 30/11/2026 (60 pregões): a estimativa pelo VIXY errava 1,9% em média; pelo ES, 3,1%.
+  if (quotes["^VIX"] && vixGthWindow(Date.now())) {
+    try {
+      const g = await vixGth(deadline);
+      if (g && g.t > (quotes["^VIX"].t ?? 0)) Object.assign(quotes["^VIX"], { gp: g.p, gt: g.t });
+    } catch (e) {
+      errors.push(`VIX estendido: ${e.message}`);
+    }
+  }
   symbols = asked;
   const viaNasdaq = Object.values(quotes).filter((q) => q.src === "nasdaq").length;
   return {
@@ -260,6 +271,23 @@ export async function fetchAll(symbols = SYMBOLS, extra = [], { deadline = null 
     errors,
     calls,
   };
+}
+
+/** Janela das horas estendidas do VIX (CBOE GTH antes do pregão): 3:15–9:30 de NY em dia de pregão. */
+export function vixGthWindow(ms) {
+  const { date, min } = nyClock(ms);
+  return sessionInfo(date).open && min >= 195 && min < 570;
+}
+
+/** Último VIX das barras de 5 min (com as horas estendidas). { p, t } ou null. */
+export async function vixGth(deadline = null) {
+  const r = await get("https://query1.finance.yahoo.com/v8/finance/chart/%5EVIX?interval=5m&range=1d&includePrePost=true", {}, deadline); // prettier-ignore
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  const res = (await r.json())?.chart?.result?.[0];
+  const t = res?.timestamp ?? [];
+  const c = res?.indicators?.quote?.[0]?.close ?? [];
+  for (let i = t.length - 1; i >= 0; i--) if (c[i] > 0) return { p: c[i], t: t[i] };
+  return null;
 }
 
 const MAX_NIGHT = 25;

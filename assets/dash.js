@@ -76,7 +76,7 @@ let h1 = false; // outliers só no horizonte de 1 dia
 export let OUT = []; // ativos fora da curva no desenho atual (para o resumo do topo)
 export const BADGED = {}; // modo Off market: mesmas tabelas, com preço e variação fora do pregão
 
-const OFF_SRC = new Set(["fut", "fut~", "pre", "post"]);
+const OFF_SRC = new Set(["fut", "fut~", "pre", "post", "gth"]);
 const FUT_CASH = { "ES=F": "^GSPC", "NQ=F": "^NDX", "YM=F": "^DJI", "RTY=F": "^RUT" };
 /** Variação a mostrar. Off (1D): desde o último fechamento regular, com o preço de pré/pós ou da proxy.
  *  Ativos cujo próprio mercado está aberto (Europa, Ásia, moedas, cripto) e futuros: variação normal. */
@@ -412,6 +412,7 @@ export const FEED_PT = {
   local: "bolsas de fora abertas",
   closed: "bolsas de fora (último pregão)",
   cty: "ETF do país em NY",
+  gth: "VIX real (horas estendidas)",
 };
 
 /**
@@ -521,7 +522,7 @@ export function regime(close, h, quotes = null, { world = null, sdScale = 1 } = 
   if (vsd && quotes) {
     if (vq?.regP > 0 && OFF_SRC.has(vq.offSrc)) {
       vixMove = (vq.p / vq.regP - 1) / vsd;
-      vixSrc = vq.offFut === "VIXY" ? "VIX pelos futuros (VIXY)" : "VIX estimado pelo S&P";
+      vixSrc = vq.offSrc === "gth" ? "VIX real (horas estendidas)" : vq.offFut === "VIXY" ? "VIX pelos futuros (VIXY)" : "VIX estimado pelo S&P"; // prettier-ignore
     } else if (vq?.offSrc === "live" && vq.pc > 0) {
       vixMove = (vq.p / vq.pc - 1) / vsd;
       vixSrc = "VIX ao vivo";
