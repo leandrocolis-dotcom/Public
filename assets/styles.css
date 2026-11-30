@@ -12905,3 +12905,47 @@ html[data-nav="bottom"] main {
 .ls-rev li.wait {
   color: var(--wait);
 }
+
+/* Long & Short unificado (Duplas): relógio da sessão, Ajustes e Como usar recolhidos */
+.pd-clock {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0 0 10px;
+  font-size: 0.9rem;
+  color: var(--text-2);
+}
+.pd-ses {
+  color: var(--text-2);
+  letter-spacing: 0.06em;
+  font-size: 0.8rem;
+}
+.pd-ses.pre,
+.pd-ses.post {
+  color: var(--wait);
+}
+.pd-sub {
+  color: var(--text-3);
+  font-size: 0.85rem;
+}
+.pd-adj {
+  margin-top: 12px;
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+}
+.pd-adj > summary {
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  font-weight: 600;
+}
+.pd-steps {
+  margin: 6px 0 0;
+  padding-left: 1.2em;
+  display: grid;
+  gap: 6px;
+  color: var(--text-2);
+}

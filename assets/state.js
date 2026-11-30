@@ -23,8 +23,7 @@ export const TABS = [
   ["phist", "Histórico"],
   ["pfperf", "Performance"],
   ["rfix", "Renda fixa BR"],
-  ["pairdesk", "Duplas L/S"],
-  ["longshort", "Long & Short"],
+  ["pairdesk", "Long & Short"],
   ["trig", "Agora"],
   ["screener", "Scanner"],
   ["sim", "Placar"],
@@ -55,7 +54,7 @@ export const isOnshore = (tab) => marketOf(tab)?.id === "on";
 export const GROUPS = [
   { id: "home", label: "Início", q: "O que olhar hoje?", tabs: ["home"] },
   { id: "market", label: "Mercados", q: "Como estão os mercados agora? Offshore (EUA e mundo) e Onshore (Brasil), com as mesmas sete telas.", tabs: MARKETS.flatMap((m) => m.tabs), segs: MARKETS },
-  { id: "wallet", label: "Carteira", q: "Como estão os meus investimentos?", tabs: ["portfolio", "longshort", "pairdesk", "pfperf", "journal", "risk", "rebal", "phist", "rfix"] },
+  { id: "wallet", label: "Carteira", q: "Como estão os meus investimentos?", tabs: ["portfolio", "pairdesk", "pfperf", "journal", "risk", "rebal", "phist", "rfix"] },
   { id: "opps", label: "Gatilhos", q: "Tem gatilho com evidência agora? Só o que passou no teste fora da amostra.", tabs: ["trig", "screener", "sim", "archive"] },
 ]; // prettier-ignore
 
@@ -67,6 +66,9 @@ export const TAB_ALIAS = {
   value: "trig",
   mesa: "trig",
   lab: "sim",
+  // 30/11/2026: as duas telas de long & short viraram uma só (Duplas). O motor antigo (assets/ls-*.js) segue no
+  // repositório com os testes, fora do menu.
+  longshort: "pairdesk",
 };
 
 /** Uma frase por aba: para que serve (aparece sob as sub-abas e no mapa do Início). */
@@ -106,9 +108,7 @@ export const TAB_INFO = {
   phist:
     "Posição histórica: escolha a data e veja posições, valor de mercado e rentabilidade da carteira naquele dia (uma foto do BTG por dia).",
   pairdesk:
-    "Painel das duplas long × short: soma da carteira das duplas, trava da carteira, e por dupla postura-alvo, venda parcial e travas em degraus, com preço ao vivo e máxima do dia.",
-  longshort:
-    "O que fazer agora nas duplas de ETFs alavancados: ordem pronta (ativo, lado, quantidade, limite, stop e motivo) do pré às 20h de NY, travas de risco, alertas e diário do que você seguiu ou ignorou.",
+    "Long & Short das duplas de ETFs alavancados: resultado e trava da carteira, e por dupla postura-alvo, venda parcial e travas em degraus, com as ordens prontas, preço ao vivo e máxima do dia.",
   pfperf:
     "Rentabilidade do exterior por janela (dia, semana, mês, ano, início): curva, queda máxima, volatilidade, Sharpe e mês a mês. BTG oficial + carteira de cada dia.",
   rfix: "Compara CDB, LCI, LCA, Tesouro, CRI/CRA, debêntures, fundo DI e poupança no mesmo valor e prazo: bruto, impostos e líquido.",

@@ -4,6 +4,7 @@
 // (realizar %, postura-alvo, travas em degraus), postura, réguas de preço e ordens prontas. Explicações em dica.
 import { DESK_DEFAULTS, barScale, bookPlan, dayHigh, deskState, parseSteps } from "./pair-desk.js";
 import { barsKey, useBars } from "./bars-hub.js";
+import { usSession } from "./sessions.js";
 import { reversalLine, reversalRisk } from "./reversal-risk.js";
 import { assetInfo } from "./ls-etfs.js";
 import { DEFAULT_FEE, MAX_PAIRS, detectPairs, legFrom } from "./pairs.js";
@@ -200,12 +201,14 @@ function book(d, c, add) {
     ${postureBar(t.posture, null, T.rumo)}
     <div class="pd-row pd-locked" ${tip(T.locked)}>${lab("Garantido pelas travas")}<b class="mono ${tone(t.locked)}">${fin(t.locked) ? sUsd(t.locked) : "–"}</b></div>
     ${bookLock(d, c)}
+    <details class="pd-adj" id="pd-adj"><summary>Ajustes <span class="pd-sub">base, travas padrão, custo, nova dupla</span></summary>
     <div class="pd-glob">
       <div class="pd-in" ${tip(T.base)}><span>Base</span><span class="seg"><button data-pair-base="cost" aria-pressed="${c.base === "cost"}">Médio</button><button data-pair-base="day" aria-pressed="${c.base === "day"}">Hoje</button></span></div>
       <label class="pd-in" ${tip(T.stepsDef)}><span>Travas padrão</span><input data-pd-keepdef value="${stepsIn(c.steps)}" inputmode="text"><i>%</i></label>
       <label class="pd-in" ${tip(T.fee)}><span>Custo</span><input id="pair-fee" value="${pctIn(c.fee)}" inputmode="decimal"><i>%</i></label>
     </div>
     ${add}
+    </details>
   </section>`; // prettier-ignore
 }
 
@@ -219,6 +222,30 @@ function withHigh(leg) {
   return { ...leg, high: hi.high, highAt: hi.at, highSes: hi.ses };
 }
 const rerender = () => hooks.render();
+
+const SES = { pre: "PRÉ-MERCADO", open: "PREGÃO", post: "PÓS-MERCADO", closed: "FECHADO" };
+const hm = (tz) => new Intl.DateTimeFormat("pt-BR", { timeZone: tz, hour: "2-digit", minute: "2-digit" }).format(new Date()); // prettier-ignore
+/** Fase do mercado de NY e hora em NY e em Brasília (o que muda o tipo de ordem: no pré/pós só limitada). */
+function clockLine() {
+  const s = usSession();
+  const note =
+    s === "pre" || s === "post"
+      ? " · só ordem limitada"
+      : s === "closed"
+        ? " · ordens valem para a próxima sessão"
+        : "";
+  return `<div class="pd-clock"><b class="pd-ses ${s}">● ${SES[s]}</b> <span class="mono">${hm("America/New_York")} NY · ${hm("America/Sao_Paulo")} Brasília</span><span class="pd-sub">${note}</span></div>`; // prettier-ignore
+}
+
+/** Como usar, em 4 passos (recolhido). */
+function howTo() {
+  return `<details class="pd-adj pd-how" id="pd-how"><summary>Como usar <span class="pd-sub">4 passos</span></summary><ol class="pd-steps">
+    <li><b>Monte a dupla</b> (uma vez): em Ajustes › nova dupla, a ponta que ganha na alta × a que ganha na queda. As duas precisam estar na carteira.</li>
+    <li><b>Escolha o rumo de cada dupla</b>: Postura-alvo de −100% (tudo na queda) a +100% (tudo na alta); vazio = manter. Realizar % vende parte do lucro.</li>
+    <li><b>Proteja o lucro</b>: Travas (ex.: 50, 70) viram stops em degraus; ou use a Trava da carteira no topo (US$ ou %).</li>
+    <li><b>Na corretora</b>: copie as ordens do cartão (stop no preço indicado; venda a mercado quando disser). Atualizou a carteira, o painel recalcula sozinho.</li>
+  </ol></details>`; // prettier-ignore
+}
 
 export function viewPairDesk({ score = null, move = null } = {}) {
   const rows = state.valuation?.rows ?? [];
@@ -268,8 +295,11 @@ export function viewPairDesk({ score = null, move = null } = {}) {
     ? `<p class="muted">Importe a carteira para usar o painel.</p>`
     : `${book(d, c, add)}${regimeLine(score, move)}${d.pairs.length ? `<div class="pd-grid">${d.pairs.map((p, i) => pairCard(p, i, c)).join("")}</div>` : `<p class="muted">Nenhuma dupla com as duas pontas na carteira.</p>`}`; // prettier-ignore
   return `<section class="pd">
-    <div class="pd-head"><h2>Duplas L/S</h2><span class="pd-src" ${tip(T.src)}>${src} <i class="pd-i" aria-hidden="true">ⓘ</i></span>${btgButton(state.btgSync)}</div>
+    <div class="pd-head"><h2>Long & Short</h2><span class="pd-src" ${tip(T.src)}>${src} <i class="pd-i" aria-hidden="true">ⓘ</i></span>${btgButton(state.btgSync)}</div>
+    ${clockLine()}
     ${body}
+    ${rows.length ? howTo() : ""}
+    <p class="pd-sub">O app não envia ordens: execute na corretora. Material educacional; não é recomendação de investimento.</p>
   </section>`; // prettier-ignore
 }
 
