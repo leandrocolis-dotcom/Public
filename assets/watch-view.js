@@ -14,6 +14,8 @@ import { fetchQuotes, want } from "./quote-hub.js";
 import { mkt } from "./market.js";
 import { barsKey, useBars } from "./bars-hub.js";
 import { accelAt, accelSignal } from "./accel.js";
+import { TREND, trendRead } from "./trend-id.js";
+import { nyClock } from "./sessions.js";
 import { esc, num, signed } from "./format.js";
 import { hooks, savePrefs, state } from "./state.js";
 import { pushLists } from "./cloud-sync.js";
@@ -162,6 +164,35 @@ function accCell(a) {
   return `<span class="acc-bar"><i class="${a.U >= 0 ? "up" : "dn"}" style="${a.U >= 0 ? "left:50%" : `left:${50 - w}%`};width:${w}%"></i></span> <b class="${a.U >= 0 ? "up" : "dn"}">${Math.round(a.U)}</b> <span class="${tone}">${esc(txt)}</span>`; // prettier-ignore
 }
 
+// Tendência curta (30/11/2026, assets/trend-id.js): razão de variância de Lo-MacKinlay + t da inclinação nas
+// últimas 3 h (36 barras de 5 min) do pregão de hoje, a mesma base do estudo scripts/trend-study.mjs.
+const TR_TIP =
+  "Tendência curta (barras de 5 min, últimas 3 h do pregão de hoje): ↑/↓ tendência = inclinação firme (|t| ≥ 2) e retornos que se reforçam (razão de variância VR ≥ 1,1); reversão = VR ≤ 0,9 (movimentos que se desfazem); aleatório = nenhum dos dois. Estudo em 60 pregões da sua lista (docs/ESTUDO-TENDENCIA-CURTA.md): seguir a tendência nos 60 min seguintes ganhou +0,23 p.p. por operação sobre entradas ao acaso (líquido de 0,10%, p 0,003, vale nas duas metades), acerto 48% (ganha mais do que perde); apostar contra na reversão PERDEU. Modo sombra, não é recomendação.";
+const TR_TXT = { up: ["↑ tendência", "up"], dn: ["↓ tendência", "dn"], rev: ["reversão", "dim"], rnd: ["aleatório", "dim"] }; // prettier-ignore
+function trendFor(syms) {
+  const out = {};
+  for (let k = 0; k < syms.length; k += 40) {
+    const e = useBars(barsKey({ symbols: syms.slice(k, k + 40), win: "short" }), { bg: true, onUpdate: () => hooks.render() }); // prettier-ignore
+    for (const [s, b] of Object.entries(e?.data?.series ?? {})) {
+      const t = b.t ?? [];
+      const reg = t.map((x, i) => i).filter((i) => (b.s?.[i] ?? "reg") === "reg" && b.c[i] > 0);
+      if (!reg.length) continue;
+      const day = nyClock(t[reg.at(-1)] * 1000).date;
+      const c = reg.filter((i) => nyClock(t[i] * 1000).date === day).map((i) => b.c[i]);
+      const rd = trendRead(c);
+      out[s] = rd ? { ...rd, key: rd.regime === "tendência" ? (rd.dir > 0 ? "up" : "dn") : rd.regime === "reversão" ? "rev" : "rnd" } : { wait: TREND.n + 1 - c.length }; // prettier-ignore
+    }
+  }
+  return out;
+}
+function trendCell(x) {
+  if (!x) return `<span class="dim">…</span>`;
+  if (x.wait > 0) return `<span class="dim" title="Precisa de 3 h de pregão hoje">faltam ${Math.ceil((x.wait * 5) / 60 * 10) / 10} h</span>`; // prettier-ignore
+  const [txt, tone] = TR_TXT[x.key];
+  return `<b class="${tone}">${esc(txt)}</b>`;
+}
+const trendStat = (x) => (x && !x.wait ? `${signed(x.t, 1)} · ${num(x.vr, 2)}` : "–");
+
 export function viewWatch() {
   const p = state.prefs;
   const lists = watchLists(p);
@@ -176,6 +207,7 @@ export function viewWatch() {
   const { pending, err } = items.length ? tailsFor(items, wk) : { tails: [] };
   const ss = items.length ? sessionsFor(items) : { by: { pre: {}, reg: {}, post: {} }, iso: {} };
   const acc = accelFor(syms.filter((s) => !/\.SA$|^\^/.test(s)));
+  const trd = trendFor(syms.filter((s) => !/\.SA$|^\^/.test(s)));
   const unit = win.intra ? "h" : "pregão";
   // coluna única da sessão que está acontecendo agora (fora do horário: o último pós)
   const cur = currentSession(Date.now() / 1000, sessionInfo);
@@ -208,6 +240,8 @@ export function viewWatch() {
         <td class="num">${price > 0 ? num(price, price < 10 ? 4 : 2) : "–"}</td>
         <td class="num ${cls(day)}">${pctTxt(day)}</td>
         <td class="wl-acc">${accCell(acc[it.sym])}</td>
+        <td class="wl-trend">${trendCell(trd[it.sym])}</td>
+        <td class="num dim">${trendStat(trd[it.sym])}</td>
         <td class="num wl-sess">${sessCell(ss.by[cur.id][it.sym])}</td>
         <td>${dec?.now ? `<span class="tag ${dec.now.tone}">${esc(dec.now.label)}</span>` : r ? `<span class="dim">sem decisão</span>` : `<span class="dim">${fail ? esc(fail).slice(0, 30) : "carregando…"}</span>`}</td>
         <td class="num">${Number.isFinite(r?.score) ? Math.round(r.score) : "–"}</td>
@@ -252,7 +286,7 @@ export function viewWatch() {
         items.length && !shown.length
           ? `<div class="card empty">Nenhum ativo da lista passa nos filtros marcados. <button class="btn small ghost" data-w-sig="clear">Limpar filtros</button></div>`
           : items.length
-            ? `<div class="tw"><table data-sortable="watch"><thead><tr><th>Ativo</th><th class="num">Preço</th><th class="num">Dia %</th><th title="${esc(ACC_TIP)}">Aceleração <span class="dim">(60 min)</span></th>${sessHead}<th>Decisão do trader</th><th class="num">Nota</th><th>Confiança</th><th>Setor / tipo</th><th>Contra</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
+            ? `<div class="tw"><table data-sortable="watch"><thead><tr><th>Ativo</th><th class="num">Preço</th><th class="num">Dia %</th><th title="${esc(ACC_TIP)}">Aceleração <span class="dim">(60 min)</span></th><th title="${esc(TR_TIP)}">Tendência <span class="dim">(5 min)</span></th><th class="num" title="t da inclinação de ln(preço) nas últimas 3 h · razão de variância VR(30 min). |t| ≥ 2 = direção firme; VR > 1 = movimento persistente; VR < 1 = vai e volta.">t · VR</th>${sessHead}<th>Decisão do trader</th><th class="num">Nota</th><th>Confiança</th><th>Setor / tipo</th><th>Contra</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
             : `<div class="card empty">Lista vazia. Abra <b>Colar ativos</b> acima e cole os tickers ou a tabela do Investing.</div>`
       }
       <p class="note">Toque numa linha para ver a análise completa (decisão, escala de preço, motivos). <b>Quadrante e velocidade</b> usam a mesma conta da Rotação relativa da aba Fluxo, cada ativo contra o seu benchmark (S&P 500; ações da B3 contra o Ibovespa), na janela ${esc(win.label.toLowerCase())}: <b>força /${unit}</b> = pontos de força relativa ganhos (+) ou perdidos (−) por ${win.intra ? "hora" : "pregão"} (1 ponto ≈ 1% contra o benchmark); <b>momento</b> = acelerando (+) ou freando (−); <b>velocidade</b> = quanto o ativo andou no gráfico ÷ ritmo típico dos ativos da lista (lento &lt; 0,5x · normal · rápido ≥ 1,5x · muito rápido ≥ 3x). <b>Coluna da sessão</b> (Pré, Pregão ou Pós) = só a sessão que está acontecendo agora em Nova York (● = ao vivo; fora do horário, o último pós): velocidade (× ritmo típico da lista) em barras de 5 min, ↑ força subindo, ↓ caindo; "–" = o ativo não negociou nessa sessão (comum no pré e no pós de ETFs pequenos e nas ações da B3). <b>Filtros</b>: marque quadrante, velocidade ou momento (acelerando = momento positivo) para ver só quem se encaixa; dentro de um grupo vale qualquer um dos marcados, entre grupos valem todos; o clique no cabeçalho continua ordenando. Preço e dia % da cotação ao vivo (dia = preço ÷ fechamento anterior). Decisão e nota como na aba Análise (dados até 10 min). Material educacional; não é recomendação de investimento.</p>
