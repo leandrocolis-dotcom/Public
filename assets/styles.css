@@ -12890,3 +12890,18 @@ html[data-nav="bottom"] main {
   flex-basis: 100%;
   margin-top: 4px;
 }
+
+/* Risco de reversão (modo sombra, assets/reversal-risk.js) */
+.pd-rev {
+  align-items: flex-start;
+  gap: 8px;
+}
+.pd-rev-t {
+  font-size: 0.85rem;
+  color: var(--text-2);
+  text-align: right;
+}
+.pd-rev.wait .pd-rev-t,
+.ls-rev li.wait {
+  color: var(--wait);
+}

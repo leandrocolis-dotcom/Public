@@ -4,6 +4,8 @@
 // (realizar %, postura-alvo, travas em degraus), postura, réguas de preço e ordens prontas. Explicações em dica.
 import { DESK_DEFAULTS, barScale, bookPlan, dayHigh, deskState, parseSteps } from "./pair-desk.js";
 import { barsKey, useBars } from "./bars-hub.js";
+import { reversalLine, reversalRisk } from "./reversal-risk.js";
+import { assetInfo } from "./ls-etfs.js";
 import { DEFAULT_FEE, MAX_PAIRS, detectPairs, legFrom } from "./pairs.js";
 import { btgButton, withManual } from "./btg.js";
 import { quoteOf } from "./asset-pop.js";
@@ -146,6 +148,7 @@ function pairCard(p, i, c) {
       <label class="pd-in" ${tip(T.steps)}><span>Travas</span><input data-pd-keep="${k}" value="${own ? stepsIn(p.keeps) : ""}" placeholder="${stepsIn(c.steps)}" inputmode="text"><i>%</i></label>
     </div>
     <div class="pd-blk"><div class="pd-row">${lab("Postura", T.posture)}<b class="mono">${sPct(p.tilt.now, 0)}${fin(p.tilt.want) ? ` → ${sPct(p.tilt.want, 0)}` : ""}</b></div>${postureBar(p.tilt.now, p.tilt.want, T.posture)}</div>
+    ${p.rev ? `<div class="pd-row pd-rev ${p.rev.tone === "warn" ? "wait" : ""}" title="Modo sombra: só leitura, não gera ordem. Estudo de 30/11/2026 (docs/ESTUDO-REVERSAO-PROFUNDA.md): reprovado no conjunto; perder a VWAP e quebrar a estrutura viraram ~50–55% das vezes em 60 min contra ~33% da média.">${lab("Reversão (sombra)")}<span class="pd-rev-t">${esc(p.rev.text)}</span></div>` : ""}
     ${p.rows.map((r) => legRow(r, c.base)).join("")}
     ${ordersOf(p)}
   </article>`; // prettier-ignore
@@ -242,7 +245,14 @@ export function viewPairDesk({ score = null, move = null } = {}) {
     }),
     { fee: c.fee, base: c.base, cash, account },
   );
-  for (const p of d.pairs) p.ownSteps = parseSteps(keeps[p.key]).length > 0;
+  for (const p of d.pairs) {
+    p.ownSteps = parseSteps(keeps[p.key]).length > 0;
+    // risco de reversão da tendência do dia da ponta de alta (modo sombra, assets/reversal-risk.js)
+    const syms = (p.rows ?? []).map((r) => r.sym).filter(Boolean);
+    const bull = syms.find((s) => assetInfo(s).type === 1) ?? syms[0];
+    const e = useBars(barsKey({ symbol: bull, prepost: true }), { bg: true, onUpdate: rerender });
+    p.rev = reversalLine(bull, reversalRisk(e?.data?.bars, Date.now()));
+  }
   const fmt = (iso) => (iso ? new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "–"); // prettier-ignore
   const photo = broker?.asOf ?? broker?.summary?.asOf ?? null;
   const src = broker

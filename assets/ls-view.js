@@ -16,6 +16,7 @@ import { barsKey, useBars } from "./bars-hub.js";
 import { fetchQuotes } from "./quote-hub.js";
 import { manualActive, positionsAsOf, withManual } from "./btg.js";
 import { detectPairs } from "./pairs.js";
+import { reversalLine, reversalRisk } from "./reversal-risk.js";
 import { decSep, esc, num } from "./format.js";
 import { hooks, savePrefs, state, store } from "./state.js";
 import { toast } from "./widgets.js";
@@ -185,6 +186,10 @@ function compute(now) {
     if (e?.data?.bars) bars[s] = e.data.bars;
   }
   loadDaily([...need.unders, "SPY"]);
+  // risco de reversão da tendência do dia de cada subjacente (modo sombra, assets/reversal-risk.js)
+  const rev = Object.fromEntries(
+    need.unders.map((u) => [u, bars[u] ? reversalRisk(bars[u], now) : null]),
+  );
   let b = book();
   const before = b;
   const broker = withManual(state.broker, state.portfolio?.holdings, state.portfolio?.manual);
@@ -257,7 +262,7 @@ function compute(now) {
   if (out.portfolio?.flags?.rsk01 && !b.day.rsk01Locked) b = { ...b, day: { ...b.day, rsk01Locked: true } }; // prettier-ignore
   // mudanças daqui são derivadas (virada do dia, máximas, travas): ficam no aparelho; a nuvem recebe nas ações
   if (b !== before && JSON.stringify(b) !== JSON.stringify(before)) saveBook(b, { push: relinked || b.day.date !== before.day?.date || (b.day.rsk01Locked && !before.day?.rsk01Locked) }); // prettier-ignore
-  return { input, out, alerts, meta, rec, rows, pairs, plan, account, need };
+  return { input, out, alerts, meta, rec, rows, pairs, plan, account, need, rev };
 }
 
 // ───────── blocos ─────────
@@ -439,6 +444,19 @@ function pairCard(c, pr, idx, desktop) {
     <p class="ls-sub">Beta 60d ${info("beta")}: ${esc(beta || "–")}</p>
   </article>`; // prettier-ignore
 }
+/** Risco de reversão por subjacente (modo sombra; reprovado no estudo de 30/11/2026: só leitura, não gera ordem). */
+function revBlock(c, compact = false) {
+  const lines = Object.entries(c.rev ?? {})
+    .map(([u, r]) => reversalLine(u, r))
+    .filter(
+      (x) =>
+        x && (!compact || x.level === "alto" || x.level === "confirmado" || x.level === "medio"),
+    );
+  if (!lines.length) return "";
+  const why =
+    "Modo sombra: só leitura, não gera ordem. Estudo de 30/11/2026 (docs/ESTUDO-REVERSAO-PROFUNDA.md): reprovado no conjunto; perder a VWAP e quebrar a estrutura viraram ~50–55% das vezes em 60 min contra ~33% da média.";
+  return `<section class="ls-block ls-rev"><h3>Risco de reversão <span class="ls-sub">(sombra)</span> <span class="ls-i" title="${esc(why)}">ⓘ</span></h3><ul class="ls-man">${lines.map((x) => `<li class="${x.tone === "warn" ? "wait" : ""}">${esc(x.text)}</li>`).join("")}</ul></section>`; // prettier-ignore
+}
 function alertsBlock(c) {
   const feed = c.feed ?? state.lsFeed ?? [];
   const cls = { critico: "down", acao: "acc", atencao: "wait", info: "" };
@@ -589,12 +607,13 @@ export function viewLongShort() {
   const pairsSec = `<section class="ls-block"${T("pairs")}><h3>Pares</h3>${pairs || `<p class="ls-sub">Nenhuma dupla com as duas pontas na carteira. Monte em Carteira › Duplas L/S.</p>`}</section>`; // prettier-ignore
   if (simple) {
     const orders = loading ? `<section class="ls-block ls-ord"><h3><span class="ls-n">2</span>Ordens agora</h3><p class="ls-sub">Carregando cotações com bid/ask…</p></section>` : ordersBlock(c, true); // prettier-ignore
+    const revS = revBlock(c, true);
     const more = `<details class="ls-block ls-more" id="ls-more"${state.lsOpen === "guide" ? " open" : ""}><summary><h3>Mais detalhes</h3> <span class="ls-sub">números da carteira · pares · alertas · parâmetros · como usar</span></summary>${metrics(c)}${alertsBlock(c)}${pairsSec}${guideBlock()}${setupBlock(c)}</details>`; // prettier-ignore
-    return `<section class="ls ls-simple">${invite(demo)}${modeSw}${statusBar(c, now)}<div class="ls-col">${planBlock(c, true)}${orders}${more}</div>
+    return `<section class="ls ls-simple">${invite(demo)}${modeSw}${statusBar(c, now)}<div class="ls-col">${planBlock(c, true)}${orders}${revS}${more}</div>
     <p class="ls-sub">O app não envia ordens: execute na corretora. Material educacional; não é recomendação de investimento.</p>
     ${sheet(c)}${critical(c)}${tipPop()}${tourCard()}</section>`; // prettier-ignore
   }
-  const left = `${metrics(c)}${loading ? `<p class="ls-sub">Carregando cotações com bid/ask…</p>` : ordersBlock(c)}${alertsBlock(c)}`; // prettier-ignore
+  const left = `${metrics(c)}${loading ? `<p class="ls-sub">Carregando cotações com bid/ask…</p>` : ordersBlock(c)}${revBlock(c)}${alertsBlock(c)}`; // prettier-ignore
   const right = `${pairsSec}${planBlock(c)}${guideBlock()}${demo ? "" : setupBlock(c)}`; // prettier-ignore
   const demoBand = demo ? `<div class="ls-band acc">◆ EXEMPLO do tour: não são as suas posições e nenhum botão registra nada.</div>` : ""; // prettier-ignore
   return `<section class="ls${demo ? " touring" : ""}">${demoBand}${invite(demo)}${modeSw}${statusBar(c, now)}<div class="ls-cols"><div class="ls-col">${left}</div><div class="ls-col">${right}</div></div>
