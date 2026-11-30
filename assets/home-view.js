@@ -36,6 +36,7 @@ import { WK_SYMS, UP_W, weekendGap, weekendPulse } from "./weekend-pulse.js";
 import {
   liveReversal,
   nasdaqRevHtml,
+  nextHourHtml,
   revDetailHtml,
   revOverlay,
   revStripHtml,
@@ -764,7 +765,7 @@ function heroHtml(c, ses, rg, trend, pb, hk = "1d") {
       <p class="hm-sub">${sub}</p>
       <div class="hm-chips">${chips}</div>
     </div>
-    <div class="hm-hero-g ${read ? "" : "idle"}">${pendulumSvg(read?.angle ?? null, word?.[1] ?? "mid", read?.zone.key, read?.ghost ?? null, revOverlay(rev, read?.score))}${pendReadHtml(read, hk)}${revStripHtml(rev)}${nasdaqRevHtml(rev)}${(() => {
+    <div class="hm-hero-g ${read ? "" : "idle"}">${pendulumSvg(read?.angle ?? null, word?.[1] ?? "mid", read?.zone.key, read?.ghost ?? null, revOverlay(rev, read?.score))}${pendReadHtml(read, hk)}${revStripHtml(rev)}${nasdaqRevHtml(rev)}${day ? nextHourHtml({ score: read0?.score, move1h: regimeMove(c.flow, c.quotes, c.now), quotes: c.quotes, flow: c.flow, nowMs: c.now }) : ""}${(() => {
       const m = useFearGreed();
       return fgHtml(m.d, { err: m.err });
     })()}</div>

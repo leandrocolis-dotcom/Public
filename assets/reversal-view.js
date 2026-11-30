@@ -7,6 +7,9 @@ import { barsKey, useBars } from "./bars-hub.js";
 import { REGIME_SYMS } from "./regime-history.js";
 import { REV, hm, regimeReversal, reversalText } from "./regime-reversal.js";
 import { reversalLine, reversalRisk } from "./reversal-risk.js";
+import { nextHour } from "./pend-forecast.js";
+import { fetchJSON } from "./net.js";
+import { nyClock, usSession } from "./sessions.js";
 
 let memo = { bars: null, quotes: null, flow: null, min: null, val: null };
 
@@ -172,4 +175,30 @@ export function nasdaqRevHtml(rev, nowMs = Date.now()) {
   const tip =
     'Modo sombra: só leitura. Reversão da tendência da última hora do Nasdaq (QQQ) por 7 sinais de barras de 5 min (docs/MOTOR-REVERSAO.md); "concordam" = o radar de virada do pêndulo aponta a mesma volta.';
   return `<p class="nq-rv ${line.tone === "warn" || agree ? "wait" : ""}" title="${esc(tip)}">${esc(line.text)}${agree ? ` · <b>⚠ radar do pêndulo concorda: possível virada para ${r.dir > 0 ? "baixo" : "cima"}</b>` : ""}</p>`; // prettier-ignore
+}
+
+let fcModel = null;
+let fcLoading = false;
+/**
+ * Próxima hora do Nasdaq (QQQ) na Início (30/11/2026, modo sombra): direção pelo modelo enxuto quando confiante
+ * (acertou ~58% fora da amostra nos 20% mais confiantes) e pelo sinal da nota no resto (~54,5%); só no pregão,
+ * de 10:30 às 15:00 de NY (onde foi medido). Estudo: docs/ESTUDO-PREVISAO-60MIN.md. Não gera ordem nem aviso.
+ */
+export function nextHourHtml({ score, move1h, quotes, flow, nowMs = Date.now() }) {
+  if (!fcModel && !fcLoading) {
+    fcLoading = true;
+    fetchJSON("data/pend-forecast-model.json")
+      .then((m) => ((fcModel = m), hooks.render()))
+      .catch(() => {})
+      .finally(() => (fcLoading = false));
+  }
+  if (!fcModel) return "";
+  const { min } = nyClock(nowMs);
+  if (usSession(nowMs) !== "open" || min < 630 || min > 900) return `<p class="nq-rv">Próxima hora (Nasdaq): previsão só no pregão, das 10:30 às 15:00 de NY.</p>`; // prettier-ignore
+  const r = nextHour(fcModel, { score, move1h, q: quotes?.QQQ, vix: quotes?.["^VIX"], vix3: quotes?.["^VIX3M"], closeQQQ: flow?.close?.QQQ, closeVIX: flow?.close?.["^VIX"] }); // prettier-ignore
+  if (!r?.dir) return "";
+  const f = fcModel.family ?? {};
+  const acc = r.strong ? f.R5?.acc : f.R1?.acc;
+  const tip = `Modo sombra. Medido em 2 anos de barras de 60 min, fora da amostra: sinal da nota ${f.R1?.acc}% (alta em ${f.R1?.up}% das horas), modelo nos 20% mais confiantes ${f.R5?.acc}%. Nenhuma regra passou em todos os critérios registrados (docs/ESTUDO-PREVISAO-60MIN.md).`; // prettier-ignore
+  return `<p class="nq-rv nh ${r.strong ? "wait" : ""}" title="${esc(tip)}">Próxima hora (Nasdaq): <b>${r.dir > 0 ? "▲ alta" : "▼ queda"}</b>${r.strong ? ` · sinal forte (${Math.round(r.p * 100)}% de alta)` : ""} · acertou ${String(acc).replace(".", decSep())}% no histórico</p>`; // prettier-ignore
 }
