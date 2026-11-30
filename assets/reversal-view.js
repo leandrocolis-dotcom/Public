@@ -8,6 +8,7 @@ import { REGIME_SYMS } from "./regime-history.js";
 import { REV, hm, regimeReversal, reversalText } from "./regime-reversal.js";
 import { reversalLine, reversalRisk } from "./reversal-risk.js";
 import { nextHour } from "./pend-forecast.js";
+import { tapeRead } from "./ext-tape.js";
 import { fetchJSON } from "./net.js";
 import { nyClock, usSession } from "./sessions.js";
 
@@ -203,4 +204,32 @@ export function nextHourHtml({ score, move1h, quotes, flow, nowMs = Date.now() }
   const acc = r.strong ? f.R5?.acc : f.R1?.acc;
   const tip = `Modo sombra. Medido em 2 anos de barras de 60 min, fora da amostra: sinal da nota ${f.R1?.acc}% (alta em ${f.R1?.up}% das horas), modelo nos 20% mais confiantes ${f.R5?.acc}%. Nenhuma regra passou em todos os critérios registrados (docs/ESTUDO-PREVISAO-60MIN.md).`; // prettier-ignore
   return `<p class="nq-rv nh ${r.strong ? "wait" : ""}" title="${esc(tip)}">Próxima hora (Nasdaq): <b>${r.dir > 0 ? "▲ alta" : "▼ queda"}</b>${r.strong ? ` · sinal forte (${Math.round(r.p * 100)}% de alta)` : ""} · acertou ${String(acc).replace(".", decSep())}% no histórico</p>`; // prettier-ignore
+}
+
+const TAPE_SYMS = ["SPY", "QQQ", "IWM"];
+let tape = { at: 0, data: null, busy: false };
+/**
+ * Fita do pré/pós (Nasdaq) embaixo do pêndulo (30/11/2026): volume consolidado de SPY/QQQ/IWM em % do volume médio
+ * diário e o lado dos últimos 100 negócios pela regra do tick. Volume < 1% do normal = preço do pré/pós pouco
+ * confiável (o pêndulo dessas horas lê esse preço). Só no pré e no pós; atualiza a cada 60 s.
+ */
+export function extTapeHtml(quotes, nowMs = Date.now()) {
+  const s = usSession(nowMs);
+  if (s !== "pre" && s !== "post") return "";
+  if (!tape.busy && nowMs - tape.at > 60000) {
+    tape.busy = true;
+    fetchJSON(`api/yields?ext=${TAPE_SYMS.join(",")}`)
+      .then((d) => ((tape = { at: Date.now(), data: d, busy: false }), hooks.render()))
+      .catch(() => (tape = { ...tape, at: Date.now(), busy: false }));
+  }
+  const reads = TAPE_SYMS.map((sym) => tapeRead(sym, tape.data?.kind, tape.data?.tape?.[sym], quotes?.[sym]?.av)).filter(Boolean); // prettier-ignore
+  if (!reads.length) return "";
+  const mi = (v) =>
+    v >= 1e6 ? `${(v / 1e6).toFixed(1).replace(".", decSep())} mi` : `${Math.round(v / 1e3)} mil`;
+  const pc = (x) => `${(x * 100).toFixed(1).replace(".", decSep())}%`;
+  const parts = reads.map((r) => `${r.sym} ${mi(r.volume)}${r.pctAvg != null ? ` (${pc(r.pctAvg)} do dia)` : ""}${r.buy != null ? ` · ${Math.round(r.buy * 100)}% comprador` : ""}`); // prettier-ignore
+  const thin = reads.some((r) => r.thin);
+  const tip =
+    "Fita do pré/pós da Nasdaq: volume consolidado e lado dos últimos 100 negócios pela regra do tick (estimativa, sem o livro). Volume abaixo de 1% do normal = preço do pré/pós fraco para ler o pêndulo.";
+  return `<p class="nq-rv ${thin ? "wait" : ""}" title="${esc(tip)}">Fita do ${tape.data?.kind === "post" ? "pós" : "pré"}: ${esc(parts.join(" · "))}${thin ? " · ⚠ volume fraco: leia o pêndulo com cautela" : ""}</p>`; // prettier-ignore
 }

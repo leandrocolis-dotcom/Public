@@ -3,6 +3,7 @@
 // Fontes: BCE (curva AAA da zona do euro), Ministério das Finanças do Japão (JGB) e Banco da Inglaterra (gilts).
 // Publicação diária com 1-2 dias de defasagem; cache de 1 hora. GET /api/yields?br=1 -> macro do Brasil (api/_bcb.js).
 import { fetchFearGreed } from "./_feargreed.js";
+import { extHandler } from "./_exttape.js";
 import { deadlineIn, httpFetch, timeLeft } from "./_http.js";
 import { fetchBrMacro, fetchFocusIpca } from "./_bcb.js";
 import { fetchCurve, peekCurve } from "./_curves.js";
@@ -134,6 +135,8 @@ export default async function handler(req, res) {
   if (sp.get("focus") === "ipca") return focusHandler(res);
   // ?fg=1: Medo & Ganância da CNN (Início, embaixo do pêndulo; api/_feargreed.js)
   if (sp.get("fg") === "1") return fgHandler(res);
+  // ?ext=SPY,QQQ,IWM: fita do pré/pós da Nasdaq (volume consolidado + últimos 100 negócios; api/_exttape.js)
+  if (sp.get("ext")) return extHandler(sp, res);
   // ?fed=1: caminho do Fed implícito nos futuros de Fed Funds (Juros › 🏦 Fed, api/_fed.js)
   if (sp.get("fed") === "1") return fedHandler(sp, res);
   // ?curve=us|usr|eu|gb|jp|br[&date=AAAA-MM-DD][&live=1]: curva completa para Mercados › Juros (api/_curves.js)
