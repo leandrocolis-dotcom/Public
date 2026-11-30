@@ -17,7 +17,7 @@ const CACHE = process.argv.includes("--cache")
 const COST = 0.001;
 const H = 12; // 60 min
 
-async function bars(sym) {
+export async function bars(sym) {
   const f = CACHE ? `${CACHE}/${sym}_5m.json` : null;
   if (f) {
     try {
@@ -37,7 +37,7 @@ async function bars(sym) {
   return out;
 }
 
-function events(sym, b) {
+export function events(sym, b) {
   const out = [];
   for (let i = TREND.n + 12; i < b.c.length - H; i++) {
     const { min, date } = nyClock(b.t[i] * 1000);
@@ -64,7 +64,7 @@ function events(sym, b) {
   return out;
 }
 
-function baseRet(b, ev) {
+export function baseRet(b, ev) {
   let seed = ev.i * 31 + 7;
   const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
   let s = 0;

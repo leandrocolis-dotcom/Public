@@ -42,3 +42,10 @@ e disciplina de saída. A "reversão" (VR < 1) não é sinal de virada: apostar 
 - Lista concentrada em tech/alavancados: ativos correlacionados → as operações não são independentes (o bootstrap
   por pregão cobre parte disso).
 - Antes de 12:30 de NY não há 3 h de pregão: a coluna mostra "faltam X h". Pré/pós ficam fora (sem volume confiável).
+
+## Diário de validação (pregões novos)
+
+`scripts/trend-journal.mjs` (passo do workflow `train-model.yml`, 1x por dia útil, ~30 s) refaz as mesmas regras só em
+pregões **depois de 25/11/2026**, encerrados, e nunca reescreve um dia gravado → `data/trend-journal.json`
+(`T1`/`T2`: operações, ganho sobre o sorteio, acerto). Veredito só com ≥ 20 pregões novos: "confirma" se o ganho
+de T1 sobre o sorteio continuar > 0,05 p.p.; senão "não confirma". Revisar a partir de janeiro de 2027.

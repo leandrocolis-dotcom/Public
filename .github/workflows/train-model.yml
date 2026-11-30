@@ -42,6 +42,9 @@ jobs:
         run: |
           node scripts/pend-accuracy-study.mjs
           node scripts/pend-backtest-study.mjs
+      - name: Diário da tendência curta da Watchlist (pregões novos após o estudo; modo sombra)
+        continue-on-error: true
+        run: node scripts/trend-journal.mjs
       - name: Foto do momentum 12-1 (estudo F35, só exibição)
         continue-on-error: true
         run: node scripts/momentum-universe-study.mjs --today
@@ -54,13 +57,13 @@ jobs:
           node --max-old-space-size=6000 scripts/quant-backtest.mjs
       - name: Commitar se mudou
         run: |
-          if git diff --quiet -- data/model.json data/model-journal.json data/momentum-universe-study.json data/pillar-weights.json data/fund-hist.json data/model-backtest.json data/macro-hist.json data/quant-backtest.json data/speed-journal.json data/speed-model.json data/speed-study.json data/backdrop-journal.json data/pend-accuracy.json data/pend-accuracy-journal.json docs/ESTUDO-ASSERTIVIDADE-PENDULO.md data/pend-backtest.json docs/ESTUDO-PESOS-PENDULO.md && [ -z "$(git ls-files --others --exclude-standard data/)" ]; then
+          if git diff --quiet -- data/model.json data/model-journal.json data/momentum-universe-study.json data/pillar-weights.json data/fund-hist.json data/model-backtest.json data/macro-hist.json data/quant-backtest.json data/speed-journal.json data/speed-model.json data/speed-study.json data/backdrop-journal.json data/pend-accuracy.json data/pend-accuracy-journal.json docs/ESTUDO-ASSERTIVIDADE-PENDULO.md data/pend-backtest.json docs/ESTUDO-PESOS-PENDULO.md data/trend-journal.json && [ -z "$(git ls-files --others --exclude-standard data/)" ]; then
             echo "Nada novo."
             exit 0
           fi
           git config user.name "pendulo-bot"
           git config user.email "pendulo-bot@users.noreply.github.com"
-          git add data/model.json data/model-journal.json data/momentum-universe-study.json data/pillar-weights.json data/fund-hist.json data/model-backtest.json data/macro-hist.json data/quant-backtest.json data/speed-journal.json data/speed-model.json data/speed-study.json data/backdrop-journal.json data/pend-accuracy.json data/pend-accuracy-journal.json docs/ESTUDO-ASSERTIVIDADE-PENDULO.md data/pend-backtest.json docs/ESTUDO-PESOS-PENDULO.md
+          git add data/model.json data/model-journal.json data/momentum-universe-study.json data/pillar-weights.json data/fund-hist.json data/model-backtest.json data/macro-hist.json data/quant-backtest.json data/speed-journal.json data/speed-model.json data/speed-study.json data/backdrop-journal.json data/pend-accuracy.json data/pend-accuracy-journal.json docs/ESTUDO-ASSERTIVIDADE-PENDULO.md data/pend-backtest.json docs/ESTUDO-PESOS-PENDULO.md data/trend-journal.json
           git commit -m "chore(modelo): treino diário do Simulador [skip ci]"
           git pull --rebase origin "${GITHUB_REF_NAME}"
           git push origin "HEAD:${GITHUB_REF_NAME}"
