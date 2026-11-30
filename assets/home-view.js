@@ -33,7 +33,13 @@ import { CC_PT } from "./calendar.js";
 import { PEND_ZONES } from "./regime-zones.js";
 import { STRENGTH_W } from "./regime-strength.js";
 import { WK_SYMS, UP_W, weekendGap, weekendPulse } from "./weekend-pulse.js";
-import { liveReversal, revDetailHtml, revOverlay, revStripHtml } from "./reversal-view.js";
+import {
+  liveReversal,
+  nasdaqRevHtml,
+  revDetailHtml,
+  revOverlay,
+  revStripHtml,
+} from "./reversal-view.js";
 import { fgHtml } from "./fear-greed.js";
 import { fetchJSON } from "./net.js";
 
@@ -758,7 +764,7 @@ function heroHtml(c, ses, rg, trend, pb, hk = "1d") {
       <p class="hm-sub">${sub}</p>
       <div class="hm-chips">${chips}</div>
     </div>
-    <div class="hm-hero-g ${read ? "" : "idle"}">${pendulumSvg(read?.angle ?? null, word?.[1] ?? "mid", read?.zone.key, read?.ghost ?? null, revOverlay(rev, read?.score))}${pendReadHtml(read, hk)}${revStripHtml(rev)}${(() => {
+    <div class="hm-hero-g ${read ? "" : "idle"}">${pendulumSvg(read?.angle ?? null, word?.[1] ?? "mid", read?.zone.key, read?.ghost ?? null, revOverlay(rev, read?.score))}${pendReadHtml(read, hk)}${revStripHtml(rev)}${nasdaqRevHtml(rev)}${(() => {
       const m = useFearGreed();
       return fgHtml(m.d, { err: m.err });
     })()}</div>

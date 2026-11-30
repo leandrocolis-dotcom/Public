@@ -12949,3 +12949,13 @@ html[data-nav="bottom"] main {
   gap: 6px;
   color: var(--text-2);
 }
+
+/* Início: reversão do Nasdaq (QQQ) junto do radar do pêndulo (modo sombra) */
+.nq-rv {
+  margin: 6px 0 0;
+  font-size: 0.85rem;
+  color: var(--text-2);
+}
+.nq-rv.wait {
+  color: var(--wait);
+}

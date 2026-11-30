@@ -6,6 +6,7 @@ import { hooks, store } from "./state.js";
 import { barsKey, useBars } from "./bars-hub.js";
 import { REGIME_SYMS } from "./regime-history.js";
 import { REV, hm, regimeReversal, reversalText } from "./regime-reversal.js";
+import { reversalLine, reversalRisk } from "./reversal-risk.js";
 
 let memo = { bars: null, quotes: null, flow: null, min: null, val: null };
 
@@ -150,4 +151,25 @@ export function revDetailHtml(r) {
     <details class="rv-why"${r.stage === "none" ? "" : " open"}><summary>Critérios (ruído: ${r.sigma.toFixed(1).replace(".", decSep())} ponto por 5 min)</summary><ul class="rv-checks">${checks}</ul></details>
     <small class="rv-foot">⚠ tendência: devolveu ≥ 25% da perna com velocidade · ‼ confirmada: ≥ 50%, médias 15/60 min cruzadas, blocos e SPY juntos. Modo sombra, sem estudo fora da amostra; não é recomendação.</small>
   </div>`;
+}
+
+/**
+ * Nasdaq (QQQ) no pêndulo (30/11/2026, pedido do usuário: carteira concentrada em tech): risco de reversão da
+ * tendência da última hora do QQQ (assets/reversal-risk.js, barras de 5 min com pré/pós) cruzado com o radar de
+ * virada do pêndulo (`rev`). "Concordam" = radar em ⚠/‼ na mesma direção da virada do QQQ com risco ≥ médio.
+ * Modo sombra: só leitura, sem aviso nem ordem (estudo da reversão reprovado; hipótese registrada em
+ * docs/MOTOR-REVERSAO.md).
+ */
+export function nasdaqRevHtml(rev, nowMs = Date.now()) {
+  const e = useBars(barsKey({ symbol: "QQQ", prepost: true }), {
+    bg: true,
+    onUpdate: () => hooks.render(),
+  });
+  const r = reversalRisk(e?.data?.bars, nowMs);
+  const line = reversalLine("Nasdaq (QQQ)", r);
+  if (!line) return "";
+  const agree = r?.dir && rev && (rev.stage === "watch" || rev.stage === "confirmed") && rev.dir === -r.dir && ["medio", "alto", "confirmado"].includes(r.level); // prettier-ignore
+  const tip =
+    'Modo sombra: só leitura. Reversão da tendência da última hora do Nasdaq (QQQ) por 7 sinais de barras de 5 min (docs/MOTOR-REVERSAO.md); "concordam" = o radar de virada do pêndulo aponta a mesma volta.';
+  return `<p class="nq-rv ${line.tone === "warn" || agree ? "wait" : ""}" title="${esc(tip)}">${esc(line.text)}${agree ? ` · <b>⚠ radar do pêndulo concorda: possível virada para ${r.dir > 0 ? "baixo" : "cima"}</b>` : ""}</p>`; // prettier-ignore
 }

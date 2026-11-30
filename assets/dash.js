@@ -256,11 +256,13 @@ const SECTORS = [["XLK", "Tecnologia"], ["XLC", "Comunicação"], ["XLY", "Cons.
  *  • Classes de ativos (risco × segurança): razões entre ativos de risco e de proteção (ações × Treasuries, crédito,
  *    cíclico × defensivo, cobre × ouro, AUD/JPY, dólar). Sobe = dinheiro saindo da segurança para o risco.
  *  • VIX e vol: nível e curva do VIX, rumo do VIX agora e MOVE (vol de Treasuries), em regime-strength.js.
- * [a, b, rótulo, grupo, sinal]: b = null mede a própria série; sinal −1 inverte (dólar forte = aversão).
+ * [a, b, rótulo, grupo, sinal, peso]: b = null mede a própria série; sinal −1 inverte (dólar forte = aversão);
+ * peso = peso relativo DENTRO do grupo (padrão 1). Nasdaq 100 pesa 2 nos EUA desde 30/11/2026 (pedido do usuário:
+ * carteira concentrada em tech, mais sensível ao Nasdaq): EUA = 25% S&P, 50% Nasdaq, 25% Russell.
  */
 export const RATIOS = [
   ["SPY", null, "S&P 500", "us"],
-  ["QQQ", null, "Nasdaq 100", "us"],
+  ["QQQ", null, "Nasdaq 100", "us", 1, 2],
   ["IWM", null, "Russell 2000", "us"],
   ["^STOXX50E", null, "Europa (Euro Stoxx 50)", "eu"],
   ["^GDAXI", null, "Alemanha (DAX)", "eu"],
@@ -386,12 +388,17 @@ export function sinceNyClose(move, close, sym, pc, etfQ = null) {
  * conta de amplitude e força da nota (regime-strength.js), sem degrau nem trava.
  */
 function moveStats(xs) {
+  // médias ponderadas pelo peso de cada razão no grupo (rw, padrão 1); on/n seguem sendo contagens
+  const rw = (x) => x.rw ?? 1;
+  const W = xs.reduce((t, x) => t + rw(x), 0) || 1;
   const on = xs.filter((x) => x.c > 0).length;
-  const zs = xs.map((x) => x.z).filter(Number.isFinite);
-  const force = zs.length ? zs.reduce((t, z) => t + Math.tanh(z / 2), 0) / zs.length : 0;
-  const wide = xs.reduce((t, x) => t + (Number.isFinite(x.z) ? Math.tanh(2 * x.z) : Math.sign(x.c)), 0) / xs.length; // prettier-ignore
+  const fz = xs.filter((x) => Number.isFinite(x.z));
+  const Wz = fz.reduce((t, x) => t + rw(x), 0);
+  const force = Wz ? fz.reduce((t, x) => t + rw(x) * Math.tanh(x.z / 2), 0) / Wz : 0;
+  const wide = xs.reduce((t, x) => t + rw(x) * (Number.isFinite(x.z) ? Math.tanh(2 * x.z) : Math.sign(x.c)), 0) / W; // prettier-ignore
   const raw = 50 * wide + 50 * force;
-  return { on, n: xs.length, share: on / xs.length, raw, score: Math.round(raw) };
+  const share = xs.reduce((t, x) => t + (x.c > 0 ? rw(x) : 0), 0) / W;
+  return { on, n: xs.length, share, raw, score: Math.round(raw) };
 }
 
 /** De onde veio o preço de cada razão no pêndulo ao vivo (rótulo curto). */
@@ -416,7 +423,7 @@ export function regime(close, h, quotes = null, { world = null, sdScale = 1 } = 
   // bolsas de fora: sempre o melhor preço do momento (bolsa aberta, senão futuro ou ETF do país), também no
   // pregão de NY, quando a Europa já fechou e a Ásia ainda não abriu
   const wq = quotes ?? world;
-  const items = RATIOS.map(([a, b, label, group, sign = 1]) => {
+  const items = RATIOS.map(([a, b, label, group, sign = 1, rw = 1]) => {
     const mod = REGIME_GROUPS[group][0];
     const s = ratioSeries(close, a, b, sign);
     let c = change(s, h, "px");
@@ -451,7 +458,20 @@ export function regime(close, h, quotes = null, { world = null, sdScale = 1 } = 
     const sd0 = sdChange(s, h);
     const sd = sd0 ? sd0 * sdScale : sd0;
     const z = Number.isFinite(c) && sd ? c / sd : null;
-    return { a, b, label, group, mod, c, s, z, live, sameProxy, src: live || !quotes ? src : null };
+    return {
+      a,
+      b,
+      label,
+      group,
+      mod,
+      rw,
+      c,
+      s,
+      z,
+      live,
+      sameProxy,
+      src: live || !quotes ? src : null,
+    };
   }).filter((x) => x.c != null);
   // prévia: conta só as razões com preço fora do pregão (as demais ainda mostram o último pregão)
   const counted = quotes && items.some((x) => x.live) ? items.filter((x) => x.live) : items;
@@ -472,8 +492,8 @@ export function regime(close, h, quotes = null, { world = null, sdScale = 1 } = 
   }).filter(Boolean);
   for (const x of counted) {
     const gs = groups.filter((g) => g.mod === x.mod);
-    const g = gs.find((y) => y.id === x.group);
-    x.w = 1 / (mods.length * gs.length * g.n);
+    const gw = counted.filter((y) => y.group === x.group).reduce((t, y) => t + (y.rw ?? 1), 0);
+    x.w = (x.rw ?? 1) / (mods.length * gs.length * gw);
   }
   const on = counted.filter((x) => x.c > 0).length;
   const vix = (quotes && quotes["^VIX"]?.p) || close["^VIX"]?.at(-1);

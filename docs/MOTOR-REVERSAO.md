@@ -43,3 +43,17 @@ estrutura quebrada** juntas, avaliada em pregões futuros (dados novos), antes d
 `node scripts/reversal-risk-study.mjs`.
 
 Material educacional; não é recomendação de investimento.
+
+## No pêndulo da Início (30/11/2026)
+
+Linha "Nasdaq (QQQ) · tendência de … · risco de reversão …" embaixo do radar de virada (`nasdaqRevHtml` em
+`assets/reversal-view.js`). Quando o radar do pêndulo está em ⚠/‼ apontando a mesma volta e o QQQ tem risco
+médio ou mais, aparece "⚠ radar do pêndulo concorda". Só leitura: não entra na nota, não gera aviso.
+Hipótese registrada para testar com pregões novos: radar ⚠/‼ + QQQ com VWAP perdida e estrutura quebrada.
+
+## Nasdaq com mais peso no pêndulo (30/11/2026, pedido do usuário)
+
+Dentro do grupo EUA (Bolsas), Nasdaq 100 pesa 2 (25% S&P, 50% Nasdaq, 25% Russell); campo `peso` em `RATIOS`
+(`assets/dash.js`), usado por `moveStats` e pelo peso de cada razão na intensidade. Medido em 40 pregões de 5 min
+(a cada 15 min, nota |≥ 5|): coerência com o QQQ 84,8% → 85,3%, ρ 0,783 → 0,787; com o SPY sem mudança
+(89,9% → 90,0%); acerto da direção nos 60 min seguintes ~52% nos dois (o pêndulo descreve, não prevê).
