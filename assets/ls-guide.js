@@ -50,7 +50,7 @@ export const TOUR = [
   {
     anchor: "buttons",
     title: "7. Executei e Ignorar (os dois são opcionais)",
-    text: "Executei: informe a quantidade e o preço reais e o painel atualiza na hora; sem isso, ele atualiza na próxima foto do BTG. Ignorar: a ordem some por 15 min.",
+    text: "Executei: informe a quantidade e o preço reais e o painel atualiza na hora; sem isso, a ordem feita continua na lista até a próxima foto do BTG (não repita) e o aumento da vencedora não libera. Ignorar: a ordem some por 15 min.",
     example:
       "Atenção: 2 alertas de risco ignorados em 30 min bloqueiam entradas até o dia seguinte.",
   },
@@ -99,7 +99,7 @@ export const MANUAL = {
     ],
     [
       "Na corretora: copie o que a ordem diz",
-      "Quantidade, ativo e preço. Use ordem limitada nesse preço. Comprou? Coloque o stop que a ordem mostra. Apareceu “↥ SUBIR STOP”? Suba o stop na corretora para o valor indicado.",
+      "Quantidade, ativo e preço. Use ordem limitada nesse preço. Comprou? Coloque o stop que a ordem mostra. Apareceu “↥ SUBIR STOP” ou “⚑ DEFINIR STOP”? Ponha esse stop na corretora. Às 15:45 pode aparecer “ZERAR … EOD-01”: é a regra de não dormir posicionado sem os 5 filtros.",
     ],
     [
       "Tela rosa cobrindo tudo: pare",
@@ -109,7 +109,7 @@ export const MANUAL = {
   ignore: [
     "“Cadastro e parâmetros”: já vem pronto. Não precisa mexer.",
     "“Detalhes” do cartão do par, VWAP, ATR, R: são para quem quiser. A ordem já vem calculada com eles.",
-    "“Executei” e “Ignorar”: opcionais. Sem eles, o painel se acerta sozinho na próxima foto do BTG.",
+    "“Ignorar”: opcional. “Executei”: opcional, mas sem ele a ordem feita continua na lista até a próxima foto do BTG (não repita) e o aumento da vencedora não libera.",
     "Alertas: são o motivo das ordens. Se a lista de ordens está em dia, pode não ler.",
   ],
   routine: [

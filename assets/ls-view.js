@@ -4,7 +4,7 @@
 // diário, + plano do dia, parâmetros, folhas Executei/Ignorar e tela de crítico. Toda ajuda vem de ls-tooltips.js.
 // O app não envia ordens: o usuário executa na corretora e registra aqui (livro em ls-book.js, nuvem pendulo_ls).
 import { computeLs } from "./ls-engine.js";
-import { dedupeAlerts, evaluateAlerts, sideText } from "./ls-alerts.js";
+import { dedupeAlerts, evaluateAlerts, missingStops, ruleExits, sideText } from "./ls-alerts.js";
 import { buildInput, neededSyms, pairId, parseHistCsv } from "./ls-input.js";
 import { ackCritical, answerRemainder, liveOrders, loadBook, mergeBooks, positionFrom, noteTrips, reconcile, recordExecution, recordIgnore, rollDay, setStop, trackHwm } from "./ls-book.js"; // prettier-ignore
 import { clocks, leftText, nextMark, tradingDay } from "./ls-clock.js";
@@ -230,6 +230,8 @@ function compute(now) {
   // sem a 1ª cotação, nada de alerta (senão "preço não confiável" em tudo só por estar carregando)
   const ready = !!state.lsQuotes || input.session === "FECHADO";
   const alerts = out.ok && ready ? evaluateAlerts(input, out) : [];
+  // saídas da regra que o motor não lista (fim do dia sem os 5 filtros, decaimento/prazo): entram em "Ordens agora"
+  if (out.ok && ready) out.orders.push(...ruleExits(input, out));
   const ded = dedupeAlerts(alerts, state.lsAlertMem ?? {}, now, input.params);
   state.lsAlertMem = ded.mem;
   // lista = alertas ATIVOS agora (some quando a condição passa), com a hora em que apareceram
@@ -340,6 +342,9 @@ function orderRow(o, anchors = {}) {
 function stopRow(m, i) {
   return `<article class="ls-order stop"${i === 0 ? T("stop") : ""}><div class="ls-act">↥ SUBIR STOP ${esc(m.sym)} para <span class="ls-q">${px(m.to)}</span> ${info("stop_vigente")}</div><div class="ls-sub">de ${px(m.from)} · ${m.reason === "P3" ? "P3: vencedora protegida no preço médio" : "stop móvel: só se aproxima do preço"}</div><div class="ls-btns"><button class="btn" data-ls-stop="${esc(m.sym)}" data-to="${m.to}">Atualizei na corretora</button></div></article>`; // prettier-ignore
 }
+function setStopRow(m) {
+  return `<article class="ls-order stop"><div class="ls-act">⚑ DEFINIR STOP ${esc(m.sym)} em <span class="ls-q">${px(m.to)}</span> ${info("stop_vigente")}</div><div class="ls-sub">posição sem stop: sem ele o app não avisa a saída e não libera compras · sugerido = 1,5 ATR de 15 min</div><div class="ls-btns"><button class="btn" data-ls-stop="${esc(m.sym)}" data-to="${m.to}">Coloquei na corretora</button></div></article>`; // prettier-ignore
+}
 function ordersBlock(c, simple = false) {
   const { out, input } = c;
   const list = out.orders ?? [];
@@ -355,12 +360,14 @@ function ordersBlock(c, simple = false) {
   } else if (bad.length && !shown.some((o) => o.purpose === "REDUZIR" || o.purpose === "ZERAR"))
     body = `<p class="ls-none wait">⚠ Sem preço confiável em ${esc(bad.join(", "))}: não dá para dizer o que fazer agora.</p>`; // prettier-ignore
   else if (!shown.length && !out.stopMoves.length)
-    body = `<p class="ls-none">＝ Nada a fazer: manter.</p>`;
+    body = missingStops(out).length ? "" : `<p class="ls-none">＝ Nada a fazer: manter.</p>`;
   else {
     const firstOk = shown.findIndex((o) => !o.blocked);
     const firstBlk = shown.findIndex((o) => o.blocked);
     body = out.stopMoves.map(stopRow).join("") + shown.map((o, i) => orderRow(o, { first: i === firstOk, blocked: i === firstBlk })).join(""); // prettier-ignore
   }
+  // posição sem stop: sem ele não há saída por stop (P1) e as compras ficam travadas (SEM-STOP)
+  if (input.session !== "FECHADO") body = missingStops(out).map(setStopRow).join("") + body;
   if (hidden) body += `<p class="ls-sub">${hidden} ordem(ns) ignorada(s) há menos de 15 min.</p>`;
   const live = liveOrders(c.bookData).filter((o) => o.status === "PARCIAL");
   if (live.length)

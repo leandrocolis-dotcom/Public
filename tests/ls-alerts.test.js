@@ -2,7 +2,7 @@
 // 15 min; nenhuma trava bloqueia REDUZIR/ZERAR; RSK-01 trava o dia sem desbloqueio manual.
 import { describe, expect, it } from "vitest";
 import { computeLs } from "../assets/ls-engine.js";
-import { ALERT_IDS, dedupeAlerts, evaluateAlerts, fillMsg, overnightFilters } from "../assets/ls-alerts.js"; // prettier-ignore
+import { ALERT_IDS, dedupeAlerts, evaluateAlerts, fillMsg, missingStops, overnightFilters, ruleExits } from "../assets/ls-alerts.js"; // prettier-ignore
 import { assetInfo } from "../assets/ls-etfs.js";
 import { pyRound } from "../assets/ls-core.js";
 
@@ -172,5 +172,48 @@ describe("dedupe e filtros de overnight", () => {
     expect(f.every((x) => x.ok)).toBe(true);
     const g = overnightFilters({ vix: 30, L: 2, sessions: 10 });
     expect(g.filter((x) => x.ok)).toHaveLength(0);
+  });
+});
+
+describe("saídas da regra em Ordens agora (auditoria 30/11/2026)", () => {
+  const exits = (st) => ruleExits(st, computeLs(st));
+  it("antes das 15:45 nada; às 15:45 zera a ponta que não passa nos 5 filtros, com o que falta", () => {
+    expect(exits(calm())).toEqual([]);
+    const r = exits(calm({ minET: 946 }));
+    expect(r.map((o) => [o.sym, o.purpose, o.side, o.qty, o.alert, o.reason])).toEqual([
+      ["SOXL", "ZERAR", "VENDER", 50, "EOD-01", "EOD"],
+      ["SQQQ", "ZERAR", "VENDER", 80, "EOD-01", "EOD"],
+    ]);
+    expect(r[0].note).toMatch(/de 5 filtros \(falta: .*tamanho/);
+    expect(r[0].limit).toBe(pyRound(30.095, 2)); // venda no bid
+  });
+  it("ponta que passa nos 5 filtros dorme posicionada; pós às 19:45 usa EOD-02 com folga no limite", () => {
+    const ok = { atrPct: 50, maxValueToday: 1e6 };
+    const st = calm({ minET: 946, eodCtx: { SOXL: ok, SQQQ: ok } });
+    st.pairs[0].long.entryUnder = 250;
+    st.pairs[0].long.entryPrice = 30.1;
+    st.pairs[0].short.entryUnder = 500;
+    st.pairs[0].short.entryPrice = 20.05;
+    expect(exits(st)).toEqual([]);
+    const pos = exits(calm({ session: "POS", minET: 1186 }));
+    expect(pos.map((o) => o.alert)).toEqual(["EOD-02", "EOD-02"]);
+    expect(pos[0].limit).toBe(pyRound(30.095 * 0.995, 2));
+  });
+  it("SWG-01: prazo estourado sai a qualquer hora; ponta que o motor já zera não repete", () => {
+    const st = calm();
+    st.pairs[0].long.sessions = 6;
+    expect(exits(st).map((o) => [o.sym, o.alert])).toEqual([["SOXL", "SWG-01"]]);
+    st.pairs[0].long.stop = 30.2; // stop atingido: P1 do motor já zera
+    expect(exits(st)).toEqual([]);
+  });
+  it("desconta saldo de redução ainda aberto na corretora", () => {
+    const st = calm({ minET: 946, liveOrders: [{ sym: "SOXL", purpose: "REDUZIR", qtySug: 30, qtyExec: 10, status: "PARCIAL" }] }); // prettier-ignore
+    expect(exits(st).find((o) => o.sym === "SOXL").qty).toBe(30);
+  });
+  it("posição sem stop: pede para definir o stop sugerido", () => {
+    const st = calm();
+    st.pairs[0].short.stop = null;
+    expect(missingStops(computeLs(st))).toEqual([{ sym: "SQQQ", to: pyRound(computeLs(st).legs[1].stopSug, 2) }]); // prettier-ignore
+    expect(missingStops(computeLs(calm()))).toEqual([]);
   });
 });

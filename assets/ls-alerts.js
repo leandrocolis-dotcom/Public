@@ -3,7 +3,8 @@
 // {…} sobra). dedupeAlerts aplica o intervalo de 15 min por alerta e posição, exceto se a prioridade subir.
 // Bloqueios de compra moram no motor (ls-engine.js); aqui só se descreve. Nenhum alerta muda a carteira.
 import { ALERTS, PARAMS, alertDef, hhmm } from "./ls-params.js";
-import { alertaEventoCorporativo } from "./ls-core.js";
+import { alertaEventoCorporativo, pyRound, side } from "./ls-core.js";
+import { limitPrice } from "./ls-engine.js";
 import { num } from "./format.js";
 
 const fin = (x) => typeof x === "number" && Number.isFinite(x);
@@ -166,6 +167,59 @@ export function dedupeAlerts(alerts, mem = {}, now, p = PARAMS) {
   }
   return { show, mem: next };
 }
+
+const FILTER_TXT = { vix: "VIX", atr: "volatilidade (ATR)", tamanho: "tamanho ≤ 50% do maior do dia", prazo: "prazo", decaimento: "decaimento" }; // prettier-ignore
+
+/**
+ * Saídas que a regra manda e o motor não lista como ordem (o motor decide só P0–P8): zerar no fim do dia a ponta
+ * que não passa nos 5 filtros de overnight (EOD-01 às 15:45, EOD-02 às 19:45) e sair por decaimento ou prazo
+ * (SWG-01). Mesmo formato das ordens do motor, para "Ordens agora" ser a lista completa (no modo simples os
+ * alertas ficam escondidos; auditoria de 30/11/2026). Pontas que o motor já manda zerar ficam de fora, e o saldo
+ * de redução ainda aberto na corretora é descontado (como no motor).
+ */
+export function ruleExits(input, out, p = input.params ?? PARAMS) {
+  const { session, minET } = input;
+  if (!out?.ok || (session !== "REGULAR" && session !== "POS")) return [];
+  const marks = input.marks ?? { eod: hhmm(p.overnight_checagem_horario), posteod: hhmm(p.overnight_checagem_pos_horario), close: 960 }; // prettier-ignore
+  const eod = (session === "REGULAR" && minET >= marks.eod) || (session === "POS" && minET >= marks.posteod); // prettier-ignore
+  const legsIn = [];
+  for (const pr of input.pairs ?? []) for (const k of ["long", "short"]) if (pr[k]) legsIn.push({ ...pr[k], pairId: pr.id }); // prettier-ignore
+  const zeroing = new Set(
+    (out.orders ?? []).filter((o) => o.purpose === "ZERAR").map((o) => o.sym),
+  );
+  const res = [];
+  (out.legs ?? []).forEach((m, i) => {
+    const l = legsIn[i];
+    if (!l || !m.ok || !(m.qty > 0) || zeroing.has(l.sym)) return;
+    const prazo = p.overnight_prazo_max_pregoes[`${l.asset?.L}x`] ?? p.overnight_prazo_max_pregoes["3x"]; // prettier-ignore
+    let alert = null;
+    let note = null;
+    if ((fin(m.decayPp) && m.decayPp > p.decaimento_gap_max_pp) || (l.sessions ?? 0) > prazo) {
+      alert = "SWG-01";
+      note = fin(m.decayPp) && m.decayPp > p.decaimento_gap_max_pp ? `decaimento de ${num(m.decayPp, 1)} p.p.` : `${l.sessions} pregões carregados (máx. ${prazo})`; // prettier-ignore
+    } else if (eod) {
+      const e = input.eodCtx?.[l.sym] ?? {};
+      const f = overnightFilters({ vix: input.vix, atrPct: e.atrPct, value: m.value, maxValueToday: e.maxValueToday, sessions: l.sessions, L: l.asset?.L, decayPp: m.decayPp }, p); // prettier-ignore
+      const miss = f.filter((x) => !x.ok);
+      if (miss.length) {
+        alert = session === "POS" ? "EOD-02" : "EOD-01";
+        note = `overnight: ${f.length - miss.length} de ${f.length} filtros (falta: ${miss.map((x) => FILTER_TXT[x.id] ?? x.id).join(", ")})`; // prettier-ignore
+      }
+    }
+    if (!alert) return;
+    const open = (input.liveOrders ?? []).filter((o) => o.sym === l.sym && (o.purpose === "REDUZIR" || o.purpose === "ZERAR")).reduce((s, o) => s + Math.max(0, (o.qtySug ?? 0) - (o.qtyExec ?? 0)), 0); // prettier-ignore
+    const qty = m.qty - open;
+    if (qty <= 0) return;
+    const s = side("ZERAR", m.dir);
+    const { limit, from } = limitPrice(s, "ZERAR", session, l.quote, p);
+    res.push({ id: `${input.date ?? ""}|${l.sym}|ZERAR|${alert}`, episode: null, pairId: l.pairId, sym: l.sym, purpose: "ZERAR", side: s, qty, limit, limitFrom: from, stop: l.stop ?? null, reason: alert === "SWG-01" ? "SWG" : "EOD", alert, blocked: false, blockers: [], note }); // prettier-ignore
+  });
+  return res;
+}
+
+/** Pontas com posição e sem stop gravado: { sym, to } com o stop sugerido (1,5 ATR), para o usuário definir. */
+export const missingStops = (out) =>
+  (out?.legs ?? []).filter((m) => m.ok && m.noStop && fin(m.stopSug) && m.stopSug > 0).map((m) => ({ sym: m.sym, to: pyRound(m.stopSug, 2) })); // prettier-ignore
 
 /** Alertas de risco (contam no BEH-01 quando ignorados). */
 export const isRiskAlert = (id) => /^(RSK|DEC-07|DEC-06|SES-03|SHR|ETF)/.test(id) || alertDef(id)?.prioridade === "critico"; // prettier-ignore

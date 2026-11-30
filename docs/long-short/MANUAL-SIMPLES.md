@@ -15,7 +15,8 @@ Você tem **dois ETFs que brigam entre si**: um ganha quando o mercado sobe (ex.
    - Capital: já vem preenchido.
    - Viés: o que você acha hoje? **alta**, **baixa** ou **neutro**.
    - Gatilho: em poucas palavras, o que te faria comprar (ex.: “SOXX acima de 250”).
-   - Direcional: **deixe 0** se não souber.
+   - Direcional: **deixe 0** se não souber. Com 0 o app só administra o que você já tem: ele não abre uma ponta
+     sozinha, porque uma ponta só já desvia mais que 0,25x do plano neutro (auditoria de 30/11/2026).
    - Toque em **Salvar**. Sem plano o app não deixa comprar (vender sempre pode).
 3. **Durante o dia: olhe só “Ordens agora”.** É uma lista de tarefas. Faça de cima para baixo.
    - **▼ rosa = vender** (tira risco). Faça primeiro.
@@ -23,6 +24,8 @@ Você tem **dois ETFs que brigam entre si**: um ganha quando o mercado sobe (ex.
    - **⊘ cinza = ainda não pode.** Espere; ela libera sozinha.
 4. **Na corretora: copie o que a ordem diz.** Quantidade, ativo e preço, em **ordem limitada**. Comprou? Coloque o
    **stop** que a ordem mostra. Apareceu **“↥ SUBIR STOP”**? Suba o stop para o valor indicado.
+   Apareceu **“⚑ DEFINIR STOP”**? A posição está sem stop: ponha o valor indicado na corretora. Às 15:45 pode
+   aparecer **“ZERAR … EOD-01”**: regra de não dormir com ETF alavancado sem os 5 filtros de overnight.
 5. **Tela rosa cobrindo tudo: pare.** Você bateu o limite de perda do dia (2% do capital) ou uma trava importante.
    Venda o que ela mandar e não opere mais hoje.
 
@@ -30,7 +33,8 @@ Você tem **dois ETFs que brigam entre si**: um ganha quando o mercado sobe (ex.
 
 - **“Cadastro e parâmetros”**: já vem pronto. Não precisa mexer.
 - **“Detalhes”** do cartão do par, VWAP, ATR, “R”: são para quem quiser. A ordem já vem calculada com eles.
-- **“Executei” e “Ignorar”**: opcionais. Sem eles, o painel se acerta sozinho na próxima foto do BTG.
+- **“Ignorar”**: opcional. **“Executei”**: opcional, mas sem ele a ordem que você já fez continua na lista até a
+  próxima foto do BTG (**não repita**) e o aumento da vencedora não libera.
 - **Alertas**: são o motivo das ordens. Se a lista de ordens está em dia, pode não ler.
 
 ## Exemplo de um dia
