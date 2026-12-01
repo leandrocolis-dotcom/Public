@@ -59,11 +59,12 @@ pelo estudo retroativo semanal entraram no `.prettierignore` (quebravam o `forma
 
 ## Segunda rodada (mesmo dia)
 
-- **Erro falso na Verificação dos dados (produção)**: no pré-mercado o canal em tempo real manda `t` com o horário do
-  pré de hoje; a checagem "emenda com a base" comparava o `pc` (fechamento de 27/11) com o último pregão da base
-  (30/11) e acusava 2 erros (QQQ 1,09%, EEM 2,78%…). Reproduzido com os valores reais; `seamRef` em
-  `assets/checks.js` usa o `p` (no pré ainda é o fechamento regular) para saber se a base já tem o último pregão.
-  Teste `tests/checks-premarket-seam.test.js` (inclui base desatualizada e dado errado de verdade, que segue acusado).
+- **Erro falso na Verificação dos dados (produção)**: com o seletor em Off (pré/pós), o app troca `p`/`t` da
+  cotação pelo pré (`offQuote` em `assets/offmarket.js`, regular guardado em `regP`/`regT`); a checagem "emenda com
+  a base" usava esse `t` e comparava o `pc` (fechamento de 27/11) com o último pregão da base (30/11), acusando 2 erros
+  (QQQ 1,09%, EEM 2,78%…). `seamRef` em `assets/checks.js` agora usa o dia do pregão regular (`regT`). A 1ª tentativa
+  (heurística pelo `ms: PRE`) não resolveu em produção; a causa foi achada lendo o canal e a base dentro da página.
+  Teste `tests/checks-premarket-seam.test.js` falha no código antigo e passa no novo; dado errado segue acusado.
 - **Ajudantes numéricos**: `assets/num-util.js` (`fin`, `mean`, `sgn`) substitui 21 cópias idênticas em
   comportamento. Variantes com outra semântica (padrões de `clamp`, `mean` que devolve `null`/`0` na lista vazia,
   `sgn` que formata o número) ficaram onde estão: trocar mudaria número na tela.

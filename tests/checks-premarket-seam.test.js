@@ -8,7 +8,8 @@ const seam = (series, dates, q) =>
     { dates, series: { QQQ: series } },
     { nowSec: 1796124656 },
   ).find((x) => x.label === "Cotação ao vivo emenda com a base");
-const PRE = { p: 658.15, pc: 650.99, t: 1796124602, ms: "PRE" };
+// modo Off: p/t = pré de hoje, regP/regT = fechamento regular de 30/11 (assets/offmarket.js)
+const PRE = { p: 665.71, t: 1796124602, regP: 658.15, regT: 1796072401, pc: 650.99, ms: "PRE" };
 
 describe("emenda da cotação com a base no pré-mercado", () => {
   it("base já com o último pregão: pc compara com o penúltimo (antes acusava 1,09%)", () => {
@@ -19,6 +20,12 @@ describe("emenda da cotação com a base no pré-mercado", () => {
   it("base sem o último pregão: pc compara com o último da base", () => {
     expect(
       seam([617.1, 633.93, 650.99], ["2026-11-24", "2026-11-25", "2026-11-27"], PRE).level,
+    ).toBe("ok");
+  });
+  it("cotação crua (sem modo Off) com t do fechamento regular", () => {
+    const raw = { p: 658.15, pc: 650.99, t: 1796072401, ms: "PRE" };
+    expect(
+      seam([633.93, 650.99, 658.15], ["2026-11-25", "2026-11-27", "2026-11-30"], raw).level,
     ).toBe("ok");
   });
   it("dado errado na base continua acusado", () => {

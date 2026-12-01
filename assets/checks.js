@@ -121,14 +121,12 @@ export function checkBase(base, { today } = {}) {
 // ───────────── 2. Cotações ao vivo ─────────────
 
 /**
- * Fechamento da base com que o `pc` da cotação deve emendar. Pelo dia da cotação: depois do último pregão da base
- * → último; no mesmo dia → penúltimo. No pré-mercado (`ms` PRE/PREPRE) o `t` pode ser o horário do pré de hoje,
- * mas `p` ainda é o fechamento regular do último pregão: se ele já está na base, o `pc` é o do penúltimo.
+ * Fechamento da base com que o `pc` da cotação deve emendar, pelo dia do PREGÃO REGULAR da cotação: depois do último
+ * pregão da base → último; no mesmo dia → penúltimo. No modo Off o app troca `p`/`t` pelo pré/pós (offQuote) e guarda
+ * o regular em `regT`: usar o `t` do pré acusava erro falso no pré-mercado (QQQ 1,09% em 01/12/2026).
  */
 function seamRef(x, s, n, lastDate) {
-  const day = nyDay(x.t);
-  if (/^PRE/.test(x.ms ?? "") && day > lastDate && x.p > 0 && Math.abs(x.p / s[n - 1] - 1) < 0.0005)
-    return s[n - 2];
+  const day = nyDay(x.regT ?? x.t);
   return day > lastDate ? s[n - 1] : day === lastDate ? s[n - 2] : null;
 }
 
