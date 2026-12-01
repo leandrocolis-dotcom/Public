@@ -221,7 +221,8 @@ export function parseFredLast(csv) {
 async function fredLast(id, deadline) {
   const since = new Date(Date.now() - 40 * 864e5).toISOString().slice(0, 10);
   const url = `https://fred.stlouisfed.org/graph/fredgraph.csv?id=${id}&cosd=${since}`;
-  return httpFetch(url, { deadline }, async (r) => {
+  // FRED trava até o limite quando chamado do GitHub Actions: 3 s bastam (responde em < 1 s quando responde)
+  return httpFetch(url, { deadline, timeout: 3000 }, async (r) => {
     if (!r.ok) throw new Error(`FRED ${id} HTTP ${r.status}`);
     const v = parseFredLast(await r.text());
     if (v === null) throw new Error(`FRED ${id} vazio`);
@@ -230,7 +231,10 @@ async function fredLast(id, deadline) {
 }
 
 /** Juros para renda fixa e ouro: T-bill 3 meses, 10 e 30 anos (Yahoo) e juro real de 10 anos (FRED DFII10). */
-async function macro(deadline) {
+// Igual para todos os ativos: guardado 10 min. Antes, a varredura refazia a consulta a cada lote de 15 e, com o FRED
+// travando no GitHub, perdia ~8 s em 45 lotes (6 dos 7 min da etapa em 01/12/2026). Falha parcial também fica guardada.
+const macro = (deadline) => memo("an:macro", 10 * 60_000, () => macroRaw(deadline));
+async function macroRaw(deadline) {
   const [cash, y10, y30, real10] = await Promise.allSettled([
     lastYahoo("^IRX", deadline),
     lastYahoo("^TNX", deadline),
