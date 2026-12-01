@@ -1,78 +1,86 @@
 import { describe, expect, it } from "vitest";
 import {
+  PNL_V,
   dayList,
   dayStatus,
   equityOf,
   longRun,
   pnlCfg,
-  realizedBetween,
+  prevPhoto,
   updateDay,
 } from "../assets/pnl.js";
 
-// avaliação mínima: linhas com qty, avg, price e dayPL (dayPL = qty × (preço − fechamento anterior ou PM))
-const row = (sym, qty, avg, price, prev = avg) => ({
-  sym,
-  qty,
-  avg,
-  price,
-  dayPL: qty * (price - prev),
-});
-const val = (rows) => ({ total: rows.reduce((a, r) => a + r.qty * r.price, 0), rows });
 const cfg = { targetPct: 0.01, lossPct: 0.005 };
+const eqOf = (total, cash, dayPL = 0) => equityOf({ total, dayPL }, cash);
+const daily = [
+  { day: "2026-11-27", summary: { offshore: { totalUsd: 9800 } } },
+  { day: "2026-11-30", summary: { offshore: { totalUsd: 10000 } } },
+  { day: "2026-12-01", summary: { offshore: { totalUsd: 10500 } } }, // foto de hoje à noite: não serve de base
+];
 
-describe("P&L do dia pelo preço médio (day trade)", () => {
-  it("aberto = quantidade × (preço − PM); base = posições + caixa", () => {
-    const eq = equityOf(val([row("SOXL", 100, 40, 41)]), 6000);
-    expect(eq.now).toBe(10100);
-    expect(eq.open).toBeCloseTo(100);
-    expect(eq.pos.SOXL).toEqual([100, 40, 41, 40]);
+describe("P&L do dia = patrimônio agora − foto do BTG do dia anterior", () => {
+  it("patrimônio = posições a preço ao vivo + caixa", () => {
+    expect(eqOf(8000, 2000)).toMatchObject({ now: 10000, cash: 2000, invested: 8000 });
     expect(equityOf(null, 10)).toBeNull();
   });
-  it("realizado na venda: quantidade que saiu × (preço − PM), comprado e vendido", () => {
-    expect(realizedBetween({ A: [100, 40, 41] }, { A: [40, 40, 42] })).toBeCloseTo(60 * 2);
-    expect(realizedBetween({ A: [100, 40, 41] }, {})).toBeCloseTo(100);
-    expect(realizedBetween({ S: [-50, 20, 19] }, {})).toBeCloseTo(50); // vendido a 20, recomprou a 19
-    expect(realizedBetween({ A: [10, 5, 6] }, { A: [20, 5.5, 6] })).toBe(0); // só comprou mais
+  it("base = última foto ANTES de hoje", () => {
+    expect(prevPhoto(daily, "2026-12-01")).toEqual({ usd: 10000, day: "2026-11-30" });
+    expect(prevPhoto([], "2026-12-01")).toBeNull();
   });
-  it("giro no dia: compra, venda parcial e zeragem somam realizado + aberto", () => {
-    let r = updateDay(null, equityOf(val([]), 10000), cfg, 1); // começa só com caixa
+  it("valoriza e desvaloriza com os ativos; meta e limite pelo mesmo número", () => {
+    const ph = prevPhoto(daily, "2026-12-01");
+    let r = updateDay(null, eqOf(7950, 2000), cfg, 1, ph); // −50 = −0,5%
     expect(r.start).toBe(10000);
-    r = updateDay(r, equityOf(val([row("SOXL", 100, 40, 40)]), 6000), cfg, 2); // comprou 100 a 40
-    r = updateDay(r, equityOf(val([row("SOXL", 50, 40, 41)]), 8050), cfg, 3); // vendeu 50 a 41
-    expect(dayStatus(r).realized).toBeCloseTo(50);
-    expect(dayStatus(r).open).toBeCloseTo(50);
-    r = updateDay(r, equityOf(val([]), 10100), cfg, 4); // zerou a 41
-    const st = dayStatus(r);
-    expect(st.pnl).toBeCloseTo(100);
-    expect(st.state).toBe("meta");
-    expect(r.hitAt).toBe(3);
+    expect(dayStatus(r).pnl).toBeCloseTo(-50);
+    expect(r.lossAt).toBe(1);
+    r = updateDay(null, eqOf(7980, 2000), cfg, 1, ph); // −20: não bate o limite
+    expect(r.lossAt).toBeUndefined();
+    r = updateDay(r, eqOf(8100, 2000), cfg, 2, ph); // +100 = +1%
+    expect(dayStatus(r).state).toBe("meta");
+    expect(r.hitAt).toBe(2);
+    expect(r.lo).toBeCloseTo(-20);
   });
-  it("posição de ontem não conta o lucro antigo: só o que andou desde o fechamento anterior", () => {
-    // comprada a 30, fechou ontem a 40, agora 41
-    let r = updateDay(null, equityOf(val([row("QQQ", 10, 30, 41, 40)]), 0), cfg, 1);
-    expect(r.carry).toBeCloseTo(100);
-    expect(dayStatus(r).pnl).toBeCloseTo(10);
-    r = updateDay(r, equityOf(val([]), 420, { QQQ: 42 }), cfg, 2); // vendeu tudo a 42 (cotação ao vivo)
-    expect(dayStatus(r).pnl).toBeCloseTo(20); // 10 × (42 − 40)
+  it("aporte não conta como lucro; base digitada vence a foto", () => {
+    const ph = prevPhoto(daily, "2026-12-01");
+    const r = updateDay({ v: PNL_V, flow: 500 }, eqOf(8500, 2000), cfg, 1, ph);
+    expect(dayStatus(r).pnl).toBeCloseTo(0);
+    const m = updateDay({ v: PNL_V, baseMan: 9000 }, eqOf(7000, 2000), cfg, 1, ph);
+    expect(m.start).toBe(9000);
+    expect(dayStatus(m).baseFrom).toBe("digitada");
   });
-  it("realizado informado vence o automático; limite de perda", () => {
-    let r = updateDay(null, equityOf(val([row("A", 100, 10, 9.4)]), 9000), cfg, 5);
-    expect(r.lossAt).toBe(5);
-    expect(dayStatus(r).state).toBe("perda");
-    expect(dayStatus({ ...r, realMan: 200 }).realized).toBe(200);
+  it("sem foto usa a 1ª leitura; foto que chega depois refaz o dia", () => {
+    let r = updateDay(null, eqOf(8000, 1000), cfg, 1, null); // base provisória 9000
+    r = updateDay(r, eqOf(7900, 1000), cfg, 2, null); // −100 sobre 9000: limite
+    expect(r.lossAt).toBe(2);
+    r = updateDay(r, eqOf(7900, 1000), cfg, 3, { usd: 8900, day: "2026-11-30" }); // foto: base 8900, P&L 0
+    expect(r.lossAt).toBeUndefined();
+    expect(dayStatus(r).pnl).toBeCloseTo(0);
+  });
+  it("registro da regra antiga é recalculado, mantendo a meta escolhida", () => {
+    const old = { start: 1, last: 2, lossAt: 9, targetPct: 0.02, lossPct: 0.01, carry: 500 };
+    const r = updateDay(old, eqOf(8000, 2000), cfg, 1, { usd: 10000, day: "2026-11-30" });
+    expect(r.lossAt).toBeUndefined();
+    expect(r.targetPct).toBe(0.02);
+    expect(r.carry).toBeUndefined();
   });
   it("configuração inválida volta ao padrão", () => {
     expect(pnlCfg({ targetPct: "x", lossPct: -1 })).toEqual({ targetPct: 0.005, lossPct: 0.005 });
   });
   it("placar de longo prazo compõe os dias e conta metas", () => {
-    const d = (start, pnl, extra) => ({ start, open: pnl, carry: 0, realAuto: 0, targetPct: 0.01, lossPct: 0.01, ...extra }); // prettier-ignore
-    const store = { cfg: {}, "2026-12-01": d(100, 1, { hitAt: 1 }), "2026-12-02": d(101, -1.01, { lossAt: 2 }), "2026-12-03": d(99.99, 1, { hitAt: 3 }) }; // prettier-ignore
+    const d = (start, last, extra) => ({
+      start,
+      last,
+      flow: 0,
+      targetPct: 0.01,
+      lossPct: 0.01,
+      ...extra,
+    });
+    const store = { cfg: {}, "2026-12-01": d(100, 101, { hitAt: 1 }), "2026-12-02": d(101, 99.99, { lossAt: 2 }), "2026-12-03": d(99.99, 100.99, { hitAt: 3 }) }; // prettier-ignore
     const L = longRun(dayList(store));
     expect(L.days).toBe(3);
     expect(L.hitRate).toBeCloseTo(2 / 3);
-    expect(L.growth).toBeCloseTo(1.01 * 0.99 * (100.99 / 99.99) - 1);
+    expect(L.growth).toBeCloseTo(1.01 * (99.99 / 101) * (100.99 / 99.99) - 1);
     expect(L.streak).toBe(1);
-    expect(L.mdd).toBeLessThan(0);
     expect(L.months[0]).toMatchObject({ month: "2026-12", days: 3, hits: 2, losses: 1 });
   });
 });

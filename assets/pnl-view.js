@@ -1,7 +1,16 @@
 // Carteira › P&L: meta de lucro do dia sobre todo o dinheiro da conta do exterior (posições + caixa), aviso de PARE
 // ao bater a meta ou o limite de perda, e o placar de longo prazo (motor puro em assets/pnl.js). Gravado em
 // localStorage "pendulo.pnl" (um campo por dia, sincronizado com a nuvem campo a campo: assets/settings-sync.js).
-import { PNL_KEY, dayList, dayStatus, equityOf, longRun, pnlCfg, updateDay } from "./pnl.js";
+import {
+  PNL_KEY,
+  dayList,
+  dayStatus,
+  equityOf,
+  longRun,
+  pnlCfg,
+  prevPhoto,
+  updateDay,
+} from "./pnl.js";
 import { withManual } from "./btg.js";
 import { nyClock, sessionInfo } from "./sessions.js";
 import { osNotify } from "./signal-center.js";
@@ -40,10 +49,7 @@ function equityNow(store) {
   const b = withManual(state.broker, state.portfolio?.holdings, state.portfolio?.manual);
   const cashBtg = b?.summary?.offshore?.cashUsd;
   const cash = fin(cashBtg) ? cashBtg : fin(store.cfg?.cash) ? store.cfg.cash : 0;
-  const px = Object.fromEntries(
-    Object.entries(state.live?.quotes ?? {}).map(([k, q]) => [k, q?.p]),
-  );
-  return { eq: equityOf(state.valuation, cash, px), cashFrom: fin(cashBtg) ? "BTG" : fin(store.cfg?.cash) ? "informado" : "sem caixa" }; // prettier-ignore
+  return { eq: equityOf(state.valuation, cash), cashFrom: fin(cashBtg) ? "BTG" : fin(store.cfg?.cash) ? "informado" : "sem caixa" }; // prettier-ignore
 }
 
 let lastSave = 0;
@@ -56,7 +62,7 @@ export function trackPnl(now = Date.now()) {
   const { eq } = equityNow(store);
   if (!eq || !(eq.now > 0)) return;
   const before = store[date];
-  const rec = updateDay(before, eq, store.cfg, now);
+  const rec = updateDay(before, eq, store.cfg, now, prevPhoto(state.brokerDaily, date));
   const fresh = (rec.hitAt && !before?.hitAt) || (rec.lossAt && !before?.lossAt);
   if (!fresh && now - lastSave < 30_000 && before) return;
   lastSave = now;
@@ -108,7 +114,10 @@ export function viewPnl() {
   const { date } = nyClock(now);
   const open = sessionInfo(date).open;
   const { eq, cashFrom } = equityNow(store);
-  const live = open && eq ? updateDay(store[date], eq, cfg, now) : store[date];
+  const live =
+    open && eq
+      ? updateDay(store[date], eq, cfg, now, prevPhoto(state.brokerDaily, date))
+      : store[date];
   const st = dayStatus(live);
   const days = dayList({ ...store, ...(live && open ? { [date]: live } : {}) });
   const L = longRun(days);
@@ -121,7 +130,7 @@ export function viewPnl() {
           <div class="pnl-big ${tone(st.pnl)}">${sUsd(st.pnl)} <small>${sPct(st.pct)}</small></div></div>
           <div class="pnl-goal"><span class="dim">Meta ${sPct(live.targetPct)} = ${usd(st.target, 0)}</span><b>${st.state === "operando" ? (st.left > 0 ? `faltam ${usd(st.left, 0)}` : "") : ""}</b></div></div>
         ${bar(st)}
-        <div class="pnl-kpis pnl-split"><div title="Vendas de hoje: quantidade vendida × (preço de venda − preço médio). Calculado a cada leitura da carteira; corrija em 'Realizado hoje' se faltar alguma operação."><span class="dim">Realizado</span><b class="${tone(st.realized)}">${sUsd(st.realized)}</b></div><div title="Posição atual: quantidade × (preço agora − preço médio)."><span class="dim">Aberto (preço × PM)</span><b class="${tone(st.open)}">${sUsd(st.open)}</b></div><div title="O que as posições que vieram de ontem já carregavam no fechamento anterior. Sai da conta para o lucro antigo não virar lucro de hoje."><span class="dim">− herdado de ontem</span><b>${sUsd(-st.carry)}</b></div></div>
+        <div class="pnl-kpis pnl-split"><div title="Posição atual a preço ao vivo (pré/pós incluídos) + caixa da conta."><span class="dim">Patrimônio agora</span><b>${usd(live.last)}</b></div><div title="Base do dia: patrimônio do exterior na foto diária do BTG do pregão anterior (gravada às 23h59 de Brasília). Sem foto, a 1ª leitura do dia; ou a base digitada."><span class="dim">− base (${st.baseFrom === "foto" ? `foto de ${brDate(live.photoDay)}` : esc(st.baseFrom)})</span><b>${usd(live.start)}</b></div>${live.flow ? `<div><span class="dim">− aportes do dia</span><b>${sUsd(live.flow)}</b></div>` : ""}<div><span class="dim">= P&L do dia</span><b class="${tone(st.pnl)}">${sUsd(st.pnl)}</b></div></div>
         ${
           st.state === "meta"
             ? `<div class="pnl-stop ok">🎯 <b>Meta batida às ${clock(live.hitAt)}. PARE de operar hoje</b> e proteja o lucro: zere ou trave (stop no lucro) o que foi day trade.${st.giveBack > 0 ? ` <span class="warn-txt">Já devolveu ${usd(st.giveBack, 0)} depois de bater.</span>` : ""}</div>` // prettier-ignore
@@ -135,8 +144,8 @@ export function viewPnl() {
     <div class="pnl-form">
       <label>Meta de lucro do dia (% da conta) <input type="number" step="0.05" min="0.05" data-pnl="targetPct" value="${num(cfg.targetPct * 100, 2).replace(",", ".")}"></label>
       <label>Limite de perda do dia (%) <input type="number" step="0.05" min="0.05" data-pnl="lossPct" value="${num(cfg.lossPct * 100, 2).replace(",", ".")}"></label>
-      ${live ? `<label title="Base da meta: todo o dinheiro da conta (posições + caixa) na 1ª leitura do dia. Corrija se quiser outra base.">Base da meta: patrimônio da conta (US$) <input type="number" step="0.01" data-pnl="start" value="${fin(live.start) ? live.start.toFixed(2) : ""}"></label>
-      <label title="Calculado sozinho a cada leitura (quantidade vendida × (preço − PM)). Operação aberta e fechada entre duas leituras do app não aparece: informe o total realizado de hoje para substituir o cálculo. Vazio = automático.">Realizado hoje (US$, vazio = automático: ${sUsd(live.realAuto ?? 0)}) <input type="number" step="0.01" data-pnl="realMan" value="${fin(live.realMan) ? live.realMan : ""}"></label>` : ""}
+      ${live ? `<label title="Vazio = patrimônio da foto do BTG do dia anterior (${fin(live.photo) ? usd(live.photo) : "sem foto: 1ª leitura do dia"}). Digite só se a foto estiver errada.">Base do dia (US$, vazio = foto anterior) <input type="number" step="0.01" data-pnl="baseMan" value="${fin(live.baseMan) ? live.baseMan : ""}"></label>
+      <label title="Dinheiro que entrou (+) ou saiu (−) da conta hoje. Não conta como lucro nem como perda.">Aporte (+) / saque (−) hoje (US$) <input type="number" step="0.01" data-pnl="flow" value="${fin(live.flow) && live.flow ? live.flow : ""}"></label>` : ""}
       ${cashFrom !== "BTG" ? `<label title="Sem a foto do BTG, informe o caixa em dólar da conta.">Caixa da conta (US$) <input type="number" step="0.01" data-pnl="cash" value="${fin(store.cfg?.cash) ? store.cfg.cash : ""}"></label>` : ""}
     </div>
     <p class="note">Meta e limite de hoje ficam congelados no registro do dia; mudar aqui vale para hoje (se ainda não bateu) e para os próximos dias. Sugestão de disciplina: limite de perda ≤ meta (a meta só se paga se a perda máxima for menor ou igual).</p></div>`; // prettier-ignore
@@ -144,13 +153,13 @@ export function viewPnl() {
   const rows = (v?.rows ?? [])
     .map(
       (r) =>
-        `<tr><td><b>${esc(r.sym)}</b></td><td class="num">${num(r.qty, r.qty % 1 ? 4 : 0)}</td><td class="num">${num(r.avg, r.avg < 10 ? 4 : 2)}</td><td class="num">${num(r.price, r.price < 10 ? 4 : 2)}</td><td class="num">${usd(r.value, 0)}</td><td class="num ${tone(r.netPL)}">${sUsd(r.netPL)}</td><td class="num ${tone(r.netPLPct)}">${sPct(r.netPLPct)}</td></tr>`,
+        `<tr><td><b>${esc(r.sym)}</b></td><td class="num">${num(r.qty, r.qty % 1 ? 4 : 0)}</td><td class="num">${num(r.price, r.price < 10 ? 4 : 2)}</td><td class="num">${usd(r.value, 0)}</td><td class="num ${tone(r.dayPL)}">${sUsd(r.dayPL)}</td><td class="num ${tone(r.dayPLPct)}">${sPct(r.dayPLPct)}</td></tr>`,
     ) // prettier-ignore
     .join("");
   const posCard = `<div class="card"><h3>Conta agora</h3>
-    <div class="pnl-kpis"><div><span class="dim">Patrimônio</span><b>${usd(eq?.now, 0)}</b></div><div><span class="dim">Investido</span><b>${usd(eq?.invested, 0)}</b></div><div><span class="dim">Caixa (${esc(cashFrom)})</span><b>${usd(eq?.cash, 0)}</b></div><div><span class="dim">Aberto × PM</span><b class="${tone(eq?.open)}">${sUsd(eq?.open, 0)}</b></div></div>
-    ${rows ? `<div class="tw"><table><thead><tr><th>Ativo</th><th class="num">Qtd</th><th class="num">PM</th><th class="num">Preço</th><th class="num">Valor</th><th class="num">Resultado US$</th><th class="num">× PM %</th></tr></thead><tbody>${rows}</tbody></table></div>` : ""}
-    <p class="note">P&L do dia pelo preço médio (day trade): realizado das vendas de hoje + aberto da posição atual (preço − PM) − o que as posições de ontem já carregavam no fechamento anterior. Atualize a carteira (BTG Trader, ✎ ou foto do BTG) depois de cada operação para o app ver a venda. Aportes e saques não mexem no resultado.</p></div>`; // prettier-ignore
+    <div class="pnl-kpis"><div><span class="dim">Patrimônio</span><b>${usd(eq?.now, 0)}</b></div><div><span class="dim">Investido</span><b>${usd(eq?.invested, 0)}</b></div><div><span class="dim">Caixa (${esc(cashFrom)})</span><b>${usd(eq?.cash, 0)}</b></div><div><span class="dim">Posições no dia</span><b class="${tone(eq?.posDayPL)}">${sUsd(eq?.posDayPL, 0)}</b></div></div>
+    ${rows ? `<div class="tw"><table><thead><tr><th>Ativo</th><th class="num">Qtd</th><th class="num">Preço</th><th class="num">Valor</th><th class="num">Dia US$</th><th class="num">Dia %</th></tr></thead><tbody>${rows}</tbody></table></div>` : ""}
+    <p class="note">P&L do dia = patrimônio agora (posição atual a preço ao vivo + caixa) − patrimônio da foto do BTG do dia anterior − aportes. Meta e limite de perda usam esse mesmo número: sobe e desce com a valorização e a desvalorização dos ativos, o que você comprou ou vendeu no dia já está dentro. Atualize a carteira (BTG Trader, ✎ ou foto do BTG) depois de operar para a posição e o caixa ficarem certos. "Dia US$" por ativo é só referência (preço × fechamento anterior).</p></div>`; // prettier-ignore
 
   const longCard = !L
     ? `<div class="card"><h3>Longo prazo</h3><p class="dim">O placar começa no 1º pregão gravado. Deixe o app aberto em algum momento de cada pregão (ele grava sozinho).</p></div>` // prettier-ignore
@@ -169,7 +178,7 @@ export function viewPnl() {
         .reverse()
         .map((d) => `<tr><td>${brDate(d.date)}</td><td class="num">${usd(d.start, 0)}</td><td class="num ${tone(d.pnl)}">${sUsd(d.pnl, 0)}</td><td class="num ${tone(d.pct)}">${sPct(d.pct)}</td><td>${d.hitAt ? `🎯 ${clock(d.hitAt)}` : d.lossAt ? `⛔ ${clock(d.lossAt)}` : `<span class="dim">–</span>`}</td><td><button class="btn small ghost" data-pnl-del="${d.date}" aria-label="Apagar ${brDate(d.date)}">✕</button></td></tr>`) // prettier-ignore
         .join("")}</tbody></table></div></details>
-      <p class="note">Crescimento composto dos retornos diários (sem aportes e saques). Resultado do dia = último P&L visto pelo app naquele pregão (preço × PM).</p></div>`; // prettier-ignore
+      <p class="note">Crescimento composto dos retornos diários (sem aportes e saques). Resultado do dia = último patrimônio visto pelo app naquele pregão − base do dia.</p></div>`; // prettier-ignore
 
   return `${banner}<div class="pnl-grid">${cfgCard}${posCard}</div>${longCard}
     <p class="note">Material educacional; não é recomendação de investimento. O app não envia ordens.</p>`;
@@ -190,8 +199,8 @@ export function initPnl() {
       // vale para hoje se o dia ainda não bateu nada
       if (r && !r.hitAt && !r.lossAt && fin(x) && x > 0) store[date] = { ...r, [k]: x / 100 };
     } else if (k === "cash") store.cfg = { ...(store.cfg ?? {}), cash: fin(x) ? x : null };
-    else if ((k === "start" || k === "realMan") && store[date]) {
-      const r = { ...store[date], [k]: fin(x) ? x : k === "realMan" ? null : store[date].start };
+    else if ((k === "baseMan" || k === "flow") && store[date]) {
+      const r = { ...store[date], [k]: fin(x) ? x : k === "flow" ? 0 : null };
       delete r.hitAt; // recalcula a meta/limite com a base corrigida
       delete r.lossAt;
       delete r.hi;

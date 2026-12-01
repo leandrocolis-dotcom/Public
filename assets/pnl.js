@@ -1,12 +1,9 @@
-// P&L diário com meta (puro). Pedido do usuário em 01/12/2026: meta de lucro do dia em % de TODO o dinheiro da conta
-// do exterior (posições + caixa), parar ao bater e acompanhar no longo prazo se o capital cresce.
-// Ajuste do mesmo dia (day trade, carteira muda várias vezes): o resultado é pelo PREÇO MÉDIO, não pela variação do
-// ativo. P&L do dia = realizado + aberto − herdado:
-//   aberto   = Σ quantidade × (preço agora − preço médio) da posição atual;
-//   realizado = vendas do dia: a cada leitura, a quantidade que sumiu × (último preço visto − preço médio);
-//   herdado  = o que as posições que vieram de ontem já carregavam no fechamento anterior (quantidade × (fechamento
-//              anterior − PM)), gravado na 1ª leitura do dia; sem isso o lucro de dias passados contaria como de hoje.
-// Base da meta = patrimônio (posições + caixa) na 1ª leitura do dia (editável). Material educacional.
+// P&L diário com meta (puro). Pedido do usuário em 01/12/2026: meta de lucro do dia e limite de perda em % de TODO o
+// dinheiro da conta do exterior (posições + caixa), parar ao bater e acompanhar no longo prazo se o capital cresce.
+// Regra (2º ajuste do usuário no mesmo dia): P&L do dia = patrimônio agora (posição atual a preço ao vivo + caixa)
+// − patrimônio da FOTO DO BTG DO DIA ANTERIOR (pendulo_broker_daily, offshore.totalUsd) − aportes do dia. A meta e o
+// limite de perda usam esse mesmo número: valorização e desvalorização dos ativos, comprado ou vendido no dia.
+// Sem foto anterior, a base é o patrimônio da 1ª leitura do dia (editável). Material educacional.
 import { fin } from "./num-util.js";
 
 export const PNL_KEY = "pendulo.pnl";
@@ -19,57 +16,53 @@ export function pnlCfg(cfg = {}) {
   return { targetPct: t, lossPct: l };
 }
 
-/** Leitura da conta agora: patrimônio, posições { sym: [qtd, PM, preço, fechamento anterior] } e o aberto pelo PM. */
-export function equityOf(valuation, cashUsd = 0, px = {}) {
+export const PNL_V = 2; // registros de versão anterior são recalculados (a v1 somava realizado/herdado pelo PM)
+
+/** Leitura da conta agora: patrimônio = posições a preço ao vivo + caixa. */
+export function equityOf(valuation, cashUsd = 0) {
   if (!valuation || !fin(valuation.total)) return null;
   const cash = fin(cashUsd) ? cashUsd : 0;
-  const pos = {};
-  for (const r of valuation.rows ?? []) {
-    if (!fin(r.qty) || !fin(r.avg) || !fin(r.price) || !r.qty) continue;
-    const prev = fin(r.dayPL) ? r.price - r.dayPL / r.qty : r.price; // aberta hoje: prev = PM
-    pos[r.sym] = [r.qty, r.avg, r.price, prev];
-  }
-  const open = Object.values(pos).reduce((a, [q, m, p]) => a + q * (p - m), 0);
-  return { now: valuation.total + cash, cash, invested: valuation.total, pos, open, px };
+  return {
+    now: valuation.total + cash,
+    cash,
+    invested: valuation.total,
+    posDayPL: valuation.dayPL ?? null,
+  };
 }
 
-const r4 = (x) => Math.round(x * 1e4) / 1e4;
-
-/**
- * Realizado entre duas leituras: quantidade que saiu × (preço de saída − PM). Preço de saída = preço da posição
- * restante, ou a cotação ao vivo do ativo (`px`) se zerou, ou o último preço visto. Vale para comprado e vendido.
- */
-export function realizedBetween(prev = {}, cur = {}, px = {}) {
-  let out = 0;
-  for (const [sym, [q0, m0, p0]] of Object.entries(prev)) {
-    const c = cur[sym];
-    const q1 = c && Math.sign(c[0]) === Math.sign(q0) ? c[0] : 0;
-    const closed = Math.abs(q0) - Math.abs(q1);
-    if (closed > 1e-9)
-      out += Math.sign(q0) * closed * ((c?.[2] ?? (px[sym] > 0 ? px[sym] : p0)) - m0);
+/** Patrimônio do exterior da última foto diária do BTG ANTERIOR a `day` (AAAA-MM-DD): { usd, day } ou null. */
+export function prevPhoto(daily = [], day) {
+  let best = null;
+  for (const r of daily ?? []) {
+    const d = r.day ?? String(r.as_of ?? r.asOf ?? "").slice(0, 10);
+    const usd = r.summary?.offshore?.totalUsd;
+    if (d && d < day && fin(usd) && usd > 0 && (!best || d > best.day)) best = { usd, day: d };
   }
-  return out;
+  return best;
 }
 
 /**
- * Atualiza o registro do dia com a leitura `eq` (equityOf) às `now` ms: base da meta e herdado na 1ª leitura,
- * realizado somado leitura a leitura, aberto, máxima/mínima e a 1ª hora em que bateu a meta ou o limite.
+ * Atualiza o registro do dia com a leitura `eq` (equityOf) às `now` ms e a foto anterior `photo` (prevPhoto).
+ * Base = foto anterior (ou 1ª leitura do dia, ou a base digitada); guarda último patrimônio, máxima/mínima do P&L e
+ * a 1ª hora em que bateu a meta ou o limite de perda (as metas valem como estavam naquele dia).
  */
-export function updateDay(rec, eq, cfg, now = Date.now()) {
+export function updateDay(rec, eq, cfg, now = Date.now(), photo = null) {
   if (!eq || !fin(eq.now)) return rec ?? null;
   const c = pnlCfg(cfg);
-  const r = { realAuto: 0, ...(rec ?? {}) };
-  if (!fin(r.start)) r.start = eq.now;
+  const old = rec && rec.v === PNL_V ? rec : null; // versão antiga: recomeça o dia com a regra nova
+  const r = { flow: 0, ...(old ?? {}), v: PNL_V };
+  if (rec && !old) for (const k of ["targetPct", "lossPct", "baseMan", "flow"]) if (rec[k] != null) r[k] = rec[k]; // prettier-ignore
+  if (!fin(r.first)) r.first = eq.now;
+  if (photo && photo.usd !== r.photo && !fin(r.baseMan))
+    for (const k of ["hitAt", "lossAt", "hi", "lo"]) delete r[k]; // base mudou: refaz o dia
+  r.photo = photo?.usd ?? r.photo ?? null;
+  r.photoDay = photo?.day ?? r.photoDay ?? null;
+  r.start = fin(r.baseMan) ? r.baseMan : fin(r.photo) ? r.photo : r.first;
   if (!fin(r.targetPct)) r.targetPct = c.targetPct;
   if (!fin(r.lossPct)) r.lossPct = c.lossPct;
-  if (!fin(r.carry))
-    r.carry = Object.values(eq.pos ?? {}).reduce((a, [q, m, , pc]) => a + q * (pc - m), 0);
-  if (r.pos) r.realAuto = r4(r.realAuto + realizedBetween(r.pos, eq.pos, eq.px));
-  r.pos = eq.pos ?? {};
-  r.open = eq.open ?? 0;
   r.last = eq.now;
   r.at = now;
-  const pnl = dayPnl(r);
+  const pnl = r.last - r.start - (r.flow ?? 0);
   r.hi = Math.max(fin(r.hi) ? r.hi : pnl, pnl);
   r.lo = Math.min(fin(r.lo) ? r.lo : pnl, pnl);
   if (!r.hitAt && pnl >= r.targetPct * r.start) r.hitAt = now;
@@ -77,15 +70,10 @@ export function updateDay(rec, eq, cfg, now = Date.now()) {
   return r;
 }
 
-/** Realizado do dia (o informado na tela vence o calculado). */
-export const realizedOf = (r) => (fin(r?.realMan) ? r.realMan : (r?.realAuto ?? 0));
-/** P&L do dia = realizado + aberto − herdado. */
-export const dayPnl = (r) => realizedOf(r) + (r.open ?? 0) - (r.carry ?? 0);
-
 /** Leitura do dia: P&L em US$ e %, progresso até a meta e o que fazer. */
 export function dayStatus(rec) {
-  if (!rec || !fin(rec.start) || !(rec.start > 0) || !fin(rec.open)) return null;
-  const pnl = dayPnl(rec);
+  if (!rec || !fin(rec.start) || !fin(rec.last) || !(rec.start > 0)) return null;
+  const pnl = rec.last - rec.start - (rec.flow ?? 0);
   const pct = pnl / rec.start;
   const target = rec.targetPct * rec.start;
   const loss = rec.lossPct * rec.start;
@@ -93,15 +81,13 @@ export function dayStatus(rec) {
   return {
     pnl,
     pct,
-    realized: realizedOf(rec),
-    open: rec.open,
-    carry: rec.carry ?? 0,
     target,
     loss,
     progress: target > 0 ? pnl / target : 0,
     left: target - pnl,
     state, // "meta" = bateu a meta: pare; "perda" = bateu o limite de perda: pare; "operando"
     giveBack: rec.hitAt && pnl < target ? target - pnl : 0, // devolveu parte depois de bater
+    baseFrom: fin(rec.baseMan) ? "digitada" : fin(rec.photo) ? "foto" : "1ª leitura",
   };
 }
 
@@ -147,7 +133,7 @@ export function longRun(days) {
     growth: g - 1,
     pnl: sum(days),
     first: days[0].start,
-    last: days.at(-1).start + days.at(-1).pnl,
+    last: days.at(-1).last,
     hitRate: days.filter((d) => d.hitAt).length / days.length,
     lossRate: days.filter((d) => d.lossAt && !d.hitAt).length / days.length,
     avgPct: days.reduce((a, d) => a + d.pct, 0) / days.length,
