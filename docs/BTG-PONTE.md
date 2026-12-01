@@ -192,3 +192,7 @@ recusava o fallback antes de 60 s depois do disparo.
 - **Roteiro novo** das rotinas (colar nas duas, na tela do claude.ai): está no histórico da conversa de 01/12/2026;
   resumo: get_user_info → get_offshore_position + get_allocations RF + FN → salvar em /tmp/btg/*.json → curl do
   montador → `node … build <uuid> …` → rodar o SQL impresso; BTG indisponível → `pendulo_btg_note`.
+
+**Sobra do Brasil (01/12/2026):** o montador calcula a sobra (total da conta − produtos). Sem `get_balances` ela vira
+uma linha "Saldo em conta + valores em trânsito"; com o 4º arquivo opcional (`… build <uuid> pos rf fn bal.json`,
+resposta crua do `get_balances`) separa "Valores em trânsito" (`transitAmount`) de "Saldo em conta".

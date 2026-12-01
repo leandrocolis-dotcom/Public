@@ -66,12 +66,21 @@ describe("montador da foto do BTG", () => {
       "BANCO X CDB CDI 100% 2028-11-24",
       "Tesouro IPCA+ 2035 (NTNB) IPCA+7,89%",
       "Fundo Y",
-      "Valores em trânsito",
+      "Saldo em conta + valores em trânsito",
     ]);
     expect(raw.onshore.items.at(-1).value).toBe(100);
     expect(raw.offshore.positions.map((p) => p.sym)).toEqual(["AAA", "BBB"]);
     expect(raw.offshore.cashUsd).toBe(100);
     expect(raw.fx).toEqual({ ptax: 5.5358, date: "2026-11-30" });
+  });
+  it("com get_balances, separa valores em trânsito do saldo em conta", () => {
+    const bal = { investment: { balance: { statementAccount: { transitAmount: 60 } } } };
+    const raw = buildSnapshot(fx("pos"), fx("rf"), fx("fn"), bal);
+    expect(raw.onshore.items.slice(-2)).toEqual([
+      { name: "Valores em trânsito", value: 60, date: "2026-12-01" },
+      { name: "Saldo em conta", value: 40, date: "2026-12-01" },
+    ]);
+    expect(snapshotSql(UID, fx("pos"), fx("rf"), fx("fn"), NOW, bal).ok).toBe(true);
   });
   it("gera o SQL só com foto conferida", () => {
     const r = snapshotSql(UID, fx("pos"), fx("rf"), fx("fn"), NOW);

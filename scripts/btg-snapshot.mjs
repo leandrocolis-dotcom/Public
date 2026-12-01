@@ -133,7 +133,7 @@ export function unwrap(x) {
 }
 
 /** pos = get_offshore_position; rf/fn = get_allocations MARKET com includeRF / includeFN. Devolve a foto crua. */
-export function buildSnapshot(posIn, rfIn, fnIn) {
+export function buildSnapshot(posIn, rfIn, fnIn, balIn = null) {
   const pos = unwrap(posIn);
   const rf = unwrap(rfIn);
   const fn = unwrap(fnIn);
@@ -157,8 +157,18 @@ export function buildSnapshot(posIn, rfIn, fnIn) {
   for (const f of funds)
     items.push({ name: f.fundName, value: f.grossAssetValue, date: day(f.positionDate) ?? day(fn?.positionDate) }); // prettier-ignore
   const total = n(rf?.totalAmount) ?? n(fn?.totalAmount);
-  const transit = total == null ? 0 : r2(total - sumBy(items, (i) => i.value));
-  if (transit > 0.01) items.push({ name: "Valores em trânsito", value: transit, date: day(rf?.positionDate) }); // prettier-ignore
+  // Sobra = total da conta − produtos: valores em trânsito + saldo parado em conta. Com get_balances (4º arquivo,
+  // opcional), separa as duas linhas pelo transitAmount; sem ele, uma linha com o nome honesto (01/12/2026: a sobra
+  // de R$ 1.454,03 era R$ 1.000 em trânsito + R$ 454,03 de saldo e aparecia toda como "Valores em trânsito").
+  const rest = total == null ? 0 : r2(total - sumBy(items, (i) => i.value));
+  const date0 = day(rf?.positionDate);
+  const balR = balIn == null ? null : unwrap(balIn);
+  const tr = n(balR?.investment?.balance?.statementAccount?.transitAmount);
+  if (rest > 0.01 && tr != null) {
+    const t = Math.min(rest, Math.max(0, tr));
+    if (t > 0.01) items.push({ name: "Valores em trânsito", value: r2(t), date: date0 });
+    if (rest - t > 0.01) items.push({ name: "Saldo em conta", value: r2(rest - t), date: date0 });
+  } else if (rest > 0.01) items.push({ name: "Saldo em conta + valores em trânsito", value: rest, date: date0 }); // prettier-ignore
 
   const bal = (cur) => (pos?.balances ?? []).find((b) => b.currency === cur)?.totalAmount;
   const markets = pos?.marketSummary?.markets ?? [];
@@ -197,11 +207,11 @@ export function buildSnapshot(posIn, rfIn, fnIn) {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Foto pronta → SQL de gravação (dollar-quoting: sem escapar aspas). */
-export function snapshotSql(uid, posIn, rfIn, fnIn, now = Date.now()) {
+export function snapshotSql(uid, posIn, rfIn, fnIn, now = Date.now(), balIn = null) {
   if (!UUID.test(uid ?? "")) return { ok: false, why: "usuário inválido" };
   let raw;
   try {
-    raw = buildSnapshot(posIn, rfIn, fnIn);
+    raw = buildSnapshot(posIn, rfIn, fnIn, balIn);
   } catch (e) {
     return { ok: false, why: `resposta do BTG ilegível (${String(e?.message ?? e).slice(0, 80)})` };
   }
@@ -241,7 +251,8 @@ if (
   import("node:fs").then(({ readFileSync }) => {
     let r;
     try {
-      r = snapshotSql(uid, ...files.map((f) => readFileSync(f, "utf8")));
+      const [pos, rf, fn, bal] = files.map((f) => readFileSync(f, "utf8"));
+      r = snapshotSql(uid, pos, rf, fn, Date.now(), bal ?? null);
     } catch (e) {
       r = { ok: false, why: `arquivo ilegível (${String(e?.message ?? e).slice(0, 80)})` };
     }
