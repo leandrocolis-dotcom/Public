@@ -45,3 +45,11 @@ dos primeiros 30 min, para pegar a subida do intraday. Motor puro `assets/post-o
   preservada até o fechamento fique > +0,05 p.p. líquido sobre a deriva nas duas metades.
 
 Material educacional; não é recomendação de investimento.
+
+## Diário com pregões novos (decisão do usuário em 01/12/2026: manter a coluna e acompanhar)
+
+`scripts/post-open-journal.mjs` (etapa do `fechamento.yml`) → `data/post-open-journal.json`, a partir de 01/12/2026.
+Mesmas regras do estudo, sem reajuste: R1 e R2 com saídas de 60 min e no fechamento, mais H12 (▲ às 12h até o
+fechamento, a pista achada depois do estudo) e o ▼ como referência. Ganho líquido de 0,10% por operação.
+Veredito com ≥ 20 pregões novos (por volta do início de jan/2027): "confirma" se o líquido médio > +0,05 p.p. por
+operação e acima do ▼ da mesma saída; antes disso, "coletando".

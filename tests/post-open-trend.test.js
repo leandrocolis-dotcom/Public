@@ -53,3 +53,22 @@ describe("estudo: dayChecks", () => {
     expect(ch.every((c) => c.rd.dir === 1 && c.rFec > 0 && c.r60 > 0)).toBe(true);
   });
 });
+
+describe("diário: tradesOf e summarize", async () => {
+  const { tradesOf, summarize } = await import("../scripts/post-open-journal.mjs");
+  it("gera R1/R2/H12/DN com custo e sem sobrepor operações", () => {
+    const closes = Array.from({ length: 78 }, (_, i) => 100 + i * 0.1);
+    const ts = tradesOf("X", dayChecks(day(closes)));
+    expect(ts.filter((t) => t.r === "R1.FEC")).toHaveLength(1);
+    expect(ts.filter((t) => t.r === "H12.FEC")).toHaveLength(1);
+    expect(ts.filter((t) => t.r === "R1.S60").length).toBe(5); // 10:30, 11:30, 12:30, 13:30, 14:30
+    expect(ts.some((t) => t.r.startsWith("DN"))).toBe(false);
+  });
+  it("veredito só com 20 pregões e acima do ▼", () => {
+    const mk = (n, up, dn) => Object.fromEntries(Array.from({ length: n }, (_, i) => [`d${i}`, [{ r: "R1.FEC", n: up }, { r: "DN.FEC", n: dn }]])); // prettier-ignore
+    expect(summarize(mk(10, 0.01, 0), "R1.FEC").verdict).toBe("coletando");
+    expect(summarize(mk(20, 0.01, 0), "R1.FEC").verdict).toBe("confirma");
+    expect(summarize(mk(20, 0.0002, 0), "R1.FEC").verdict).toBe("não confirma");
+    expect(summarize(mk(20, 0.01, 0.02), "R1.FEC").verdict).toBe("não confirma");
+  });
+});

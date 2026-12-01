@@ -131,6 +131,10 @@ jobs:
         if: steps.gate.outputs.run == 'true'
         continue-on-error: true
         run: node scripts/strong-trend-journal.mjs
+      - name: Diário da coluna Tendência da Watchlist (mínima da abertura)
+        if: steps.gate.outputs.run == 'true'
+        continue-on-error: true
+        run: node scripts/post-open-journal.mjs
       - name: Foto do momentum 12-1 (estudo F35)
         if: steps.gate.outputs.run == 'true'
         continue-on-error: true
