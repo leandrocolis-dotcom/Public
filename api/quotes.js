@@ -113,7 +113,11 @@ export function extendedHours(q) {
 export function bidAsk(q) {
   const b = q?.bid;
   const a = q?.ask;
-  return b > 0 && a > 0 && b <= a ? { b, a } : {};
+  if (!(b > 0 && a > 0 && b <= a)) return {};
+  // oferta velha: o Yahoo às vezes devolve bid/ask de outro dia (QQQ 717 com preço 658 no pré de 01/12/2026)
+  const refs = [q.regularMarketPrice, q.preMarketPrice, q.postMarketPrice].filter((x) => x > 0);
+  const mid = (b + a) / 2;
+  return refs.length && !refs.some((r) => Math.abs(mid / r - 1) <= 0.03) ? {} : { b, a };
 }
 
 /**

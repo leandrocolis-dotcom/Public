@@ -84,6 +84,13 @@ describe("ls-data: modelo e migração", () => {
     expect(bidAsk({ bid: 19.68, ask: 19.7 })).toEqual({ b: 19.68, a: 19.7 });
     expect(bidAsk({ bid: 0, ask: 19.7 })).toEqual({});
     expect(bidAsk({ bid: 20, ask: 19 })).toEqual({});
+    // oferta velha, longe do preço (QQQ no pré de 01/12/2026): fora; perto do preço: passa
+    expect(
+      bidAsk({ bid: 717.24, ask: 717.49, regularMarketPrice: 658.15, preMarketPrice: 666.01 }),
+    ).toEqual({});
+    expect(
+      bidAsk({ bid: 665.9, ask: 666.1, regularMarketPrice: 658.15, preMarketPrice: 666.01 }),
+    ).toEqual({ b: 665.9, a: 666.1 });
     for (const k of ["pendulo.ls.params", "pendulo.ls.plan", "pendulo.ls.pairs", "pendulo.ls.assets"]) expect(WHOLE).toContain(k); // prettier-ignore
   });
 });
