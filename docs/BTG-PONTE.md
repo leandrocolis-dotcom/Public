@@ -99,3 +99,21 @@ O app avisava a cada abertura, porque a 1ª leitura da foto do BTG no aparelho c
 dias atrás. Agora (`cloudNews` em `assets/cloud-sync.js`, testes `tests/cloud-news.test.js`): só avisa "Foto nova do
 BTG de dd/mm hh:mm" quando a foto é mais nova que a última vista no aparelho (`pendulo.btgSeen`), ou "Carteira
 atualizada a partir de outro aparelho". Foto parcial (exterior só com totais) diz isso no aviso, também no botão.
+
+## `get_offshore_position` voltou (diagnóstico de 01/12/2026)
+
+- O conector voltou a ter `get_offshore_position` com o exterior ativo a ativo (symbol, openQty, avgPrice, mktPrice,
+  marketValue, costBasis, caixa US$ e `ptaxPricing`). `get_offshore_performance` existe de novo, mas o
+  CURRENT_MONTH responde `{"performance":[]}` (BTG publica com atraso).
+- A rotina das 10h41 (13h42 UTC) anotou "conector BTG desconectado": o login de 30/11 18h40 UTC expirou (6 h).
+- Teste de ponta a ponta às 16h17 UTC numa sessão com BTG + Supabase: 4 leituras → foto **completa** (3 posições:
+  SOXL, CRWU, SNDU; Brasil 40.997,82 com R$ 1.000 em trânsito) → `checkSnapshot` ok → `pendulo_btg_apply` ok →
+  `pendulo_portfolio` reescrita com `source = BTG` (mesmas qtd/PM da importação do BTG Trader das 15h55),
+  `positionsStale` sumiu, `pendulo_broker_daily` de 01/12 gravado, ajuste manual de 25/11 expira sozinho.
+- **Roteiro das duas rotinas (botão e automática) deve voltar à foto completa:** chamar `get_offshore_position`
+  (conta do `get_user_info`) junto com `get_balances` e `get_allocations` (resumo + `includeRF` + `includeFN`,
+  pageSize 50); `offshore.positions` = ativos ACTIVE side "B" de etf/equity/adr/reits (sym=symbol, qty=openQty,
+  avg=avgPrice, price=mktPrice, value=marketValue, cost=costBasis); totalUsd/totalBrl = `balances` USD/BRL;
+  investedUsd = `offShoreEquities.totalMarketValue`; cashUsd = soma dos `accountBalance` USD; fx = `ptaxPricing`.
+  Só se `get_offshore_position` falhar, cair na foto parcial (`keepPositions: true`). Onshore inclui
+  "Valores em trânsito" como item (senão os itens não fecham com o total).
