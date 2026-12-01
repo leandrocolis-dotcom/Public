@@ -55,7 +55,8 @@ function parseNasdaq(data) {
   const extChg = money(ext.netChange);
   if (src !== ext && extP > 0 && extChg != null && !/closed at/i.test(ext.lastTradeTimestamp ?? ""))
     price = round4(extP - extChg);
-  return { price, prevClose, status: data.marketStatus ?? null, open, ext: nasdaqExt(data) };
+  const xt = nasdaqExt(data);
+  return { price, prevClose, status: data.marketStatus ?? null, open, ...xt ? { ext: xt } : {} };
 }
 var MON = {
   Jan: 0,

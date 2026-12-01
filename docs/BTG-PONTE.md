@@ -168,6 +168,7 @@ recusava o fallback antes de 60 s depois do disparo.
 ## Auditoria de ponta a ponta (01/12/2026, 21h UTC)
 
 **O que estava errado**
+
 1. A rotina `trig_01MyJ…` (criada pela ferramenta, nesta conta) disparada pela API abre uma **sessão nova sem
    conectores** (`cse_01TGcyGLVK…`: "a sessão não tem as ferramentas do BTG nem do Supabase") — não lê, nem anota a
    falha; o app esperava 90 s para cair na outra conta. Rotina com conectores só se cria na tela do claude.ai.
@@ -177,6 +178,7 @@ recusava o fallback antes de 60 s depois do disparo.
 3. O resultado abria no painel lateral (`openDrawer`).
 
 **Correção**
+
 - **Montador no site** (`scripts/btg-snapshot.mjs build <uuid> pos.json rf.json fn.json`, `buildSnapshot`/
   `snapshotSql`, testes em `tests/btg-snapshot.test.js` com `tests/fixtures/btg/*`): a rotina só chama as 3
   ferramentas do BTG, salva as respostas cruas e roda o montador baixado de
