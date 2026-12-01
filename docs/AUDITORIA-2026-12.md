@@ -104,10 +104,17 @@ Execução 46640015184: as 21 etapas com sucesso em 11 min; validação aprovou 
 diferentes). Tempos: preços 18 s, base 13 s, quant 9 s, treino 1 min 36 s, varredura 7 min (de manhã a base ainda
 não é "fechada", então o atalho das barras não age; à noite age).
 
+## Segunda execução real (12:07–12:19 UTC, manual, com o atalho das barras ativo)
+
+Todas as etapas com sucesso; um commit. Varredura: 6 min 56 s (antes 7 min 02 s). O atalho tira os pedidos de
+barras (medido localmente: 171 → 22 em 150 ativos, −34% de chamadas), mas no GitHub o tempo é dominado pelos ~920
+pedidos de fundamentos, que o Yahoo atende devagar para os IPs do GitHub (daqui a varredura inteira leva 54 s).
+Encurtar de verdade exigiria buscar fundamentos com menos frequência, o que muda as notas: não feito sem ordem do
+usuário. A etapa cabe com folga no limite de 25 min.
+
 ## O que falta ver
 
-- O atalho das barras na varredura só age depois das 16:15 de NY: o ganho se mede no fechamento das 21:20 UTC.
-  Conferência agendada para 22:40 UTC.
+- A execução agendada das 21:20 UTC (primeira pelo horário): conferência agendada para 22:40 UTC.
 - Alertas restantes na Verificação, investigados com a resposta real das fontes:
   - **Yahoo × Nasdaq no pré (SPY 732,92 × 731,66)**: defeito nosso. Fora do pregão a Nasdaq põe no `secondaryData`
     o último negócio das 16:00, não o fechamento oficial do leilão; o pré dela (736,545, +3,625) varia contra o
