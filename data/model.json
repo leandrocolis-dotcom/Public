@@ -1539,7 +1539,7 @@
   "level:stop:sell": {
    "n": 200,
    "raw": 980,
-   "score": 0.4315
+   "score": 0.4313
   },
   "level:res:wait": {
    "n": 239,
@@ -1704,5 +1704,5 @@
   "lists": 147,
   "note": null
  },
- "updatedAt": "2026-12-01T11:51:45.914Z"
+ "updatedAt": "2026-12-01T12:10:30.074Z"
 }
