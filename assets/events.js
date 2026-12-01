@@ -9,7 +9,7 @@ import { BADGED, OUT, sparkPick, sparkUnpick } from "./dash.js";
 // Eventos globais: cliques por data-attributes, teclado, mouse e redimensionamento.
 import { applyManualPrices } from "./engine.js";
 import { nyDate } from "./live.js";
-import { decSep, setDecimalSep } from "./format.js";
+import { decSep, num, setDecimalSep } from "./format.js";
 import { brokerView, nextManual, withManual } from "./btg.js";
 import { addDays, brDay } from "./pf-history.js";
 import {
@@ -48,6 +48,7 @@ import { closeDrawer, openDrawer } from "./charts.js";
 import { openAsset, openManual } from "./drawers.js";
 import { setPortfolio, syncCloud } from "./cloud-sync.js";
 import { refreshBtg } from "./btg-sync.js";
+import { exportedAt, parseBtgTrader } from "./btg-trader.js";
 import { bellClick, computeSignals, openNotifCenter, osNotify } from "./signal-center.js";
 import { clearLog } from "./notif-log.js";
 import { showNote } from "./notif-center.js";
@@ -91,6 +92,11 @@ export function initEvents(h) {
   document.addEventListener("change", (e) => pairsChange(e));
   document.addEventListener("change", (e) => deskChange(e)); // Carteira › Duplas L/S
   document.addEventListener("click", (e) => perfClick(e)); // Carteira › Performance (janela)
+  // Carteira › BTG Trader: CSV da custódia substitui as posições (mesmo caminho da importação do Investing)
+  document.addEventListener("change", (e) => {
+    const input = e.target.closest?.("input[data-btg-trader]");
+    if (input?.files?.[0]) importBtgTrader(input);
+  });
   // Painel: "+" no cabeçalho do quadro abre o campo; × tira o ativo acrescentado (sem abrir a linha)
   document.addEventListener(
     "click",
@@ -663,6 +669,43 @@ export function initEvents(h) {
     const manual = nextManual(state.broker, pf.manual, patch);
     setPortfolio({ ...pf, manual, updatedAt: null });
     render();
+  }
+
+  /** BTG Trader: lê o CSV da custódia, confirma e substitui as posições (ajuste por cima da foto do BTG, na nuvem). */
+  async function importBtgTrader(input) {
+    const file = input.files[0];
+    input.value = ""; // o mesmo arquivo pode ser escolhido de novo
+    let parsed;
+    try {
+      parsed = parseBtgTrader(await file.text());
+    } catch (err) {
+      return toast(`Não consegui ler ${file.name}: ${err.message}`, "warn");
+    }
+    if (!parsed.holdings.length)
+      return toast(parsed.warnings.join(" ") || "Arquivo sem posições.", "warn");
+    const cur = state.portfolio?.holdings?.length ?? 0;
+    const list = parsed.holdings.map((h) => `${h.sym} ${num(h.qty, h.qty % 1 ? 4 : 0)}`).join(", ");
+    const extra = [...parsed.warnings, ...(parsed.ignored.length ? [`Ignorados: ${parsed.ignored.join(", ")}.`] : [])]; // prettier-ignore
+    const ok = window.confirm(
+      `Substituir a carteira atual (${cur} posições) pelas ${parsed.holdings.length} do BTG Trader?\n\n${list}` +
+        (extra.length ? `\n\n${extra.join("\n")}` : ""),
+    );
+    if (!ok) return;
+    const asOf = exportedAt(file.name);
+    state.portfolio = {
+      importedAt: new Date().toISOString(),
+      source: "BTG Trader",
+      ...(asOf ? { exportedAt: asOf } : {}),
+      holdings: parsed.holdings,
+      // com conta BTG, vale por cima da foto até o BTG mandar posições mais novas (como a importação do Investing)
+      ...(state.broker?.summary ? { manual: nextManual(state.broker, null, {}) } : {}),
+    };
+    setPortfolio(state.portfolio);
+    toast(
+      `Carteira substituída pelo BTG Trader${cloud.cloudUser() ? " (e na nuvem)" : ""}: ${parsed.holdings.length} posições. Buscando cotações…`,
+      "ok",
+    );
+    load({ notify: true });
   }
 
   function editHoldings(holdings, { keepManual = false } = {}) {

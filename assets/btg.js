@@ -269,6 +269,11 @@ export function btgButton(sync, now = Date.now()) {
   return `<button class="btn small" data-action="btg-refresh" ${busy ? 'disabled aria-busy="true"' : ""} title="Buscar agora posições e valores no BTG (leitura na nuvem, ~1–2 min; desiste em 4 min com o motivo)">${busy ? `Lendo o BTG na nuvem… ${clock}` : "Atualizar BTG"}</button>`; // prettier-ignore
 }
 
+/** Botão BTG Trader: abre o seletor de arquivo da custódia exportada (CSV) e substitui a carteira. */
+export function btgTraderButton() {
+  return `<label class="btn small btg-trader" title="Carregar a custódia exportada pelo BTG Trader (ExportCustodyPOS…csv): substitui as posições internacionais da carteira">BTG Trader<input type="file" accept=".csv,text/csv" data-btg-trader hidden /></label>`; // prettier-ignore
+}
+
 /**
  * Contas BTG: topo da Carteira (`kpis`: patrimônio → régua Brasil × exterior → dois cartões → faixa "Exterior hoje"; ver docs/design/CARTEIRA-TOPO.md) e faixa com status e mistura por classe (`card`).
  * As posições saem nas tabelas da Carteira, com filtro, ordenação e colunas iguais nos dois lados.
@@ -367,7 +372,7 @@ export function btgParts(
       <ul class="pf-btg-leg">${v.mix.map((m) => `<li><i class="mx t${MIX_TONE[m.k] ?? 4}"></i>${esc(m.k)} <b>${pctTxt(m.w)}</b> <small class="muted">${brl(m.brl, 0)}</small></li>`).join("")}</ul>`
     : ""; // prettier-ignore
   const card = `<section class="card pf-btg" aria-label="Contas BTG">
-    <div class="pf-btg-head"><span class="lab">Contas BTG</span><small class="muted">${liveTxt} · foto do BTG de ${v.asOf ? fmtDT(v.asOf) : "–"}${loginTxt}</small><span class="pf-btg-act">${btgButton(sync)}</span></div>
+    <div class="pf-btg-head"><span class="lab">Contas BTG</span><small class="muted">${liveTxt} · foto do BTG de ${v.asOf ? fmtDT(v.asOf) : "–"}${loginTxt}</small><span class="pf-btg-act">${btgButton(sync)}${btgTraderButton()}</span></div>
     ${warn}${manualWarn}
     ${mix}
   </section>`;
