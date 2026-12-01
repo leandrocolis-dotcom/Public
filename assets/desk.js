@@ -8,27 +8,18 @@ import { SUB_LABEL, decisionFromScan, holdNow, traderDecision } from "./decision
 import { hq, hx } from "./help.js";
 import { levelAlert, mediumTerm, noPosAlert } from "./level-alerts.js";
 import { signalsFor } from "./signals.js";
-import { recordDiary } from "./simulator.js";
-import { finalBanner, loadModel } from "./model-status.js";
 import { pushLists } from "./cloud-sync.js";
 import { esc, num, pct } from "./format.js";
 import { fetchQuotes } from "./quote-hub.js";
-import { LENS_GROUPS, lensLabel, lenses } from "./opps-dash.js";
+import { lenses } from "./opps-dash.js";
 import { taxOf } from "./taxonomy.js";
 import { shiftOf } from "./regime-watch.js";
-import { corrOf, hedgeOf, loadReturns } from "./correl.js";
+import { corrOf, hedgeOf } from "./correl.js";
 import { quantOf } from "./quant-view.js";
-import { loadScan, mkt, scanSyms, watchMarket } from "./market.js";
+import { loadScan, mkt, scanSyms } from "./market.js";
 import { hooks, savePrefs, state } from "./state.js";
-import { SECTOR_BLOCKS, SECTOR_BY_ID, SECTORS, sectorKind } from "./sectors.js";
-import {
-  champ,
-  champCardHtml,
-  champFilterHtml,
-  champListSyms,
-  champTag,
-  loadChampions,
-} from "./champions.js";
+import { SECTOR_BY_ID, SECTORS, sectorKind } from "./sectors.js";
+import { champ, champListSyms, champTag, loadChampions } from "./champions.js";
 
 export const PF = "pf"; // id da lista fixa (carteira)
 export const ALL = "all"; // visão global: carteira + todas as watchlists, sem repetir ticker
@@ -340,49 +331,6 @@ export function watchDeskMore(view, render) {
 
 const TONE = (d) => (d >= 0.12 ? "buy" : d <= -0.12 ? "sell" : "wait");
 
-function chips(cur) {
-  const sec = SEC + (state.prefs.deskSector ?? SECTORS[0].id);
-  const all = [
-    { id: ALL, name: "Todas" },
-    { id: PF, name: "Minha carteira" },
-    { id: CH, name: "Campeões" },
-    { id: sec, name: "Setores" },
-    ...lists(),
-  ];
-  const ico = { [ALL]: "🌐 ", [PF]: "💼 ", [CH]: "🏆 ", [sec]: "🏷️ " };
-  return `<div class="seg desk-lists" role="tablist">${all.map((l) => `<button class="${l.id === cur ? "on" : ""}" data-desk-list="${esc(l.id)}" aria-pressed="${l.id === cur}">${ico[l.id] ?? ""}${esc(l.name)}</button>`).join("")}<button data-desk-new aria-label="Nova watchlist">＋ Nova</button></div>`; // prettier-ignore
-}
-
-/** Seletor do rótulo da taxonomia (só na lista 🏷️ Setores). */
-function sectorPicker(l) {
-  if (!l.sector) return "";
-  const groups = SECTOR_BLOCKS.map(([b, label]) => {
-    const o = SECTORS.filter((s) => s.block === b).map((s) => `<option value="${esc(s.id)}" ${s.id === l.sector ? "selected" : ""}>${esc(s.id)} · ${esc(s.name)}</option>`).join(""); // prettier-ignore
-    return `<optgroup label="${esc(label)}">${o}</optgroup>`;
-  }).join("");
-  return `<label class="desk-sec">Setor / rótulo<select data-desk-sector aria-label="Setor da taxonomia">${groups}</select></label>
-    <p class="muted small">Ações = vencedores relativos do subsetor (líderes recentes, sem garantia de retorno). <span class="tag wait">LEV</span> alavancado e <span class="tag sell">INV</span> inverso replicam o retorno do dia e perdem valor em mercado lateral; uso tático.</p>`;
-}
-
-function form(l) {
-  const edit = l && !l.fixed;
-  return `<form class="card desk-form" data-desk-form ${state.deskForm || edit ? "" : "hidden"}>
-    <h3>${edit && !state.deskForm ? `Editar "${esc(l.name)}"` : "Nova watchlist"}</h3>
-    <div class="desk-form-row"><input name="name" placeholder="Nome (ex.: Tech, Dividendos)" maxlength="30" value="${edit && !state.deskForm ? esc(l.name) : ""}"/></div>
-    <textarea name="syms" rows="2" placeholder="Cole os tickers: AAPL, MSFT NVDA; VOO…">${edit && !state.deskForm ? esc(l.syms.join(", ")) : ""}</textarea>
-    <div class="desk-form-row"><button class="btn primary" type="submit">Salvar</button>${edit && !state.deskForm ? `<button class="btn" type="button" data-desk-del="${esc(l.id)}">Excluir lista</button>` : ""}<span class="muted small">Sem limite de tickers por lista; até ${MAX_LISTS} listas. Fica salvo na nuvem (com login) e vale em todos os aparelhos.</span></div></form>`;
-}
-
-function metrics(rows, cur) {
-  const ok = rows.filter((r) => !r.missing && r.dec?.final);
-  const c = { buy: 0, wait: 0, sell: 0 };
-  ok.forEach((r) => c[r.dec.now?.tone ?? r.dec.final.step.tone]++);
-  const near = rows.filter((r) => r.alert).length;
-  const sig = rows.reduce((a, r) => a + (r.sigs?.length ?? 0), 0);
-  const box = (f, v, l, cls = "") => `<button type="button" class="desk-m ${cls}${cur === f ? " on" : ""}" data-desk-filter="${f}" aria-pressed="${cur === f}" title="${cur === f ? "Toque de novo para tirar o filtro" : "Filtrar a lista"}"><b>${v}</b><span>${l}${f === "wait" ? hq("tone", c) : f === "near" ? hq("near", { n: near }) : ""}</span></button>`; // prettier-ignore
-  return `<div class="desk-ms">${box("buy", c.buy, "Comprar / ampliar", "buy")}${box("wait", c.wait, "Esperar / manter", "wait")}${box("sell", c.sell, "Não comprar / reduzir", "sell")}${box("near", near, "Perto de um nível", near ? "hot" : "")}${box("sig", sig, "Sinais de curto prazo")}</div>`; // prettier-ignore
-}
-
 const KIND_TAG = { LEV: "wait", INV: "sell", ETF: "" };
 
 /** Dados da decisão para o balão "?": rótulo, confiança e a direção de cada análise. */
@@ -435,7 +383,6 @@ export const COLS = [
   { id: "sigs", th: () => `Sinais curto prazo${hq("sigs")}`, td: (r) => { const t = r.sigs.map((s) => `<span class="tag ${s.kind === "entry" ? "buy" : s.kind === "exit" ? "sell" : "wait"}">${s.kind === "entry" ? "▲" : s.kind === "exit" ? "▼" : "⚠"} ${esc(s.title)}</span>`).join(" "); return `<td>${t ? `${t}${hq("sigs", { sym: r.sym, list: r.sigs.map((x) => x.title) })}` : `<span class="muted small">–</span>`}</td>`; } },
 ]; // prettier-ignore
 const COL_BY = Object.fromEntries(COLS.map((c) => [c.id, c]));
-const COL_LABEL = { asset: "Ativo", price: "Preço", dec: "Decisão", mt: "Médio prazo", level: "Nível", cor: "Correlação", sigs: "Sinais" }; // prettier-ignore
 const mtLabel = (r) => r.mt.label.replace("médio prazo ", "");
 
 /** Ordem das colunas salva pelo usuário (ids desconhecidos saem; colunas novas entram no fim). */
@@ -510,95 +457,7 @@ export function pruneDeps(rows, f) {
   return out;
 }
 
-function filterBar(rows, f) {
-  const sel = Object.entries(COL_FILTERS)
-    .map(([k, c]) => {
-      if (c.dep && !picked(f[c.dep]).length) return ""; // subtema só aparece depois de escolher o tema
-      const base = c.dep ? depBase(rows, c, f) : rows.filter((r) => !r.missing);
-      const cnt = new Map();
-      for (const r of base) {
-        const v = c.val(r);
-        if (v) cnt.set(v, (cnt.get(v) ?? 0) + 1);
-      }
-      const on = picked(f[k]);
-      const vals = [...new Set([...cnt.keys(), ...on])].sort();
-      const sum = !on.length ? "Todos" : on.length === 1 ? esc(on[0]) : `${on.length} escolhidos`;
-      const open = state.deskMsOpen === k ? "open" : "";
-      return `<div class="desk-f">${c.label}<details class="desk-ms${on.length ? " on" : ""}" data-desk-ms="${k}" ${open}><summary>${sum}</summary><div class="desk-ms-pop">${on.length ? `<button type="button" class="desk-ms-none" data-desk-ms-none="${k}">Limpar este filtro</button>` : ""}${vals.map((v) => `<label><input type="checkbox" data-desk-cf="${k}" value="${esc(v)}" ${on.includes(v) ? "checked" : ""}> ${esc(v)} <span class="muted">${cnt.get(v) ?? 0}</span></label>`).join("")}</div></details></div>`; // prettier-ignore
-    })
-    .join("");
-  const L = lenses();
-  const n = (id) => rows.filter((r) => L[id]?.rank.has(r.sym)).length;
-  const lens = `<label class="desk-f desk-f-lens">Lente${f.lens && L[f.lens] ? ` <span class="muted">· ${esc(L[f.lens].src)}</span>` : ""}<select data-desk-cf="lens"><option value="">Todos os ativos</option>${LENS_GROUPS.map(([g, ids]) => `<optgroup label="${esc(g)}">${ids.map((id) => `<option value="${id}" ${f.lens === id ? "selected" : ""}>${esc(lensLabel(id))} (${n(id)})</option>`).join("")}</optgroup>`).join("")}</select></label>`; // prettier-ignore
-  const search = `<label class="desk-f">Buscar<input type="search" data-desk-q placeholder="Ticker ou nome" value="${esc(f.q ?? "")}"></label>`;
-  const any = Object.values(f).some((v) => picked(v).length);
-  const moved = (state.prefs.deskCols ?? []).length > 0;
-  return `<div class="desk-fbar">${lens}${search}${sel}${any ? `<button class="btn" data-desk-cf-clear>Limpar filtros</button>` : ""}${moved ? `<button class="btn" data-desk-cols-reset>Colunas na ordem padrão</button>` : ""}<span class="muted small">Arraste o título de uma coluna para trocá-la de lugar.</span></div>
-    <div class="desk-colbar" aria-label="Ordem das colunas (arraste)">${colOrder()
-      .map(
-        (id) =>
-          `<span class="desk-th tag neutral" data-desk-col="${id}">⠿ ${esc(COL_LABEL[id])}</span>`,
-      )
-      .join("")}</div>`;
-}
-
-function row(r, fixed, sector, order) {
-  if (r.missing)
-    return `<tr><td><span class="tk">${esc(r.sym)}</span></td><td colspan="5" class="muted">${desk.tried[r.sym] && !desk.loading ? "sem dados para este ticker (confira o código; ex.: PETR4.SA)" : "carregando…"}</td></tr>`;
-  const open = fixed && r.pos ? `data-hold="${esc(r.sym)}"` : `data-an-sym="${esc(r.sym)}"`;
-  const sh = shiftOf(r.sym); // só ativos da carteira entram no vigia
-  return `<tr class="desk-row${sh ? " regime-shift" : ""}" ${open} tabindex="0" ${sh ? `title="Regime piorou: ${esc(sh.why.join("; "))}"` : ""}>${order.map((id) => COL_BY[id].td(r, { sector })).join("")}</tr>`;
-}
-
 function kindTag(sector, sym) {
   const k = sector ? sectorKind(sector, sym) : null;
   return k && k !== "SINGLE" ? ` <span class="tag ${KIND_TAG[k]} small">${k}</span>` : "";
-}
-
-/** HTML da aba. extra = seções antigas de Sinais (pares, universo, histórico, estatística). */
-export function viewDesk(extra = "") {
-  const l = activeList();
-  if (l.syms.length) loadDesk();
-  const rows = l.syms.length ? deskRows() : [];
-  recordDiary(rows.filter((r) => !r.scan)); // diário do Simulador: o que a tela mostrou hoje, avaliado depois de 5 pregões
-  loadModel(); // aviso de modelo final (Simulador → Aprendizado)
-  const flt = FILTERS[state.deskFilter] ? state.deskFilter : null;
-  const cf = pruneDeps(rows, state.prefs.deskF ?? {});
-  if ((state.portfolio?.holdings ?? []).some((h) => h.qty > 0)) loadReturns(); // matriz de retornos: 1x, em segundo plano
-  const shown = applyColFilters(filterRows(rows, flt), cf);
-  // filtro de correlação: do que mais diminui a correlação da carteira para o que menos diminui
-  if (picked(cf.cor).length && !cf.lens)
-    shown.sort((a, b) => (corrOf(a.sym)?.rho ?? 9) - (corrOf(b.sym)?.rho ?? 9));
-  const order = colOrder();
-  const page = state.deskPage ?? DESK_PAGE; // listas grandes (🌐 Todas: ~900): desenha aos poucos
-  const filtering = flt || Object.values(cf).some((v) => picked(v).length);
-  const none = `<tr><td colspan="6" class="muted">Nenhum ativo desta lista neste filtro. Toque no balão de novo ou limpe os filtros para ver todos.</td></tr>`; // prettier-ignore
-  const empty = l.champ
-    ? ""
-    : l.fixed
-      ? `<div class="card empty"><p>Sua carteira está vazia. Importe ou adicione ativos na aba Carteira, ou crie uma watchlist em <b>＋ Nova</b>.</p><div class="empty-cta"><button class="btn" data-tab="portfolio">Ir para a Carteira</button></div></div>`
-      : `<div class="card empty">Lista vazia.</div>`;
-  watchMarket(); // universo de mercado do painel: histórico 1x/hora e cotação ao vivo 1x/min, só com a aba aberta
-  return `<section class="desk">
-    ${finalBanner()}
-    ${chips(l.id)}
-    ${sectorPicker(l)}
-    ${l.champ ? `${champCardHtml()}${champFilterHtml(state.prefs.champFilter ?? "all")}` : ""}
-    ${form(state.deskEdit ? l : null)}
-    <div class="desk-head"><h2>${esc(l.name)} <span class="muted small">(${filtering ? `${shown.length} de ${l.syms.length}` : l.syms.length})</span></h2>
-      <span class="desk-acts">${l.fixed ? "" : `<button class="btn" data-desk-edit>Editar</button>`}<button class="btn" data-desk-refresh>${desk.loading ? "Atualizando…" : "Atualizar"}</button></span></div>
-    ${
-      l.syms.length
-        ? `${metrics(rows, flt)}${filterBar(rows, cf)}<div class="tw"><table class="desk-tbl"><thead><tr>${order.map((id) => `<th class="desk-th${COL_BY[id].num ? " num" : ""}" data-desk-col="${id}" title="Arraste para trocar a coluna de lugar">⠿ ${COL_BY[id].th()}</th>`).join("")}</tr></thead><tbody>${
-            shown.length
-              ? shown
-                  .slice(0, page)
-                  .map((r) => row(r, l.fixed, l.champ ? CH : l.sector, order))
-                  .join("")
-              : none
-          }</tbody></table></div>${shown.length > page ? `<div style="margin:8px 0"><button class="btn" data-desk-more>Mostrar mais ${Math.min(DESK_MORE, shown.length - page)} (de ${shown.length - page} restantes)</button> <span class="muted small">Use os filtros e balões para chegar direto ao que interessa.</span></div>` : ""}${l.global && mkt.scan ? `<p class="note">🌐 Mercado inteiro: carteira e watchlists com análise completa; os demais ${mkt.scan.n} ativos vêm da varredura de ${esc(mkt.scan.date ?? "")} (mesma Decisão do trader, feita no fechamento), com a ação de agora e os níveis recalculados pelo preço ao vivo. Nessas linhas não há aviso de proximidade de nível; os sinais de curto prazo são os do fechamento.</p>` : ""}
-    <p class="note">Ordenado pelo que pede ação primeiro (ativo da carteira cujo regime piorou, em laranja; perto de um nível, sinal ativo), depois pela força da decisão. Correlação c/ carteira = ρ dos retornos diários do ativo com os da sua carteira (~120 pregões), numa escala de 1 (20% menos correlacionados do mercado) a 5 (20% mais); ↓ diminui a correlação da carteira (ρ abaixo do ρ médio dela), ↑ aumenta e concentra o risco. Ao filtrar por ela, a lista vai do menor ρ ao maior. Toque num balão para filtrar a lista (de novo, tira o filtro); em 🌐 Todas os números somam a carteira e todas as watchlists, sem repetir ticker. Toque numa linha para abrir a análise completa (na carteira, com a posição). Decisão = técnica 35%, fundamentos 25%, mercado 20%, situações parecidas 20% e Quant Aberto 15% (só S&P 500; pesos relativos), ponderadas pela confiança (em ETFs, "comprar em partes" vira aguardar: foi a pior decisão no estudo de 10 anos; em ações segue valendo); médio prazo = fundamentos + mercado. Nível = preço a até 0,5 ATR de resistência, suporte ou stop, com a chance histórica de romper/segurar neste ativo. Ações possíveis sem posição: Comprar, Comprar em partes (metade agora, o resto na zona de compra), Esperar rompimento, Ficar de fora ou Não comprar; com posição: Ampliar, Manter, Reduzir ou Vender. Material educacional; não é recomendação de investimento.</p>`
-        : empty
-    }
-  </section>${extra}`;
 }

@@ -15,28 +15,6 @@ export const ta = {
   intra: {}, cache: new Map(), bt: new Map(), timer: null, ctxGet: null,
 }; // prettier-ignore
 
-export async function ensureOhlc(ctx) {
-  if (ta.ohlcLoading || Date.now() < ta.ohlcAt) return;
-  ta.ohlcLoading = true;
-  let changed = false;
-  try {
-    const r = await fetch("data/ohlc.json", { cache: "no-cache" });
-    if (!r.ok) throw new Error(`HTTP ${r.status}`);
-    const j = await r.json();
-    changed = !ta.ohlc || ta.ohlc.dates.at(-1) !== j.dates.at(-1) || ta.ohlcErr;
-    ta.ohlc = j;
-    ta.ohlcErr = null;
-    ta.ohlcAt = Date.now() + 30 * 60_000;
-  } catch (e) {
-    changed = ta.ohlcErr !== e.message;
-    ta.ohlcErr = e.message;
-    ta.ohlcAt = Date.now() + 5 * 60_000;
-  } finally {
-    ta.ohlcLoading = false;
-  }
-  if (changed) rerender(ctx);
-}
-
 /**
  * Separa a resposta de api/intraday?prepost=1: `reg` = só o pregão regular (mesmo formato de antes, para a
  * análise) e `ext` = barras de pré/pós { t, o, h, l, c, v, s } ("pre" | "post"). Sem campo s, tudo é regular.
@@ -278,40 +256,6 @@ export function edgeFor(ctx, code, d, dir) {
 
 export const WATCH_MAX = 5;
 ta.watch = {};
-
-/** Atualiza o pregão dos ativos vigiados e avisa quando a resposta de algum deles muda. */
-export async function refreshWatch(ctx, announce = true) {
-  if (ta.watchBusy) return;
-  ta.watchBusy = true;
-  try {
-    for (const code of (ctx.prefs.taWatch ?? []).slice(0, WATCH_MAX)) {
-      const sym = ASSETS[code]?.yahoo;
-      if (!sym) continue;
-      await ensureIntraday(ctx, sym);
-      const r = assetCall(ctx, code);
-      if (!r) continue;
-      const { ia, call } = r;
-      const prev = ta.watch[code];
-      ta.watch[code] = {
-        key: call.key,
-        headline: call.headline,
-        tone: call.tone,
-        at: S.brtClock(Date.now() / 1000),
-        live: !!ia?.live,
-      };
-      logChange(code, call, ia);
-      if (announce && prev && prev.key !== call.key && ia?.live)
-        ctx.toast?.(
-          `${code}: ${call.headline}`,
-          call.tone === "buy" ? "ok" : call.tone === "sell" ? "bad" : "warn",
-          20000,
-        );
-    }
-  } finally {
-    ta.watchBusy = false;
-  }
-  if (ctx.prefs.tab === "entry" && !ctx.prefs.taSel) rerender(ctx);
-}
 
 const LOG_KEY = "pendulo.talog";
 

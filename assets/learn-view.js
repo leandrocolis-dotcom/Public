@@ -10,7 +10,7 @@ const share = (x) => (Number.isFinite(x) ? `${Math.round(x * 100)}%` : "–");
 const toneCls = (t) => (t === "buy" ? "buy" : t === "sell" ? "sell" : "wait");
 
 /** "sig:dip:buy" -> { type, label, tone } legíveis. */
-export function logicLabel(key) {
+function logicLabel(key) {
   const [t, c, o] = key.split(":");
   const label =
     t === "dec"

@@ -7,7 +7,6 @@ import { holdNow } from "./decision.js";
 import { mediumTerm } from "./level-alerts.js";
 import { nyDate } from "./live.js";
 import { store, state } from "./state.js";
-import { esc, pct } from "./format.js";
 import { REGIME_TIP, above200, worsened } from "./regime-rules.js";
 
 export { worsened };
@@ -79,19 +78,4 @@ export function notifyShifts(notify) {
     mem[s.sym] = { ...mem[s.sym], notified: true };
   }
   store.set(KEY, mem);
-}
-
-/** Faixa de destaque (Sinais de hoje e Carteira). */
-export function regimeBannerHtml() {
-  const list = shiftsNow();
-  if (!list.length) return "";
-  const chips = list
-    .map(
-      (s) =>
-        `<button class="rs-chip" data-hold="${esc(s.sym)}"><b>${esc(s.sym)}</b> <span>${esc(s.from.label)} → ${esc(s.to.label)}</span>${s.to.day != null ? ` <span class="muted">hoje ${pct(s.to.day, 1)}</span>` : ""}<small>${esc(s.why.join(" · "))}</small></button>`,
-    ) // prettier-ignore
-    .join("");
-  return `<section class="card regime-alert"><h2>⚠ ${list.length === 1 ? "1 ativo da sua carteira mudou" : `${list.length} ativos da sua carteira mudaram`} de regime para pior</h2>
-    <p class="small">Comparado ao pregão anterior: decisão rebaixada, perda da média de 200 dias ou médio prazo virando contra. Pode ser uma boa hora para realizar parte do lucro ou subir o stop antes de uma queda. Toque para ver o ativo. Material educacional; não é ordem.</p>
-    <div class="rs-chips">${chips}</div></section>`;
 }

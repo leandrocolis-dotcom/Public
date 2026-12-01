@@ -252,22 +252,6 @@ export async function fireBtg({ fallback = false, reconnected = false } = {}) {
   return call(`/functions/v1/btg-fire`, { method: "POST", token: await token(), body });
 }
 
-/** Pede uma leitura nova do BTG ao processo local. Devolve { ok, id } ou { ok: false, why }. */
-export async function requestBtg() {
-  return call(`/rest/v1/rpc/pendulo_btg_request`, {
-    method: "POST",
-    token: await token(),
-    body: {},
-  });
-}
-
-export async function btgRequest(id) {
-  const rows = await call(`/rest/v1/pendulo_btg_req?id=eq.${Number(id)}&select=status,detail`, {
-    token: await token(),
-  });
-  return rows?.[0] ?? null;
-}
-
 /** Confere de verdade se a gravação chegou: relê a linha e compara a data. Devolve a data do servidor. */
 export async function verifyPortfolio(updatedAt) {
   const remote = await pullPortfolio();

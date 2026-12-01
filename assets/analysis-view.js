@@ -17,7 +17,7 @@ import { openDrawer } from "./charts.js";
 import { livePrice } from "./market.js";
 import { assetPanelHtml, mountAssetPanel, quoteFromBars } from "./asset-pop.js";
 import { state } from "./state.js";
-import { initQuant, quantCardHtml, quantDetailHtml, quantOf } from "./quant-view.js";
+import { initQuant, quantDetailHtml, quantOf } from "./quant-view.js";
 
 const TAG = { buy: "buy", sell: "sell", wait: "wait" };
 const sc = (x) => (Number.isFinite(x) ? Math.round(x) : "–");
@@ -27,63 +27,6 @@ const scaleTag = (r) =>
   r.scale
     ? `<span class="tag ${TAG[r.scale.tone]}">${esc(r.scale.label)}</span>`
     : `<span class="tag wait">Sem nota</span>`;
-
-function rows(list) {
-  return list
-    .map((s) => an.items[s])
-    .filter(Boolean)
-    .sort((a, b) => (b.score ?? -1) - (a.score ?? -1));
-}
-
-export function viewAnalysis() {
-  const list = parseList(state.prefs.anList ?? "");
-  const held = portfolioSyms();
-  const rs = rows(list);
-  const body = rs
-    .map(
-      (r) => `<tr class="click" data-an-sym="${esc(r.sym)}" tabindex="0">
-        <td><b>${esc(r.sym)}</b> <span class="muted">${esc((r.name ?? "").slice(0, 28))}</span>${held.includes(r.sym) ? ' <span class="tag neutral">carteira</span>' : ""}</td>
-        <td class="num"><b>${sc(r.score)}</b></td><td>${scaleTag(r)}</td>
-        ${["tech", "mom", "fund", "analyst"].map((k) => `<td class="num">${sc(r.pillars[k].score)}${bar(r.pillars[k].score)}</td>`).join("")}
-        <td>${esc(r.confidence ?? "–")}${r.conflict ? ' <span class="tag wait" title="Técnico e fundamentos discordam muito">conflito</span>' : ""}</td>
-        <td class="muted">${r.risk.warn.length ? `⚠ ${r.risk.warn.length}` : "–"}</td></tr>`,
-    )
-    .join("");
-  const status = an.loading
-    ? `<span class="muted">Analisando… (até ~10 s por lote de 15)</span>`
-    : an.missing?.length
-      ? `<span class="muted">Sem dados: ${esc(an.missing.join(", "))}</span>`
-      : "";
-  return `<div class="card">
-      <h3>Análise integrada por ativo</h3>
-      <p class="muted" style="margin:4px 0 10px">Cole tickers separados por vírgula (ações e ETFs dos EUA; Brasil com <b>.SA</b>, ex.: PETR4.SA) ou use a sua carteira. Até 45 por vez.</p>
-      <textarea id="anInput" rows="2" style="width:100%;height:64px;min-height:0;resize:vertical;font:inherit;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:inherit" placeholder="AAPL, MSFT, VOO, PETR4.SA">${esc(state.prefs.anList ?? "")}</textarea>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
-        <button class="btn" data-an-act="run">Analisar</button>
-        <button class="btn ghost" data-an-act="portfolio" ${held.length ? "" : "disabled title='Importe a carteira na aba Carteira'"}>Usar carteira (${held.length})</button>
-        <button class="btn ghost" data-an-act="refresh">Atualizar dados</button>
-        <button class="btn ghost" data-an-act="clear">Limpar</button>
-        ${status}
-      </div></div>
-    ${
-      rs.length
-        ? `<div class="tw" style="margin-top:var(--gap)"><table data-sortable="an"><thead><tr><th>Ativo</th><th class="num">Nota${hq("score")}</th><th>Escala</th>${Object.entries(
-            PILLARS,
-          )
-            .map(
-              ([k, l]) => `<th class="num" title="Peso ${Math.round(WEIGHTS[k] * 100)}%">${l}</th>`,
-            )
-            .join(
-              "",
-            )}<th>Confiança${hq("conf")}</th><th>Riscos</th></tr></thead><tbody>${body}</tbody></table></div>`
-        : list.length && !an.loading
-          ? `<div class="card empty" style="margin-top:var(--gap)">Clique em <b>Analisar</b>.</div>`
-          : ""
-    }
-    ${an.errors.length ? `<p class="note">Avisos: ${esc(an.errors.slice(0, 4).join(" · "))}</p>` : ""}
-    <p class="note">Nota 0–100 = média ponderada dos pilares disponíveis: técnico ${WEIGHTS.tech * 100}%, momentum ${WEIGHTS.mom * 100}%, fundamentos ${WEIGHTS.fund * 100}%, analistas ${WEIGHTS.analyst * 100}%. Escala: ≥ 75 compra forte · 60–75 compra · 40–60 neutro/manter · 25–40 reduzir · &lt; 25 venda. Técnico e momentum pesam no curto prazo; fundamentos no longo. Clique na linha para ver os motivos e o plano de entrada e saída. Dados do Yahoo Finance (gratuito, sem garantia), atualizados no máximo a cada 10 minutos. Material educacional; não é recomendação de investimento.</p>
-    ${quantCardHtml()}`;
-}
 
 function planCard(r) {
   const pl = r.pillars.tech.plan;

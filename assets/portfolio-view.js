@@ -5,19 +5,15 @@ import { hq } from "./help.js";
 import { fmtStamp } from "./dash.js";
 import { tickAttr } from "./flash.js";
 import { num, pct, signed, cls, esc, fmtDT } from "./format.js";
-import { RULES } from "./signals.js";
-import { tradeLog } from "./notif-log.js";
 import { assetPanelHtml, mountAssetPanel } from "./asset-pop.js";
-import { thumbBtn, tradesCardHtml } from "./trades.js";
+import { thumbBtn } from "./trades.js";
 import { mountHoldingDecision } from "./analysis-view.js";
-import { marketEdge } from "./signal-center.js";
 import { shiftOf } from "./regime-watch.js";
 import { REGIME_TIP } from "./regime-rules.js";
 import { BIAS_LEVELS } from "./port-bias.js";
 import { brazilTable, btgParts } from "./btg.js";
 import { TREND_PT } from "./speed-live.js";
 
-const WHEN = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }); // prettier-ignore
 import { mountAbout } from "./analysis-context.js";
 
 const share0 = (x) => (Number.isFinite(x) ? `${num(x * 100, 0)}%` : "–");
@@ -355,41 +351,6 @@ function edgeTags(sg) {
   return t.length
     ? `<div class="sig-edge">${t.map(([k, x]) => `<span class="${k}">${k === "ok" ? "✓" : "✗"} ${esc(x)}</span>`).join("")}</div>`
     : "";
-}
-
-/** Regime do mercado e rotação setorial (sistema-semente da lição 17). */
-function regimeCard() {
-  const m = marketEdge();
-  if (!m?.regime) return "";
-  const r = m.regime;
-  const rot = m.rotation;
-  const top = rot.ranked.slice(0, 5);
-  return `<section class="card regime-card ${r.bull ? "bull" : "bear"}" style="margin-top:12px">
-    <h2>Tendência do S&amp;P 500: ${esc(r.label)}</h2>
-    <p>Vol. 20 dias <b>${num(r.vol * 100, 0)}%</b> a.a. (mediana ${num(r.volMed * 100, 0)}%)${r.calm ? "" : " · mercado agitado: stops mais largos e tamanho menor"}.</p>
-    <p class="note">${esc(r.text)}</p>
-    <h3>Força relativa dos setores (6 meses)</h3>
-    ${rot.cash ? "" : `<p>Mais fortes: <b>${rot.picks.map(esc).join(", ")}</b></p>`}
-    <p class="note">${rot.cash ? "S&P abaixo da média de 200 dias. " : ""}Use como leitura de onde está a força, <b>não como estratégia</b>: a rotação "top 3 em 6 meses + filtro MM200" rendeu 7,9% ao ano de 2009 a 2026, contra 14,8% do S&P comprado e parado (teste com custos).</p>
-    <div class="rot-rank">${top.map((x, i) => `<span class="${rot.picks.includes(x.sym) ? "on" : ""}" data-sym="${esc(x.sym)}">${i + 1}. ${esc(x.sym)} <b class="${x.m6 >= 0 ? "pos" : "neg"}">${pct(x.m6)}</b></span>`).join("")}</div>
-    <p class="note">O regime (S&P × MM200) serve para calibrar o tamanho das compras de ações (metade do tamanho em regime de baixa). Como regra de entrar e sair do mercado, o filtro perdeu para o comprar e segurar no teste de 2009 a 2026. Estudo em docs/ESTUDO-SETORIAL.md. Material educacional, não é recomendação.</p></section>`;
-}
-
-export function viewSignals(ctx) {
-  const statsRows = RULES.map((r) => {
-    const st = ctx.stats?.rules?.[r.code];
-    return `<tr><td>${KIND[r.kind].icon} ${KIND[r.kind].label}</td><td>${esc(r.title)}</td><td class="num">${st?.n ?? "–"}</td>
-      <td class="num">${st?.n ? share0(st.hitRate) : "–"}</td><td class="num">${st?.n ? pct(st.avgFwd, 2) : "–"}</td></tr>`;
-  }).join("");
-  const log = tradeLog();
-  const when = (t) => WHEN.format(new Date(t)); // formatador único (até 300 linhas por desenho)
-  const hist = `<details class="card" id="notifLog" style="margin-top:12px" ${ctx.openLog ? "open" : ""}><summary><h2 style="display:inline">Histórico de avisos <span class="muted small">(${log.length})</span></h2></summary>
-    ${log.length ? `<div class="tw" style="box-shadow:none"><table><tbody>${log.map((n) => `<tr data-notif-url="${esc(n.url ?? "./?tab=trig")}" style="cursor:pointer"><td class="muted nowrap">${when(n.at)}</td><td><b>${esc(n.title)}</b><div class="muted small">${esc(n.body ?? "")}</div></td></tr>`).join("")}</tbody></table></div><p class="note">Só avisos de trading (sinais e níveis da carteira), inclusive os push recebidos com o app fechado. Toque numa linha para abrir o ativo. Os sinais acima mostram só o que vale <b>agora</b>; um aviso de horas atrás pode já ter saído da lista. <button class="btn" data-action="clear-notif-log">Limpar histórico</button></p>` : `<div class="muted">Nenhum aviso de trading registrado ainda.</div>`}</details>`; // prettier-ignore
-  return `${regimeCard()}${tradesCardHtml()}${hist}
-    <section class="card" style="margin-top:12px"><h2>Como cada regra se comportou</h2>
-      <div class="tw" style="box-shadow:none"><table><thead><tr><th>Tipo</th><th>Regra</th><th class="num">Vezes</th><th class="num">Acerto</th><th class="num">Média 5 dias</th></tr></thead><tbody>${statsRows}
-      <tr><td colspan="2" class="muted">Base: comprar em qualquer dia</td><td class="num">${ctx.stats?.base?.n ?? "–"}</td><td class="num">${ctx.stats ? share0(ctx.stats.base.upRate) : "–"}</td><td class="num">${ctx.stats ? pct(ctx.stats.base.avgFwd, 2) : "–"}</td></tr></tbody></table></div>
-      <p class="note">Medido nos 47 ativos do Pêndulo em ~4 anos (2022-2026), 5 pregões depois do sinal. Entrada: acerto = subiu. Saída e risco: acerto = caiu. Os alertas de risco (perdeu a MM200, queda além do ruído) <b>não anteciparam queda</b> nesse período de alta: servem como limite de perda, não como previsão. A amostra quase não tem mercado de baixa prolongado. Regras técnicas, material educacional, não é recomendação.</p></section>`;
 }
 
 // ───────────── Visão geral ─────────────
