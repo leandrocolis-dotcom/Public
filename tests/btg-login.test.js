@@ -1,7 +1,7 @@
 // Login do conector BTG (dura 6 h): push "🔑 Reconectar BTG" na falha de login e "⏳ expira" 20 min antes.
 import { describe, expect, it } from "vitest";
 import { btgLoginAlerts, loginLost, loginWindow } from "../assets/btg-login.js";
-import { btgParts } from "../assets/btg.js";
+import { btgParts, btgResultHtml } from "../assets/btg.js";
 
 const T = (s) => Date.parse(s);
 // quinta 27/11/2026, 15h00 UTC = 12h00 de Brasília
@@ -63,19 +63,30 @@ describe("cartão Contas BTG", () => {
     status: "ok",
     summary: { onshore: { items: [] }, offshore: { positions: [] } },
   };
-  it("login caído: como reconectar + Reconectei", () => {
+  it("login caído: o cartão não mostra o aviso (vai para o pop-up), só a hora da última atualização", () => {
     const p = btgParts(row, NOW);
-    expect(p.card).toContain("🔑 O login do conector BTG caiu");
-    expect(p.card).toContain('data-action="btg-reconnected"');
-    expect(p.card).toContain("claude.ai/settings/connectors");
+    expect(p.card).not.toContain("🔑 O login do conector BTG caiu");
+    expect(p.card).not.toContain("btg-reconnected");
     expect(p.card).not.toContain("Última tentativa de leitura não gravou");
+    expect(p.card).toMatch(/Atualizado \d\d\/\d\d/);
+    expect(p.card).toContain('data-action="btg-refresh"');
   });
-  it("login válido: hora do fim na linha de status", () => {
+  it("login válido: sem linha de status de login no cartão", () => {
     const p = btgParts(
       { ...row, tryAt: null, tryDetail: null, loginAt: "2026-11-27T14:00:00Z" },
       NOW,
     );
-    expect(p.card).toContain("login BTG até");
-    expect(p.card).not.toContain("btg-reconnected");
+    expect(p.card).not.toContain("login BTG até");
+  });
+  it("pop-up do resultado: falha traz reconectar + tentar de novo; sucesso só OK", () => {
+    const bad = btgResultHtml(false, "plug-in desconectado <x>");
+    expect(bad).toContain("BTG não atualizado");
+    expect(bad).toContain("plug-in desconectado &lt;x&gt;");
+    expect(bad).toContain('data-action="btg-reconnected"');
+    expect(bad).toContain("claude.ai/settings/connectors");
+    const ok = btgResultHtml(true, "Posições atualizadas");
+    expect(ok).toContain("✓ BTG atualizado");
+    expect(ok).not.toContain("btg-reconnected");
+    expect(ok).toContain('data-action="close"');
   });
 });

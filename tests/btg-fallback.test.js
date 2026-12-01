@@ -21,6 +21,12 @@ vi.mock("../assets/cloud-sync.js", () => ({ syncCloud: vi.fn(async () => true) }
 vi.mock("../assets/widgets.js", () => ({
   toast: vi.fn((msg, kind) => toasts.push({ msg, kind })),
 }));
+// resultado final em pop-up (openDrawer): "ok" com "✓ BTG atualizado", "err" com "BTG não atualizado"
+vi.mock("../assets/charts.js", () => ({
+  openDrawer: vi.fn((html) =>
+    toasts.push({ msg: html, kind: html.includes("✓ BTG atualizado") ? "ok" : "err" }),
+  ),
+}));
 
 const OLD = "2026-11-25T16:42:51Z";
 const note = (why) => ({ ...broker, tryAt: new Date().toISOString(), tryDetail: why });

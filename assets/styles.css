@@ -10053,6 +10053,31 @@ html[data-nav="bottom"] main {
 }
 .pf-btg-act {
   margin-left: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px 8px;
+}
+.pf-btg-at {
+  white-space: nowrap;
+}
+/* pop-up do resultado do Atualizar BTG (btgResultHtml) */
+.btg-result h2 {
+  padding-right: 40px;
+  margin: 0 0 10px;
+}
+.btg-result p {
+  line-height: 1.5;
+}
+.btg-result-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+.btg-result-acts .btn {
+  min-height: 44px;
 }
 .pf-btg-act .btn {
   min-height: 40px;

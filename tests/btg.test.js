@@ -53,11 +53,12 @@ describe("contas BTG", () => {
     expect(brokerView(null)).toBeNull();
     expect(btgCard({ summary: {} })).toBe("");
   });
-  it("avisa foto velha e leitura recusada", () => {
+  it("foto velha e leitura recusada não poluem o cartão: só a hora da última atualização (01/12/2026)", () => {
     expect(brokerView(row(), Date.parse(asOf) + BTG_STALE_MS + 1).stale).toBe(true);
     const html = btgCard(row({ status: "rejected", statusDetail: "soma não bate" }), now);
-    expect(html).toContain("soma não bate");
-    expect(html).toContain("foto anterior");
+    expect(html).not.toContain("soma não bate");
+    expect(html).not.toContain("pf-btg-warn");
+    expect(html).toContain("Atualizado ");
   });
   it("botão fica travado durante a leitura", () => {
     expect(btgButton()).toContain("Atualizar BTG");
@@ -140,7 +141,7 @@ describe("contas BTG", () => {
     expect(v.liveTotalBrl).toBe(100 + 11 * 5);
     expect(v.positions[0].wTotal).toBeCloseTo(40 / 155, 6);
     expect(v.liveAt).toBeInstanceOf(Date);
-    expect(btgCard(r, now, { live, fx: { p: 5, t: 1795400000 } })).toContain("ao vivo");
+    expect(btgCard(r, now, { live, fx: { p: 5, t: 1795400000 } })).not.toContain("ao vivo"); // linha de status saiu
     expect(brokerView(r, now).fx).toBeCloseTo(5.888, 3); // sem dólar ao vivo: câmbio da foto
   });
 });

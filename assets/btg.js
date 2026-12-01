@@ -3,7 +3,7 @@
 // o preço ao vivo quando a carteira tem cotação (mesma conta da tabela de posições).
 import { cls, esc, fmtDT, num } from "./format.js";
 import { usSession } from "./sessions.js";
-import { BTG_REMIND_MS, CONNECTORS_URL, loginLost, loginWindow } from "./btg-login.js";
+import { CONNECTORS_URL } from "./btg-login.js";
 import { toNum as fin } from "./num-util.js";
 
 /** Sem foto nova há mais que isso (cobre o fim de semana) = aviso de dado velho. */
@@ -269,6 +269,14 @@ export function btgButton(sync, now = Date.now()) {
   return `<button class="btn small" data-action="btg-refresh" ${busy ? 'disabled aria-busy="true"' : ""} title="Buscar agora posições e valores no BTG (leitura na nuvem, ~1–2 min; desiste em 4 min com o motivo)">${busy ? `Lendo o BTG na nuvem… ${clock}` : "Atualizar BTG"}</button>`; // prettier-ignore
 }
 
+/** Pop-up do resultado do botão Atualizar BTG: confirmação ou motivo + reconectar e tentar de novo. */
+export function btgResultHtml(ok, msg) {
+  const acts = ok
+    ? `<button class="btn primary" data-action="close">OK</button>`
+    : `<a class="btn" href="${CONNECTORS_URL}" target="_blank" rel="noopener">Abrir conectores do Claude ↗</a> <button class="btn primary" data-action="btg-reconnected" title="Marca a hora do login (vale 6 h) e lê o BTG de novo">Reconectei — atualizar</button> <button class="btn ghost" data-action="close">Fechar</button>`; // prettier-ignore
+  return `<div class="btg-result" role="alertdialog" aria-labelledby="btgResT"><h2 id="btgResT">${ok ? "✓ BTG atualizado" : "BTG não atualizado"}</h2><p>${esc(msg)}</p><p class="btg-result-acts">${acts}</p></div>`; // prettier-ignore
+}
+
 /** Botão BTG Trader: abre o seletor de arquivo da custódia exportada (CSV) e substitui a carteira. */
 export function btgTraderButton() {
   return `<label class="btn small btg-trader" title="Carregar a custódia exportada pelo BTG Trader (ExportCustodyPOS…csv): substitui as posições internacionais da carteira">BTG Trader<input type="file" accept=".csv,text/csv" data-btg-trader hidden /></label>`; // prettier-ignore
@@ -297,43 +305,10 @@ export function btgParts(
   const manualWarn = v.manual
     ? `<p class="pf-btg-warn">✎ Ajuste manual sobre a foto de ${v.asOf ? fmtDT(v.asOf) : "–"}${v.manual.at ? ` (editado ${fmtDT(new Date(v.manual.at))})` : ""}. Some sozinho na próxima leitura do BTG. <button class="btn small" data-action="btg-manual-clear">Descartar ajustes</button></p>`
     : "";
-  // login do conector BTG (dura 6 h): caiu, está para expirar ou expirou → como reconectar + "Reconectei"
-  const lost = loginLost(row);
-  const lw = loginWindow(row, now);
-  const reconnect = `<a class="btn small" href="${CONNECTORS_URL}" target="_blank" rel="noopener">Abrir conectores do Claude ↗</a> <button class="btn small" data-action="btg-reconnected" ${sync?.busy ? "disabled" : ""} title="Marca a hora do login (vale 6 h; o push avisa 20 min antes) e lê o BTG agora">Reconectei — atualizar</button>`; // prettier-ignore
-  const loginWarn =
-    lost != null
-      ? `<p class="pf-btg-warn">🔑 O login do conector BTG caiu (${fmtDT(new Date(lost))}; ele dura 6 h). Reconecte o BTGPactual em claude.ai › Conectores e toque em "Reconectei". ${reconnect}</p>` // prettier-ignore
-      : lw && lw.left <= BTG_REMIND_MS
-        ? `<p class="pf-btg-warn">⏳ ${lw.left > 0 ? `O login do conector BTG expira às ${fmtDT(new Date(lw.expiresAt))}` : `O login do conector BTG expirou às ${fmtDT(new Date(lw.expiresAt))}`} (6 h depois do "Reconectei"). ${reconnect}</p>` // prettier-ignore
-        : "";
-  const loginTxt =
-    lost == null && lw && lw.left > BTG_REMIND_MS
-      ? ` · login BTG até ${new Date(lw.expiresAt).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}`
-      : "";
-  const warn =
-    loginWarn +
-    (lost != null
-      ? ""
-      : v.rejected
-        ? `<p class="pf-btg-warn">⚠ Última leitura recusada (${esc(v.rejected)}). A carteira segue com a foto anterior.</p>`
-        : v.tryFail
-          ? `<p class="pf-btg-warn">⚠ Última tentativa de leitura não gravou (${esc(v.tryFail)}). A carteira segue com a foto de ${v.asOf ? fmtDT(v.asOf) : "–"}.</p>` // prettier-ignore
-          : v.stale
-            ? `<p class="pf-btg-warn">⚠ Foto do BTG com mais de 4 dias.</p>`
-            : "");
-  const hm = (d) =>
-    d ? d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : "";
-  const ddmmIso = (d) => (d ? d.slice(8, 10) + "/" + d.slice(5, 7) : "");
-  const fxTxt =
-    v.fxLive == null
-      ? `dólar da foto ${num(v.fx, 4)}`
-      : v.fxSrc === "close"
-        ? `dólar ${num(v.fxLive, 4)} (fechamento${v.fxDate ? ` de ${ddmmIso(v.fxDate)}` : ""}; câmbio fechado)`
-        : `dólar ${num(v.fxLive, 4)} ao vivo${v.fxAt ? ` às ${hm(v.fxAt)}` : ""}`;
-  const liveTxt = v.liveCount
-    ? `<span class="pf-btg-live">● ao vivo</span> ${v.liveCount}/${v.positions.length} ativos${v.liveAt ? ` às ${hm(v.liveAt)}` : ""} · ${fxTxt}`
-    : `sem cotação ao vivo · ${fxTxt}`;
+  // 01/12/2026 (pedido do usuário): avisos de login, recusa e foto velha saíram do cartão; o resultado de cada
+  // atualização vai para um pop-up (btgReport em btg-sync.js) e o cartão mostra só a hora da última atualização
+  const updMs = Date.parse(row?.syncedAt ?? "") || +new Date(v.asOf ?? NaN);
+  const upd = Number.isFinite(updMs) ? new Date(updMs) : null;
   const shareOn = v.liveTotalBrl > 0 ? v.onshore / v.liveTotalBrl : null;
   const ddmm = (d) => d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
   // variação do patrimônio pelas fotos do BTG (inclui aportes, resgates e câmbio): só a data, sem jargão
@@ -372,8 +347,8 @@ export function btgParts(
       <ul class="pf-btg-leg">${v.mix.map((m) => `<li><i class="mx t${MIX_TONE[m.k] ?? 4}"></i>${esc(m.k)} <b>${pctTxt(m.w)}</b> <small class="muted">${brl(m.brl, 0)}</small></li>`).join("")}</ul>`
     : ""; // prettier-ignore
   const card = `<section class="card pf-btg" aria-label="Contas BTG">
-    <div class="pf-btg-head"><span class="lab">Contas BTG</span><small class="muted">${liveTxt} · foto do BTG de ${v.asOf ? fmtDT(v.asOf) : "–"}${loginTxt}</small><span class="pf-btg-act">${btgButton(sync)}${btgTraderButton()}</span></div>
-    ${warn}${manualWarn}
+    <div class="pf-btg-head"><span class="lab">Contas BTG</span><span class="pf-btg-act"><small class="muted pf-btg-at" title="Última foto do BTG gravada na nuvem">Atualizado ${upd ? fmtDT(upd) : "–"}</small>${btgButton(sync)}${btgTraderButton()}</span></div>
+    ${manualWarn}
     ${mix}
   </section>`;
   return { v, kpis, card };

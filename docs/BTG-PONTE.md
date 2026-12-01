@@ -135,3 +135,22 @@ recusava o fallback antes de 60 s depois do disparo.
   recusam; 2ª não configurada nos dois jeitos).
 - Para valer de fato, a 2ª conta precisa da rotina igual com BTGPactual + Supabase marcados e dos segredos
   `BTG_ROUTINE_URL_2`/`BTG_ROUTINE_TOKEN_2` na `btg-fire`; sem eles o botão diz isso no aviso.
+
+## Avisos saem do cartão; resultado em pop-up; conta 2 = esta sessão (01/12/2026, 2ª parte)
+
+- **Tela (pedido do usuário):** o cartão Contas BTG não mostra mais o aviso 🔑 de login caído, ⏳ de expiração,
+  "última tentativa não gravou", "leitura recusada", "foto com mais de 4 dias" nem a linha "ao vivo · dólar · login
+  até". Fica só **"Atualizado dd/mm, hh:mm"** (hora em que a última foto foi gravada, `synced_at`) ao lado de
+  Atualizar BTG e BTG Trader. O ajuste manual (✎, "Descartar ajustes") continua no cartão.
+- **Pop-up do resultado** (`btgReport` em `assets/btg-sync.js` + `btgResultHtml` em `assets/btg.js`, no painel
+  `openDrawer`): "✓ BTG atualizado" com a hora, ou "BTG não atualizado" com o motivo (por conta) e os botões
+  "Abrir conectores do Claude ↗", "Reconectei — atualizar" e "Fechar". O push 🔑/⏳ segue igual.
+- **Por que o teste das 13h46 falhou com a conta conectada:** o botão disparou a conta 1 (a outra conta do Claude,
+  com o BTG desconectado); às 13h48 o app pediu a conta 2 e a `btg-fire` respondeu `sem_conta2` (a hora do disparo
+  não mudou): a conta onde o BTG está conectado não estava ligada ao botão.
+- **Conta 2 criada nesta conta:** rotina `trig_01MyJuE1UvnDfxnY4Z5nLK1m` ("BTG carteira (botão, conta 2 — nesta
+  sessão)"), sem horário, disparando na sessão `session_01TGcyGKkeqoWn4t5yobsKjR` (que tem BTGPactual + Supabase;
+  esta organização não aceita escolher conectores numa rotina nova). Falta o token da API dela (só pela tela:
+  claude.ai › Code › Rotinas › a rotina › API › Generate token) e os segredos `BTG_ROUTINE_URL_2` =
+  `https://api.anthropic.com/v1/claude_code/routines/trig_01MyJuE1UvnDfxnY4Z5nLK1m/fire` e `BTG_ROUTINE_TOKEN_2`
+  na `btg-fire`. Se essa sessão for arquivada, a rotina para: recriar numa sessão nova com BTG + Supabase.

@@ -4,7 +4,8 @@ import { hooks, state } from "./state.js";
 import { toast } from "./widgets.js";
 import * as cloud from "./cloud.js";
 import { syncCloud } from "./cloud-sync.js";
-import { btgFireDone } from "./btg.js";
+import { btgFireDone, btgResultHtml } from "./btg.js";
+import { openDrawer } from "./charts.js";
 
 const CLOUD_POLL_MS = 4000;
 /** Espera máxima pela foto nova. Uma leitura que funciona leva ~1–2 min (sessão na nuvem + 3 chamadas ao BTG +
@@ -15,6 +16,14 @@ export const CLOUD_LIMIT_MS = 4 * 60000;
  *  conta (btg-fire { fallback: true }), se ela estiver configurada. */
 export const FALLBACK_AFTER_MS = 90000;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * Resultado da atualização em pop-up (01/12/2026, pedido do usuário: os avisos saíram do cartão Contas BTG).
+ * `ok` = atualizou; senão mostra o motivo e os botões para reconectar o conector e tentar de novo.
+ */
+export function btgReport(ok, msg) {
+  openDrawer(btgResultHtml(ok, msg));
+}
 
 const setBusy = (busy, startedAt = state.btgSync?.startedAt) => {
   state.btgSync = busy ? { busy, startedAt: startedAt ?? Date.now() } : { busy };
@@ -116,18 +125,19 @@ async function viaCloud(fire, onChanged) {
     hooks.render(); // o botão mostra há quanto tempo espera
   }
   if (!gotPhoto(b)) {
-    if (done) return toast(BTG_SLOW_MSG, "err", 16000);
+    if (done) return btgReport(false, BTG_SLOW_MSG);
     if (!fails[current] && !failed) fails[current] = "não leu no prazo";
-    return toast(btgBothFailedMsg(fails, noSecond), "err", 20000);
+    return btgReport(false, btgBothFailedMsg(fails, noSecond));
   }
   if (await syncCloud({ force: true })) onChanged?.();
-  if (b.status === "rejected") return toast(btgFailMsg(b.statusDetail), "err");
+  if (b.status === "rejected") return btgReport(false, btgFailMsg(b.statusDetail));
   const pa = b.summary?.offshore?.positionsStale
     ? new Date(b.summary.offshore.positionsAsOf ?? "")
     : null;
   if (pa && Number.isFinite(pa.getTime()))
-    return toast(`BTG atualizado: Brasil e totais do exterior. Ativo a ativo do exterior segue da foto de ${String(pa.getDate()).padStart(2, "0")}/${String(pa.getMonth() + 1).padStart(2, "0")} (o conector do BTG não traz mais as posições); operou depois disso, ajuste no ✎.`, "warn", 12000); // prettier-ignore
-  toast("Posições e valores atualizados do BTG.", "ok");
+    return btgReport(true, `Brasil e totais do exterior atualizados. Ativo a ativo do exterior segue da foto de ${String(pa.getDate()).padStart(2, "0")}/${String(pa.getMonth() + 1).padStart(2, "0")} (o conector do BTG não trouxe as posições); operou depois disso, ajuste no ✎.`); // prettier-ignore
+  const at = new Date(b.syncedAt);
+  btgReport(true, `Posições e valores atualizados do BTG às ${at.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}.`); // prettier-ignore
 }
 
 /** `reconnected`: o usuário refez o login do conector BTG no claude.ai ("Reconectei"): marca a hora e lê na hora. */
@@ -140,9 +150,9 @@ export async function refreshBtg(onChanged, { reconnected = false } = {}) {
       .fireBtg({ reconnected })
       .catch((e) => ({ ok: false, why: cloud.authMessage(e) }));
     if (fire?.ok) return await viaCloud(fire, onChanged);
-    toast(btgFailMsg(fire?.why), fire?.why === "nuvem_off" ? "warn" : "bad", 14000);
+    btgReport(false, btgFailMsg(fire?.why));
   } catch (e) {
-    toast(btgFailMsg(cloud.authMessage(e)), "err");
+    btgReport(false, btgFailMsg(cloud.authMessage(e)));
   } finally {
     setBusy(false);
   }

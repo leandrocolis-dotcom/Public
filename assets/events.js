@@ -483,8 +483,10 @@ export function initEvents(h) {
     else if (d.asset) openAsset(d.asset);
     else if (d.action === "close") closeDrawer();
     else if (d.action === "btg-refresh") refreshBtg(load);
-    else if (d.action === "btg-reconnected") refreshBtg(load, { reconnected: true });
-    else if (d.action === "pf-day") {
+    else if (d.action === "btg-reconnected") {
+      closeDrawer();
+      refreshBtg(load, { reconnected: true });
+    } else if (d.action === "pf-day") {
       const step = +d.step;
       const today = brDay(Date.now());
       state.pfDay = !step ? null : addDays(state.pfDay ?? today, step);
