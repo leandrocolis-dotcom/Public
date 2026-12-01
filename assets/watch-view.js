@@ -15,6 +15,7 @@ import { mkt } from "./market.js";
 import { barsKey, useBars } from "./bars-hub.js";
 import { accelAt, accelSignal } from "./accel.js";
 import { strongTrend } from "./strong-trend.js";
+import { postOpenTrend } from "./post-open-trend.js";
 import { TREND, trendRead } from "./trend-id.js";
 import { nyClock } from "./sessions.js";
 import { esc, num, signed } from "./format.js";
@@ -195,6 +196,34 @@ function strongCell(x) {
 }
 const strongStop = (x) => (x?.stop && x.level !== "sem" ? num(x.stop, x.stop < 10 ? 3 : 2) : "–");
 
+// Tendência pós-abertura (01/12/2026, assets/post-open-trend.js): preço contra a MÍNIMA dos 30 min iniciais do pregão.
+// Usa as mesmas barras de 5 min da tendência forte (win=trend), sem pedido extra.
+const PO_TIP =
+  "Tendência desde a mínima da abertura: referência = menor preço de 9h30 a 10h de NY (não o preço de abertura). ▲ = acima dessa mínima E subindo nos últimos 30 min; ▼ = abaixo dela ou sem subir em 30 min. O % é a distância do preço até essa mínima. Lê a partir de 10h05; fora do pregão mostra a última leitura com a data. Estudo (60 pregões, 147 ativos, set–dez/2026, docs/ESTUDO-TENDENCIA-POS-ABERTURA.md): ▲ separa um pouco dos ▼ (+0,03 p.p. em 60 min, +0,07 até o fechamento, antes do custo), mas NÃO passou: comprar no ▲ ficou abaixo da deriva do ativo depois de 0,10% de custo (60 min −0,08 p.p., p 0,97; até o fechamento −0,01 p.p., p 0,59, 1ª metade negativa). Com a mínima da abertura preservada: +0,02 p.p. até o fechamento, p 0,44, também reprovado. Use como leitura, com stop e meta do dia. Modo sombra, não é recomendação.";
+function postOpenFor(syms) {
+  const out = {};
+  const today = nyClock(Date.now()).date;
+  for (let k = 0; k < syms.length; k += 40) {
+    const e = useBars(barsKey({ symbols: syms.slice(k, k + 40), win: "trend" }), { bg: true, onUpdate: () => hooks.render() }); // prettier-ignore
+    for (const [s, d] of Object.entries(e?.data?.series ?? {})) {
+      const rd = postOpenTrend(d);
+      out[s] = rd ? { ...rd, old: d.date !== today ? d.date : null } : { wait: true };
+    }
+  }
+  return out;
+}
+function postOpenCell(x) {
+  if (!x) return `<span class="dim">…</span>`;
+  if (x.wait) return `<span class="dim" title="Lê a partir de 10h05 de NY (precisa da mínima dos 30 min iniciais)">abre 10h05</span>`; // prettier-ignore
+  const up = x.dir > 0;
+  const dp = x.ref < 10 ? 4 : 2;
+  const why = `Mínima 9h30–10h: ${num(x.ref, dp)} · agora ${num(x.price, dp)} (${pctTxt(x.dist)}) · últimos 30 min ${pctTxt(x.mom)} · ${x.held ? "a mínima da abertura segurou" : `furou a mínima da abertura (fundo ${num(x.low, dp)})`}`; // prettier-ignore
+  const when = x.old
+    ? ` <span class="dim">${esc(x.old.slice(8, 10) + "/" + x.old.slice(5, 7))}</span>`
+    : "";
+  return `<b class="${up ? "pos" : "neg"}" title="${esc(why)}">${up ? "▲" : "▼"} ${pctTxt(x.dist)}</b>${when}`;
+}
+
 // Tendência curta (30/11/2026, assets/trend-id.js): razão de variância de Lo-MacKinlay + t da inclinação nas
 // últimas 3 h (36 barras de 5 min) do pregão de hoje, a mesma base do estudo scripts/trend-study.mjs.
 const TR_TIP =
@@ -239,6 +268,7 @@ export function viewWatch() {
   const acc = accelFor(syms.filter((s) => !/\.SA$|^\^/.test(s)));
   const tr0 = trendFor(syms.filter((s) => !/\.SA$|^\^/.test(s)));
   const trd = strongFor(syms.filter((s) => !/\.SA$|^\^/.test(s)));
+  const po = postOpenFor(syms.filter((s) => !/\.SA$|^\^/.test(s)));
   const unit = win.intra ? "h" : "pregão";
   // coluna única da sessão que está acontecendo agora (fora do horário: o último pós)
   const cur = currentSession(Date.now() / 1000, sessionInfo);
@@ -271,6 +301,7 @@ export function viewWatch() {
         <td><b>${esc(it.sym)}</b> <span class="muted">${esc((it.name ?? r?.name ?? "").slice(0, 28))}</span>${it.note ? `<div class="dim wl-note">${esc(it.note)}</div>` : ""}</td>
         <td class="num">${price > 0 ? num(price, price < 10 ? 4 : 2) : "–"}</td>
         <td class="num ${cls(day)}">${pctTxt(day)}</td>
+        <td class="num wl-po">${/\.SA$|^\^/.test(it.sym) ? "–" : postOpenCell(po[it.sym])}</td>
         <td class="wl-acc">${accCell(acc[it.sym])}</td>
         <td class="wl-trend">${strongCell(trd[it.sym])}</td>
         <td class="num">${strongStop(trd[it.sym])}</td>
@@ -319,7 +350,7 @@ export function viewWatch() {
         items.length && !shown.length
           ? `<div class="card empty">Nenhum ativo da lista passa nos filtros marcados. <button class="btn small ghost" data-w-sig="clear">Limpar filtros</button></div>`
           : items.length
-            ? `<div class="tw"><table data-sortable="watch"><thead><tr><th>Ativo</th><th class="num">Preço</th><th class="num">Dia %</th><th title="${esc(ACC_TIP)}">Aceleração <span class="dim">(60 min)</span></th><th title="${esc(ST_TIP)}">Tendência forte <span class="dim">(1–2 h)</span></th><th class="num" title="Stop móvel da tendência: o mais próximo entre o VWAP do pregão e a borda da faixa de ruído. Sobe (alta) ou desce (queda) com o preço; fechou do outro lado, saia.">Stop móvel</th><th title="${esc(TR_TIP)}">Tendência <span class="dim">(3 h, aprovada)</span></th>${sessHead}<th>Decisão do trader</th><th class="num">Nota</th><th>Confiança</th><th>Setor / tipo</th><th>Contra</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
+            ? `<div class="tw"><table data-sortable="watch"><thead><tr><th>Ativo</th><th class="num">Preço</th><th class="num">Dia %</th><th class="num" title="${esc(PO_TIP)}">Tendência</th><th title="${esc(ACC_TIP)}">Aceleração <span class="dim">(60 min)</span></th><th title="${esc(ST_TIP)}">Tendência forte <span class="dim">(1–2 h)</span></th><th class="num" title="Stop móvel da tendência: o mais próximo entre o VWAP do pregão e a borda da faixa de ruído. Sobe (alta) ou desce (queda) com o preço; fechou do outro lado, saia.">Stop móvel</th><th title="${esc(TR_TIP)}">Tendência <span class="dim">(3 h, aprovada)</span></th>${sessHead}<th>Decisão do trader</th><th class="num">Nota</th><th>Confiança</th><th>Setor / tipo</th><th>Contra</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
             : `<div class="card empty">Lista vazia. Abra <b>Colar ativos</b> acima e cole os tickers ou a tabela do Investing.</div>`
       }
       <p class="note">Toque numa linha para ver a análise completa (decisão, escala de preço, motivos). <b>Quadrante e velocidade</b> usam a mesma conta da Rotação relativa da aba Fluxo, cada ativo contra o seu benchmark (S&P 500; ações da B3 contra o Ibovespa), na janela ${esc(win.label.toLowerCase())}: <b>força /${unit}</b> = pontos de força relativa ganhos (+) ou perdidos (−) por ${win.intra ? "hora" : "pregão"} (1 ponto ≈ 1% contra o benchmark); <b>momento</b> = acelerando (+) ou freando (−); <b>velocidade</b> = quanto o ativo andou no gráfico ÷ ritmo típico dos ativos da lista (lento &lt; 0,5x · normal · rápido ≥ 1,5x · muito rápido ≥ 3x). <b>Coluna da sessão</b> (Pré, Pregão ou Pós) = só a sessão que está acontecendo agora em Nova York (● = ao vivo; fora do horário, o último pós): velocidade (× ritmo típico da lista) em barras de 5 min, ↑ força subindo, ↓ caindo; "–" = o ativo não negociou nessa sessão (comum no pré e no pós de ETFs pequenos e nas ações da B3). <b>Filtros</b>: marque quadrante, velocidade ou momento (acelerando = momento positivo) para ver só quem se encaixa; dentro de um grupo vale qualquer um dos marcados, entre grupos valem todos; o clique no cabeçalho continua ordenando. Preço e dia % da cotação ao vivo (dia = preço ÷ fechamento anterior). Decisão e nota como na aba Análise (dados até 10 min). Material educacional; não é recomendação de investimento.</p>
