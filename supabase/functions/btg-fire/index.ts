@@ -13,9 +13,17 @@
 // 30 por hora). Nada do BTG passa por aqui.
 const URL_ = Deno.env.get("SUPABASE_URL")!;
 const KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const ROUTINE_2_URL =
+  "https://api.anthropic.com/v1/claude_code/routines/trig_01MyJuE1UvnDfxnY4Z5nLK1m/fire";
 const ROUTINES = [
   ["1", Deno.env.get("BTG_ROUTINE_URL") ?? "", Deno.env.get("BTG_ROUTINE_TOKEN") ?? ""],
-  ["2", Deno.env.get("BTG_ROUTINE_URL_2") ?? "", Deno.env.get("BTG_ROUTINE_TOKEN_2") ?? ""],
+  // conta 2 = rotina "BTG carteira (botão, conta 2 — nesta sessão)" da conta onde o BTG fica conectado (01/12/2026);
+  // o endereço não é segredo, então basta gravar BTG_ROUTINE_TOKEN_2 (claude.ai › Code › Rotinas › API)
+  [
+    "2",
+    Deno.env.get("BTG_ROUTINE_URL_2") || ROUTINE_2_URL,
+    Deno.env.get("BTG_ROUTINE_TOKEN_2") ?? "",
+  ],
 ].filter(([, url, token]) => url && token);
 const COOLDOWN_MS = 3 * 60 * 1000;
 const FALLBACK_MIN_MS = 5 * 1000;

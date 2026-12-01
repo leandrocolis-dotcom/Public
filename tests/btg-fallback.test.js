@@ -98,8 +98,8 @@ describe("btg: conta 1, depois conta 2, só então o aviso", () => {
     await vi.advanceTimersByTimeAsync(8000);
     await p;
     expect(calls).toEqual(["principal", "conta2"]);
-    expect(lastErr()).toMatch(/desconectado nas duas contas/);
-    expect(lastErr()).toMatch(/conta 1:.*conta 2:/);
+    expect(lastErr()).toMatch(/Reconecte o BTGPactual/);
+    expect(lastErr()).toMatch(/Conta 1 do Claude:.*Conta 2 do Claude:/);
   });
 
   it("conta 2 não configurada na btg-fire: avisa depois da conta 1 e diz que falta a 2ª", async () => {
@@ -111,7 +111,7 @@ describe("btg: conta 1, depois conta 2, só então o aviso", () => {
     await vi.advanceTimersByTimeAsync(8000);
     await p;
     expect(calls).toEqual(["principal", "conta2"]);
-    expect(lastErr()).toMatch(/2ª conta não está ligada/);
+    expect(lastErr()).toMatch(/BTG_ROUTINE_TOKEN_2/);
   });
 
   it("btg-fire sem conta 2 (hasFallback false): não pede a 2ª e avisa", async () => {
@@ -123,6 +123,6 @@ describe("btg: conta 1, depois conta 2, só então o aviso", () => {
     await vi.advanceTimersByTimeAsync(8000);
     await p;
     expect(calls).toEqual(["principal"]);
-    expect(lastErr()).toMatch(/2ª conta não está ligada/);
+    expect(lastErr()).toMatch(/BTG_ROUTINE_TOKEN_2/);
   });
 });

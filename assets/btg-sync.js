@@ -64,13 +64,13 @@ export function btgTryFailed(b, since) {
  * `noSecond` = a 2ª conta não está configurada na btg-fire (só uma foi tentada).
  */
 export function btgBothFailedMsg(fails = {}, noSecond = false) {
+  const short = (why) => String(why).split(":")[0].trim(); // "conector BTG desconectado na conta…" sem o passo a passo
   const parts = Object.entries(fails)
     .filter(([, why]) => why)
-    .map(([n, why]) => `conta ${n}: ${why}`);
-  const detail = parts.length ? ` (${parts.join("; ")})` : "";
+    .map(([n, why]) => `Conta ${n} do Claude: ${short(why)}.`);
   if (noSecond)
-    return `BTG não atualizado: o plug-in do BTG está desconectado na conta do Claude da rotina${detail} e a 2ª conta não está ligada ao botão (segredos BTG_ROUTINE_URL_2/BTG_ROUTINE_TOKEN_2 da função btg-fire). Reconecte em claude.ai › Configurações › Conectores › BTGPactual. A Carteira segue com a última foto.`; // prettier-ignore
-  return `BTG não atualizado: o plug-in do BTG está desconectado nas duas contas do Claude${detail}. Reconecte em claude.ai › Configurações › Conectores › BTGPactual (na conta que deve ler) e toque em "Reconectei — atualizar". A Carteira segue com a última foto.`; // prettier-ignore
+    return `${parts.join(" ")} A conta 2 (a que você usa com o BTG conectado) ainda não está ligada ao botão: falta o segredo BTG_ROUTINE_TOKEN_2 na função btg-fire do Supabase. A Carteira segue com a última foto.`; // prettier-ignore
+  return `${parts.join(" ")} Reconecte o BTGPactual na conta que deve ler (claude.ai › Configurações › Conectores) e toque em "Reconectei — atualizar". A Carteira segue com a última foto.`; // prettier-ignore
 }
 
 /**
