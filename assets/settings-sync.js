@@ -24,6 +24,8 @@ export const WHOLE = [
 export const FIELDS = {
   "pendulo.prefs": new Set(["tab", "groupLast", "setTab", "prefsV"]),
   "pendulo.ui": new Set(["zoom"]),
+  // P&L do dia (assets/pnl.js): cfg + um campo por pregão, mesclados um a um (dois aparelhos não se apagam)
+  "pendulo.pnl": new Set(),
 };
 export const STAMPS_KEY = "pendulo.cloudStamps";
 const SEP = "|";

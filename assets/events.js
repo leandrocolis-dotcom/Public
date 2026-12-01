@@ -49,6 +49,7 @@ import { openAsset, openManual } from "./drawers.js";
 import { setPortfolio, syncCloud } from "./cloud-sync.js";
 import { refreshBtg } from "./btg-sync.js";
 import { exportedAt, parseBtgTrader } from "./btg-trader.js";
+import { trackPnl } from "./pnl-view.js";
 import { bellClick, computeSignals, openNotifCenter, osNotify } from "./signal-center.js";
 import { clearLog } from "./notif-log.js";
 import { showNote } from "./notif-center.js";
@@ -724,6 +725,7 @@ export function initEvents(h) {
       today: nyDate(Date.now() / 1000),
     });
     state.signals = computeSignals();
+    trackPnl();
     render();
   }
 

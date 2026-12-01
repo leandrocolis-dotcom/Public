@@ -14,6 +14,7 @@ import { fetchQuotes, want } from "./quote-hub.js";
 import { mkt } from "./market.js";
 import { barsKey, useBars } from "./bars-hub.js";
 import { accelAt, accelSignal } from "./accel.js";
+import { strongTrend } from "./strong-trend.js";
 import { TREND, trendRead } from "./trend-id.js";
 import { nyClock } from "./sessions.js";
 import { esc, num, signed } from "./format.js";
@@ -164,6 +165,36 @@ function accCell(a) {
   return `<span class="acc-bar"><i class="${a.U >= 0 ? "up" : "dn"}" style="${a.U >= 0 ? "left:50%" : `left:${50 - w}%`};width:${w}%"></i></span> <b class="${a.U >= 0 ? "up" : "dn"}">${Math.round(a.U)}</b> <span class="${tone}">${esc(txt)}</span>`; // prettier-ignore
 }
 
+// Tendência forte de 1–2 h (01/12/2026, assets/strong-trend.js; desenho e fontes em docs/TENDENCIA-FORTE.md):
+// faixa de ruído do horário (14 pregões), VWAP, t e eficiência da última hora, ADX, volume relativo e 3 tempos.
+const ST_TIP =
+  "Tendência forte de 1–2 h (barras de 5 min do pregão de hoje). FORTE = força ≥ 70 de 100, preço fora da faixa de ruído normal daquele horário (média de 14 pregões, Zarattini-Aziz-Barbon 2024) e do lado certo do VWAP. Formando = força ≥ 50. A força soma: faixa de ruído 25, VWAP 15, inclinação da última hora 15, eficiência 15, ADX 10, volume relativo 10, 15 min/60 min/abertura juntos 10. Stop móvel = o mais próximo entre o VWAP e a borda da faixa (saída do artigo); zere até o fechamento. Depois das 15h: tarde para 1 h de tendência. Pré e pós não entram. Estudo (46 pregões, 137 ativos, set–nov/2026, docs/ESTUDO-TENDENCIA-FORTE.md): FORTE ganhou +0,14 p.p. por operação acima da deriva do ativo (líquido de 0,10%, acerto 50%), mas NÃO passou: p 0,31 e a 1ª metade do período perdeu (só a 2ª ganhou). Formando não é entrada (perdeu). Use como filtro, com stop e meta do dia. Modo sombra, não é recomendação.";
+const ST_PART = { N: "faixa de ruído", V: "VWAP", T: "inclinação 1 h", E: "eficiência", A: "ADX", R: "volume relativo", M: "3 tempos" }; // prettier-ignore
+function strongFor(syms) {
+  const out = {};
+  for (let k = 0; k < syms.length; k += 40) {
+    const e = useBars(barsKey({ symbols: syms.slice(k, k + 40), win: "trend" }), { bg: true, onUpdate: () => hooks.render() }); // prettier-ignore
+    for (const [s, d] of Object.entries(e?.data?.series ?? {})) {
+      const rd = strongTrend(d, { sig: d.sig, vcum: d.vcum }, d.pc);
+      out[s] = rd ?? { wait: true, date: d.date };
+    }
+  }
+  return out;
+}
+function strongCell(x) {
+  if (!x) return `<span class="dim">…</span>`;
+  if (x.wait) return `<span class="dim" title="Precisa de 30 min de pregão e de preço fora da abertura">sem leitura</span>`; // prettier-ignore
+  const arrow = x.dir > 0 ? "▲" : "▼";
+  const tone = x.dir > 0 ? "up" : "dn";
+  const parts = Object.entries(x.parts).map(([k, v]) => `${ST_PART[k]} ${Math.round(v * 100)}%`).join(" · "); // prettier-ignore
+  const why = `Força ${Math.round(x.score)} · ${num(x.exc, 1)}σ desde a abertura · volume ${x.rvol ? num(x.rvol, 1) + "x" : "–"} · ${parts}`; // prettier-ignore
+  const late = x.late ? ` <span class="dim">tarde</span>` : "";
+  if (x.level === "forte") return `<b class="${tone}" title="${esc(why)}">${arrow} FORTE ${Math.round(x.score)}</b>${late}`; // prettier-ignore
+  if (x.level === "formando") return `<span class="${tone}" title="${esc(why)}">${arrow} formando ${Math.round(x.score)}</span>${late}`; // prettier-ignore
+  return `<span class="dim" title="${esc(why)}">sem (${Math.round(x.score)})</span>`;
+}
+const strongStop = (x) => (x?.stop && x.level !== "sem" ? num(x.stop, x.stop < 10 ? 3 : 2) : "–");
+
 // Tendência curta (30/11/2026, assets/trend-id.js): razão de variância de Lo-MacKinlay + t da inclinação nas
 // últimas 3 h (36 barras de 5 min) do pregão de hoje, a mesma base do estudo scripts/trend-study.mjs.
 const TR_TIP =
@@ -191,7 +222,6 @@ function trendCell(x) {
   const [txt, tone] = TR_TXT[x.key];
   return `<b class="${tone}">${esc(txt)}</b>`;
 }
-const trendStat = (x) => (x && !x.wait ? `${signed(x.t, 1)} · ${num(x.vr, 2)}` : "–");
 
 export function viewWatch() {
   const p = state.prefs;
@@ -207,7 +237,8 @@ export function viewWatch() {
   const { pending, err } = items.length ? tailsFor(items, wk) : { tails: [] };
   const ss = items.length ? sessionsFor(items) : { by: { pre: {}, reg: {}, post: {} }, iso: {} };
   const acc = accelFor(syms.filter((s) => !/\.SA$|^\^/.test(s)));
-  const trd = trendFor(syms.filter((s) => !/\.SA$|^\^/.test(s)));
+  const tr0 = trendFor(syms.filter((s) => !/\.SA$|^\^/.test(s)));
+  const trd = strongFor(syms.filter((s) => !/\.SA$|^\^/.test(s)));
   const unit = win.intra ? "h" : "pregão";
   // coluna única da sessão que está acontecendo agora (fora do horário: o último pós)
   const cur = currentSession(Date.now() / 1000, sessionInfo);
@@ -215,10 +246,11 @@ export function viewWatch() {
   const sessHead = `<th class="num" title="Velocidade no ${SESS_TIP[cur.id]}${cur.live ? ", até agora" : ", última sessão encerrada"}, contra o benchmark">${cur.live ? "● " : ""}${SESS_LABEL[cur.id]} ${isoBR(ss.iso[cur.id])}</th>`; // prettier-ignore
   // filtro único pelo sinal da aceleração (prefs.watchSig = lista de sinais marcados)
   const sigs = Array.isArray(p.watchSig) ? p.watchSig : [];
-  const shown = sigs.length ? items.filter((it) => sigs.includes(acc[it.sym]?.sig)) : items;
+  const onlyStrong = p.watchStrong === "true";
+  const shown = items.filter((it) => (!sigs.length || sigs.includes(acc[it.sym]?.sig)) && (!onlyStrong || trd[it.sym]?.level === "forte")); // prettier-ignore
   const chip = (id) => `<button class="wl-chip" data-w-sig="${id}" aria-pressed="${sigs.includes(id)}">${esc(ACC_TXT[id][0])}</button>`; // prettier-ignore
   const filterBar = items.length
-    ? `<div class="wl-filters" role="group" aria-label="Filtrar pela aceleração"><span class="wl-fgrp"><span class="dim">Aceleração</span>${["entrar", "segurar", "sair", "repique", "aguardar"].map(chip).join("")}</span>${sigs.length ? `<span class="wl-fgrp"><b>${shown.length} de ${items.length}</b><button class="btn small ghost" data-w-sig="clear">Limpar</button></span>` : ""}</div>` // prettier-ignore
+    ? `<div class="wl-filters" role="group" aria-label="Filtrar pela aceleração"><span class="wl-fgrp"><span class="dim">Tendência 1–2 h</span><button class="wl-chip" data-setpref="watchStrong" data-val="${onlyStrong ? "false" : "true"}" aria-pressed="${onlyStrong}" title="Mostrar só os ativos com tendência FORTE agora">Só FORTE</button></span><span class="wl-fgrp"><span class="dim">Aceleração</span>${["entrar", "segurar", "sair", "repique", "aguardar"].map(chip).join("")}</span>${sigs.length || onlyStrong ? `<span class="wl-fgrp"><b>${shown.length} de ${items.length}</b><button class="btn small ghost" data-w-sig="clear">Limpar</button></span>` : ""}</div>` // prettier-ignore
     : "";
 
   const tabs = lists
@@ -240,8 +272,9 @@ export function viewWatch() {
         <td class="num">${price > 0 ? num(price, price < 10 ? 4 : 2) : "–"}</td>
         <td class="num ${cls(day)}">${pctTxt(day)}</td>
         <td class="wl-acc">${accCell(acc[it.sym])}</td>
-        <td class="wl-trend">${trendCell(trd[it.sym])}</td>
-        <td class="num dim">${trendStat(trd[it.sym])}</td>
+        <td class="wl-trend">${strongCell(trd[it.sym])}</td>
+        <td class="num">${strongStop(trd[it.sym])}</td>
+        <td class="wl-trend">${trendCell(tr0[it.sym])}</td>
         <td class="num wl-sess">${sessCell(ss.by[cur.id][it.sym])}</td>
         <td>${dec?.now ? `<span class="tag ${dec.now.tone}">${esc(dec.now.label)}</span>` : r ? `<span class="dim">sem decisão</span>` : `<span class="dim">${fail ? esc(fail).slice(0, 30) : "carregando…"}</span>`}</td>
         <td class="num">${Number.isFinite(r?.score) ? Math.round(r.score) : "–"}</td>
@@ -286,7 +319,7 @@ export function viewWatch() {
         items.length && !shown.length
           ? `<div class="card empty">Nenhum ativo da lista passa nos filtros marcados. <button class="btn small ghost" data-w-sig="clear">Limpar filtros</button></div>`
           : items.length
-            ? `<div class="tw"><table data-sortable="watch"><thead><tr><th>Ativo</th><th class="num">Preço</th><th class="num">Dia %</th><th title="${esc(ACC_TIP)}">Aceleração <span class="dim">(60 min)</span></th><th title="${esc(TR_TIP)}">Tendência <span class="dim">(5 min)</span></th><th class="num" title="t da inclinação de ln(preço) nas últimas 3 h · razão de variância VR(30 min). |t| ≥ 2 = direção firme; VR > 1 = movimento persistente; VR < 1 = vai e volta.">t · VR</th>${sessHead}<th>Decisão do trader</th><th class="num">Nota</th><th>Confiança</th><th>Setor / tipo</th><th>Contra</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
+            ? `<div class="tw"><table data-sortable="watch"><thead><tr><th>Ativo</th><th class="num">Preço</th><th class="num">Dia %</th><th title="${esc(ACC_TIP)}">Aceleração <span class="dim">(60 min)</span></th><th title="${esc(ST_TIP)}">Tendência forte <span class="dim">(1–2 h)</span></th><th class="num" title="Stop móvel da tendência: o mais próximo entre o VWAP do pregão e a borda da faixa de ruído. Sobe (alta) ou desce (queda) com o preço; fechou do outro lado, saia.">Stop móvel</th><th title="${esc(TR_TIP)}">Tendência <span class="dim">(3 h, aprovada)</span></th>${sessHead}<th>Decisão do trader</th><th class="num">Nota</th><th>Confiança</th><th>Setor / tipo</th><th>Contra</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
             : `<div class="card empty">Lista vazia. Abra <b>Colar ativos</b> acima e cole os tickers ou a tabela do Investing.</div>`
       }
       <p class="note">Toque numa linha para ver a análise completa (decisão, escala de preço, motivos). <b>Quadrante e velocidade</b> usam a mesma conta da Rotação relativa da aba Fluxo, cada ativo contra o seu benchmark (S&P 500; ações da B3 contra o Ibovespa), na janela ${esc(win.label.toLowerCase())}: <b>força /${unit}</b> = pontos de força relativa ganhos (+) ou perdidos (−) por ${win.intra ? "hora" : "pregão"} (1 ponto ≈ 1% contra o benchmark); <b>momento</b> = acelerando (+) ou freando (−); <b>velocidade</b> = quanto o ativo andou no gráfico ÷ ritmo típico dos ativos da lista (lento &lt; 0,5x · normal · rápido ≥ 1,5x · muito rápido ≥ 3x). <b>Coluna da sessão</b> (Pré, Pregão ou Pós) = só a sessão que está acontecendo agora em Nova York (● = ao vivo; fora do horário, o último pós): velocidade (× ritmo típico da lista) em barras de 5 min, ↑ força subindo, ↓ caindo; "–" = o ativo não negociou nessa sessão (comum no pré e no pós de ETFs pequenos e nas ações da B3). <b>Filtros</b>: marque quadrante, velocidade ou momento (acelerando = momento positivo) para ver só quem se encaixa; dentro de um grupo vale qualquer um dos marcados, entre grupos valem todos; o clique no cabeçalho continua ordenando. Preço e dia % da cotação ao vivo (dia = preço ÷ fechamento anterior). Decisão e nota como na aba Análise (dados até 10 min). Material educacional; não é recomendação de investimento.</p>
@@ -326,6 +359,7 @@ export function initWatch() {
         const id = t.dataset.wSig;
         p.watchSig =
           id === "clear" ? [] : cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id];
+        if (id === "clear") p.watchStrong = "false";
         savePrefs();
         return hooks.render();
       }

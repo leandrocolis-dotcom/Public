@@ -1,5 +1,6 @@
 // Pêndulo: orquestra carga de dados, renderização e atualização automática. Os cálculos ficam nos motores (engine.js etc.).
 import { initWatch } from "./watch-view.js";
+import { initPnl, trackPnl } from "./pnl-view.js";
 import { speedNow } from "./home-view.js";
 import { initJournal } from "./journal-view.js";
 import { initFixedIncome } from "./fixed-income-view.js";
@@ -642,6 +643,7 @@ function rebuild({ fromFeed = false } = {}) {
         })
       : null;
     state.signals = computeSignals();
+    trackPnl();
     if (fromFeed) auditMaybe();
     else audit();
   }
@@ -1072,6 +1074,7 @@ syncLog();
 document.addEventListener("visibilitychange", () => !document.hidden && syncLog());
 initAnalysis();
 initWatch();
+initPnl();
 initJournal();
 initFixedIncome();
 initPendTouch();

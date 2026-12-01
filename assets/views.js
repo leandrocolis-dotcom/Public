@@ -40,6 +40,7 @@ import { viewChecks } from "./checks-center.js";
 import { viewRebalance } from "./rebalance.js";
 import { viewPortfolioHistory } from "./pf-history.js";
 import { viewPerformance } from "./perf-view.js";
+import { viewPnl } from "./pnl-view.js";
 
 let structLoading = false;
 /** Custo de estrutura (não residente): dividend yield de cada posição pela análise (busca em segundo plano). */
@@ -234,6 +235,7 @@ export function makeViews({ settingsCtx, dashCtx, flowCtx, brFlowCtx, pfCtx }) {
       }),
     rfix: viewFixedIncome,
     pfperf: viewPerformance,
+    pnl: viewPnl,
     pairdesk: () =>
       viewPairDesk({ score: marketScore(), move: regimeMove(state.flow, state.live?.quotes) }),
     sim: viewSim,

@@ -12134,3 +12134,139 @@ html[data-nav="bottom"] main {
 .wl-acc {
   white-space: nowrap;
 }
+
+/* Carteira › P&L (assets/pnl-view.js) */
+.pnl-grid {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+}
+.pnl-hero.pnl-meta {
+  border-color: var(--buy);
+}
+.pnl-hero.pnl-perda {
+  border-color: var(--sell);
+}
+.pnl-top {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: flex-end;
+}
+.pnl-big {
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1.1;
+}
+.pnl-big small {
+  font-size: 1rem;
+  font-weight: 600;
+}
+.pnl-goal {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+.pnl-bar {
+  position: relative;
+  height: 14px;
+  margin: 14px 0 4px;
+  border-radius: 7px;
+  background: var(--line);
+}
+.pnl-bar i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 7px;
+}
+.pnl-bar i.up {
+  background: var(--buy);
+}
+.pnl-bar i.dn {
+  background: var(--sell);
+}
+.pnl-bar b {
+  position: absolute;
+  top: -4px;
+  width: 4px;
+  height: 22px;
+  margin-left: -2px;
+  border-radius: 2px;
+  background: var(--text);
+}
+.pnl-zero {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 1px;
+  background: var(--text-3);
+}
+.pnl-scale {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.8rem;
+  color: var(--text-3);
+}
+.pnl-stop {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--accent-soft);
+}
+.pnl-stop.ok {
+  outline: 2px solid var(--buy);
+}
+.pnl-stop.bad {
+  outline: 2px solid var(--sell);
+}
+.pnl-form {
+  display: grid;
+  gap: 10px;
+}
+.pnl-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.pnl-form input {
+  min-height: 40px;
+  font-size: 1rem;
+}
+.pnl-kpis {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  margin-bottom: 10px;
+}
+.pnl-kpis > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.pnl-kpis b {
+  font-size: 1.2rem;
+}
+.pnl-curve {
+  width: 100%;
+  height: auto;
+}
+.pnl-base {
+  stroke: var(--text-3);
+  stroke-dasharray: 4 4;
+}
+.pnl-line {
+  fill: none;
+  stroke-width: 2;
+}
+.pnl-line.up {
+  stroke: var(--buy);
+}
+.pnl-line.dn {
+  stroke: var(--sell);
+}
+.pnl-curve text {
+  font-size: 11px;
+  fill: var(--text-3);
+}

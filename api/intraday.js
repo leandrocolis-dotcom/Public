@@ -10,6 +10,7 @@ import { deadlineIn, httpFetch } from "./_http.js";
 import { SYMBOL_RE } from "./quotes.js";
 import { activeContract, rootOf } from "../assets/futures.js";
 import { sessionInfo } from "../assets/sessions.js";
+import { compactForTrend } from "../assets/strong-trend.js";
 
 export const ALLOWED = new Set(Object.values(ASSETS).map((a) => a.yahoo));
 
@@ -92,7 +93,13 @@ export async function fetchIntraday(
  */
 export const MAX_BATCH = 40;
 // hour = 1 mês em barras de 60 min SÓ do pregão regular: a aceleração da Watchlist (assets/accel.js), mesma base do estudo
-export const BATCH_WIN = { short: ["2d", "5m"], long: ["5d", "30m"], hour: ["1mo", "60m"] };
+// trend = motor de tendência forte (assets/strong-trend.js): 1 mês de 5 min do pregão, devolve só hoje + perfil
+export const BATCH_WIN = {
+  short: ["2d", "5m"],
+  long: ["5d", "30m"],
+  hour: ["1mo", "60m"],
+  trend: ["1mo", "5m"],
+};
 export function parseSymbols(raw) {
   const out = [];
   for (const s of String(raw ?? "").split(",")) {
@@ -111,11 +118,17 @@ export async function fetchBatch(symbols, win = "short") {
   await Promise.all(
     symbols.map(async (sym) => {
       try {
-        const o = await fetchIntraday(sym, win !== "hour", range, interval, {
+        const o = await fetchIntraday(sym, win !== "hour" && win !== "trend", range, interval, {
           timeout: 6000,
           deadline,
         });
         const b = o.bars;
+        if (win === "trend") {
+          const x = compactForTrend(b);
+          if (x) series[sym] = x;
+          else missing.push(sym);
+          return;
+        }
         series[sym] = { t: b.t, c: b.c.map(r6), s: b.s, g: o.gmtoffset ?? 0 };
       } catch {
         missing.push(sym);
@@ -136,7 +149,7 @@ export default async function handler(req, res) {
       return res.status(400).json({ error: "nenhum símbolo válido" });
     }
     const w = params.get("win");
-    const out = await fetchBatch(syms, w === "long" || w === "hour" ? w : "short");
+    const out = await fetchBatch(syms, ["long", "hour", "trend"].includes(w) ? w : "short");
     const ok = Object.keys(out.series).length > 0;
     res.setHeader("Cache-Control", ok ? "public, s-maxage=60, stale-while-revalidate=120" : "no-store"); // prettier-ignore
     return res.status(ok ? 200 : 502).json(out);
