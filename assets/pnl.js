@@ -13,7 +13,7 @@ export const PNL_DEFAULT = Object.freeze({ targetPct: 0.005, lossPct: 0.005 });
 export function pnlCfg(cfg = {}) {
   const t = fin(+cfg?.targetPct) && +cfg.targetPct > 0 ? +cfg.targetPct : PNL_DEFAULT.targetPct;
   const l = fin(+cfg?.lossPct) && +cfg.lossPct > 0 ? +cfg.lossPct : PNL_DEFAULT.lossPct;
-  return { targetPct: t, lossPct: l };
+  return { targetPct: t, lossPct: l, lossOn: cfg?.lossOn !== false }; // limite de perda desligável (pedido do usuário)
 }
 
 export const PNL_V = 2; // registros de versão anterior são recalculados (a v1 somava realizado/herdado pelo PM)
@@ -66,7 +66,10 @@ export function updateDay(rec, eq, cfg, now = Date.now(), photo = null) {
   r.hi = Math.max(fin(r.hi) ? r.hi : pnl, pnl);
   r.lo = Math.min(fin(r.lo) ? r.lo : pnl, pnl);
   if (!r.hitAt && pnl >= r.targetPct * r.start) r.hitAt = now;
-  if (!r.lossAt && pnl <= -r.lossPct * r.start) r.lossAt = now;
+  r.lossOn = c.lossOn;
+  if (!c.lossOn)
+    delete r.lossAt; // desligado: não marca, não avisa, não conta no placar
+  else if (!r.lossAt && pnl <= -r.lossPct * r.start) r.lossAt = now;
   return r;
 }
 
@@ -77,12 +80,14 @@ export function dayStatus(rec) {
   const pct = pnl / rec.start;
   const target = rec.targetPct * rec.start;
   const loss = rec.lossPct * rec.start;
-  const state = rec.hitAt ? "meta" : rec.lossAt ? "perda" : "operando";
+  const lossOn = rec.lossOn !== false;
+  const state = rec.hitAt ? "meta" : lossOn && rec.lossAt ? "perda" : "operando";
   return {
     pnl,
     pct,
     target,
     loss,
+    lossOn,
     progress: target > 0 ? pnl / target : 0,
     left: target - pnl,
     state, // "meta" = bateu a meta: pare; "perda" = bateu o limite de perda: pare; "operando"
@@ -123,7 +128,7 @@ export function longRun(days) {
     x.days++;
     x.pnl += d.pnl;
     if (d.hitAt) x.hits++;
-    if (d.lossAt && !d.hitAt) x.losses++;
+    if (d.lossOn !== false && d.lossAt && !d.hitAt) x.losses++;
   }
   const pos = days.filter((d) => d.pnl > 0);
   const neg = days.filter((d) => d.pnl < 0);
@@ -135,7 +140,7 @@ export function longRun(days) {
     first: days[0].start,
     last: days.at(-1).last,
     hitRate: days.filter((d) => d.hitAt).length / days.length,
-    lossRate: days.filter((d) => d.lossAt && !d.hitAt).length / days.length,
+    lossRate: days.filter((d) => d.lossOn !== false && d.lossAt && !d.hitAt).length / days.length,
     avgPct: days.reduce((a, d) => a + d.pct, 0) / days.length,
     best: days.reduce((a, d) => (d.pct > a.pct ? d : a)),
     worst: days.reduce((a, d) => (d.pct < a.pct ? d : a)),

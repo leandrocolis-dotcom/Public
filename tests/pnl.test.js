@@ -64,7 +64,17 @@ describe("P&L do dia = patrimônio agora − foto do BTG do dia anterior", () =>
     expect(r.carry).toBeUndefined();
   });
   it("configuração inválida volta ao padrão", () => {
-    expect(pnlCfg({ targetPct: "x", lossPct: -1 })).toEqual({ targetPct: 0.005, lossPct: 0.005 });
+    expect(pnlCfg({ targetPct: "x", lossPct: -1 })).toEqual({ targetPct: 0.005, lossPct: 0.005, lossOn: true }); // prettier-ignore
+  });
+  it("limite de perda desligado: não marca, não vira PARE e não conta no placar", () => {
+    const ph = { usd: 10000, day: "2026-11-30" };
+    const r = updateDay(null, eqOf(7000, 2000), { ...cfg, lossOn: false }, 1, ph); // −10%
+    expect(r.lossAt).toBeUndefined();
+    expect(dayStatus(r).state).toBe("operando");
+    expect(dayStatus(r).lossOn).toBe(false);
+    const on = updateDay(r, eqOf(7000, 2000), cfg, 2, ph); // religou: volta a valer
+    expect(on.lossAt).toBe(2);
+    expect(longRun(dayList({ "2026-12-01": { ...on, lossOn: false } })).lossRate).toBe(0);
   });
   it("placar de longo prazo compõe os dias e conta metas", () => {
     const d = (start, last, extra) => ({
