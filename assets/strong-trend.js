@@ -211,6 +211,7 @@ export function strongTrend(day, prof, pc = null, p = STRONG) {
     score,
     level,
     parts,
+    zab: out && vwSide, // regra pura do artigo (sem a nota): fora da faixa de ruído e do lado do VWAP
     band: { upper, lower, sig },
     vwap,
     stop: (dir > 0 && stop < px) || (dir < 0 && stop > px) ? stop : null,

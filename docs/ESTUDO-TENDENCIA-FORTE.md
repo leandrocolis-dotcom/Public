@@ -12,6 +12,22 @@ rodar. Yahoo 5 min (60 pregões; os 14 primeiros só aquecem o perfil), watchlis
 | 60 min             | formando | 8.952 | +0,04       | +0,04           | 0,39 | −0,14     | +0,20     | 47%    |
 | Stop móvel         | formando | 8.975 | −0,06       | −0,05           | 0,91 | −0,11     | 0,00      | 33%    |
 
+**Adendo (registrado antes de rodar):** a regra pura do artigo, "ZAB" (fora da faixa de ruído + lado do VWAP, sem a
+nota), com corte Bonferroni p < 0,0083:
+
+| Saída      | n     | Líquido/op. | Acima da deriva | p    | 1ª metade | 2ª metade | Acerto |
+| ---------- | ----- | ----------- | --------------- | ---- | --------- | --------- | ------ |
+| 60 min     | 3.341 | +0,14 p.p.  | +0,12           | 0,23 | −0,20     | +0,46     | 49%    |
+| Stop móvel | 3.345 | +0,06       | +0,04           | 0,38 | −0,18     | +0,27     | 32%    |
+
+ZAB também **reprovada** e pior que a nota FORTE: a nota acrescenta algo à regra do artigo, mas nenhuma das duas é
+estatisticamente confiável nesta amostra (out/2026 perdeu nas duas, nov/2026 ganhou nas duas). Paramos de testar
+variantes no mesmo período (superajuste).
+
+**Validação com pregões novos:** `scripts/strong-trend-journal.mjs` no `fechamento.yml` grava todo pregão depois de
+30/11/2026 em `data/strong-trend-journal.json` (FORTE e ZAB × 60 min e stop móvel, ganho líquido de 0,10%); veredito
+com ≥ 20 pregões (revisar no fim de dez/2026 e em jan/2027).
+
 Custo 0,10% ida e volta; com 0,20% o FORTE cai para +0,04 p.p. (p ~0,5).
 
 **Veredito: REPROVADO** pelos critérios registrados (p < 0,025 e positivo nas duas metades). O ganho médio existe,

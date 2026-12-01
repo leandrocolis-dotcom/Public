@@ -11,6 +11,10 @@
 //   Referência = a mesma direção em checagens sorteadas do mesmo ativo (deriva do ativo no período).
 //   Aprova se: ganho líquido − referência > 0,05 p.p. por operação, bootstrap por pregão p < 0,025 (2 saídas,
 //   Bonferroni), positivo nas duas metades do período e ≥ 150 operações.
+// Adendo REGISTRADO em 01/12/2026, depois da 1ª rodada (FORTE reprovado) e ANTES de rodar a regra nova: uma única
+//   regra extra, inteira do artigo de Zarattini-Aziz-Barbon (nada escolhido com os nossos dados): "ZAB" = fora da faixa
+//   de ruído E do lado do VWAP, sem a nota; mesmas checagens, saídas, custo e referência. Com 3 regras de entrada × 2
+//   saídas, o corte vira p < 0,05 ÷ 6 ≈ 0,0083 para ZAB (e não muda o veredito do FORTE).
 // Uso: node scripts/strong-trend-study.mjs [--cache pasta]
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { STRONG, noiseProfile, regularSessions, strongTrend } from "../assets/strong-trend.js";
@@ -20,9 +24,9 @@ const ROOT = new URL("../", import.meta.url);
 const arg = (k) => (process.argv.includes(k) ? process.argv[process.argv.indexOf(k) + 1] : null);
 const CACHE = arg("--cache");
 const COST = 0.001;
-const EXTRA = ["SPY", "QQQ", "TQQQ", "SQQQ", "SOXL", "SOXS"];
+export const EXTRA = ["SPY", "QQQ", "TQQQ", "SQQQ", "SOXL", "SOXS"];
 
-async function bars(sym) {
+export async function bars(sym) {
   const f = CACHE ? `${CACHE}/${sym}_st5m.json` : null;
   if (f) {
     try {
@@ -52,14 +56,16 @@ async function bars(sym) {
 const sub = (d, n) => ({ t: d.t.slice(0, n), o: d.o.slice(0, n), h: d.h.slice(0, n), l: d.l.slice(0, n), c: d.c.slice(0, n), v: d.v.slice(0, n) }); // prettier-ignore
 
 /** Todas as checagens de um ativo: { day, min, rd, fwd60, sst } (sst = retorno com stop móvel). */
-export function checks(sym, b) {
+export function checks(sym, b, after = "") {
   const ss = regularSessions(b);
   const out = [];
   for (let di = STRONG.days; di < ss.length; di++) {
     const d = ss[di];
+    if (d.date <= after) continue;
     const prof = noiseProfile(ss.slice(di - STRONG.days, di));
     const pc = ss[di - 1].c.at(-1);
     let busyUntil = -1;
+    let busyZ = -1;
     for (let i = 0; i < d.c.length; i++) {
       const min = nyClock(d.t[i] * 1000).min + 5; // fechamento da barra
       if (min < 600 || min > 870 || min % 30 !== 0) continue;
@@ -80,8 +86,9 @@ export function checks(sym, b) {
         }
       }
       const sst = exitPx ? exitPx / d.c[i] - 1 : null;
-      out.push({ sym, day: d.date, min, i, rd: { level: rd.level, dir: rd.dir, score: rd.score }, fwd60, sst, free: i > busyUntil }); // prettier-ignore
+      out.push({ sym, day: d.date, min, i, rd: { level: rd.level, dir: rd.dir, score: rd.score, zab: rd.zab }, fwd60, sst, free: i > busyUntil, freeZ: i > busyZ }); // prettier-ignore
       if (rd.level === "forte") busyUntil = i + 12;
+      if (rd.zab) busyZ = i + 12;
     }
   }
   return out;
@@ -120,9 +127,9 @@ export function evaluate(all, cost = COST) {
     ["S60", "fwd60"],
     ["SST", "sst"],
   ]) {
-    for (const lvl of ["forte", "formando"]) {
+    for (const lvl of ["forte", "formando", "zab"]) {
       const tr = all
-        .filter((c) => c.rd.level === lvl && c.free && c[k] != null)
+        .filter((c) => (lvl === "zab" ? c.rd.zab && c.freeZ : c.rd.level === lvl && c.free) && c[k] != null)
         .map((c) => ({ day: c.day, net: c.rd.dir * c[k] - cost, ex: c.rd.dir * (c[k] - drift[k][c.sym]) - cost, win: c.rd.dir * c[k] > cost })); // prettier-ignore
       if (!tr.length) continue;
       const days = [...new Set(tr.map((t) => t.day))].sort();
@@ -139,7 +146,7 @@ export function evaluate(all, cost = COST) {
         h1,
         h2,
         hit: tr.filter((t) => t.win).length / tr.length,
-        approved: lvl === "forte" && b.mean > 0.0005 && b.p < 0.025 && h1 > 0 && h2 > 0 && tr.length >= 150, // prettier-ignore
+        approved: lvl !== "formando" && b.mean > 0.0005 && b.p < (lvl === "zab" ? 0.05 / 6 : 0.025) && h1 > 0 && h2 > 0 && tr.length >= 150, // prettier-ignore
       };
     }
   }
