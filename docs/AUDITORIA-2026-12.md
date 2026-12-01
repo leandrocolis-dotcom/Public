@@ -108,5 +108,12 @@ não é "fechada", então o atalho das barras não age; à noite age).
 
 - O atalho das barras na varredura só age depois das 16:15 de NY: o ganho se mede no fechamento das 21:20 UTC.
   Conferência agendada para 22:40 UTC.
-- Alertas restantes na Verificação são de mercado, previstos no desenho: câmbio do Chile (`CLP=X`) com data
-  deslocada pela fonte e diferença de 0,17% Yahoo × Nasdaq no pré.
+- Alertas restantes na Verificação, investigados com a resposta real das fontes:
+  - **Yahoo × Nasdaq no pré (SPY 732,92 × 731,66)**: defeito nosso. Fora do pregão a Nasdaq põe no `secondaryData`
+    o último negócio das 16:00, não o fechamento oficial do leilão; o pré dela (736,545, +3,625) varia contra o
+    oficial 732,92. `parseNasdaq` em `api/verify.js` agora usa pré − variação. Corrigido, com teste.
+  - **HE=F (futuro de suínos)**: defeito nosso. A CME vira o dia às 18h de NY e o Yahoo já troca o fechamento
+    anterior nessa hora; a checagem usava a hora do último negócio. `seamRef` usa o dia de negociação nos futuros.
+  - **AUDJPY=X**: dado da fonte. O fechamento anterior do Yahoo (105,51) é o de 25/11 na base, não o de 30/11; o
+    alerta está certo em apontar. Não mudei a variação na tela, que por regra do projeto é sempre `p / pc` da
+    cotação (`docs/COERENCIA.md`).

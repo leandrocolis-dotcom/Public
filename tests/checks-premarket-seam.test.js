@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkLive } from "../assets/checks.js";
+import { checkFlowLive, checkLive } from "../assets/checks.js";
 
 // 01/12/2026, pré-mercado: o canal manda `t` com o horário do pré de hoje, `p` = fechamento de 30/11 e `pc` = de 27/11.
 const seam = (series, dates, q) =>
@@ -32,5 +32,18 @@ describe("emenda da cotação com a base no pré-mercado", () => {
     expect(
       seam([633.93, 640.0, 658.15], ["2026-11-25", "2026-11-27", "2026-11-30"], PRE).level,
     ).toBe("warn");
+  });
+});
+
+describe("futuros: o fechamento anterior vira às 18h de NY", () => {
+  const flow = {
+    dates: ["2026-11-25", "2026-11-27", "2026-11-30"],
+    close: { "HE=F": [49.925, 50.975, 52.725] },
+  };
+  // 01/12/2026 06:40 NY; último negócio 30/11 14:00 NY; pc do Yahoo já é o ajuste de 30/11
+  const live = { quotes: { "HE=F": { p: 52.9, pc: 52.73, t: 1796065200 } } };
+  it("pc = ajuste do último pregão da base: sem aviso", () => {
+    const r = checkFlowLive(flow, live, [], 1796125656).find((x) => x.label === "Variação do dia igual em todas as telas"); // prettier-ignore
+    expect(r.level).toBe("ok");
   });
 });

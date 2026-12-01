@@ -125,8 +125,10 @@ export function checkBase(base, { today } = {}) {
  * pregão da base → último; no mesmo dia → penúltimo. No modo Off o app troca `p`/`t` pelo pré/pós (offQuote) e guarda
  * o regular em `regT`: usar o `t` do pré acusava erro falso no pré-mercado (QQQ 1,09% em 01/12/2026).
  */
-function seamRef(x, s, n, lastDate) {
-  const day = nyDay(x.regT ?? x.t);
+function seamRef(x, s, n, lastDate, sym = "", nowSec = null) {
+  // futuros: o pregão da CME vira às 18h de NY e o Yahoo já troca o fechamento anterior nessa hora, mesmo sem
+  // negócio novo (HE=F em 01/12/2026: pc 52,73 = ajuste de 30/11, último negócio às 14h de 30/11)
+  const day = /=F$/.test(sym) && nowSec ? nyDay(nowSec + 6 * 3600) : nyDay(x.regT ?? x.t);
   return day > lastDate ? s[n - 1] : day === lastDate ? s[n - 2] : null;
 }
 
@@ -215,7 +217,7 @@ export function checkLive(live, base, { nowSec = Date.now() / 1000 } = {}) {
  * Mapa de fluxo: o fechamento anterior de cada ação/ETF ao vivo deve emendar com o flow.json.
  * Desdobramentos/grupamentos já corrigidos pelo app aparecem como informação.
  */
-export function checkFlowLive(flow, live, splits = []) {
+export function checkFlowLive(flow, live, splits = [], nowSec = null) {
   const G = "Cotações ao vivo";
   if (!flow?.dates?.length || !live?.quotes) return [];
   const out = [];
@@ -228,7 +230,7 @@ export function checkFlowLive(flow, live, splits = []) {
   for (const [sym, s] of Object.entries(flow.close)) {
     const x = live.quotes[sym];
     if (x?.pc && !/^[A-Z]{1,5}$/.test(sym) && !fixed.has(sym)) {
-      const ref = seamRef(x, s, n, lastDate);
+      const ref = seamRef(x, s, n, lastDate, sym, nowSec);
       if (ref > 0 && Math.abs(x.pc / ref - 1) > 0.0075 && Math.abs(x.pc / ref - 1) < 0.25)
         others.push(`${sym} ${num(ref, 2)} → ${num(x.pc, 2)}`);
     }
@@ -441,7 +443,7 @@ export function runChecks(ctx) {
   const items = [
     ...checkBase(ctx.base, { today: ctx.today }),
     ...checkLive(ctx.live, ctx.base, { nowSec: ctx.nowSec }),
-    ...checkFlowLive(ctx.flowBase, ctx.live, ctx.splits),
+    ...checkFlowLive(ctx.flowBase, ctx.live, ctx.splits, ctx.nowSec),
     ...checkEngine(ctx.snap, ctx.prices),
     ...checkPortfolio(ctx.portfolio, ctx.valuation, ctx.live),
     ...checkCross(ctx.verify),

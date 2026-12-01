@@ -40,20 +40,22 @@ function money(s) {
   const n = Number(String(s ?? "").replace(/[$,+\s]/g, ""));
   return String(s ?? "").trim() && Number.isFinite(n) ? n : null;
 }
+var round4 = (x) => Math.round(x * 1e4) / 1e4;
 function parseNasdaq(data) {
   if (!data?.primaryData) return null;
   const open = /market open/i.test(data.marketStatus ?? "");
   const closed = /closed at/i.test(data.secondaryData?.lastTradeTimestamp ?? "");
   const src = !open && closed ? data.secondaryData : data.primaryData;
-  const price = money(src.lastSalePrice);
+  let price = money(src.lastSalePrice);
   const chg = money(src.netChange);
   if (!(price > 0)) return null;
-  return {
-    price,
-    prevClose: chg != null ? Math.round((price - chg) * 1e4) / 1e4 : null,
-    status: data.marketStatus ?? null,
-    open
-  };
+  const prevClose = chg != null ? round4(price - chg) : null;
+  const ext = data.primaryData;
+  const extP = money(ext.lastSalePrice);
+  const extChg = money(ext.netChange);
+  if (src !== ext && extP > 0 && extChg != null && !/closed at/i.test(ext.lastTradeTimestamp ?? ""))
+    price = round4(extP - extChg);
+  return { price, prevClose, status: data.marketStatus ?? null, open };
 }
 async function nasdaq(sym, deadline = null) {
   for (const cls of ["etf", "stocks"]) {

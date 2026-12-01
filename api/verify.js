@@ -43,20 +43,25 @@ export function money(s) {
  * Extrai da resposta da Nasdaq o último preço do pregão regular e o fechamento anterior.
  * Fora do pregão, primaryData é o after-hours; o fechamento oficial está em secondaryData ("Closed at ...").
  */
+const round4 = (x) => Math.round(x * 10000) / 10000;
+
 export function parseNasdaq(data) {
   if (!data?.primaryData) return null;
   const open = /market open/i.test(data.marketStatus ?? "");
   const closed = /closed at/i.test(data.secondaryData?.lastTradeTimestamp ?? "");
   const src = !open && closed ? data.secondaryData : data.primaryData;
-  const price = money(src.lastSalePrice);
+  let price = money(src.lastSalePrice);
   const chg = money(src.netChange);
   if (!(price > 0)) return null;
-  return {
-    price,
-    prevClose: chg != null ? Math.round((price - chg) * 10000) / 10000 : null,
-    status: data.marketStatus ?? null,
-    open,
-  };
+  const prevClose = chg != null ? round4(price - chg) : null;
+  // Fora do pregão o secondaryData traz o ÚLTIMO NEGÓCIO das 16:00 (SPY 731,66 em 30/11/2026), não o fechamento
+  // oficial do leilão (732,92). O pré/pós da Nasdaq varia contra o oficial: oficial = preço estendido − variação.
+  const ext = data.primaryData;
+  const extP = money(ext.lastSalePrice);
+  const extChg = money(ext.netChange);
+  if (src !== ext && extP > 0 && extChg != null && !/closed at/i.test(ext.lastTradeTimestamp ?? ""))
+    price = round4(extP - extChg);
+  return { price, prevClose, status: data.marketStatus ?? null, open };
 }
 
 export async function nasdaq(sym, deadline = null) {
