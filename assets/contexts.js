@@ -42,7 +42,6 @@ export function makeContexts({ render }) {
       newsAlerts: state.prefs.newsAlerts,
       sigAlerts: state.prefs.sigAlerts,
       notifPrefs: state.prefs,
-      proChart: state.prefs.proChart,
       pendFloat: state.prefs.pendFloat,
       numSep: state.prefs.numSep ?? ".",
       pushState: state.pushState,

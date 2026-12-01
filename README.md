@@ -26,14 +26,11 @@ assets/ta.js          indicadores de análise gráfica (RSI, MACD, Bollinger, AD
 assets/ta-signals.js  placar de sinais gráficos, plano de entrada/saída, leitura do pregão e histórico do sinal
 assets/ta-view.js     aba "Quando entrar": radar, detalhe e explicações simples
 assets/ta-data.js     dados da aba (barras diárias e de 5 min, cache da análise, ativos vigiados)
-assets/ta-chart.js    configuração dos gráficos da aba (candles, VWAP, níveis, subpainéis)
-assets/ta-glossary.js textos didáticos de cada ferramenta e seção "Aprenda"
 assets/integrated.js  aba Análise: nota integrada por ticker (técnico, momentum, fundamentos, analistas) e escala
 assets/analysis-*.js  aba Análise: carga (api/analyze) e tela
 api/analyze.js        função da Vercel: 2 anos de barras + fundamentos de até 15 tickers quaisquer
 assets/fa.js          aba Valor: placar fundamentalista (prêmio de risco, spreads, juro real, ouro)
 assets/value-view.js  aba Valor: cards, tabela por ETF e "Aprenda"
-assets/fa-glossary.js textos didáticos da aba Valor
 scripts/update_fundamentals.py  data/fundamentals.json (FRED + P/L do SPY, 1x por dia)
 assets/flow-*.js      mapa de fluxo: universo, cálculos e visualização
 api/quotes.js         função da Vercel: cotações ao vivo do Yahoo (api/_http.js: cliente HTTP comum, não vira rota)
@@ -65,7 +62,6 @@ Layout de app (barra lateral no computador, dock no celular) feito para sessões
 ## Recursos de terminal (inspirados em TradingView, Investing e Bloomberg)
 
 - **Barra de comandos** (`/` ou Ctrl+K): ativo por ticker/ISIN ou mnemônico de aba (`PORT`, `NEWS`, `CAL`, `RISK`, `SCR`, `MESA`, `FLOW`, `VAL`) e funções de ativo (`SPY TA`, `AAPL AN`, `QQQ DES`). Lógica pura em `assets/command.js`.
-- **Gráfico pro** na aba Quando entrar: Lightweight Charts do TradingView (Apache 2.0, `vendor/`, carregado sob demanda) com zoom preservado entre atualizações, cruz com OHLC, volume e níveis do plano no eixo. Configurações › Dados › Gráfico do ativo volta ao Clássico. `assets/pro-chart.js`.
 - **Agenda** (`api/calendar` → aba Agenda): eventos econômicos da semana (Forex Factory/faireconomy, sem chave) e resultados/dividendos da carteira e das listas (Yahoo). Evento de alto impacto dos EUA nas próximas 2 h gera aviso na aba Quando entrar. `assets/calendar.js`.
 - **Risco** (aba Risco): volatilidade, beta vs SPY, VaR/CVaR histórico 95% de 1 dia, queda máxima, parte do risco por posição, correlação e posições efetivas, sobre 1 ano de retornos diários. `assets/risk.js`.
 - **Screener**: filtros rápidos (tendência, RSI, perto da máxima, recuo em alta), grupo, faixa de RSI e ordenação sobre o universo. `assets/screener.js`.

@@ -40,19 +40,6 @@ function dados(ctx) {
   return `<section class="card"><h2>Atualização e dados</h2>
     ${row("Cotações", "Tempo real: o servidor empurra o preço para a tela a cada ~15 s no pregão, no pré e no pós-mercado, e a cada 1 min à noite (futuros, para o modo Off); parado nos fins de semana. Se o canal cair, o app busca sozinho a cada 2 min (pregão) ou 5 min (pré/pós) até ele voltar. Com notificações ativas, continua vigiando com o app minimizado (o botão Recarregar sempre funciona).", sel)}
     ${row(
-      "Gráfico do ativo",
-      "Pro: velas do TradingView (Lightweight Charts) com zoom, arrasto, cruz com OHLC, volume e níveis no eixo; duplo clique volta ao zoom padrão. Clássico: o gráfico anterior.",
-      `<span class="seg" role="group">${[
-        ["on", "Pro"],
-        ["off", "Clássico"],
-      ]
-        .map(
-          ([v, l]) =>
-            `<button data-setpref="proChart" data-val="${v}" aria-pressed="${(ctx.proChart ?? "on") === v}">${l}</button>`,
-        )
-        .join("")}</span>`,
-    )}
-    ${row(
       "Pêndulo flutuante",
       "Pílula sobre todas as abas com a nota do regime (−100 a +100), a faixa e quanto andou na última hora. Arraste para mover; toque abre a Início; o × esconde.",
       `<span class="seg" role="group">${[

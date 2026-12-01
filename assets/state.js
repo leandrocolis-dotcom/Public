@@ -157,7 +157,7 @@ const prefsDefault = {
   autoReload: "auto", flowHorizon: "1d", flowGroup: "all", flowSize: "liq",
   rotGroup: "regions", rotWin: "8w", brRotWin: "8w", flowStrong: false, prefsV: 6,
   brFlowHorizon: "1d", brFlowGroup: "all", brFlowSize: "liq", brRotGroup: "br_sectors", brFlowStrong: false,
-  taSel: null, taMode: "today", taFilter: "all", taClass: "Todas", taSort: "best", taSub: {}, taIntroClosed: true, taWatch: [], proChart: "on", calMin: "medium", calCc2: "USD,EUR,GBP,JPY,CNY", calHistCc: "all", calHistKind: "all",
+  taSel: null, taMode: "today", taFilter: "all", taClass: "Todas", taSort: "best", taSub: {}, taIntroClosed: true, taWatch: [], calMin: "medium", calCc2: "USD,EUR,GBP,JPY,CNY", calHistCc: "all", calHistKind: "all",
   calView: "eco", earnTheme: "all", earnWin: "30", earnSort: "date", earnSetup: "all", earnOnly: "all",
 }; // prettier-ignore
 

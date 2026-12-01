@@ -1,5 +1,5 @@
 // "Vantagem" (edge) na prática: o que a pesquisa sobre traders lucrativos manda checar antes de agir.
-// Funções puras (sem DOM). Base: lições 9 a 17 de "Aprenda" (assets/ta-glossary.js) e docs/ANALISE-TECNICA.md §4.1.
+// Funções puras (sem DOM). Base: docs/ANALISE-TECNICA.md §4.1.
 //
 // - tradeStats: métricas em R (expectativa, profit factor, payoff, acerto de equilíbrio, SQN, drawdown).
 // - simulateR: trades simulados sem olhar o futuro (entra na abertura seguinte, stop em ATR, custo por perna).

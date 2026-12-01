@@ -5,11 +5,6 @@ import { copyFileSync, mkdirSync } from "node:fs";
 mkdirSync("vendor", { recursive: true });
 mkdirSync("fonts", { recursive: true });
 copyFileSync("node_modules/chart.js/dist/chart.umd.min.js", "vendor/chart.umd.min.js");
-// Lightweight Charts (TradingView, Apache 2.0): gráfico do ativo na aba Quando entrar, carregado sob demanda.
-copyFileSync(
-  "node_modules/lightweight-charts/dist/lightweight-charts.standalone.production.js",
-  "vendor/lightweight-charts.standalone.production.js",
-);
 // Instrument Sans: texto da interface. Geist Mono: números (algarismos tabulares).
 for (const w of [400, 500, 600, 700]) {
   copyFileSync(
