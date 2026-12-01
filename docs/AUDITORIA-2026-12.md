@@ -112,6 +112,19 @@ pedidos de fundamentos, que o Yahoo atende devagar para os IPs do GitHub (daqui 
 Encurtar de verdade exigiria buscar fundamentos com menos frequência, o que muda as notas: não feito sem ordem do
 usuário. A etapa cabe com folga no limite de 25 min.
 
+## Terceira execução real (12:23–12:27 UTC): causa dos 7 min achada e corrigida
+
+No log da 2ª execução cada lote da varredura levava 0,7 s ou ~8,7 s, nada no meio: um tempo-limite estourando, não
+lentidão do Yahoo. Os lotes lentos no GitHub (45) eram os que consultam o FRED (46, medidos aqui): o FRED trava até
+o limite de 8 s quando chamado do GitHub, e a consulta de juros, igual para todos os ativos, era refeita a cada lote.
+Correção em `api/analyze.js`: juros guardados 10 min (`memo`) e FRED com limite de 3 s; chamadas ao FRED 46 → 1.
+
+| Execução                      | Varredura  | Fechamento inteiro |
+| ----------------------------- | ---------- | ------------------ |
+| 1ª (11:48)                    | 7 min 02 s | 11 min 18 s        |
+| 2ª (12:07, atalho das barras) | 6 min 56 s | 11 min 30 s        |
+| 3ª (12:23, juros guardados)   | **48 s**   | **3 min 41 s**     |
+
 ## O que falta ver
 
 - A execução agendada das 21:20 UTC (primeira pelo horário): conferência agendada para 22:40 UTC.
