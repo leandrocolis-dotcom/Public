@@ -10,6 +10,7 @@ import { deadlineIn, httpFetch, timeLeft } from "./_http.js";
 import { nasdaq } from "./verify.js";
 import { activeContract, rootOf } from "../assets/futures.js";
 import { nyClock, sessionInfo } from "../assets/sessions.js";
+import { isLeveraged } from "../assets/portfolio.js";
 
 export const SYMBOLS = [
   ...new Set([
@@ -98,11 +99,20 @@ export function extendedHours(q) {
   ].filter(([, p, t]) => p > 0 && t > (q.regularMarketTime ?? 0));
   if (!cands.length) return {};
   const [k, p, t] = cands.sort((a, b) => b[2] - a[2])[0];
+  // negócio isolado em ETF pouco líquido (UAE a 18,50 com fechamento 22,64 às 4h de NY, 01/12/2026): ETF sem
+  // alavancagem não anda > 10% no pré/pós sem o mercado andar junto; ações (balanço) e alavancados ficam livres
+  const xc = q.regularMarketPrice > 0 ? p / q.regularMarketPrice - 1 : null;
+  if (
+    q.quoteType === "ETF" &&
+    Math.abs(xc) > 0.1 &&
+    !isLeveraged(q.symbol, q.longName ?? q.shortName)
+  )
+    return {};
   return {
     xk: k,
     xp: p,
     xt: t,
-    xc: q.regularMarketPrice > 0 ? p / q.regularMarketPrice - 1 : null,
+    xc,
   };
 }
 

@@ -350,6 +350,56 @@ function symOpen(sym, ms = Date.now()) {
   }
 }
 
+// assets/portfolio.js
+var KNOWN_LEVERAGED = /* @__PURE__ */ new Set([
+  "LABD",
+  "LABU",
+  "NVDL",
+  "NVDU",
+  "FAS",
+  "FAZ",
+  "KORU",
+  "BRZU",
+  "AMDG",
+  "TMV",
+  "TMF",
+  "UCYB",
+  "CRWL",
+  "SNDU",
+  "TQQQ",
+  "SQQQ",
+  "SOXL",
+  "SOXS",
+  "SPXL",
+  "SPXS",
+  "UPRO",
+  "SPXU",
+  "TNA",
+  "TZA",
+  "YINN",
+  "YANG",
+  "TBF",
+  "TBT",
+  "UVXY",
+  "SVXY",
+  "NUGT",
+  "DUST",
+  "GUSH",
+  "DRIP",
+  "ERX",
+  "ERY",
+  "TECL",
+  "TECS",
+  "UDOW",
+  "SDOW",
+  "UVIX",
+  "SVIX"
+]);
+function isLeveraged(sym, name) {
+  if (KNOWN_LEVERAGED.has(sym)) return true;
+  return /\b([23]x|ultra|bull|bear|inverse|-1x|leveraged)\b/i.test(name ?? "");
+}
+
 // api/quotes.js
 var SYMBOLS = [
   .../* @__PURE__ */ new Set([
@@ -401,11 +451,14 @@ function extendedHours(q) {
   ].filter(([, p2, t2]) => p2 > 0 && t2 > (q.regularMarketTime ?? 0));
   if (!cands.length) return {};
   const [k, p, t] = cands.sort((a, b) => b[2] - a[2])[0];
+  const xc = q.regularMarketPrice > 0 ? p / q.regularMarketPrice - 1 : null;
+  if (q.quoteType === "ETF" && Math.abs(xc) > 0.1 && !isLeveraged(q.symbol, q.longName ?? q.shortName))
+    return {};
   return {
     xk: k,
     xp: p,
     xt: t,
-    xc: q.regularMarketPrice > 0 ? p / q.regularMarketPrice - 1 : null
+    xc
   };
 }
 function bidAsk(q) {

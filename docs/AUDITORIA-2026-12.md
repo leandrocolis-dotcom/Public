@@ -65,6 +65,11 @@ pelo estudo retroativo semanal entraram no `.prettierignore` (quebravam o `forma
   (QQQ 1,09%, EEM 2,78%…). `seamRef` em `assets/checks.js` agora usa o dia do pregão regular (`regT`). A 1ª tentativa
   (heurística pelo `ms: PRE`) não resolveu em produção; a causa foi achada lendo o canal e a base dentro da página.
   Teste `tests/checks-premarket-seam.test.js` falha no código antigo e passa no novo; dado errado segue acusado.
+- **Pré/pós implausível em ETF** (achado na Verificação em produção): o UAE (ETF dos Emirados) recebeu às 4h de NY
+  um negócio isolado a 18,50 com fechamento 22,64 (−18%), e o modo Off mostrava −16,6% nas telas.
+  `extendedHours` em `api/quotes.js` descarta pré/pós > 10% do fechamento em ETF sem alavancagem (ações e
+  alavancados seguem livres). Também: oferta de compra/venda velha (QQQ 717 com preço 658) é descartada em
+  `bidAsk` quando o meio fica a mais de 3% de todos os preços.
 - **Ajudantes numéricos**: `assets/num-util.js` (`fin`, `mean`, `sgn`) substitui 21 cópias idênticas em
   comportamento. Variantes com outra semântica (padrões de `clamp`, `mean` que devolve `null`/`0` na lista vazia,
   `sgn` que formata o número) ficaram onde estão: trocar mudaria número na tela.
