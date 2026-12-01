@@ -96,7 +96,17 @@ pelo estudo retroativo semanal entraram no `.prettierignore` (quebravam o `forma
 2. **Repositório antigo `etf-portfolio`**: parado desde 27/11; o app vivo é este (`Public`). Arquivar se não for
    mais usado.
 
-## O que não foi testado
+## Execução real do `fechamento.yml` (01/12/2026, 11:48–12:00 UTC, manual)
 
-- O `fechamento.yml` e o atalho da varredura só rodam de verdade no fechamento de 01/12/2026 (21:20 UTC); a sintaxe,
-  a trava e o atalho foram conferidos por testes locais. Conferência agendada para 22:40 UTC.
+Execução 46640015184: as 21 etapas com sucesso em 11 min; validação aprovou os preços; um commit
+(`chore(fechamento): pregão 2026-12-01`, 27 arquivos) e um deploy; trava NÃO gravada por ser antes das 16h de NY
+(o fechamento da noite segue liberado). Diários sem duplicata nova (o par do XLF de 09/11 é anterior e tem decisões
+diferentes). Tempos: preços 18 s, base 13 s, quant 9 s, treino 1 min 36 s, varredura 7 min (de manhã a base ainda
+não é "fechada", então o atalho das barras não age; à noite age).
+
+## O que falta ver
+
+- O atalho das barras na varredura só age depois das 16:15 de NY: o ganho se mede no fechamento das 21:20 UTC.
+  Conferência agendada para 22:40 UTC.
+- Alertas restantes na Verificação são de mercado, previstos no desenho: câmbio do Chile (`CLP=X`) com data
+  deslocada pela fonte e diferença de 0,17% Yahoo × Nasdaq no pré.
