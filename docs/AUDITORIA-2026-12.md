@@ -109,8 +109,7 @@ não é "fechada", então o atalho das barras não age; à noite age).
 Todas as etapas com sucesso; um commit. Varredura: 6 min 56 s (antes 7 min 02 s). O atalho tira os pedidos de
 barras (medido localmente: 171 → 22 em 150 ativos, −34% de chamadas), mas no GitHub o tempo é dominado pelos ~920
 pedidos de fundamentos, que o Yahoo atende devagar para os IPs do GitHub (daqui a varredura inteira leva 54 s).
-Encurtar de verdade exigiria buscar fundamentos com menos frequência, o que muda as notas: não feito sem ordem do
-usuário. A etapa cabe com folga no limite de 25 min.
+A causa real apareceu no log desta execução (ver a seção seguinte). A etapa cabe com folga no limite de 25 min.
 
 ## Terceira execução real (12:23–12:27 UTC): causa dos 7 min achada e corrigida
 
