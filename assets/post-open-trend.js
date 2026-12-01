@@ -8,16 +8,24 @@
 //   held   = a mínima depois das 10h nunca furou a ref (o fundo da abertura segurou).
 // Material educacional; não é recomendação.
 
-export const POST_OPEN = Object.freeze({ orBars: 6, momBars: 6 });
+// Janelas (pedido do usuário em 01/12/2026, depois do estudo): a mesma regra com "subindo" medido em 10, 20, 30 min e
+// 1 h (barras de 5 min). A de 30 min é a regra do estudo e do diário. Perto das 10h, as janelas maiores que o tempo
+// desde a mínima usam o fechamento da barra das 9h55.
+export const POST_OPEN = Object.freeze({
+  orBars: 6,
+  momBars: 6,
+  windows: { "10m": 2, "20m": 4, "30m": 6, "1h": 12 },
+});
 
 /**
  * day = { t, h, l, c } só do pregão regular de hoje (barras de 5 min, a 1ª às 9h30).
  * Devolve null antes das 10h05 ou sem dados; senão { dir: 1|-1, ref, price, dist, mom, held, low }.
+ * momBars = janela do "subindo" em barras de 5 min (padrão 6 = 30 min).
  */
-export function postOpenTrend(day, price = null) {
+export function postOpenTrend(day, price = null, momBars = POST_OPEN.momBars) {
   const c = day?.c ?? [];
   const n = c.length;
-  const { orBars, momBars } = POST_OPEN;
+  const { orBars } = POST_OPEN;
   if (n < orBars + 1) return null;
   const lows = (day.l ?? c).slice(0, orBars).filter((x) => x > 0);
   if (lows.length < orBars) return null;
@@ -38,4 +46,16 @@ export function postOpenTrend(day, price = null) {
     held: low >= ref,
     low: Math.min(low, ref),
   };
+}
+
+/** Leitura das 4 janelas: { ...leitura de 30 min, w: { "10m": { dir, mom }, ... } } ou null. */
+export function postOpenWindows(day, price = null) {
+  const base = postOpenTrend(day, price);
+  if (!base) return null;
+  const w = {};
+  for (const [k, bars] of Object.entries(POST_OPEN.windows)) {
+    const r = postOpenTrend(day, price, bars);
+    w[k] = { dir: r.dir, mom: r.mom };
+  }
+  return { ...base, w };
 }

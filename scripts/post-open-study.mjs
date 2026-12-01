@@ -11,7 +11,11 @@
 //   Aprova se: líquido − referência > 0,05 p.p. por operação, bootstrap por pregão p < 0,05 ÷ 4 = 0,0125
 //   (2 regras × 2 saídas, Bonferroni), positivo nas duas metades do período e ≥ 150 operações.
 //   Informativo (não aprova nada): ▼ comprado (deveria perder) e a diferença ▲ − ▼.
-// Uso: node scripts/post-open-study.mjs [--cache pasta]
+// Adendo REGISTRADO em 01/12/2026, depois da 1ª rodada (reprovada) e ANTES de rodar: o usuário pediu as janelas de
+//   10 min, 20 min e 1 h para o "subindo" (--mom 2, 4 e 12 barras; 30 min = 6 é a rodada original). Mesmas checagens,
+//   regras, saídas, custo e referência. Com 4 janelas × 2 regras × 2 saídas, o corte das janelas novas vira
+//   p < 0,05 ÷ 16 ≈ 0,0031 (a rodada de 30 min mantém o veredito já publicado).
+// Uso: node scripts/post-open-study.mjs [--cache pasta] [--mom barras]
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { regularSessions } from "../assets/strong-trend.js";
 import { postOpenTrend } from "../assets/post-open-trend.js";
@@ -21,7 +25,9 @@ import { EXTRA, bars } from "./strong-trend-study.mjs";
 const ROOT = new URL("../", import.meta.url);
 const COST = 0.001;
 const MIN_EXCESS = 0.0005;
-const P_CUT = 0.05 / 4;
+const argv = (k) => (process.argv.includes(k) ? process.argv[process.argv.indexOf(k) + 1] : null);
+const MOM = Number(argv("--mom") ?? 6);
+const P_CUT = MOM === 6 ? 0.05 / 4 : 0.05 / 16;
 
 const sub = (d, n) => ({
   t: d.t.slice(0, n),
@@ -31,7 +37,7 @@ const sub = (d, n) => ({
 });
 
 /** Checagens de um pregão: [{ min, i, rd, r60, rFec }] com retornos brutos de compra no fechamento da barra i. */
-export function dayChecks(d) {
+export function dayChecks(d, momBars = 6) {
   const out = [];
   const last = d.c.length - 1;
   const closeMin = nyClock(d.t[last] * 1000).min + 5;
@@ -39,7 +45,7 @@ export function dayChecks(d) {
   for (let i = 0; i < d.c.length; i++) {
     const min = nyClock(d.t[i] * 1000).min + 5;
     if (min < 630 || min > 900 || min % 30 !== 0) continue;
-    const rd = postOpenTrend(sub(d, i + 1));
+    const rd = postOpenTrend(sub(d, i + 1), null, momBars);
     if (!rd) continue;
     const j60 = d.t.findIndex((t) => t >= d.t[i] + 3600);
     out.push({
@@ -104,7 +110,7 @@ async function main() {
       syms.slice(k, k + 8).map(async (s) => {
         try {
           const ss = regularSessions(await bars(s));
-          all[s] = ss.map((d) => ({ day: d.date, checks: dayChecks(d) }));
+          all[s] = ss.map((d) => ({ day: d.date, checks: dayChecks(d, MOM) }));
         } catch {
           /* ativo sem dados */
         }
@@ -153,11 +159,19 @@ async function main() {
     days: days.length,
     assets: Object.keys(all).length,
     cost: COST,
+    momMin: MOM * 5,
+    pCut: P_CUT,
     rules: "ver cabeçalho de scripts/post-open-study.mjs",
     results: res,
     byTimeR1: byTime,
   };
-  await writeFile(new URL("data/post-open-study.json", ROOT), JSON.stringify(out, null, 1));
+  await writeFile(
+    new URL(
+      MOM === 6 ? "data/post-open-study.json" : `data/post-open-study-${MOM * 5}m.json`,
+      ROOT,
+    ),
+    JSON.stringify(out, null, 1),
+  );
   console.log(JSON.stringify(out, null, 1));
 }
 

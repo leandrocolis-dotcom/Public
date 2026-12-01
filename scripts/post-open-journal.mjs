@@ -26,6 +26,9 @@ const RULES = {
   DN: (c) => c.rd.dir < 0,
 };
 const EXITS = { S60: "r60", FEC: "rFec" };
+// Adendo REGISTRADO em 01/12/2026 (usuário pediu as janelas na tela): R1, R2 e DN também com "subindo" em 10 min,
+// 20 min e 1 h, rótulos "R2@20m.FEC" etc. Mesmo veredito, comparando com o DN da mesma janela.
+const WIN_EXTRA = { "10m": 2, "20m": 4, "1h": 12 };
 
 /** Operações de um ativo num pregão (checagens de dayChecks). */
 export function tradesOf(sym, cs) {
@@ -57,7 +60,9 @@ const stats = (days, rule) => {
 export function summarize(days, rule) {
   const s = stats(days, rule);
   if (!s.n || rule.startsWith("DN")) return { ...s, verdict: s.n ? "referência" : "coletando" };
-  const dn = stats(days, `DN.${rule.split(".")[1]}`);
+  const [head, ex] = rule.split(".");
+  const at = head.includes("@") ? head.slice(head.indexOf("@")) : "";
+  const dn = stats(days, `DN${at}.${ex}`);
   s.verdict =
     s.days < 20
       ? "coletando"
@@ -79,14 +84,18 @@ async function main() {
   for (const s of [...new Set([...watch, ...EXTRA])]) {
     try {
       for (const d of regularSessions(await bars(s)))
-        if (d.date > last && d.date < today)
+        if (d.date > last && d.date < today) {
           (byDay[d.date] ??= []).push(...tradesOf(s, dayChecks(d)));
+          for (const [w, mb] of Object.entries(WIN_EXTRA))
+            byDay[d.date].push(...tradesOf(s, dayChecks(d, mb)).filter((x) => /^(R1|R2|DN)\./.test(x.r)).map((x) => ({ ...x, r: `${x.r.split(".")[0]}@${w}.${x.r.split(".")[1]}` }))); // prettier-ignore
+        }
     } catch {
       /* sem dados */
     }
   }
   for (const [d, ts] of Object.entries(byDay)) if (!days[d] && ts.length) days[d] = ts;
-  const rules = ["R1.S60", "R1.FEC", "R2.S60", "R2.FEC", "H12.FEC", "DN.S60", "DN.FEC"];
+  const base = ["R1.S60", "R1.FEC", "R2.S60", "R2.FEC", "DN.S60", "DN.FEC"];
+  const rules = [...base, "H12.FEC", ...Object.keys(WIN_EXTRA).flatMap((w) => base.map((r) => r.replace(".", `@${w}.`)))]; // prettier-ignore
   const out = { updated: new Date().toISOString(), cutoff: CUTOFF, ...Object.fromEntries(rules.map((r) => [r, summarize(days, r)])), days }; // prettier-ignore
   await writeFile(FILE, JSON.stringify(out));
   console.log(JSON.stringify(Object.fromEntries(rules.map((r) => [r, out[r]]))));

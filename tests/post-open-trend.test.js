@@ -72,3 +72,18 @@ describe("diário: tradesOf e summarize", async () => {
     expect(summarize(mk(20, 0.01, 0.02), "R1.FEC").verdict).toBe("não confirma");
   });
 });
+
+describe("postOpenWindows", async () => {
+  const { postOpenWindows } = await import("../assets/post-open-trend.js");
+  it("lê 10m, 20m, 30m e 1h; a de 30 min é a regra base", () => {
+    // caiu, voltou a subir e recuou nos últimos 10 min
+    const r = postOpenWindows(
+      day([10, 9.8, 9.6, 9.5, 9.6, 9.7, 9.8, 9.9, 10, 10.1, 10.2, 10.3, 10.4, 10.3]),
+    );
+    expect(Object.keys(r.w)).toEqual(["10m", "20m", "30m", "1h"]);
+    expect(r.w["10m"].dir).toBe(-1);
+    expect(r.w["20m"].dir).toBe(1);
+    expect(r.w["30m"].dir).toBe(r.dir);
+    expect(r.w["1h"].dir).toBe(1);
+  });
+});
