@@ -55,7 +55,39 @@ function parseNasdaq(data) {
   const extChg = money(ext.netChange);
   if (src !== ext && extP > 0 && extChg != null && !/closed at/i.test(ext.lastTradeTimestamp ?? ""))
     price = round4(extP - extChg);
-  return { price, prevClose, status: data.marketStatus ?? null, open };
+  return { price, prevClose, status: data.marketStatus ?? null, open, ext: nasdaqExt(data) };
+}
+var MON = {
+  Jan: 0,
+  Feb: 1,
+  Mar: 2,
+  Apr: 3,
+  May: 4,
+  Jun: 5,
+  Jul: 6,
+  Aug: 7,
+  Sep: 8,
+  Oct: 9,
+  Nov: 10,
+  Dec: 11
+};
+function nyStamp(s) {
+  const m = /([A-Z][a-z]{2}) (\d{1,2}), (\d{4}) (\d{1,2}):(\d{2}) (AM|PM)/.exec(s ?? "");
+  if (!m || MON[m[1]] == null) return null;
+  const h = +m[4] % 12 + (m[6] === "PM" ? 12 : 0);
+  const guess = Date.UTC(+m[3], MON[m[1]], +m[2], h, +m[5]);
+  const ny = new Date(new Date(guess).toLocaleString("en-US", { timeZone: "America/New_York" }));
+  const utc2 = new Date(new Date(guess).toLocaleString("en-US", { timeZone: "UTC" }));
+  return Math.round((guess + (utc2 - ny)) / 1e3);
+}
+function nasdaqExt(data) {
+  const st = String(data?.marketStatus ?? "");
+  const k = /after/i.test(st) ? "post" : /pre-?market/i.test(st) ? "pre" : null;
+  const e = data?.primaryData;
+  if (!k || !e || /closed at/i.test(e.lastTradeTimestamp ?? "")) return null;
+  const p = money(e.lastSalePrice);
+  const t = nyStamp(e.lastTradeTimestamp);
+  return p > 0 && t ? { k, p, t } : null;
 }
 async function nasdaq(sym, deadline = null) {
   for (const cls of ["etf", "stocks"]) {
@@ -403,6 +435,16 @@ function isLeveraged(sym, name) {
 }
 
 // api/quotes.js
+var EXT_TTL = 6e4;
+var extCache = /* @__PURE__ */ new Map();
+async function nasdaqExtCached(sym, deadline) {
+  const c = extCache.get(sym);
+  if (c && Date.now() - c.at < EXT_TTL) return c.v;
+  const n = await nasdaq(sym, deadline).catch(() => null);
+  const v = n?.ext ?? null;
+  extCache.set(sym, { at: Date.now(), v });
+  return v;
+}
 var SYMBOLS = [
   .../* @__PURE__ */ new Set([
     ...Object.values(ASSETS).map((a) => a.yahoo),
@@ -586,6 +628,20 @@ async function fetchAll(symbols = SYMBOLS, extra = [], { deadline = null } = {})
           src: "nasdaq"
         };
     });
+  }
+  const extNeed = symbols.filter(
+    (x) => quotes[x] && !quotes[x].xp && /^(PRE|POST|POSTPOST|PREPRE)$/.test(quotes[x].ms ?? "") && /^[A-Z]{1,5}$/.test(x)
+  ).sort((a, b) => extraSet.has(b) - extraSet.has(a)).slice(0, 12);
+  if (extNeed.length && timeLeft(deadline) > 3e3) {
+    const got = await Promise.all(extNeed.map((x) => nasdaqExtCached(x, deadline)));
+    got.forEach((e, i) => {
+      const q = quotes[extNeed[i]];
+      if (!e || !(e.t > (q.t ?? 0)) || !(q.p > 0)) return;
+      const xc = e.p / q.p - 1;
+      if (Math.abs(xc) > 0.25) return;
+      Object.assign(q, { xk: e.k, xp: e.p, xt: e.t, xc, xsrc: "nasdaq" });
+    });
+    calls.nasdaq += got.filter((e) => e !== void 0).length;
   }
   applyFutContracts(quotes, fut, new Set(asked));
   if (quotes["^VIX"] && vixGthWindow(Date.now())) {

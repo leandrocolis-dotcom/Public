@@ -8,6 +8,18 @@ import { BR_SYMBOLS } from "../assets/br-universe.js";
 
 import { deadlineIn, httpFetch, timeLeft } from "./_http.js";
 import { nasdaq } from "./verify.js";
+
+const EXT_TTL = 60000;
+const extCache = new Map(); // SYM -> { at, v } (v = { k, p, t } ou null)
+/** Pré/pós da Nasdaq com 60 s de cache por instância (o robô de cotações chama a cada 15 s). */
+async function nasdaqExtCached(sym, deadline) {
+  const c = extCache.get(sym);
+  if (c && Date.now() - c.at < EXT_TTL) return c.v;
+  const n = await nasdaq(sym, deadline).catch(() => null);
+  const v = n?.ext ?? null;
+  extCache.set(sym, { at: Date.now(), v });
+  return v;
+}
 import { activeContract, rootOf } from "../assets/futures.js";
 import { nyClock, sessionInfo } from "../assets/sessions.js";
 import { isLeveraged } from "../assets/portfolio.js";
@@ -259,6 +271,29 @@ export async function fetchAll(symbols = SYMBOLS, extra = [], { deadline = null 
           src: "nasdaq",
         };
     });
+  }
+  // Pré/pós pela Nasdaq quando o Yahoo não tem negócio estendido (ETF pouco líquido: HIBL, 01/12/2026). Só nas
+  // horas estendidas, só ações/ETFs dos EUA, até 12 por chamada (os pedidos extras primeiro) e 60 s de cache.
+  const extNeed = symbols
+    .filter(
+      (x) =>
+        quotes[x] &&
+        !quotes[x].xp &&
+        /^(PRE|POST|POSTPOST|PREPRE)$/.test(quotes[x].ms ?? "") &&
+        /^[A-Z]{1,5}$/.test(x),
+    ) // prettier-ignore
+    .sort((a, b) => extraSet.has(b) - extraSet.has(a))
+    .slice(0, 12);
+  if (extNeed.length && timeLeft(deadline) > 3000) {
+    const got = await Promise.all(extNeed.map((x) => nasdaqExtCached(x, deadline)));
+    got.forEach((e, i) => {
+      const q = quotes[extNeed[i]];
+      if (!e || !(e.t > (q.t ?? 0)) || !(q.p > 0)) return;
+      const xc = e.p / q.p - 1;
+      if (Math.abs(xc) > 0.25) return; // negócio isolado fora de qualquer faixa razoável
+      Object.assign(q, { xk: e.k, xp: e.p, xt: e.t, xc, xsrc: "nasdaq" });
+    });
+    calls.nasdaq += got.filter((e) => e !== undefined).length;
   }
   applyFutContracts(quotes, fut, new Set(asked));
   // VIX real nas horas estendidas da CBOE (3:15–9:30 de NY): o /v7/quote repete o fechamento, mas o gráfico de 5 min

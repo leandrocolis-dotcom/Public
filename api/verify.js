@@ -61,7 +61,48 @@ export function parseNasdaq(data) {
   const extChg = money(ext.netChange);
   if (src !== ext && extP > 0 && extChg != null && !/closed at/i.test(ext.lastTradeTimestamp ?? ""))
     price = round4(extP - extChg);
-  return { price, prevClose, status: data.marketStatus ?? null, open };
+  return { price, prevClose, status: data.marketStatus ?? null, open, ext: nasdaqExt(data) };
+}
+
+const MON = {
+  Jan: 0,
+  Feb: 1,
+  Mar: 2,
+  Apr: 3,
+  May: 4,
+  Jun: 5,
+  Jul: 6,
+  Aug: 7,
+  Sep: 8,
+  Oct: 9,
+  Nov: 10,
+  Dec: 11,
+};
+/** "Dec 1, 2026 4:14 PM ET" (horário de NY) → segundos Unix, ou null. */
+export function nyStamp(s) {
+  const m = /([A-Z][a-z]{2}) (\d{1,2}), (\d{4}) (\d{1,2}):(\d{2}) (AM|PM)/.exec(s ?? "");
+  if (!m || MON[m[1]] == null) return null;
+  const h = (+m[4] % 12) + (m[6] === "PM" ? 12 : 0);
+  const guess = Date.UTC(+m[3], MON[m[1]], +m[2], h, +m[5]);
+  // diferença NY × UTC naquele instante (EST −5 / EDT −4)
+  const ny = new Date(new Date(guess).toLocaleString("en-US", { timeZone: "America/New_York" }));
+  const utc = new Date(new Date(guess).toLocaleString("en-US", { timeZone: "UTC" }));
+  return Math.round((guess + (utc - ny)) / 1000);
+}
+
+/**
+ * Pré/pós da Nasdaq (01/12/2026: HIBL no pós a 67,20 na Nasdaq e o Yahoo sem negócio estendido; o app mostrava o
+ * fechamento como pós). Só quando o status é pré ou pós e o primaryData não é o fechamento.
+ * { k: "pre" | "post", p, t } ou null.
+ */
+export function nasdaqExt(data) {
+  const st = String(data?.marketStatus ?? "");
+  const k = /after/i.test(st) ? "post" : /pre-?market/i.test(st) ? "pre" : null;
+  const e = data?.primaryData;
+  if (!k || !e || /closed at/i.test(e.lastTradeTimestamp ?? "")) return null;
+  const p = money(e.lastSalePrice);
+  const t = nyStamp(e.lastTradeTimestamp);
+  return p > 0 && t ? { k, p, t } : null;
 }
 
 export async function nasdaq(sym, deadline = null) {
