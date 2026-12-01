@@ -1,5 +1,5 @@
 // Treino diário da VELOCIDADE do fluxo (modo sombra), depois do fechamento, logo após scripts/train-model.mjs
-// (workflow train-model.yml). Diário próprio: data/speed-journal.json; estado: data/speed-model.json.
+// (workflow fechamento.yml). Diário próprio: data/speed-journal.json; estado: data/speed-model.json.
 // Gatilhos (assets/speed-learn.js):
 //   spd  = velocidade no fechamento (janela 8 sem, universo da base data/hist, ~930 ativos dos EUA), saída em 10 pregões;
 //   ispd = velocidade no fim do pré-mercado, do pregão e do pós-mercado (barras de 5 min com pré/pós do Yahoo,

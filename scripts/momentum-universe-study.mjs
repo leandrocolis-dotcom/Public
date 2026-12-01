@@ -129,7 +129,7 @@ function perf(rets) {
 const syms = [...meta.keys()].filter((s) => GROUPS.includes(meta.get(s).type));
 const OUT = new URL("../data/momentum-universe-study.json", import.meta.url);
 
-// --today: só a foto de hoje (cron diário em .github/workflows/train-model.yml), sem refazer o estudo de 10 anos
+// --today: só a foto de hoje (cron diário em .github/workflows/fechamento.yml), sem refazer o estudo de 10 anos
 if (process.argv.includes("--today")) {
   const { out, miss } = await loadAll([...new Set(["SPY", ...syms])], 2);
   if (!out.SPY) throw new Error("SPY sem dados");

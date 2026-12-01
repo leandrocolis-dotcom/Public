@@ -3,7 +3,7 @@
 // e futuros) e compara com o SPY de fato: coerência, atraso, reação a choques, trocas de faixa e intensidade
 // (assets/pend-accuracy.js). Guarda os pontos num diário que só cresce (data/pend-accuracy-journal.json): o Yahoo
 // dá 60 dias de barras de 5 min; rodando todo dia, a amostra passa disso. Primeira vez: 60 dias; depois, 5 dias.
-// Uso: node scripts/pend-accuracy-study.mjs [--full]. Cron diário em train-model.yml. Modo sombra: não mexe em
+// Uso: node scripts/pend-accuracy-study.mjs [--full]. Cron diário em fechamento.yml. Modo sombra: não mexe em
 // pesos, avisos ou nota. Material educacional; não é recomendação de investimento.
 import { readFile, writeFile } from "node:fs/promises";
 import { fetchIntraday } from "../api/intraday.js";
@@ -107,7 +107,7 @@ export function renderDoc(rep, meta) {
   const lines = [
     "# Estudo: assertividade do pêndulo (nota de 1 dia × SPY de fato)",
     "",
-    `> \`node scripts/pend-accuracy-study.mjs\` → \`data/pend-accuracy.json\` + diário \`data/pend-accuracy-journal.json\` (cron diário, \`train-model.yml\`). Gerado em ${meta.generated}.`,
+    `> \`node scripts/pend-accuracy-study.mjs\` → \`data/pend-accuracy.json\` + diário \`data/pend-accuracy-journal.json\` (cron diário, \`fechamento.yml\`). Gerado em ${meta.generated}.`,
     `> Amostra: ${meta.from} a ${meta.to} (horário de NY), ${c.n} pontos de 5 min, ${meta.days} pregões de referência.`,
     "> Nota refeita com a mesma regra da Início (`regimeAt`); mercado de fato = SPY (ES=F fora do pregão) desde o fechamento de referência, em desvios de um dia (z).",
     "> Modo sombra: nada aqui muda pesos, avisos ou a nota. Material educacional; não é recomendação de investimento.",

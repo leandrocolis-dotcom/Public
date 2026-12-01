@@ -1,0 +1,167 @@
+name: Fechamento (preços → histórico → quant → treino → varredura)
+
+# Cadeia do fim do pregão num job só, em ordem garantida (01/12/2026). Antes eram 5 workflows separados por
+# espaçamento de cron (21:20, 22:05, 22:40, 22:50, 23:10 UTC); o GitHub atrasa agendamentos de 5 a 13 h e já rodou o
+# pregão de segunda só na terça às 10:00 UTC. Agora: 3 horários de disparo; o primeiro que roda faz o trabalho e grava
+# data/fechamento.json com o pregão (horário de NY); os seguintes do mesmo pregão saem em segundos.
+# Cada etapa falha sozinha (continue-on-error): uma falha não derruba as seguintes. Preços que não passam na
+# validação são descartados (nada vai para o ar) e a trava não é gravada, para o próximo horário tentar de novo.
+# Uma publicação só no fim (um deploy da Vercel em vez de cinco), com nova tentativa se o push colidir.
+on:
+  schedule:
+    - cron: "20 21 * * 1-5" # 16:20/17:20 de NY: depois do fechamento, antes da sessão da noite dos futuros
+    - cron: "47 22 * * 1-5" # reserva
+    - cron: "13 1 * * 2-6" # reserva (ainda o mesmo pregão no horário de NY)
+  workflow_dispatch: # manual: roda mesmo que o pregão já tenha sido feito
+
+permissions:
+  contents: write
+
+concurrency:
+  group: fechamento
+  cancel-in-progress: false
+
+jobs:
+  fechamento:
+    name: Fechar o pregão e publicar
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    env:
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Trava do pregão (já fechado hoje?)
+        id: gate
+        run: |
+          DAY="$(TZ=America/New_York date +%F)"
+          echo "day=$DAY" >> "$GITHUB_OUTPUT"
+          # só depois das 16h de NY conta como fechamento (manual de manhã não tranca o pregão da noite)
+          if [ "$(TZ=America/New_York date +%-H)" -ge 16 ]; then echo "closed=true" >> "$GITHUB_OUTPUT"; fi
+          DONE="$(jq -r '.day // empty' data/fechamento.json 2>/dev/null || true)"
+          if [ "${{ github.event_name }}" = "schedule" ] && [ "$DONE" = "$DAY" ]; then
+            echo "Pregão $DAY já fechado por um horário anterior. Nada a fazer."
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/setup-python@v5
+        if: steps.gate.outputs.run == 'true'
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: scripts/requirements.txt
+      - uses: actions/setup-node@v4
+        if: steps.gate.outputs.run == 'true'
+        with:
+          node-version: "22"
+      - if: steps.gate.outputs.run == 'true'
+        run: pip install -r scripts/requirements.txt
+
+      # 1) Preços (data/prices.json, flow.json, ohlc.json), futuros, fundamentos e manchetes
+      - name: Preços
+        id: prices
+        if: steps.gate.outputs.run == 'true'
+        continue-on-error: true
+        run: python scripts/update_prices.py
+      - name: Rolagem de futuros (contrato vigente em flow.json e prices.json)
+        if: steps.gate.outputs.run == 'true'
+        run: 'node scripts/fut-adjust.mjs || echo "rolagem indisponivel - mantem os continuos do Yahoo"'
+      - name: Fundamentos da aba Valor (data/fundamentals.json)
+        if: steps.gate.outputs.run == 'true'
+        timeout-minutes: 10
+        continue-on-error: true
+        run: python scripts/update_fundamentals.py
+      - name: Manchetes FT e Economist (data/news.json)
+        if: steps.gate.outputs.run == 'true'
+        run: 'node scripts/update-news.mjs || echo "noticias indisponiveis - segue sem elas"'
+      - name: Validar os preços antes de publicar
+        id: verify
+        if: steps.gate.outputs.run == 'true'
+        continue-on-error: true
+        run: node scripts/verify-data.mjs --today "${{ steps.gate.outputs.day }}"
+      - name: Descartar preços reprovados (nada inválido vai para o ar)
+        if: steps.gate.outputs.run == 'true' && (steps.prices.outcome != 'success' || steps.verify.outcome != 'success')
+        run: git checkout -- data/prices.json data/flow.json data/ohlc.json data/news.json data/fundamentals.json
+
+      # 2) Base histórica (data/hist) e matriz de retornos
+      - name: Base histórica
+        if: steps.gate.outputs.run == 'true'
+        timeout-minutes: 20
+        continue-on-error: true
+        run: |
+          node scripts/update-hist.mjs
+          node scripts/build-returns.mjs
+
+      # 3) Quant Aberto (S&P 500)
+      - name: Notas quant
+        if: steps.gate.outputs.run == 'true'
+        timeout-minutes: 10
+        continue-on-error: true
+        run: node scripts/update-quant.mjs
+
+      # 4) Treino do modelo e diários em modo sombra
+      - name: Treinar (diário + modelo)
+        if: steps.gate.outputs.run == 'true'
+        timeout-minutes: 10
+        continue-on-error: true
+        run: node scripts/train-model.mjs
+      - name: Velocidade do fluxo (diário próprio + estudo retroativo de 2 anos)
+        if: steps.gate.outputs.run == 'true'
+        continue-on-error: true
+        run: |
+          node scripts/train-speed.mjs
+          node scripts/speed-study.mjs
+      - name: Diário do pêndulo por janela + pano de fundo (J5)
+        if: steps.gate.outputs.run == 'true'
+        continue-on-error: true
+        run: node scripts/backdrop-journal.mjs
+      - name: Assertividade e pesos do pêndulo
+        if: steps.gate.outputs.run == 'true'
+        continue-on-error: true
+        run: |
+          node scripts/pend-accuracy-study.mjs
+          node scripts/pend-backtest-study.mjs
+      - name: Diário da tendência curta da Watchlist
+        if: steps.gate.outputs.run == 'true'
+        continue-on-error: true
+        run: node scripts/trend-journal.mjs
+      - name: Foto do momentum 12-1 (estudo F35)
+        if: steps.gate.outputs.run == 'true'
+        continue-on-error: true
+        run: node scripts/momentum-universe-study.mjs --today
+      - name: Fundamentos por data e pesos dos pilares
+        if: steps.gate.outputs.run == 'true'
+        timeout-minutes: 20
+        continue-on-error: true
+        run: |
+          node scripts/fetch-fund-hist.mjs
+          node --max-old-space-size=6000 scripts/pillar-study.mjs
+          node scripts/model-backtest.mjs
+          node --max-old-space-size=6000 scripts/quant-backtest.mjs
+
+      # 5) Varredura do universo (~900 ativos) com o histórico e as notas do dia
+      - name: Varredura do mercado
+        if: steps.gate.outputs.run == 'true'
+        timeout-minutes: 25
+        continue-on-error: true
+        run: node scripts/market-scan.mjs
+
+      - name: Gravar a trava do pregão (só com preços válidos)
+        if: steps.gate.outputs.run == 'true' && steps.gate.outputs.closed == 'true' && steps.prices.outcome == 'success' && steps.verify.outcome == 'success'
+        run: printf '{"day":"%s","at":"%s"}\n' "${{ steps.gate.outputs.day }}" "$(date -u +%FT%TZ)" > data/fechamento.json
+
+      - name: Publicar (um commit, com nova tentativa se o push colidir)
+        if: always() && steps.gate.outputs.run == 'true'
+        run: |
+          git add data docs/ESTUDO-ASSERTIVIDADE-PENDULO.md docs/ESTUDO-PESOS-PENDULO.md
+          if git diff --cached --quiet; then echo "Nada novo."; exit 0; fi
+          git config user.name "pendulo-bot"
+          git config user.email "pendulo-bot@users.noreply.github.com"
+          git commit -q -m "chore(fechamento): pregão ${{ steps.gate.outputs.day }} [skip ci]"
+          for i in 1 2 3 4; do
+            git pull -q --rebase origin "${GITHUB_REF_NAME}" && git push -q origin "HEAD:${GITHUB_REF_NAME}" && exit 0
+            sleep $((i * 10))
+          done
+          echo "push falhou 4 vezes"; exit 1

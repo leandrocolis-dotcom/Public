@@ -1,5 +1,5 @@
 // J5 do docs/PLANO-PENDULO.md: diário fora da amostra do pêndulo por janela e do pano de fundo (modo sombra).
-// Roda no cron diário (train-model.yml) depois do fechamento: lê data/flow.json, grava a leitura do dia em
+// Roda no cron diário (fechamento.yml) depois do fechamento: lê data/flow.json, grava a leitura do dia em
 // data/backdrop-journal.json (uma linha por pregão; refazer no mesmo dia substitui) e, quando a linha completa 63
 // pregões, anota se houve queda > 10% do SPY (mínimo dos 63 pregões seguintes ÷ fechamento do dia − 1 ≤ −10%).
 // Uso do diário em avisos, carteira ou decisão só por ordem do usuário (≥ 2 meses de dados).

@@ -10,7 +10,7 @@ App estático (sem build) + funções na Vercel + Supabase. Leia antes de mexer 
 | Estado           | `assets/state.js`                                                                                 | `state` único + `prefs` persistidas em localStorage. `hooks.render()` re-renderiza a aba atual.                                                                                                                                                                                      |
 | Visões           | `assets/*-view.js`, `views.js`, `contexts.js`                                                     | Funções puras que recebem um contexto e devolvem HTML; eventos em `events.js`.                                                                                                                                                                                                       |
 | Cálculo          | `engine.js`, `signals.js`, `ta-*.js`, `fa.js`, `analysis-data.js`, `offmarket.js`, `simulator.js` | Puras e testadas (`tests/`). Simulador: refaz os gatilhos da aba Decisões no histórico + diário local.                                                                                                                                                                               |
-| Dados publicados | `data/*.json`                                                                                     | Gerados pelos crons do GitHub Actions (`update-prices.yml`, notícias, fundamentos).                                                                                                                                                                                                  |
+| Dados publicados | `data/*.json`                                                                                     | Gerados pelos crons do GitHub Actions (`fechamento.yml`, notícias, fundamentos).                                                                                                                                                                                                     |
 | API (Vercel)     | `api/*.js`                                                                                        | Proxies com prazo (`_http.js`): cotações (Yahoo → spark → Nasdaq), histórico, intraday, notícias, juros, análise, perfil, verificação, `push-alerts` (só cálculo).                                                                                                                   |
 | Nuvem            | Supabase `iufliktjawnfawerwvtg`                                                                   | Login + carteira (RLS), push (`pendulo_push_*`), erros do app (`pendulo_client_errors`).                                                                                                                                                                                             |
 | Tempo real       | Edge Function `quotes-feed` + `pg_cron` + Realtime                                                | A cada 15 s (pré, pregão e pós) / 1 min à noite (futuros): busca direto no Yahoo com o `api/quotes.js` empacotado (`quotes.bundle.js`, `npm run build:feed`; sem chamar a Vercel) (universo + carteiras da nuvem) e transmite no canal `pendulo-quotes`. App: `assets/live-feed.js`. |
@@ -50,7 +50,7 @@ App estático (sem build) + funções na Vercel + Supabase. Leia antes de mexer 
 
 ## Aprendizado do modelo (Simulador)
 
-- Todo pregão às 22:50 UTC, `train-model.yml` roda `scripts/train-model.mjs`: refaz a aba Decisões nos ativos do Pêndulo + carteira e
+- Todo pregão, no `fechamento.yml` (depois dos preços e da base), roda `scripts/train-model.mjs`: refaz a aba Decisões nos ativos do Pêndulo + carteira e
   watchlists da nuvem (`pendulo_portfolio`, `pendulo_watchlists`; segredo `SUPABASE_SERVICE_ROLE_KEY` no GitHub), grava os gatilhos do dia
   em `data/model-journal.json` e, 5 pregões depois, o resultado. `assets/learner.js` decide: lógica < 60% (30+ dias) é eliminada,
   pesos da decisão andam devagar a cada 5 pregões, e o modelo final exige 60 pregões, 3+ aprovadas (2+ que operam) e 4 retreinos estáveis.
@@ -58,7 +58,7 @@ App estático (sem build) + funções na Vercel + Supabase. Leia antes de mexer 
 
 ## Quant Aberto (aba Análise)
 
-- Todo pregão às 22:40 UTC, `update-quant.yml` roda `scripts/update-quant.mjs`: lista do S&P 500 (Wikipédia) + resumo e
+- Todo pregão, no `fechamento.yml`, roda `scripts/update-quant.mjs`: lista do S&P 500 (Wikipédia) + resumo e
   gráfico semanal do Yahoo por ação → `data/quant.json` (notas por fator, nota 1–5, Top 20) e, no 1º dia do mês,
   `data/quant-journal.json`. Cálculo em `assets/quant.js`; tela em `assets/quant-view.js`. Ver `docs/QUANT-ABERTO.md`.
 

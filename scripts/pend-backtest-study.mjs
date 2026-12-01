@@ -1,7 +1,7 @@
 // Backtest do pêndulo sobre o diário de assertividade (data/pend-accuracy-journal.json, sem baixar preço):
 // HW pesos dos blocos e HR radar de virada × troca de faixa (regras em assets/pend-backtest.js, registradas em
 // 26/11/2026 antes de rodar). → data/pend-backtest.json + docs/ESTUDO-PESOS-PENDULO.md. Cron diário em
-// train-model.yml, depois do estudo de assertividade. Modo sombra: aprovar NÃO muda a nota; mudar pesos só por
+// fechamento.yml, depois do estudo de assertividade. Modo sombra: aprovar NÃO muda a nota; mudar pesos só por
 // ordem do usuário. Material educacional; não é recomendação de investimento.
 import { readFile, writeFile } from "node:fs/promises";
 import { decorate, unpackJournal } from "./pend-accuracy-study.mjs";

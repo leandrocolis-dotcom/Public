@@ -1,5 +1,5 @@
 // Treino diário do modelo (modo sombra) depois do fechamento: grava data/model-journal.json (diário fora da
-// amostra) e data/model.json (estado do modelo). Roda no GitHub Actions (.github/workflows/train-model.yml).
+// amostra) e data/model.json (estado do modelo). Roda no GitHub Actions (.github/workflows/fechamento.yml).
 // Ativos: os 47 do Pêndulo (data/ohlc.json) + carteira e watchlists salvas na nuvem (precisa do segredo
 // SUPABASE_SERVICE_ROLE_KEY; sem ele, treina só nos 47). Lógica e regras em assets/learner.js.
 // Uso: node scripts/train-model.mjs [--dry]   (--dry: não grava, só mostra o resumo)

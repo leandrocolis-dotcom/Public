@@ -1,7 +1,7 @@
 // Varredura do mercado (aba Oportunidades → Sinais de hoje → 🌐 Todas): depois do fechamento, roda a MESMA análise
 // e Decisão do trader do app para o universo inteiro (S&P 500 do Quant + rótulos de setores + campeões, ~900 ativos)
 // e grava data/market-scan.json, compacto. O app recalcula só a ação de agora e os níveis com o preço ao vivo.
-// Roda no GitHub Actions (.github/workflows/market-scan.yml). Uso: node scripts/market-scan.mjs [--dry] [--max N]
+// Roda no GitHub Actions (.github/workflows/fechamento.yml). Uso: node scripts/market-scan.mjs [--dry] [--max N]
 import { readFile, writeFile } from "node:fs/promises";
 import { analyzeAll } from "../api/analyze.js";
 import { deadlineIn } from "../api/_http.js";

@@ -2,7 +2,7 @@
 // resultado de docs/ESTUDO-TENDENCIA-CURTA.md (estudo até 25/11/2026). Mesmas regras do estudo, sem reajuste:
 // a cada 30 min (10:30–15:00 NY) lê o regime das últimas 3 h e mede os 60 min seguintes; custo 0,10%; referência =
 // a mesma aposta em 20 horas sorteadas do ativo. Só grava pregões depois do corte e nunca reescreve um dia já gravado.
-// → data/trend-journal.json. Roda no workflow train-model.yml. Material educacional; não é recomendação.
+// → data/trend-journal.json. Roda no workflow fechamento.yml. Material educacional; não é recomendação.
 import { readFile, writeFile } from "node:fs/promises";
 import { bars, baseRet, events } from "./trend-study.mjs";
 

@@ -1,0 +1,5 @@
+# Fora do deploy (01/12/2026): o site e as funções não leem docs/ nem tests/ (~22 MB por publicação).
+# scripts/ fica: a Vercel roda scripts/build.mjs e scripts/vercel-ignore.mjs. supabase/ fica: as Edge Functions
+# baixam push.bundle.js e quotes.bundle.js do site. data/ fica inteiro: há nomes montados em tempo de execução.
+docs/
+tests/

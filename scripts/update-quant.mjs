@@ -1,6 +1,6 @@
 // Quant Aberto: coleta diária (depois do fechamento) das ações do S&P 500 e cálculo das notas.
 // Grava data/quant.json (notas do dia + carteira Top 20) e, na primeira execução de cada mês, uma foto em
-// data/quant-journal.json (diário fora da amostra). Roda no GitHub Actions (.github/workflows/update-quant.yml).
+// data/quant-journal.json (diário fora da amostra). Roda no GitHub Actions (.github/workflows/fechamento.yml).
 // Fontes: lista e setor GICS da Wikipédia; fundamentos, estimativas e preços semanais do Yahoo (1 resumo + 1
 // gráfico por ação). Se a coleta falhar em mais de 20% do universo, mantém os arquivos anteriores.
 // Uso: node scripts/update-quant.mjs [--dry] [--limit N]

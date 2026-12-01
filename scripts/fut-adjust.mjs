@@ -1,7 +1,7 @@
 // Rolagem de futuros nos arquivos de preços: troca cada contínuo XX=F de data/flow.json e data/prices.json
 // pela série do contrato vigente (assets/futures.js), completada para trás pelo contínuo ajustado na emenda.
 // Resolve o contínuo do Yahoo que congela semanas depois do vencimento (CNH=F) e os saltos falsos na troca
-// de contrato (HE=F, KC=F). Roda depois de scripts/update_prices.py (workflow update-prices.yml).
+// de contrato (HE=F, KC=F). Roda depois de scripts/update_prices.py (workflow fechamento.yml).
 // Uso: node scripts/fut-adjust.mjs [--dry]   (falha de rede num contrato = mantém o contínuo daquele ativo)
 import { readFileSync, writeFileSync } from "node:fs";
 import { ASSETS } from "../assets/universe.js";
