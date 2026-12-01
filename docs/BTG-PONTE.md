@@ -117,3 +117,21 @@ atualizada a partir de outro aparelho". Foto parcial (exterior só com totais) d
   investedUsd = `offShoreEquities.totalMarketValue`; cashUsd = soma dos `accountBalance` USD; fx = `ptaxPricing`.
   Só se `get_offshore_position` falhar, cair na foto parcial (`keepPositions: true`). Onshore inclui
   "Valores em trânsito" como item (senão os itens não fecham com o total).
+
+## Botão nas duas contas: conta 1 → conta 2 → só então o aviso (01/12/2026)
+
+Pedido do usuário: qualquer botão de atualizar pelo MCP do BTG ("Atualizar BTG" e "Reconectei — atualizar", os dois
+por `refreshBtg`) tenta a conta 1 do Claude; se ela não ler, tenta a conta 2; só depois avisa que o plug-in está
+desconectado. Antes a conta 1 anotava "desconectado" em ~20 s e o app esperava 90 s para pedir a 2ª, e a `btg-fire`
+recusava o fallback antes de 60 s depois do disparo.
+
+- `viaCloud` (`assets/btg-sync.js`): pede a conta 2 (`fireBtg({ fallback: true })`) **na hora** em que a conta 1
+  anota a recusa (`try_detail`) ou passa de 90 s sem foto; a anotação da conta 1 não vale para a conta 2
+  (`seenTryAt`), que ganha mais 3 min. Aviso final `btgBothFailedMsg`: "desconectado nas duas contas (conta 1: …;
+  conta 2: …)" ou, sem a 2ª configurada, "a 2ª conta não está ligada ao botão (segredos BTG_ROUTINE_URL_2/TOKEN_2)".
+- `btg-fire` (versão 16): fallback a partir de 5 s do disparo (era 60 s; "Reconectei" segue com mínimo de 60 s) e
+  devolve `firstWhy` quando a conta 1 recusou o disparo e a função caiu direto na 2.
+- Testes: `tests/btg-fallback.test.js` (6 casos: conta 1 grava; 90 s sem foto; recusa rápida → conta 2 grava; as duas
+  recusam; 2ª não configurada nos dois jeitos).
+- Para valer de fato, a 2ª conta precisa da rotina igual com BTGPactual + Supabase marcados e dos segredos
+  `BTG_ROUTINE_URL_2`/`BTG_ROUTINE_TOKEN_2` na `btg-fire`; sem eles o botão diz isso no aviso.

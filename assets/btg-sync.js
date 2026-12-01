@@ -50,36 +50,76 @@ export function btgTryFailed(b, since) {
   return b.tryDetail || "a leitura na nuvem não gravou";
 }
 
-/** Pela nuvem: dispara a rotina e espera a foto nova (synced_at muda; ~1–2 min quando a rotina tem o conector). */
+/**
+ * Aviso final quando nenhuma conta do Claude leu o BTG. `fails` = motivo por conta ({ "1": "...", "2": "..." });
+ * `noSecond` = a 2ª conta não está configurada na btg-fire (só uma foi tentada).
+ */
+export function btgBothFailedMsg(fails = {}, noSecond = false) {
+  const parts = Object.entries(fails)
+    .filter(([, why]) => why)
+    .map(([n, why]) => `conta ${n}: ${why}`);
+  const detail = parts.length ? ` (${parts.join("; ")})` : "";
+  if (noSecond)
+    return `BTG não atualizado: o plug-in do BTG está desconectado na conta do Claude da rotina${detail} e a 2ª conta não está ligada ao botão (segredos BTG_ROUTINE_URL_2/BTG_ROUTINE_TOKEN_2 da função btg-fire). Reconecte em claude.ai › Configurações › Conectores › BTGPactual. A Carteira segue com a última foto.`; // prettier-ignore
+  return `BTG não atualizado: o plug-in do BTG está desconectado nas duas contas do Claude${detail}. Reconecte em claude.ai › Configurações › Conectores › BTGPactual (na conta que deve ler) e toque em "Reconectei — atualizar". A Carteira segue com a última foto.`; // prettier-ignore
+}
+
+/**
+ * Pela nuvem: dispara a conta 1; se ela não ler (anotou recusa ou passou de 90 s sem foto), dispara a conta 2 na
+ * hora; só avisa que o plug-in está desconectado depois das duas (ou da única configurada) falharem.
+ */
 async function viaCloud(fire, onChanged) {
   const done = btgFireDone(fire);
   const before = done ? -1 : Date.parse(fire.syncedAt ?? "") || 0;
   const start = Date.now();
+  const gotPhoto = (b) => Date.parse(b?.syncedAt ?? "") > before;
   let until = start + CLOUD_LIMIT_MS;
-  let second = !(fire.hasFallback && !done); // 2ª conta já tentada (ou não há)
+  // conta em leitura agora: "2" se a btg-fire já caiu direto na 2ª (a 1ª recusou o disparo)
+  let current = fire.fired === "2" ? "2" : "1";
+  const fails = fire.firstWhy ? { 1: fire.firstWhy } : {};
+  let canSecond = !!fire.hasFallback && current === "1" && !done;
+  let noSecond = !fire.hasFallback && current === "1";
+  let since = fire.since;
   let b = done ? await cloud.pullBroker().catch(() => null) : null;
   let failed = null;
-  while (!(Date.parse(b?.syncedAt ?? "") > before) && Date.now() < until) {
+  let seenTryAt = null;
+  while (!gotPhoto(b) && Date.now() < until) {
     await wait(CLOUD_POLL_MS);
     b = await cloud.pullBroker().catch(() => b);
-    failed = done ? null : btgTryFailed(b, fire.since);
-    if (failed && (second || !fire.hasFallback)) break;
-    if (
-      !second &&
-      !(Date.parse(b?.syncedAt ?? "") > before) &&
-      Date.now() - start >= FALLBACK_AFTER_MS
-    ) {
-      second = true;
-      const f2 = await cloud.fireBtg({ fallback: true }).catch(() => null);
+    if (gotPhoto(b)) break;
+    failed = done ? null : btgTryFailed(b, since);
+    // a recusa já atribuída à conta 1 (mesma anotação) não vale para a conta 2
+    if (failed && seenTryAt && b?.tryAt === seenTryAt) failed = null;
+    if (failed && current === "1") seenTryAt = b?.tryAt ?? null;
+    const slow = Date.now() - start >= FALLBACK_AFTER_MS;
+    if (canSecond && (failed || slow)) {
+      fails[current] = failed || "não leu em 90 s";
+      canSecond = false;
+      const f2 = await cloud.fireBtg({ fallback: true }).catch((e) => ({ ok: false, why: cloud.authMessage(e) })); // prettier-ignore
       if (f2?.ok) {
-        toast("BTG: a conta principal não respondeu; tentando a segunda conta do Claude…", "warn", 8000); // prettier-ignore
+        current = "2";
+        since = f2.since ?? new Date().toISOString(); // a recusa da conta 1 não vale para a 2
+        failed = null;
+        toast("BTG: a conta 1 do Claude não leu; tentando a conta 2…", "warn", 8000);
         until = Math.max(until, Date.now() + 3 * 60000);
+        hooks.render();
+        continue;
       }
+      if (f2?.why === "sem_conta2") noSecond = true;
+      else fails[2] = f2?.why || "disparo recusado";
+      break;
+    }
+    if (failed && !canSecond) {
+      fails[current] = failed;
+      break;
     }
     hooks.render(); // o botão mostra há quanto tempo espera
   }
-  if (!(Date.parse(b?.syncedAt ?? "") > before))
-    return toast(failed ? `BTG não atualizado: ${failed} A Carteira segue com a última foto.` : BTG_SLOW_MSG, "err", 16000); // prettier-ignore
+  if (!gotPhoto(b)) {
+    if (done) return toast(BTG_SLOW_MSG, "err", 16000);
+    if (!fails[current] && !failed) fails[current] = "não leu no prazo";
+    return toast(btgBothFailedMsg(fails, noSecond), "err", 20000);
+  }
   if (await syncCloud({ force: true })) onChanged?.();
   if (b.status === "rejected") return toast(btgFailMsg(b.statusDetail), "err");
   const pa = b.summary?.offshore?.positionsStale

@@ -6,8 +6,9 @@
 // Duas contas do Claude (25/11/2026): o conector do BTG só fica ativo numa conta por vez (conectar numa derruba a
 // outra). A conta principal (BTG_ROUTINE_URL/TOKEN) tem prioridade: o botão dispara só ela. A 2ª conta
 // (BTG_ROUTINE_URL_2/TOKEN_2, rotina igual) entra (a) na hora, se a principal recusar o disparo, ou (b) quando o app
-// pede { fallback: true } porque a principal não gravou a foto em ~90 s (sessão sem o conector termina sem gravar).
-// O fallback só vale de 60 s a 6 min depois do disparo e uma vez por disparo.
+// pede { fallback: true } porque a principal não leu (anotou a recusa em pendulo_broker.try_detail, ~20 s, ou não
+// gravou em ~90 s). O fallback vale de 5 s a 6 min depois do disparo (01/12/2026: antes 60 s, o que fazia a recusa
+// rápida da conta 1 virar aviso de desconectado sem tentar a conta 2).
 // Só o dono da conta BTG (linha em pendulo_broker) dispara; no máximo 1 disparo a cada 3 min (limite da rotina:
 // 30 por hora). Nada do BTG passa por aqui.
 const URL_ = Deno.env.get("SUPABASE_URL")!;
@@ -17,7 +18,8 @@ const ROUTINES = [
   ["2", Deno.env.get("BTG_ROUTINE_URL_2") ?? "", Deno.env.get("BTG_ROUTINE_TOKEN_2") ?? ""],
 ].filter(([, url, token]) => url && token);
 const COOLDOWN_MS = 3 * 60 * 1000;
-const FALLBACK_MIN_MS = 60 * 1000;
+const FALLBACK_MIN_MS = 5 * 1000;
+const RECONNECT_MIN_MS = 60 * 1000;
 const FALLBACK_MAX_MS = 6 * 60 * 1000;
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -76,7 +78,7 @@ Deno.serve(async (req) => {
     if (!second) return json({ ok: false, why: "sem_conta2" });
     if (!Number.isFinite(at) || age < FALLBACK_MIN_MS || age > FALLBACK_MAX_MS)
       return json({ ok: false, why: "fallback_fora_do_prazo" });
-  } else if (Number.isFinite(at) && age < (reconnected ? FALLBACK_MIN_MS : COOLDOWN_MS))
+  } else if (Number.isFinite(at) && age < (reconnected ? RECONNECT_MIN_MS : COOLDOWN_MS))
     return already(prev!);
 
   // reserva atômica antes de disparar: dois cliques simultâneos não geram duas leituras
@@ -109,10 +111,12 @@ Deno.serve(async (req) => {
   // prioridade: a conta principal; a 2ª só se a principal recusar (ou no fallback pedido pelo app)
   const order = fallback ? [second!] : ROUTINES;
   const tried: string[] = [];
+  const whys: string[] = [];
   for (const [name, url, token] of order) {
     const r = await fireOne(name, url, token);
     if (r === "ok")
-      return json({ ok: true, since: now, syncedAt: own[0].synced_at, fired: name, hasFallback: !!second && name !== "2" }); // prettier-ignore
+      return json({ ok: true, since: now, syncedAt: own[0].synced_at, fired: name, hasFallback: !!second && name !== "2", firstWhy: whys[0] ?? null }); // prettier-ignore
+    whys.push(r);
     tried.push(order.length === 1 ? r : `conta ${name}: ${r}`);
   }
   await release().catch(() => {});
