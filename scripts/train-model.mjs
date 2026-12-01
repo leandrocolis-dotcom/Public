@@ -133,6 +133,8 @@ const spyPe = fundData?.etf?.SPY?.pe?.filter((x) => x > 0).at(-1) ?? 25;
 let model = await read("data/model.json", null);
 if (!model) model = emptyModel(today);
 let journal = await read("data/model-journal.json", []);
+// janela de 2 anos, a mesma da base data/hist (auditoria 01/12/2026): gatilho mais velho já não tem barras para liquidar
+const SINCE_2Y = new Date(Date.now() - 2 * 365 * 86400e3).toISOString().slice(0, 10);
 
 // v2: regime do dia (S&P × MM200) gravado em cada gatilho, para separar o resultado por regime
 const reg = regimeOf(prices.series.SPY);
@@ -179,7 +181,7 @@ for (const s of syms) {
 
 const barsOf = (s) => items[s]?.bars ?? null;
 const { list, added } = appendJournal(journal, entries, (s) => barsOf(s)?.dates);
-journal = settleJournal(list, barsOf, 5, { mktOf: marketMeanOf(Object.fromEntries(Object.entries(items).map(([k, it]) => [k, it.bars]))) }); // prettier-ignore
+journal = settleJournal(list.filter((e) => e.d >= SINCE_2Y), barsOf, 5, { mktOf: marketMeanOf(Object.fromEntries(Object.entries(items).map(([k, it]) => [k, it.bars]))) }); // prettier-ignore
 console.log(`diário: +${added} gatilhos hoje, ${journal.length} no total, ${journal.filter((e) => e.out).length} encerrados`); // prettier-ignore
 
 // ── prévia: backtest do último ano por lógica (só exibição) ──

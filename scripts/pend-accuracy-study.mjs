@@ -233,7 +233,9 @@ async function main() {
   );
   if (!series.SPY) throw new Error("sem barras do SPY");
   const fresh = buildPoints(daily, series);
-  const pts = mergePoints(old, fresh);
+  // janela de 2 anos (auditoria 01/12/2026): o diário deixa de crescer para sempre (teto ~3,5 MB); hoje não corta nada
+  const since = Date.now() / 1000 - 2 * 365 * 86400;
+  const pts = mergePoints(old, fresh).filter((p) => p.t >= since);
   await writeFile(JOURNAL, JSON.stringify(packJournal(pts)) + "\n");
   const dec = decorate(pts).filter((p) => p.ses);
   const rep = accuracyReport(dec);

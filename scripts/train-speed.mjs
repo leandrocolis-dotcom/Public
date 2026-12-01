@@ -19,6 +19,8 @@ const root = new URL("..", import.meta.url);
 const DRY = process.argv.includes("--dry");
 const BENCH = "SPY";
 const MAX = 60000; // gatilhos guardados no diário da velocidade
+// e só os últimos 2 anos, a janela da base data/hist (auditoria 01/12/2026)
+const SINCE_2Y = new Date(Date.now() - 2 * 365 * 86400e3).toISOString().slice(0, 10);
 const BACKFILL = 60;
 const read = async (f, d) => {
   try {
@@ -101,7 +103,9 @@ console.log(`sessões: ${Object.keys(series).length} ativos com barras (${missin
 // ── diário e estado ──
 const { list, added } = appendJournal(journal, entries, (s) => bars[s]?.dates);
 const mktOf = marketMeanOf(Object.fromEntries(syms.map((s) => [s, bars[s]])));
-journal = settleJournal(list.slice(-MAX), (s) => bars[s], 5, { mktOf });
+journal = settleJournal(list.filter((e) => e.d >= SINCE_2Y).slice(-MAX), (s) => bars[s], 5, {
+  mktOf,
+});
 const model = { ...speedModel(journal, prev, today), sessions: [...new Set(journal.filter((e) => !e.bf).map((e) => e.d))].length, universe: { daily: syms.length, session: sessSyms.length }, minN: RULES.minN, open: openRebounds(journal) }; // prettier-ignore
 console.log(`diário da velocidade: +${added} gatilhos, ${journal.length} no total, ${journal.filter((e) => Number.isFinite(e.xR)).length} fechados`); // prettier-ignore
 for (const [k, l] of Object.entries(model.logics))

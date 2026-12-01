@@ -124,8 +124,34 @@ export async function yahooBars(sym, range = "2y", deadline = null) {
  * Base do repositório (data/hist) + só os dias que faltam do Yahoo. Sem base, base velha (> 25 dias) ou
  * desdobramento detectado: baixa os 2 anos como antes. Se o Yahoo falhar, a base sozinha serve (dado de ontem).
  */
+const NY_PARTS = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "America/New_York",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+/** Data (AAAA-MM-DD) e minuto do dia no horário de NY. */
+export function nyNow(d = new Date()) {
+  const p = Object.fromEntries(NY_PARTS.formatToParts(d).map((x) => [x.type, x.value]));
+  return { date: `${p.year}-${p.month}-${p.day}`, min: Number(p.hour) * 60 + Number(p.minute) };
+}
+/** Base já fechada: tem o pregão de hoje e já passou das 16:15 de NY (o Yahoo não traria nada novo). */
+export const baseIsFinal = (lastDate, now = new Date()) => {
+  const ny = nyNow(now);
+  return lastDate === ny.date && ny.min >= 16 * 60 + 15;
+};
+
 async function bars(sym, deadline = null, today = new Date().toISOString().slice(0, 10)) {
   const base = readHist(sym);
+  // depois do fechamento, com a base já atualizada (fechamento.yml roda update-hist antes da varredura): sem Yahoo.
+  // Corta ~920 chamadas por noite na varredura; no app, no pregão, a base é de ontem e segue pedindo o dia ao Yahoo.
+  if (base && baseIsFinal(base.dates.at(-1))) {
+    const b = trimBars(base);
+    if (b.c.length >= 60) return b;
+  }
   const gap = base ? daysBetween(base.dates.at(-1), today) : Infinity;
   let b = null;
   if (gap <= 25) {

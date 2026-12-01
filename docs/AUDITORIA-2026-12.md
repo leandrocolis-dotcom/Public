@@ -57,25 +57,40 @@ A ordem preços → histórico → quant → treino → varredura só funcionava
 Também: CI com limite de 15 min (antes, 6 h); push com nova tentativa nos outros 8 workflows; as 2 docs reescritas
 pelo estudo retroativo semanal entraram no `.prettierignore` (quebravam o `format:check` toda semana).
 
-## Recomendações não aplicadas (decisão do usuário ou risco maior que o ganho)
+## Segunda rodada (mesmo dia)
 
-1. **Disparo pontual pelo Supabase**: o pg_cron pode chamar `workflow_dispatch` do `fechamento.yml` às 21:20 UTC em
-   ponto. Precisa de um token do GitHub guardado no Vault do Supabase (só o usuário pode criar).
-2. **Diários sem teto**: `model-journal.json` (~725 KB, cresce ~28 KB/pregão) e `pend-accuracy-journal.json`
-   (~362 KB) crescem sem limite; `speed-journal.json` tem teto de 60.000 linhas (~13 MB). Cortar muda o que os estudos
-   enxergam: decidir janela (ex.: 2 anos) antes de mexer.
-3. **`ohlc.json` a partir de `data/hist`**: `update_prices.py` baixa de novo 2 anos que `update-hist` já tem. Ganho
-   de ~1 min por pregão; mexe na base que alimenta várias telas, fica para quando houver motivo.
-4. **Varredura de ~8 min**: buscar fundamentos 1x por semana dentro de `market-scan.mjs` encurtaria a etapa.
-5. **Ajudantes repetidos** (`fin` em 21 arquivos, `sgn` em 14, `usd` em 12, `mean` em 15): unificar em
-   `assets/format.js` toca dezenas de telas; fazer aos poucos. Conferido: nenhum `usd` perde o sinal por engano (o de
-   `home-view.js` usa valor absoluto de propósito e o `sUsd` põe o sinal).
-6. **Repositório antigo `etf-portfolio`**: parado desde 27/11; o app vivo é este (`Public`). Arquivar no GitHub se
-   não for mais usado.
+- **Erro falso na Verificação dos dados (produção)**: no pré-mercado o canal em tempo real manda `t` com o horário do
+  pré de hoje; a checagem "emenda com a base" comparava o `pc` (fechamento de 27/11) com o último pregão da base
+  (30/11) e acusava 2 erros (QQQ 1,09%, EEM 2,78%…). Reproduzido com os valores reais; `seamRef` em
+  `assets/checks.js` usa o `p` (no pré ainda é o fechamento regular) para saber se a base já tem o último pregão.
+  Teste `tests/checks-premarket-seam.test.js` (inclui base desatualizada e dado errado de verdade, que segue acusado).
+- **Ajudantes numéricos**: `assets/num-util.js` (`fin`, `mean`, `sgn`) substitui 21 cópias idênticas em
+  comportamento. Variantes com outra semântica (padrões de `clamp`, `mean` que devolve `null`/`0` na lista vazia,
+  `sgn` que formata o número) ficaram onde estão: trocar mudaria número na tela.
+- **Diários com janela de 2 anos** (a mesma da base `data/hist`; gatilho mais velho já não tem barras para liquidar):
+  `model-journal`, `speed-journal` e `pend-accuracy-journal`. Hoje não corta nada (o mais antigo é de 14/07/2026);
+  teto aproximado de 4 MB, 3,5 MB e 3 MB.
+- **Varredura**: `api/analyze.js` não pede barras ao Yahoo quando a base já tem o pregão de hoje e já passou das 16:15
+  de NY (`baseIsFinal`). Na varredura do fechamento isso corta ~920 das ~1.840 chamadas (sobram os fundamentos, que
+  continuam diários para não mudar as notas). Daqui a varredura inteira leva 54 s; no GitHub levava ~8 min porque o
+  Yahoo limita os IPs do GitHub; o ganho real se mede na execução de hoje à noite.
+- **`ohlc.json` não é baixado duas vezes**: sai do mesmo `yf.download` que gera `prices.json` e `flow.json` (custo
+  zero). Juntar com `data/hist` mudaria números (`auto_adjust=True` × sem ajuste). Sem mudança.
+- **Disparo pontual pelo Supabase**: função `pendulo_fechamento_dispatch()` + pg_cron `pendulo-fechamento`
+  (21:20 UTC, dias úteis) chamam o `workflow_dispatch` do `fechamento.yml` (`supabase/fechamento-dispatch.sql`).
+  Inerte até existir o segredo `github_dispatch_token` no Vault; só o banco executa a função (anon/authenticated sem
+  permissão, conferido). Testado sem token: não faz nenhuma chamada.
+- **Tela em produção**: Início, Long & Short, Visão geral e Verificação abertas no Chromium em
+  https://etf-portfolio-ten.vercel.app, sem erro de JavaScript.
+
+## Pendências que dependem do usuário
+
+1. **Ativar o disparo pontual**: criar um token do GitHub (fine-grained, só `Public`, "Actions: Read and write") e
+   guardar no Supabase › SQL Editor: `select vault.create_secret('<token>', 'github_dispatch_token');`.
+2. **Repositório antigo `etf-portfolio`**: parado desde 27/11; o app vivo é este (`Public`). Arquivar se não for
+   mais usado.
 
 ## O que não foi testado
 
-- O `fechamento.yml` só roda de verdade no próximo fechamento (21:20 UTC de 01/12/2026); a sintaxe e a lógica da
-  trava foram conferidas localmente.
-- Telas no navegador não foram abertas uma a uma; a remoção de CSS só tirou classes que não aparecem em nenhum
-  JS/HTML.
+- O `fechamento.yml` e o atalho da varredura só rodam de verdade no fechamento de 01/12/2026 (21:20 UTC); a sintaxe,
+  a trava e o atalho foram conferidos por testes locais. Conferência agendada para 22:40 UTC.
