@@ -3216,8 +3216,8 @@
    "currency": "USD"
   },
   "ROKU": {
-   "last": "2026-11-06",
-   "n": 507,
+   "last": "2026-11-09",
+   "n": 508,
    "currency": "USD"
   },
   "ROL": {
@@ -4996,7 +4996,7 @@
    "currency": "USD"
   }
  },
- "updated_at": "2026-12-01T12:08:44.350Z",
+ "updated_at": "2026-12-01T12:24:24.728Z",
  "n": 999,
  "errors": [
   "ANTD: histórico curto",
