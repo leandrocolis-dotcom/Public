@@ -53,6 +53,16 @@ describe("pré e pós-mercado no gráfico 1D/5D", () => {
     expect(s.ref).toBe(100);
     expect(intradaySeries(JX, 5, null, D2 + 60).close).toEqual([100, 101, 102, 103]);
   });
+  it("sessão noturna: preço da madrugada (outro dia) entra no fim, marcado como noite", () => {
+    const N = Date.parse("2026-10-10T07:31:00Z") / 1000; // 03:31 NY do dia seguinte
+    const s = intradaySeries(JX, 1, { p: 99, pc: 100, t: N }, N + 600);
+    expect(s.close.at(-1)).toBe(99);
+    expect(s.sess.at(-1)).toBe("night");
+    expect(s.labels.at(-1)).toBe("03:31");
+    // cotação mais velha que a última barra não entra; sem horário, só no mesmo dia
+    expect(intradaySeries(JX, 1, { p: 99, t: D2 - 60 }, N).live).toBe(false);
+    expect(intradaySeries(JX, 1, { p: 99 }, N).live).toBe(false);
+  });
   it("sessionOf classifica pelo horário da bolsa", async () => {
     const { sessionOf } = await import("../api/intraday.js");
     expect(sessionOf(P, -14400)).toBe("pre");

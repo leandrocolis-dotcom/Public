@@ -263,15 +263,19 @@ export function intradaySeries(j, days, live = null, nowSec = Date.now() / 1000)
   const t = idx.map((i) => b.t[i]);
   const c = idx.map((i) => b.c[i]);
   const sess = b.s ? idx.map((i) => b.s[i]) : null;
+  // preço ao vivo no fim: com horário da cotação, entra sempre que for mais novo que a última barra (inclui a
+  // sessão noturna 20h–4h de NY, que o Yahoo não dá em barras); sem horário, só no mesmo dia da última barra.
+  const lt = live?.t > 0 ? live.t : nowSec;
   if (
     Number.isFinite(live?.p) &&
     live.p > 0 &&
-    nowSec - t.at(-1) > 60 &&
-    day(nowSec) === day(t.at(-1))
+    lt - t.at(-1) > 60 &&
+    (live?.t > 0 || day(lt) === day(t.at(-1)))
   ) {
-    t.push(Math.floor(nowSec));
+    const h = ((((lt + gmt) % 86400) + 86400) % 86400) / 3600;
+    t.push(Math.floor(lt));
     c.push(live.p);
-    sess?.push(sess.at(-1));
+    sess?.push(h >= 20 || h < 4 ? "night" : sess.at(-1));
   }
   // referência: fechamento regular anterior ao 1º pregão mostrado (no 1D = fechamento de ontem)
   const first = b.t.findIndex((x) => day(x) === keep[0]);
@@ -304,7 +308,8 @@ function loadIntra(sym, force = false) {
   return getBars(key, { force }).catch(() => peekBars(key)?.data ?? null);
 }
 
-const EXT_COLOR = (k) => (k === "pre" ? pal().info : k === "post" ? pal().violet : undefined);
+const EXT_COLOR = (k) =>
+  k === "pre" ? pal().info : k === "post" || k === "night" ? pal().violet : undefined;
 
 function drawIntra(sym, j, win) {
   const s = intradaySeries(j, INTRA[win], quoteOf(sym));
@@ -336,7 +341,7 @@ function drawIntra(sym, j, win) {
   if (win === "1D" && s.close?.length) paintPrice(sym, s.close.at(-1), s.ref);
   if (note) {
     const open = state.live?.market_state === "REGULAR";
-    note.textContent = `Barras de 5 min${s.sess?.some((k) => k !== "reg") ? ` · pré-mercado em azul, pós em violeta (tracejado)${win === "1D" ? ", desde o pós da véspera" : ""}` : ""}${win === "5D" ? ` (${s.days} pregões)` : ""}${s.live ? " + preço ao vivo" : ""}${open ? " · atualiza a cada minuto" : ""}. Horário da bolsa.`;
+    note.textContent = `Barras de 5 min${s.sess?.some((k) => k !== "reg") ? ` · pré-mercado em azul, pós em violeta (tracejado)${win === "1D" ? ", desde o pós da véspera" : ""}` : ""}${win === "5D" ? ` (${s.days} pregões)` : ""}${s.live ? (s.sess?.at(-1) === "night" ? " + preço da sessão noturna (20h–4h)" : " + preço ao vivo") : ""}${open ? " · atualiza a cada minuto" : ""}. Horário da bolsa.`;
   }
 }
 
