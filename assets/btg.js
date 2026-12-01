@@ -4,13 +4,13 @@
 import { cls, esc, fmtDT, num } from "./format.js";
 import { usSession } from "./sessions.js";
 import { BTG_REMIND_MS, CONNECTORS_URL, loginLost, loginWindow } from "./btg-login.js";
+import { toNum as fin } from "./num-util.js";
 
 /** Sem foto nova há mais que isso (cobre o fim de semana) = aviso de dado velho. */
 export const BTG_STALE_MS = 96 * 3600 * 1000;
 
 /** Horário de cotação em segundos ou milissegundos → Date. */
 const toDate = (t) => (fin(t) ? new Date(+t < 1e12 ? +t * 1000 : +t) : null);
-const fin = (x) => (Number.isFinite(+x) && x !== null && x !== "" ? +x : null);
 
 /** Clique dentro da espera de 3 min cuja leitura já gravou: não há foto nova a aguardar. */
 export function btgFireDone(fire) {

@@ -3,8 +3,8 @@
 // abertura da conta, com o acumulado em % (retorno ponderado no tempo: aporte e saque não contam como ganho).
 // Ver docs/BTG-PONTE.md. Não é recomendação.
 import { cls, num } from "./format.js";
+import { toNum as fin } from "./num-util.js";
 
-const fin = (x) => (Number.isFinite(+x) && x !== null && x !== "" ? +x : null);
 export const BENCHES = ["Nasdaq", "MSCI World"];
 
 /** Linhas da tabela → { daily, monthly } ordenadas por data, números já convertidos. */

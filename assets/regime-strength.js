@@ -9,7 +9,7 @@
 //    parte pela distância em desvios diários (tanh), não só pelo sinal.
 //  • Volatilidade: VIX baixo e curva do VIX normal somam; VIX alto ou curva invertida tiram (só EUA), suave.
 // Material educacional; não é recomendação de investimento.
-import { fin } from "./num-util.js";
+import { fin, clamp } from "./num-util.js";
 
 export const STRENGTH_W = { breadth: 0.3, force: 0.25, trend: 0.3, vol: 0.15 };
 /**
@@ -28,8 +28,6 @@ export const STRENGTH_LEVELS = [
   { min: 20, label: "Fraca" },
   { min: 0, label: "Muito fraca" },
 ];
-
-const clamp = (x, a = -1, b = 1) => Math.max(a, Math.min(b, x));
 
 /** Amplitude contínua de uma razão: tanh(2·z) (≈ ±1 a partir de 1 desvio); sem desvio, o sinal da variação. */
 export const breadthOf = (c, sd) => (sd ? Math.tanh((2 * c) / sd) : c > 0 ? 1 : c < 0 ? -1 : 0);

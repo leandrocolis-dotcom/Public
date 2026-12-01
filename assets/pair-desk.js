@@ -8,12 +8,10 @@
 // Mais a venda parcial (realizar %) e "se as travas executarem, a dupla fica com". O regime não entra em conta.
 // Material educacional; não é recomendação de investimento.
 import { DEFAULT_FEE, pairState } from "./pairs.js";
-import { fin } from "./num-util.js";
+import { fin, clamp } from "./num-util.js";
 
 export const DESK_DEFAULTS = { sell: 0, keeps: [0.5], fee: DEFAULT_FEE };
 export const MAX_STEPS = 3;
-
-const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
 
 /** "50 70" / "50; 70" / "50/70" / 50 / [0.5] → [0.5, 0.7] (1 a 100%, sem repetir, até 3 degraus). */
 export function parseSteps(v) {

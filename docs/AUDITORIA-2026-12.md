@@ -70,9 +70,11 @@ pelo estudo retroativo semanal entraram no `.prettierignore` (quebravam o `forma
   `extendedHours` em `api/quotes.js` descarta pré/pós > 10% do fechamento em ETF sem alavancagem (ações e
   alavancados seguem livres). Também: oferta de compra/venda velha (QQQ 717 com preço 658) é descartada em
   `bidAsk` quando o meio fica a mais de 3% de todos os preços.
-- **Ajudantes numéricos**: `assets/num-util.js` (`fin`, `mean`, `sgn`) substitui 21 cópias idênticas em
-  comportamento. Variantes com outra semântica (padrões de `clamp`, `mean` que devolve `null`/`0` na lista vazia,
-  `sgn` que formata o número) ficaram onde estão: trocar mudaria número na tela.
+- **Ajudantes numéricos**: `assets/num-util.js` reúne `fin`, `mean`, `sgn`, `toNum`, `meanOrNull` e `clamp`,
+  cada regra com um nome; 32 cópias espalhadas viraram imports (as variantes com regra diferente entre si ganharam
+  nome próprio, então nenhum número muda). Ficam locais só as de regra única em um arquivo (limites ±2,5 em
+  `br.js`, 0–100 em `etf-fund.js`, ±100 em `port-bias.js`, média vazia = 0 em `leaders.js`, média ponderada em
+  `quant.js`) e os formatadores de texto chamados `sgn` que já embutem o número.
 - **Diários com janela de 2 anos** (a mesma da base `data/hist`; gatilho mais velho já não tem barras para liquidar):
   `model-journal`, `speed-journal` e `pend-accuracy-journal`. Hoje não corta nada (o mais antigo é de 14/07/2026);
   teto aproximado de 4 MB, 3,5 MB e 3 MB.

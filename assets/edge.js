@@ -9,10 +9,10 @@
 // - edgeOf / applyEdge: junta tudo num veredito de vantagem e ajusta a decisão final.
 
 import { decSep } from "./format.js";
+import { meanOrNull as mean } from "./num-util.js";
 export const COST = 0.0005; // 0,05% por perna (spread + escorregamento), conservador para ETFs líquidos
 export const MIN_TRADES = 10; // abaixo disso, a amostra não decide nada
 
-const mean = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
 const sd = (xs) => {
   if (xs.length < 2) return null;
   const m = mean(xs);

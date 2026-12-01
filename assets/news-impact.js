@@ -2,8 +2,8 @@
 // Motor de regras (sem IA): relevância (empresa, composição do ETF, setor, região, macro, geopolítica) × tom (dicionário
 // financeiro) × mapa de exposição (o mesmo tema ajuda um setor e prejudica outro). Puro e testável; a troca por IA
 // depois só substitui scoreItem. Leitura educacional de manchetes; não é recomendação de investimento.
+import { clamp } from "./num-util.js";
 
-const clamp = (x, a = -1, b = 1) => Math.max(a, Math.min(b, x));
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const wordRe = (list) =>
   new RegExp(`(^|[^\\p{L}\\p{N}])(${list.map(esc).join("|")})(?![\\p{L}\\p{N}])`, "iu");

@@ -9,6 +9,7 @@ import { pal } from "./theme.js";
 import { state } from "./state.js";
 import { mkt } from "./market.js";
 import { fetchQuotes, hubQuote } from "./quote-hub.js";
+import { meanOrNull as mean } from "./num-util.js";
 
 // 1D e 5D: barras de 5 min (intraday), com o último preço ao vivo; o resto: fechamentos diários
 export const INTRA = { "1D": 1, "5D": 5 };
@@ -54,8 +55,6 @@ function rangeBar(title, lo, hi, x, d) {
     <div style="display:flex;justify-content:space-between;font-family:var(--mono);font-size:.8rem"><span>${num(lo, d)}</span><b>${num(x, d)}</b><span>${num(hi, d)}</span></div>
     <div class="muted" style="font-size:.75rem;display:flex;justify-content:space-between"><span>${pct(x / lo - 1)} da mínima</span><span>${pct(x / hi - 1)} da máxima</span></div></div>`;
 }
-
-const mean = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
 
 /** Cotação de reserva a partir das barras diárias (ativo fora do universo ao vivo, ex.: ticker colado na Análise). */
 export function quoteFromBars(bars, marketCap = null) {

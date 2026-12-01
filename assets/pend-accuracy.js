@@ -6,6 +6,7 @@
 // "Mercado de fato" = SPY (ES=F fora do pregão, mesma regra do pêndulo: assets/regime-history.js).
 // Leitura em modo sombra: nada aqui muda pesos, avisos ou a nota. Material educacional, não é recomendação.
 import { BOUNDS, HYST } from "./mkt-regime-alerts.js";
+import { meanOrNull as mean } from "./num-util.js";
 
 export const ACC = {
   step: 300, // passo dos pontos (s)
@@ -23,7 +24,6 @@ export const ACC = {
 
 const ZONES = ["Defesa forte", "Defesa", "Neutro", "Risco", "Risco forte"];
 const sign = (x) => (x > 0 ? 1 : x < 0 ? -1 : 0);
-const mean = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
 const median = (xs) => {
   if (!xs.length) return null;
   const a = [...xs].sort((x, y) => x - y);

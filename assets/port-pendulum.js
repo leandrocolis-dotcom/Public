@@ -18,7 +18,7 @@
 import { decSep } from "./format.js";
 import { alignReturns } from "./risk.js";
 import { PEND_ZONES } from "./regime-zones.js";
-import { fin } from "./num-util.js";
+import { fin, clamp } from "./num-util.js";
 
 export const SYNERGY_W = { align: 0.5, asym: 0.3, alpha: 0.2 };
 export const CAPTURE_DAYS = 63;
@@ -34,7 +34,6 @@ export const SYNERGY_LEVELS = [
   { min: 0, key: "bad", label: "Fora de sintonia" },
 ];
 
-const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
 export const zoneOf = (s) => PEND_ZONES.find((z) => s < z.max || z.key === "rkx") ?? PEND_ZONES[2];
 
 /**

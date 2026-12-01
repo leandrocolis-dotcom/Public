@@ -4,8 +4,7 @@
 import { brokerView } from "./btg.js";
 import { cls, esc, fmtDT, num } from "./format.js";
 import { perfCard, perfOnDay, perfRows } from "./offshore-perf.js";
-
-const fin = (x) => (Number.isFinite(+x) && x !== null && x !== "" ? +x : null);
+import { toNum as fin } from "./num-util.js";
 
 /** Data de Brasília (AAAA-MM-DD) de um instante. */
 export function brDay(t) {
