@@ -138,11 +138,27 @@ export function nyNow(d = new Date()) {
   const p = Object.fromEntries(NY_PARTS.formatToParts(d).map((x) => [x.type, x.value]));
   return { date: `${p.year}-${p.month}-${p.day}`, min: Number(p.hour) * 60 + Number(p.minute) };
 }
-/** Base já fechada: tem o pregão de hoje e já passou das 16:15 de NY (o Yahoo não traria nada novo). */
-export const baseIsFinal = (lastDate, now = new Date()) => {
+/** Último pregão concluído (AAAA-MM-DD, NY): hoje depois das 16:15; antes, o dia útil anterior (feriado não conta). */
+export function lastClosedSession(now = new Date()) {
   const ny = nyNow(now);
-  return lastDate === ny.date && ny.min >= 16 * 60 + 15;
-};
+  const d = new Date(`${ny.date}T12:00:00Z`);
+  const wd = d.getUTCDay();
+  if (wd >= 1 && wd <= 5 && ny.min >= 16 * 60 + 15) return ny.date;
+  do d.setUTCDate(d.getUTCDate() - 1);
+  while (d.getUTCDay() === 0 || d.getUTCDay() === 6);
+  return d.toISOString().slice(0, 10);
+}
+/**
+ * Base já fechada: tem o último pregão concluído, então o Yahoo não traria barra diária nova. Fora do pregão (noite,
+ * madrugada, pré, fim de semana) não pede barras; no pregão (9:30–16:15) busca o dia, que ainda está mudando. Feriado
+ * no dia útil anterior: a base não o tem e segue buscando (conservador).
+ */
+export function baseIsFinal(lastDate, now = new Date()) {
+  const ny = nyNow(now);
+  const wd = new Date(`${ny.date}T12:00:00Z`).getUTCDay();
+  if (wd >= 1 && wd <= 5 && ny.min >= 9 * 60 + 30 && ny.min < 16 * 60 + 15) return false; // pregão: barra mudando
+  return lastDate === lastClosedSession(now);
+}
 
 async function bars(sym, deadline = null, today = new Date().toISOString().slice(0, 10)) {
   const base = readHist(sym);
