@@ -4,6 +4,7 @@
 import { cls, esc, fmtDT, num } from "./format.js";
 import { usSession } from "./sessions.js";
 import { CONNECTORS_URL } from "./btg-login.js";
+import { raioXHtml } from "./raio-x-view.js";
 import { toNum as fin } from "./num-util.js";
 
 /** Sem foto nova há mais que isso (cobre o fim de semana) = aviso de dado velho. */
@@ -259,7 +260,6 @@ const sUsd = (x) => sgn(x, (a) => `US$ ${num(a, 2)}`);
 const pctTxt = (x, d = 1) => (x == null ? "–" : `${num(x * 100, d)}%`);
 const sPct = (x, d = 1) => sgn(x, (a) => `${num(a * 100, d)}%`);
 const brDate = (d) => (d ? String(d).slice(0, 10).split("-").reverse().join("/") : "–");
-const MIX_TONE = { "Renda fixa": 1, Fundos: 2, Caixa: 3, Outros: 4, "Ações e ETFs EUA": 5, "Caixa US$": 6 }; // prettier-ignore
 
 /** Botão da barra de posições. */
 export function btgButton(sync, now = Date.now()) {
@@ -297,6 +297,7 @@ export function btgParts(
     sessionCells = "",
     sessionClock = "",
     marketOpen = false,
+    rows = null,
   } = {},
 ) {
   const v = brokerView(row, now, live, fx);
@@ -342,10 +343,10 @@ export function btgParts(
     </div>
     ${sess}
   </div>`; // prettier-ignore
-  const mix = v.mix.length
-    ? `<div class="pf-btg-mix" role="img" aria-label="Patrimônio por classe: ${v.mix.map((m) => `${esc(m.k)} ${pctTxt(m.w)}`).join(", ")}">${v.mix.map((m) => `<span class="mx t${MIX_TONE[m.k] ?? 4}" style="flex:${m.w.toFixed(4)}" title="${esc(m.k)} · ${brl(m.brl, 0)} · ${pctTxt(m.w)}"></span>`).join("")}</div>
-      <ul class="pf-btg-leg">${v.mix.map((m) => `<li><i class="mx t${MIX_TONE[m.k] ?? 4}"></i>${esc(m.k)} <b>${pctTxt(m.w)}</b> <small class="muted">${brl(m.brl, 0)}</small></li>`).join("")}</ul>`
-    : ""; // prettier-ignore
+  // Raio-X (01/12/2026, docs/design/RAIO-X.md): o exterior pelas MESMAS linhas da tabela da carteira (preço ao
+  // vivo/pré/pós, BTG Trader e ✎ inclusos); sem elas, pelas posições da foto. Caixa e Brasil vêm da foto.
+  const xpos = Array.isArray(rows) && rows.length ? rows.map((r) => ({ sym: r.sym, value: r.value, name: r.name })) : v.positions.map((p) => ({ sym: p.sym, value: p.value })); // prettier-ignore
+  const mix = raioXHtml({ positions: xpos, cashUsd: v.cashUsd ?? 0, items: v.items, fx: v.fx, onshore: v.onshore }); // prettier-ignore
   const card = `<section class="card pf-btg" aria-label="Contas BTG">
     <div class="pf-btg-head"><span class="lab">Contas BTG</span><span class="pf-btg-act"><small class="muted pf-btg-at" title="Última foto do BTG gravada na nuvem">Atualizado ${upd ? fmtDT(upd) : "–"}</small>${btgButton(sync)}${btgTraderButton()}</span></div>
     ${manualWarn}

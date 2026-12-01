@@ -237,6 +237,7 @@ export function viewPortfolio(ctx) {
     sessionCells: v.extPL != null ? `<div class="pf-sc"><small>${EXT_LAB[v.extKind] ?? "Pré"}${v.extTime ? ` · ${hhmm(v.extTime)}` : ""}</small><b class="${cls(v.extPL)}">${pct(v.extPL / v.total, 2)}</b><small>${usdSigned(v.extPL)} · ${v.extCount}/${v.rows.length}</small></div>` : "", // prettier-ignore
     sessionClock: esc(marketClockText(now)),
     marketOpen: marketClock(now).open,
+    rows: v.rows,
   });
   const acct = btg?.v.offLiveUsd > 0 ? btg.v.offLiveUsd : null;
   const kpis = btg ? btg.kpis : `<div class="pf-kpis">

@@ -12347,3 +12347,310 @@ html[data-nav="bottom"] main {
   font-size: 11px;
   fill: var(--text-3);
 }
+
+/* Raio-X da carteira ("Alavanca Visível", docs/design/RAIO-X.md): comprado = info, vendido/inverso = violeta,
+   parado = neutro, Brasil = tons do acento. Verde e vermelho ficam para variação. */
+.rx {
+  display: grid;
+  gap: 0;
+  margin-top: 6px;
+}
+.rx-sec {
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+}
+.rx-sec:first-child {
+  border-top: 0;
+  padding-top: 4px;
+}
+.rx-lab {
+  display: block;
+  font-size: max(11px, 0.64rem);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-3);
+  font-weight: 600;
+}
+.rx-labrow {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+.rx-labrow small,
+.rx-hero small,
+.rx-cur small {
+  color: var(--text-3);
+  font-size: 0.8rem;
+}
+.rx-hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin: 6px 0 12px;
+}
+.rx-hero b {
+  font-size: 2.1rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+.rx-hero small {
+  color: var(--text-2);
+}
+.rx-side {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.72rem;
+  color: var(--text-3);
+  margin-bottom: 4px;
+}
+.rx-track {
+  position: relative;
+  height: 18px;
+  margin-bottom: 20px;
+  border-radius: 4px;
+  background: linear-gradient(var(--line), var(--line)) 0 50% / 100% 1px no-repeat;
+}
+.rx-tk {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 1px;
+  background: var(--line-2);
+}
+.rx-tk.z {
+  width: 2px;
+  margin-left: -0.5px;
+  background: var(--text-2);
+}
+.rx-tk b {
+  position: absolute;
+  top: calc(100% + 3px);
+  left: 50%;
+  transform: translateX(-50%);
+  font: 500 10px/1 var(--mono);
+  color: var(--text-3);
+  white-space: nowrap;
+}
+.rx-tk:first-child b {
+  transform: none;
+  left: 0;
+}
+.rx-tk:last-child b {
+  transform: none;
+  left: auto;
+  right: 0;
+}
+.rx-clip {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.rx-l,
+.rx-s {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 100%;
+  display: flex;
+  gap: 2px;
+  pointer-events: none;
+}
+.rx-l {
+  padding-left: 3px;
+}
+.rx-s {
+  justify-content: flex-end;
+  padding-right: 3px;
+}
+.rx-seg {
+  height: 100%;
+  border-radius: 3px;
+  pointer-events: auto;
+}
+.rx-seg.l {
+  background: var(--info);
+}
+.rx-seg.l.k {
+  background: color-mix(in srgb, var(--info) 58%, var(--surface));
+}
+.rx-seg.s {
+  background: var(--violet);
+}
+.rx-seg.s.k {
+  background: color-mix(in srgb, var(--violet) 58%, var(--surface));
+}
+.rx-cells {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.rx-cells small {
+  display: block;
+  font-size: 0.76rem;
+  color: var(--text-3);
+}
+.rx-cells b {
+  font: 600 1rem var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+.rx-rows,
+.rx-unders,
+.rx-leg {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+}
+.rx-rows li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 6px 0;
+}
+.rx-dot {
+  flex: none;
+  width: 4px;
+  align-self: stretch;
+  border-radius: 2px;
+  background: var(--tile-neutral);
+}
+.rx-dot.levLong,
+.rx-dot.plain {
+  background: var(--info);
+}
+.rx-dot.plain {
+  background: color-mix(in srgb, var(--info) 58%, var(--surface));
+}
+.rx-dot.levShort,
+.rx-dot.inverse {
+  background: var(--violet);
+}
+.rx-dot.cash {
+  background: var(--line-2);
+}
+.rx-n {
+  flex: 1;
+  min-width: 0;
+}
+.rx-n small,
+.rx-v small {
+  display: block;
+  font: 0.76rem var(--mono);
+  color: var(--text-3);
+}
+.rx-v {
+  text-align: right;
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.rx-unders li {
+  padding: 6px 0;
+}
+.rx-uh {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: baseline;
+}
+.rx-uh small {
+  font: 0.72rem var(--mono);
+  color: var(--text-3);
+}
+.rx-uv {
+  font: 0.82rem var(--mono);
+  color: var(--text-2);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.rx-ub {
+  height: 6px;
+  margin-top: 6px;
+  border-radius: 3px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+.rx-ub span {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--info);
+}
+.rx-ub span.s {
+  background: var(--violet);
+}
+.rx-stack,
+.rx-fx {
+  display: flex;
+  gap: 2px;
+  height: 10px;
+  margin: 12px 0 10px;
+  border-radius: 5px;
+  overflow: hidden;
+}
+.rx .ix {
+  display: inline-block;
+  min-width: 3px;
+}
+.rx .ix.t1 {
+  background: var(--accent);
+}
+.rx .ix.t2 {
+  background: color-mix(in srgb, var(--accent) 72%, var(--surface));
+}
+.rx .ix.t3 {
+  background: color-mix(in srgb, var(--accent) 50%, var(--surface));
+}
+.rx .ix.t4 {
+  background: color-mix(in srgb, var(--info) 60%, var(--surface));
+}
+.rx .ix.t5,
+.rx .ix.t6 {
+  background: var(--line-2);
+}
+.rx-leg {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  font-size: 0.85rem;
+}
+.rx-leg i {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  margin-right: 6px;
+  vertical-align: -1px;
+}
+.rx-leg b {
+  font-family: var(--mono);
+  font-weight: 600;
+  margin-left: 2px;
+}
+.rx-cur {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin-top: 8px;
+}
+.rx-cur b {
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+.rx-fx .usd {
+  background: var(--info);
+}
+.rx-fx .brl {
+  background: color-mix(in srgb, var(--accent) 50%, var(--surface));
+}
+.rx-fxl {
+  display: flex;
+  justify-content: space-between;
+  font: 0.72rem var(--mono);
+  color: var(--text-3);
+  margin-top: -4px;
+}
