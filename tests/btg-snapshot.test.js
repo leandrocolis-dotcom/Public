@@ -50,3 +50,48 @@ describe("conferência da foto do BTG", () => {
     expect(change((s) => (s.onshore.items[0].cost = -1)).ok).toBe(false);
   });
 });
+
+// Montador (01/12/2026): respostas cruas da MCP do BTG → foto completa → SQL. Valores sintéticos (repositório público).
+import { readFileSync } from "node:fs";
+import { buildSnapshot, snapshotSql } from "../scripts/btg-snapshot.mjs";
+const fx = (f) => readFileSync(new URL(`./fixtures/btg/${f}.json`, import.meta.url), "utf8");
+const UID = "00000000-0000-0000-0000-000000000001";
+const NOW = Date.parse("2026-12-01T17:40:00Z");
+
+describe("montador da foto do BTG", () => {
+  it("monta Brasil (uma linha por aquisição de CDB, título público, fundo, trânsito) e exterior ativo a ativo", () => {
+    const raw = buildSnapshot(fx("pos"), fx("rf"), fx("fn"));
+    expect(raw.onshore.items.map((i) => i.name)).toEqual([
+      "BANCO X CDB CDI 100% 2028-11-21",
+      "BANCO X CDB CDI 100% 2028-11-24",
+      "Tesouro IPCA+ 2035 (NTNB) IPCA+7,89%",
+      "Fundo Y",
+      "Valores em trânsito",
+    ]);
+    expect(raw.onshore.items.at(-1).value).toBe(100);
+    expect(raw.offshore.positions.map((p) => p.sym)).toEqual(["AAA", "BBB"]);
+    expect(raw.offshore.cashUsd).toBe(100);
+    expect(raw.fx).toEqual({ ptax: 5.5358, date: "2026-11-30" });
+  });
+  it("gera o SQL só com foto conferida", () => {
+    const r = snapshotSql(UID, fx("pos"), fx("rf"), fx("fn"), NOW);
+    expect(r.ok).toBe(true);
+    expect(r.sql).toMatch(
+      /^select public\.pendulo_btg_apply\('0{8}-0{4}-0{4}-0{4}-0{11}1'::uuid, \$snap\$\{/,
+    );
+    expect(JSON.parse(r.sql.split("$snap$")[1]).offshore.positions).toHaveLength(2);
+  });
+  it("recusa foto que não fecha, usuário inválido e resposta ilegível", () => {
+    const pos = JSON.parse(fx("pos"));
+    pos.balances[1].totalAmount = 5000; // investido + caixa ≠ total
+    expect(snapshotSql(UID, pos, fx("rf"), fx("fn"), NOW).ok).toBe(false);
+    expect(snapshotSql("x", fx("pos"), fx("rf"), fx("fn"), NOW).why).toBe("usuário inválido");
+    expect(snapshotSql(UID, "{", fx("rf"), fx("fn"), NOW).ok).toBe(false);
+  });
+  it("posição vendida ou opções viram recusa explícita", () => {
+    const pos = JSON.parse(fx("pos"));
+    pos.marketSummary.markets[0].detail[0].asset.offShoreEquities.equityPositions.etf.assets[0].side =
+      "S";
+    expect(snapshotSql(UID, pos, fx("rf"), fx("fn"), NOW).why).toMatch(/não suportada/);
+  });
+});

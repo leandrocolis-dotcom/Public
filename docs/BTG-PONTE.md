@@ -164,3 +164,29 @@ recusava o fallback antes de 60 s depois do disparo.
 - A `btg-fire` registra no log a resposta da API da rotina quando aceita o disparo (`btg-fire: rotina aceitou`).
   Teste de 20h45 UTC: o disparo da rotina desta conta respondeu 2xx, mas a rotina não registrou execução nem
   entregou a mensagem na sessão; o log novo serve para conferir no próximo toque.
+
+## Auditoria de ponta a ponta (01/12/2026, 21h UTC)
+
+**O que estava errado**
+1. A rotina `trig_01MyJ…` (criada pela ferramenta, nesta conta) disparada pela API abre uma **sessão nova sem
+   conectores** (`cse_01TGcyGLVK…`: "a sessão não tem as ferramentas do BTG nem do Supabase") — não lê, nem anota a
+   falha; o app esperava 90 s para cair na outra conta. Rotina com conectores só se cria na tela do claude.ai.
+   Desativada; a `btg-fire` (v20) só usa a "conta desta sessão" se `BTG_ROUTINE_URL_2` estiver gravado.
+2. A rotina da outra conta (`trig_01Uh…`) leu o BTG às 20h54 mas com o **roteiro antigo de foto parcial**
+   (`keepPositions`): Brasil e totais novos, posições paradas na foto das 17h31; o pop-up dizia "atualizado".
+3. O resultado abria no painel lateral (`openDrawer`).
+
+**Correção**
+- **Montador no site** (`scripts/btg-snapshot.mjs build <uuid> pos.json rf.json fn.json`, `buildSnapshot`/
+  `snapshotSql`, testes em `tests/btg-snapshot.test.js` com `tests/fixtures/btg/*`): a rotina só chama as 3
+  ferramentas do BTG, salva as respostas cruas e roda o montador baixado de
+  `https://etf-portfolio-ten.vercel.app/scripts/btg-snapshot.mjs`; ele monta a foto COMPLETA (uma linha por aquisição
+  de CDB, título público, fundo, valores em trânsito; exterior ativo a ativo, caixa, PTAX), confere com
+  `checkSnapshot` e imprime o SQL de `pendulo_btg_apply` (ou `RECUSADA: motivo`). Mudou o formato do BTG? Basta
+  publicar o script; o roteiro das rotinas não muda.
+- **Pop-up centralizado** (`modal` em `assets/widgets.js`, `.pop-modal`/`.pop-box`): "✓ BTG atualizado", "BTG não
+  atualizado" (motivo + Abrir conectores / Reconectei — atualizar / Fechar) ou "⚠ BTG atualizado em parte" (foto sem
+  posições do exterior). Fecha pelo botão, tocando fora ou com Esc.
+- **Roteiro novo** das rotinas (colar nas duas, na tela do claude.ai): está no histórico da conversa de 01/12/2026;
+  resumo: get_user_info → get_offshore_position + get_allocations RF + FN → salvar em /tmp/btg/*.json → curl do
+  montador → `node … build <uuid> …` → rodar o SQL impresso; BTG indisponível → `pendulo_btg_note`.

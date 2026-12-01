@@ -270,11 +270,11 @@ export function btgButton(sync, now = Date.now()) {
 }
 
 /** Pop-up do resultado do botão Atualizar BTG: confirmação ou motivo + reconectar e tentar de novo. */
-export function btgResultHtml(ok, msg) {
+export function btgResultHtml(ok, msg, partial = false) {
   const acts = ok
-    ? `<button class="btn primary" data-action="close">OK</button>`
-    : `<a class="btn" href="${CONNECTORS_URL}" target="_blank" rel="noopener">Abrir conectores do Claude ↗</a> <button class="btn primary" data-action="btg-reconnected" title="Marca a hora do login (vale 6 h) e lê o BTG de novo">Reconectei — atualizar</button> <button class="btn ghost" data-action="close">Fechar</button>`; // prettier-ignore
-  return `<div class="btg-result" role="alertdialog" aria-labelledby="btgResT"><h2 id="btgResT">${ok ? "✓ BTG atualizado" : "BTG não atualizado"}</h2><p>${esc(msg)}</p><p class="btg-result-acts">${acts}</p></div>`; // prettier-ignore
+    ? `<button class="btn primary" data-modal-close>OK</button>`
+    : `<a class="btn" href="${CONNECTORS_URL}" target="_blank" rel="noopener" data-modal-close>Abrir conectores do Claude ↗</a> <button class="btn primary" data-action="btg-reconnected" title="Marca a hora do login (vale 6 h) e lê o BTG de novo">Reconectei — atualizar</button> <button class="btn ghost" data-modal-close>Fechar</button>`; // prettier-ignore
+  return `<div class="btg-result ${ok ? "ok" : "bad"}" aria-labelledby="btgResT"><h2 id="btgResT">${partial ? "⚠ BTG atualizado em parte" : ok ? "✓ BTG atualizado" : "BTG não atualizado"}</h2><p>${esc(msg)}</p><p class="btg-result-acts">${acts}</p></div>`; // prettier-ignore
 }
 
 /** Botão BTG Trader: abre o seletor de arquivo da custódia exportada (CSV) e substitui a carteira. */

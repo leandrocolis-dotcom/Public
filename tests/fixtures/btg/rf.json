@@ -1,0 +1,48 @@
+{
+  "positionDate": "2026-12-01T03:00:00.000Z",
+  "summary": [
+    {
+      "id": "RF",
+      "assets": {
+        "fixedIncomes": {
+          "items": [
+            {
+              "accountingGroupCode": "CDB",
+              "issuer": "BANCO X S A",
+              "referenceIndexName": "CDI",
+              "yield": 100,
+              "positionDate": "2026-12-01T03:00:00.000Z",
+              "maturityDate": "2028-11-21T03:00:00.000Z",
+              "grossValue": 300,
+              "totalInitialInvestment": 290,
+              "fixedIncomeAcquisitions": [
+                {
+                  "grossValue": 100,
+                  "initialInvestmentValue": 95,
+                  "maturityDate": "2028-11-21T03:00:00.000Z",
+                  "yieldToMaturity": 100
+                },
+                {
+                  "grossValue": 200,
+                  "initialInvestmentValue": 195,
+                  "maturityDate": "2028-11-24T03:00:00.000Z",
+                  "yieldToMaturity": 100
+                }
+              ]
+            },
+            {
+              "accountingGroupCode": "TÍTULO PÚBLICO",
+              "ticker": "Tesouro IPCA+ 2035 (NTNB)",
+              "indexYieldRate": "IPCA + 7,89%",
+              "positionDate": "2026-11-30T03:00:00.000Z",
+              "grossValue": 400,
+              "totalInitialInvestment": 390,
+              "fixedIncomeAcquisitions": [{ "grossValue": 400 }]
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "totalAmount": 1000
+}

@@ -1,0 +1,64 @@
+{
+  "balances": [
+    { "currency": "BRL", "totalAmount": 6643 },
+    { "currency": "USD", "totalAmount": 1200 }
+  ],
+  "consolidateDate": "2026-12-01T17:31:13.136Z",
+  "marketSummary": {
+    "markets": [
+      {
+        "marketName": "Renda Variável",
+        "detail": [
+          {
+            "asset": {
+              "offShoreEquities": {
+                "totalMarketValue": 1100,
+                "equityPositions": {
+                  "adr": { "assets": [] },
+                  "reits": { "assets": [] },
+                  "etf": {
+                    "assets": [
+                      {
+                        "avgPrice": 40,
+                        "costBasis": 800,
+                        "marketValue": 1000,
+                        "mktPrice": 50,
+                        "openQty": 20,
+                        "symbol": "AAA",
+                        "side": "B",
+                        "status": "ACTIVE"
+                      }
+                    ]
+                  },
+                  "equity": {
+                    "assets": [
+                      {
+                        "avgPrice": 9,
+                        "costBasis": 90,
+                        "marketValue": 100,
+                        "mktPrice": 10,
+                        "openQty": 10,
+                        "symbol": "BBB",
+                        "side": "B",
+                        "status": "ACTIVE"
+                      }
+                    ]
+                  },
+                  "options": { "assets": [] }
+                }
+              }
+            }
+          }
+        ]
+      },
+      {
+        "marketName": "Saldo em Conta",
+        "detail": [
+          { "asset": { "accountBalance": [{ "currency": "USD", "totalAmount": 100 }] } },
+          { "asset": { "accountBalance": [{ "currency": "USD", "totalAmount": 0 }] } }
+        ]
+      }
+    ]
+  },
+  "ptaxPricing": { "date": "2026-11-29T21:00:00.000-0300", "priceValue": 5.5358 }
+}

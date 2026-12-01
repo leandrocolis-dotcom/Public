@@ -1,11 +1,10 @@
 // Botão "Atualizar BTG": dispara a leitura na nuvem (rotina do Claude "BTG carteira na nuvem"). Sempre na nuvem,
 // nunca no Mac (23/11/2026). Só avisa sucesso com a foto nova gravada.
 import { hooks, state } from "./state.js";
-import { toast } from "./widgets.js";
+import { modal, toast } from "./widgets.js";
 import * as cloud from "./cloud.js";
 import { syncCloud } from "./cloud-sync.js";
 import { btgFireDone, btgResultHtml } from "./btg.js";
-import { openDrawer } from "./charts.js";
 
 const CLOUD_POLL_MS = 4000;
 /** Espera máxima pela foto nova. Uma leitura que funciona leva ~1–2 min (sessão na nuvem + 3 chamadas ao BTG +
@@ -21,8 +20,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
  * Resultado da atualização em pop-up (01/12/2026, pedido do usuário: os avisos saíram do cartão Contas BTG).
  * `ok` = atualizou; senão mostra o motivo e os botões para reconectar o conector e tentar de novo.
  */
-export function btgReport(ok, msg) {
-  openDrawer(btgResultHtml(ok, msg));
+export function btgReport(ok, msg, partial = false) {
+  modal(btgResultHtml(ok, msg, partial));
 }
 
 const setBusy = (busy, startedAt = state.btgSync?.startedAt) => {
@@ -135,7 +134,7 @@ async function viaCloud(fire, onChanged) {
     ? new Date(b.summary.offshore.positionsAsOf ?? "")
     : null;
   if (pa && Number.isFinite(pa.getTime()))
-    return btgReport(true, `Brasil e totais do exterior atualizados. Ativo a ativo do exterior segue da foto de ${String(pa.getDate()).padStart(2, "0")}/${String(pa.getMonth() + 1).padStart(2, "0")} (o conector do BTG não trouxe as posições); operou depois disso, ajuste no ✎.`); // prettier-ignore
+    return btgReport(true, `Brasil e totais do exterior atualizados, mas a leitura veio SEM as posições do exterior: a tabela segue com a foto de ${String(pa.getDate()).padStart(2, "0")}/${String(pa.getMonth() + 1).padStart(2, "0")} ${String(pa.getHours()).padStart(2, "0")}:${String(pa.getMinutes()).padStart(2, "0")}. Toque em Atualizar BTG de novo; se repetir, a rotina do Claude está com o roteiro antigo.`, true); // prettier-ignore
   const at = new Date(b.syncedAt);
   btgReport(true, `Posições e valores atualizados do BTG às ${at.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}.`); // prettier-ignore
 }

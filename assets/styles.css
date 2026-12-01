@@ -10062,10 +10062,62 @@ html[data-nav="bottom"] main {
 .pf-btg-at {
   white-space: nowrap;
 }
+/* pop-up centralizado (modal em widgets.js): resultado do Atualizar BTG */
+.pop-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgb(0 0 0 / 0.55);
+  animation: fade 0.2s;
+}
+.pop-box {
+  position: relative;
+  width: min(440px, 100%);
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  background: var(--surface);
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-lg);
+  padding: 20px 18px 16px;
+  box-shadow: 0 24px 60px -20px rgb(0 0 0 / 0.7);
+  animation: pop-in 0.22s var(--ease-out);
+}
+.pop-x {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-2);
+  font-size: 22px;
+  cursor: pointer;
+}
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pop-modal,
+  .pop-box {
+    animation: none;
+  }
+}
 /* pop-up do resultado do Atualizar BTG (btgResultHtml) */
 .btg-result h2 {
   padding-right: 40px;
   margin: 0 0 10px;
+  font-size: 1.15rem;
+}
+.btg-result.ok h2 {
+  color: var(--buy);
 }
 .btg-result p {
   line-height: 1.5;

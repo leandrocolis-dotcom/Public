@@ -87,6 +87,6 @@ describe("cartão Contas BTG", () => {
     const ok = btgResultHtml(true, "Posições atualizadas");
     expect(ok).toContain("✓ BTG atualizado");
     expect(ok).not.toContain("btg-reconnected");
-    expect(ok).toContain('data-action="close"');
+    expect(ok).toContain("data-modal-close");
   });
 });

@@ -98,6 +98,120 @@ export function checkSnapshot(raw, now = Date.now()) {
   };
 }
 
+// ---------------------------------------------------------------------------------------------------------------
+// Montador da foto (01/12/2026): a rotina do Claude só chama o BTG e salva as 3 respostas cruas; este código monta a
+// foto COMPLETA (Brasil + exterior ativo a ativo), confere com checkSnapshot e devolve o SQL de gravação. Assim o
+// roteiro das rotinas não muda quando o formato muda: basta publicar este arquivo no site.
+// Uso: node btg-snapshot.mjs build <uuid> pos.json rf.json fn.json   (saída: SQL, ou "RECUSADA: motivo")
+// ---------------------------------------------------------------------------------------------------------------
+const day = (d) => {
+  const t = Date.parse(d ?? "");
+  return Number.isFinite(t) ? new Date(t).toISOString().slice(0, 10) : null;
+};
+const issuerName = (s) =>
+  String(s ?? "")
+    .replace(/\s+S\.?\/?\s?A\.?$/i, "")
+    .trim();
+const rateLabel = (fi) => {
+  const idx = String(fi.referenceIndexName ?? "").toUpperCase();
+  if (idx === "CDI") return `CDI ${fi.yieldToMaturity ?? fi.yield}%`;
+  if (idx === "PRE") return `PRE ${fi.yieldToMaturity ?? fi.yield}%`;
+  return String(fi.indexYieldRate ?? "").replace(/\s+/g, "");
+};
+const sumBy = (xs, f) => xs.reduce((a, x) => a + (n(f(x)) ?? 0), 0);
+const r2 = (x) => Math.round(x * 100) / 100;
+/** Respostas da MCP podem chegar embrulhadas ({ result }, texto JSON): devolve o objeto. */
+export function unwrap(x) {
+  let v = x;
+  for (let i = 0; i < 3 && v != null; i++) {
+    if (typeof v === "string") v = JSON.parse(v);
+    else if (v.result != null && v.summary == null && v.marketSummary == null) v = v.result;
+    else if (Array.isArray(v.content) && v.content[0]?.text) v = v.content[0].text;
+    else break;
+  }
+  return v;
+}
+
+/** pos = get_offshore_position; rf/fn = get_allocations MARKET com includeRF / includeFN. Devolve a foto crua. */
+export function buildSnapshot(posIn, rfIn, fnIn) {
+  const pos = unwrap(posIn);
+  const rf = unwrap(rfIn);
+  const fn = unwrap(fnIn);
+  const seg = (a, id) => (a?.summary ?? []).find((s) => s.id === id);
+  const fis = seg(rf, "RF")?.assets?.fixedIncomes?.items ?? [];
+  const funds = seg(fn, "FN")?.assets?.funds?.items ?? [];
+  const items = [];
+  for (const fi of fis) {
+    const date = day(fi.positionDate) ?? day(rf?.positionDate);
+    const acqs = fi.fixedIncomeAcquisitions ?? [];
+    if (/T[ÍI]TULO P[ÚU]BLICO/i.test(fi.accountingGroupCode ?? "")) {
+      items.push({ name: `${fi.ticker} ${rateLabel(fi)}`, value: fi.grossValue, date, cost: fi.totalInitialInvestment }); // prettier-ignore
+      continue;
+    }
+    const label = (mat) => `${issuerName(fi.issuer)} ${fi.accountingGroupCode} ${rateLabel(fi)} ${day(mat) ?? ""}`.trim(); // prettier-ignore
+    if (acqs.length > 1)
+      for (const a of acqs)
+        items.push({ name: label(a.maturityDate ?? fi.maturityDate), value: a.grossValue, date, cost: a.initialInvestmentValue }); // prettier-ignore
+    else items.push({ name: label(fi.maturityDate), value: fi.grossValue, date, cost: fi.totalInitialInvestment }); // prettier-ignore
+  }
+  for (const f of funds)
+    items.push({ name: f.fundName, value: f.grossAssetValue, date: day(f.positionDate) ?? day(fn?.positionDate) }); // prettier-ignore
+  const total = n(rf?.totalAmount) ?? n(fn?.totalAmount);
+  const transit = total == null ? 0 : r2(total - sumBy(items, (i) => i.value));
+  if (transit > 0.01) items.push({ name: "Valores em trânsito", value: transit, date: day(rf?.positionDate) }); // prettier-ignore
+
+  const bal = (cur) => (pos?.balances ?? []).find((b) => b.currency === cur)?.totalAmount;
+  const markets = pos?.marketSummary?.markets ?? [];
+  let eq = null;
+  let cashUsd = 0;
+  for (const m of markets)
+    for (const d of m.detail ?? []) {
+      if (d.asset?.offShoreEquities) eq = d.asset.offShoreEquities;
+      for (const b of d.asset?.accountBalance ?? []) if (b.currency === "USD") cashUsd += n(b.totalAmount) ?? 0; // prettier-ignore
+    }
+  const groups = eq?.equityPositions ?? {};
+  const positions = [];
+  let unsupported = null;
+  if ((groups.options?.assets ?? []).length) unsupported = "opções na carteira";
+  for (const k of ["etf", "equity", "adr", "reits"])
+    for (const a of groups[k]?.assets ?? []) {
+      if (a.status && a.status !== "ACTIVE") continue;
+      if (a.side && a.side !== "B") unsupported = `posição vendida (${a.symbol})`;
+      positions.push({ sym: a.symbol, qty: a.openQty, avg: a.avgPrice, price: a.mktPrice, value: a.marketValue, cost: a.costBasis }); // prettier-ignore
+    }
+  const ptax = pos?.ptaxPricing;
+  return {
+    asOf: pos?.consolidateDate,
+    unsupported,
+    fx: { ptax: ptax?.priceValue, date: day(ptax?.date) },
+    onshore: { total, items },
+    offshore: {
+      totalUsd: bal("USD"),
+      investedUsd: eq?.totalMarketValue ?? 0,
+      cashUsd: r2(cashUsd),
+      totalBrl: bal("BRL"),
+      positions,
+    },
+  };
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** Foto pronta → SQL de gravação (dollar-quoting: sem escapar aspas). */
+export function snapshotSql(uid, posIn, rfIn, fnIn, now = Date.now()) {
+  if (!UUID.test(uid ?? "")) return { ok: false, why: "usuário inválido" };
+  let raw;
+  try {
+    raw = buildSnapshot(posIn, rfIn, fnIn);
+  } catch (e) {
+    return { ok: false, why: `resposta do BTG ilegível (${String(e?.message ?? e).slice(0, 80)})` };
+  }
+  const r = checkSnapshot(raw, now);
+  if (!r.ok) return r;
+  const json = JSON.stringify(r.snap);
+  if (json.includes("$snap$")) return { ok: false, why: "texto inválido na foto" };
+  return { ok: true, snap: r.snap, sql: `select public.pendulo_btg_apply('${uid}'::uuid, $snap$${json}$snap$::jsonb);` }; // prettier-ignore
+}
+
 /**
  * PTAX de venda do dia útil mais recente (Banco Central, sem chave). Uso na rotina:
  * `node btg-snapshot.mjs ptax` → {"ptax":5.33,"date":"2026-11-26"}. now = hoje (testes).
@@ -117,3 +231,24 @@ export async function fetchPtax(now = new Date(), get = fetch) {
 
 if (typeof process !== "undefined" && process.argv?.[2] === "ptax" && import.meta.url === `file://${process.argv[1]}`)
   fetchPtax().then((r) => console.log(JSON.stringify(r))); // prettier-ignore
+
+if (
+  typeof process !== "undefined" &&
+  process.argv?.[2] === "build" &&
+  import.meta.url === `file://${process.argv[1]}`
+) {
+  const [uid, ...files] = process.argv.slice(3);
+  import("node:fs").then(({ readFileSync }) => {
+    let r;
+    try {
+      r = snapshotSql(uid, ...files.map((f) => readFileSync(f, "utf8")));
+    } catch (e) {
+      r = { ok: false, why: `arquivo ilegível (${String(e?.message ?? e).slice(0, 80)})` };
+    }
+    if (r.ok) {
+      const o = r.snap.offshore;
+      console.error(`OK: ${o.positions.length} posições (${o.positions.map((p) => p.sym).join(", ")}), exterior US$ ${o.totalUsd}, Brasil R$ ${r.snap.onshore.total}, asOf ${r.snap.asOf}`); // prettier-ignore
+      console.log(r.sql);
+    } else console.log(`RECUSADA: ${r.why}`);
+  });
+}

@@ -1,25 +1,18 @@
 // Supabase Edge Function "btg-fire": botão "Atualizar BTG" sem o Mac.
-// POST (com o token de login do app) -> dispara a tarefa agendada "BTG carteira na nuvem" pelo endereço de API
-// da rotina (claude.ai/code/routines › API). A sessão disparada lê o BTG, confere e grava por pendulo_btg_apply;
-// o app acompanha pela data de pendulo_broker.synced_at. Segredos da função: BTG_ROUTINE_URL (Fire URL) e
-// BTG_ROUTINE_TOKEN (token da rotina). Sem eles: { ok: false, why: "nuvem_off" }.
-// Duas contas do Claude (25/11/2026): o conector do BTG só fica ativo numa conta por vez (conectar numa derruba a
-// outra). A conta principal (BTG_ROUTINE_URL/TOKEN) tem prioridade: o botão dispara só ela. A 2ª conta
-// (BTG_ROUTINE_URL_2/TOKEN_2, rotina igual) entra (a) na hora, se a principal recusar o disparo, ou (b) quando o app
-// pede { fallback: true } porque a principal não leu (anotou a recusa em pendulo_broker.try_detail, ~20 s, ou não
-// gravou em ~90 s). O fallback vale de 5 s a 6 min depois do disparo (01/12/2026: antes 60 s, o que fazia a recusa
-// rápida da conta 1 virar aviso de desconectado sem tentar a conta 2).
-// Só o dono da conta BTG (linha em pendulo_broker) dispara; no máximo 1 disparo a cada 3 min (limite da rotina:
-// 30 por hora). Nada do BTG passa por aqui.
+// POST (com o token de login do app) -> dispara a rotina do Claude pelo endereço de API (claude.ai/code/routines › API).
+// A sessão disparada lê o BTG, monta a foto com scripts/btg-snapshot.mjs (baixado do site) e grava por
+// pendulo_btg_apply; o app acompanha pela data de pendulo_broker.synced_at. Duas contas do Claude (o conector do BTG
+// só fica ativo numa por vez): tenta a 1ª; o app pede { fallback: true } se ela não ler (anotou a recusa em
+// try_detail ou 90 s sem foto) e a função dispara a 2ª. Fallback de 5 s a 6 min depois do disparo. Só o dono da
+// conta BTG dispara; no máximo 1 disparo a cada 3 min.
 const URL_ = Deno.env.get("SUPABASE_URL")!;
 const KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-// Ordem (01/12/2026, pedido do usuário): 1º a conta onde o BTG fica conectado (rotina "BTG carteira (botão, conta 2
-// — nesta sessão)", segredo BTG_ROUTINE_TOKEN_2; o endereço não é segredo), depois a outra conta (BTG_ROUTINE_URL/
-// TOKEN). Os nomes "1"/"2" seguem a ordem de tentativa (o app mostra "Conta 1 do Claude" = a primeira tentada).
-const HOME_URL =
-  "https://api.anthropic.com/v1/claude_code/routines/trig_01MyJuE1UvnDfxnY4Z5nLK1m/fire";
+// Ordem (01/12/2026): 1º a rotina desta conta do Claude (BTG_ROUTINE_URL_2/TOKEN_2), mas SÓ se o endereço estiver
+// gravado: a rotina tem de ser criada na tela do claude.ai com os conectores BTGPactual e Supabase marcados (criada pela
+// ferramenta, sem conectores, ela abre uma sessão que não lê nada nem anota a falha). Depois a outra conta
+// (BTG_ROUTINE_URL/TOKEN). Os nomes "1"/"2" seguem a ordem de tentativa.
 const HOME: [string, string] = [
-  Deno.env.get("BTG_ROUTINE_URL_2") || HOME_URL,
+  Deno.env.get("BTG_ROUTINE_URL_2") ?? "",
   Deno.env.get("BTG_ROUTINE_TOKEN_2") ?? "",
 ];
 const OTHER: [string, string] = [

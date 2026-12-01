@@ -119,3 +119,27 @@ export function toast(msg, tone = "ok", ms = 9000, url = null) {
   for (const old of [...box.children].slice(small ? 1 : 4)) dismiss(old, "time"); // celular: um aviso por vez
   arm();
 }
+
+/**
+ * Pop-up centralizado (01/12/2026, pedido do usuário: resultado do Atualizar BTG em pop-up, não no painel lateral).
+ * Fecha pelo ×, por qualquer [data-modal-close], tocando fora ou com Esc; um por vez. Botões com data-action seguem
+ * para o tratador global (events.js) e fecham o pop-up.
+ */
+export function modal(html) {
+  document.querySelector(".pop-modal")?.remove();
+  const wrap = document.createElement("div");
+  wrap.className = "pop-modal";
+  wrap.innerHTML = `<div class="pop-box" role="dialog" aria-modal="true"><button type="button" class="pop-x" data-modal-close aria-label="Fechar">×</button>${html}</div>`; // prettier-ignore
+  const close = () => {
+    wrap.remove();
+    document.removeEventListener("keydown", onKey);
+  };
+  const onKey = (e) => e.key === "Escape" && close();
+  wrap.addEventListener("click", (e) => {
+    if (e.target === wrap || e.target.closest("[data-modal-close],[data-action]")) close();
+  });
+  document.addEventListener("keydown", onKey);
+  document.body.appendChild(wrap);
+  wrap.querySelector(".pop-box [data-action], .pop-box .btn")?.focus({ preventScroll: true });
+  return close;
+}

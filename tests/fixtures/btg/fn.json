@@ -1,0 +1,22 @@
+{
+  "result": {
+    "positionDate": "2026-12-01T03:00:00.000Z",
+    "summary": [
+      {
+        "id": "FN",
+        "assets": {
+          "funds": {
+            "items": [
+              {
+                "fundName": "Fundo Y",
+                "grossAssetValue": 200,
+                "positionDate": "2026-12-01T03:00:00.000Z"
+              }
+            ]
+          }
+        }
+      }
+    ],
+    "totalAmount": 1000
+  }
+}
