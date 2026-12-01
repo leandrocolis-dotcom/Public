@@ -13,18 +13,22 @@
 // 30 por hora). Nada do BTG passa por aqui.
 const URL_ = Deno.env.get("SUPABASE_URL")!;
 const KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-const ROUTINE_2_URL =
+// Ordem (01/12/2026, pedido do usuário): 1º a conta onde o BTG fica conectado (rotina "BTG carteira (botão, conta 2
+// — nesta sessão)", segredo BTG_ROUTINE_TOKEN_2; o endereço não é segredo), depois a outra conta (BTG_ROUTINE_URL/
+// TOKEN). Os nomes "1"/"2" seguem a ordem de tentativa (o app mostra "Conta 1 do Claude" = a primeira tentada).
+const HOME_URL =
   "https://api.anthropic.com/v1/claude_code/routines/trig_01MyJuE1UvnDfxnY4Z5nLK1m/fire";
-const ROUTINES = [
-  ["1", Deno.env.get("BTG_ROUTINE_URL") ?? "", Deno.env.get("BTG_ROUTINE_TOKEN") ?? ""],
-  // conta 2 = rotina "BTG carteira (botão, conta 2 — nesta sessão)" da conta onde o BTG fica conectado (01/12/2026);
-  // o endereço não é segredo, então basta gravar BTG_ROUTINE_TOKEN_2 (claude.ai › Code › Rotinas › API)
-  [
-    "2",
-    Deno.env.get("BTG_ROUTINE_URL_2") || ROUTINE_2_URL,
-    Deno.env.get("BTG_ROUTINE_TOKEN_2") ?? "",
-  ],
-].filter(([, url, token]) => url && token);
+const HOME: [string, string] = [
+  Deno.env.get("BTG_ROUTINE_URL_2") || HOME_URL,
+  Deno.env.get("BTG_ROUTINE_TOKEN_2") ?? "",
+];
+const OTHER: [string, string] = [
+  Deno.env.get("BTG_ROUTINE_URL") ?? "",
+  Deno.env.get("BTG_ROUTINE_TOKEN") ?? "",
+];
+const ROUTINES = [HOME, OTHER]
+  .filter(([url, token]) => url && token)
+  .map(([url, token], i) => [String(i + 1), url, token]);
 const COOLDOWN_MS = 3 * 60 * 1000;
 const FALLBACK_MIN_MS = 5 * 1000;
 const RECONNECT_MIN_MS = 60 * 1000;
@@ -152,7 +156,12 @@ async function fireOne(name: string, url: string, token: string): Promise<string
     console.error("btg-fire: rotina sem resposta", { name, err: (e as Error)?.name });
     return "rotina não respondeu";
   }
-  if (f.ok) return "ok";
+  if (f.ok) {
+    // registra a resposta da API (sem token) para conferir se a rotina abriu a sessão
+    const body = await f.text().catch(() => "");
+    console.log("btg-fire: rotina aceitou", { name, routine: url.match(/trig_\w+/)?.[0] ?? "?", status: f.status, body: body.slice(0, 300) }); // prettier-ignore
+    return "ok";
+  }
   const err = await f.json().then((b) => b?.error ?? {}).catch(() => ({})); // prettier-ignore
   const urlOk = /^https:\/\/api\.anthropic\.com\/v1\/claude_code\/routines\/trig_\w+\/fire$/.test(url); // prettier-ignore
   const detail = String(err.message ?? "")

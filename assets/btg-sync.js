@@ -69,7 +69,7 @@ export function btgBothFailedMsg(fails = {}, noSecond = false) {
     .filter(([, why]) => why)
     .map(([n, why]) => `Conta ${n} do Claude: ${short(why)}.`);
   if (noSecond)
-    return `${parts.join(" ")} A conta 2 (a que você usa com o BTG conectado) ainda não está ligada ao botão: falta o segredo BTG_ROUTINE_TOKEN_2 na função btg-fire do Supabase. A Carteira segue com a última foto.`; // prettier-ignore
+    return `${parts.join(" ")} Só uma conta do Claude está ligada ao botão (segredos BTG_ROUTINE_TOKEN_2 e BTG_ROUTINE_TOKEN da função btg-fire no Supabase). A Carteira segue com a última foto.`; // prettier-ignore
   return `${parts.join(" ")} Reconecte o BTGPactual na conta que deve ler (claude.ai › Configurações › Conectores) e toque em "Reconectei — atualizar". A Carteira segue com a última foto.`; // prettier-ignore
 }
 

@@ -154,3 +154,13 @@ recusava o fallback antes de 60 s depois do disparo.
   claude.ai › Code › Rotinas › a rotina › API › Generate token) e os segredos `BTG_ROUTINE_URL_2` =
   `https://api.anthropic.com/v1/claude_code/routines/trig_01MyJuE1UvnDfxnY4Z5nLK1m/fire` e `BTG_ROUTINE_TOKEN_2`
   na `btg-fire`. Se essa sessão for arquivada, a rotina para: recriar numa sessão nova com BTG + Supabase.
+
+## Ordem invertida (01/12/2026, 3ª parte, pedido do usuário)
+
+- O botão tenta **primeiro a conta onde o BTG fica conectado** (rotina `trig_01MyJuE1UvnDfxnY4Z5nLK1m`, "BTG carteira
+  (botão, conta principal — nesta sessão)", segredo `BTG_ROUTINE_TOKEN_2`) e só depois a outra (`BTG_ROUTINE_URL`/
+  `BTG_ROUTINE_TOKEN`). Na `btg-fire` (versão 19) os nomes "1"/"2" seguem a ordem de tentativa.
+- Roteiro da rotina enxuto (3 leituras em paralelo, sem `get_balances`, sem explicação) para gravar mais rápido.
+- A `btg-fire` registra no log a resposta da API da rotina quando aceita o disparo (`btg-fire: rotina aceitou`).
+  Teste de 20h45 UTC: o disparo da rotina desta conta respondeu 2xx, mas a rotina não registrou execução nem
+  entregou a mensagem na sessão; o log novo serve para conferir no próximo toque.
