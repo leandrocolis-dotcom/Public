@@ -5,8 +5,7 @@
 import { regime } from "./dash.js";
 import { pendulumReading, regimeMove, weekendLayer } from "./home-view.js";
 import { liveReversal } from "./reversal-view.js";
-
-const sgn = (x) => (x > 0 ? "+" : x < 0 ? "−" : "");
+import { sgn } from "./num-util.js";
 
 /** Selo do radar de virada na pílula (puro): ⚠ tendência, ▲/▼ confirmada. */
 export function revBadge(rev) {

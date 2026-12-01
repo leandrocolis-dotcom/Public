@@ -4,7 +4,7 @@
 // Material educacional; não é recomendação de investimento.
 
 import { decSep } from "./format.js";
-const fin = Number.isFinite;
+import { fin } from "./num-util.js";
 
 /** Média móvel simples dos últimos n pontos até o índice end (exclusivo); null se faltar ponto. */
 function smaAt(s, n, end) {

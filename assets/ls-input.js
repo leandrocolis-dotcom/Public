@@ -8,8 +8,7 @@ import { calendarStatus, lsSession, markMin, refPrice, tradingDay } from "./ls-c
 import { atr, betaCorr, underlyingView } from "./ls-market.js";
 import { dayForEngine, liveOrders, positionFrom } from "./ls-book.js";
 import { nyClock } from "./sessions.js";
-
-const fin = (x) => typeof x === "number" && Number.isFinite(x);
+import { fin } from "./num-util.js";
 
 /** data/hist/<ATIVO>.csv ("date,o,h,l,c,v") → [{ date, o, h, l, c, v }] (linhas inválidas fora). */
 export function parseHistCsv(text) {

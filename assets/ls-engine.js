@@ -6,8 +6,8 @@
 import { PARAMS, hhmm } from "./ls-params.js";
 import { frac, isBuySide, pyRound, qEntrada, qPyramiding, qtdReducao, side, stopVigente, exposure } from "./ls-core.js"; // prettier-ignore
 import { legMetrics, pairMetrics, portfolioMetrics } from "./ls-metrics.js";
+import { fin } from "./num-util.js";
 
-const fin = (x) => typeof x === "number" && Number.isFinite(x);
 const PRI = ["P0", "P1", "P2", "P3", "P4", "P5", "P6", "P7", "P8"];
 
 /** Classificação do par para exibição (1 a 9; 0 = manter), na ordem de `motor.classificacao_cenario_exibicao`. */

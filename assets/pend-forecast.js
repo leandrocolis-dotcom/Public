@@ -3,8 +3,7 @@
 // (barras de 5 min ao vivo). Barras no formato { t (s, FIM da barra), o, h?, l?, c, v, s ("pre"|"reg"|"post") }.
 // Daily = { dates: ["AAAA-MM-DD"], close: { SYM: [...] } }. Material educacional; não é recomendação.
 import { nyClock } from "./sessions.js";
-
-const fin = (x) => typeof x === "number" && Number.isFinite(x);
+import { fin } from "./num-util.js";
 
 /** Variáveis na ordem do vetor (o estudo e o modelo salvo usam esta ordem). */
 export const FEATURES = [

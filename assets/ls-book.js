@@ -7,8 +7,8 @@ import { emptyDay, migrateLs } from "./ls-data.js";
 import { closeRemainder, markSent, registerFill, suggest } from "./ls-orders.js";
 import { isRiskAlert } from "./ls-alerts.js";
 import { PARAMS } from "./ls-params.js";
+import { fin } from "./num-util.js";
 
-const fin = (x) => typeof x === "number" && Number.isFinite(x);
 const REDUCE = new Set(["REDUZIR", "ZERAR"]);
 const BUY_SIDES = new Set(["COMPRAR", "COMPRAR_PARA_COBRIR"]);
 

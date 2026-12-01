@@ -1,12 +1,12 @@
 // Motor de cálculo do Pêndulo: funções puras (sem DOM, sem fetch).
 // Implementa as seções 4 a 9 e 11 da especificação. Roda no navegador e no Node (testes).
 import { ASSETS, MIN_HISTORY, REGION_LIST, SECTOR_LIST, MACRO_LIST } from "./universe.js";
+import { mean } from "./num-util.js";
 
 // ───────────────────────── utilitários numéricos ─────────────────────────
 
 const isNum = (x) => typeof x === "number" && Number.isFinite(x);
 const clip = (x) => (isNum(x) ? Math.max(-1, Math.min(1, x)) : 0);
-const mean = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length;
 const sum = (xs) => xs.reduce((a, b) => a + b, 0);
 
 /** Desvio-padrão amostral (n-1). */

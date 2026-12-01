@@ -1,5 +1,6 @@
 // Gatilhos › Agora (21/11/2026): só os gatilhos que passaram no teste, com o placar ao vivo. Funções puras.
 // Evidência: docs/estudo-conclusoes.md, docs/ESTUDO-GATILHOS.md, docs/ESTUDO-VELOCIDADE.md, docs/ESTUDO-DINHEIRO.md.
+import { mean } from "./num-util.js";
 
 /** Proteção de quem já está alocado: cortam a queda máxima (não acertam a direção). Placar em data/model.json. */
 export const PROTECT = [
@@ -26,8 +27,6 @@ export function scoreOf(src, logic, { model, speed } = {}) {
     return l ? { n: 0, mean: null, lower: null, upper: null, status: l.status } : null;
   return { n: x.n, mean: x.mean, lower: x.lower, upper: x.upper, status: l.status };
 }
-
-const mean = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length;
 
 /**
  * Filtro de alavancagem (H10, docs/ESTUDO-DINHEIRO.md): SPY acima da MM200 E vol. de 21 pregões < 20% ao ano → 2x;

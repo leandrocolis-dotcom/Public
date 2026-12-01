@@ -10,10 +10,9 @@
 // Sinal: ENTRAR quando U cruza para cima de +ENTER (estava abaixo na barra anterior) com vS > 0;
 // SAIR quando U < 0 (perdeu a velocidade = reversão) ou na barra limite. Parâmetros REGISTRADOS antes do estudo
 // (scripts/accel-study.mjs); não ajustar pelo resultado. Material educacional; não é recomendação.
+import { fin } from "./num-util.js";
 
 export const ACC = Object.freeze({ fast: 6, slow: 24, vol: 120, enter: 40, exit: 0, maxBars: 14 });
-
-const fin = (x) => typeof x === "number" && Number.isFinite(x);
 
 function slope(ys) {
   const n = ys.length;

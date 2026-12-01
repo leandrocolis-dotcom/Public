@@ -9,12 +9,11 @@
 // Material educacional; não é ordem.
 import { decSep } from "./format.js";
 import { FIT_BAND } from "./port-bias.js";
+import { fin } from "./num-util.js";
 
 export const TRIM_MARGIN = 5; // mira um pouco dentro da faixa, não na beirada
 export const TRACTION_MIN = 0.01;
 export const TRACTION_SD = 0.75;
-
-const fin = Number.isFinite;
 
 /**
  * b: saída de portfolioBias (com parts); rows: valuation.rows ({ sym, qty, avg, price, value }).

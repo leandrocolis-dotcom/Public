@@ -8,8 +8,7 @@
 // Pesos REGISTRADOS antes do estudo (scripts/reversal-risk-study.mjs); não ajustar pelo resultado.
 import { OPEN, PRE, nyClock } from "./sessions.js";
 import { tradingDay } from "./ls-clock.js";
-
-const fin = (x) => typeof x === "number" && Number.isFinite(x);
+import { fin } from "./num-util.js";
 
 export const RR = Object.freeze({
   n: 12, // janela da tendência: 12 barras de 5 min = 1 hora

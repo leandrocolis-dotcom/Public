@@ -1,7 +1,7 @@
 // Sinais de entrada e de saída por ativo (funções puras, sobre fechamentos diários + preço ao vivo).
 // São regras técnicas simples, não recomendação. O histórico de cada regra é medido em ruleStats().
+import { mean } from "./num-util.js";
 
-const mean = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length;
 function std(xs) {
   if (xs.length < 2) return 0;
   const m = mean(xs);

@@ -120,6 +120,18 @@ export function checkBase(base, { today } = {}) {
 
 // ───────────── 2. Cotações ao vivo ─────────────
 
+/**
+ * Fechamento da base com que o `pc` da cotação deve emendar. Pelo dia da cotação: depois do último pregão da base
+ * → último; no mesmo dia → penúltimo. No pré-mercado (`ms` PRE/PREPRE) o `t` pode ser o horário do pré de hoje,
+ * mas `p` ainda é o fechamento regular do último pregão: se ele já está na base, o `pc` é o do penúltimo.
+ */
+function seamRef(x, s, n, lastDate) {
+  const day = nyDay(x.t);
+  if (/^PRE/.test(x.ms ?? "") && day > lastDate && x.p > 0 && Math.abs(x.p / s[n - 1] - 1) < 0.0005)
+    return s[n - 2];
+  return day > lastDate ? s[n - 1] : day === lastDate ? s[n - 2] : null;
+}
+
 export function checkLive(live, base, { nowSec = Date.now() / 1000 } = {}) {
   const G = "Cotações ao vivo";
   if (!live?.quotes)
@@ -184,8 +196,7 @@ export function checkLive(live, base, { nowSec = Date.now() / 1000 } = {}) {
       const x = q[a.yahoo];
       const s = base.series[code];
       if (!x?.pc || !s || !/^[A-Z]{1,5}$/.test(a.yahoo)) continue;
-      const day = nyDay(x.t);
-      const ref = day > lastDate ? s[n - 1] : day === lastDate ? s[n - 2] : null;
+      const ref = seamRef(x, s, n, lastDate);
       if (ref == null) continue;
       compared++;
       const d = Math.abs(x.pc / ref - 1);
@@ -219,14 +230,12 @@ export function checkFlowLive(flow, live, splits = []) {
   for (const [sym, s] of Object.entries(flow.close)) {
     const x = live.quotes[sym];
     if (x?.pc && !/^[A-Z]{1,5}$/.test(sym) && !fixed.has(sym)) {
-      const day = nyDay(x.t);
-      const ref = day > lastDate ? s[n - 1] : day === lastDate ? s[n - 2] : null;
+      const ref = seamRef(x, s, n, lastDate);
       if (ref > 0 && Math.abs(x.pc / ref - 1) > 0.0075 && Math.abs(x.pc / ref - 1) < 0.25)
         others.push(`${sym} ${num(ref, 2)} → ${num(x.pc, 2)}`);
     }
     if (!x?.pc || !/^[A-Z]{1,5}$/.test(sym) || fixed.has(sym)) continue;
-    const day = nyDay(x.t);
-    const ref = day > lastDate ? s[n - 1] : day === lastDate ? s[n - 2] : null;
+    const ref = seamRef(x, s, n, lastDate);
     if (ref == null) continue;
     compared++;
     const d = Math.abs(x.pc / ref - 1);

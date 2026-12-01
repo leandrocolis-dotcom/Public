@@ -8,10 +8,10 @@
 //   • Eficiência de Kaufman (deslocamento ÷ caminho).
 // Regime: "tendência" se |t| ≥ 2 e VR ≥ 1,1; "reversão" se VR ≤ 0,9; senão "aleatório". Limites REGISTRADOS antes do
 // estudo (scripts/trend-study.mjs). Material educacional; não é recomendação de investimento.
+import { mean } from "./num-util.js";
 
 export const TREND = Object.freeze({ n: 36, q: 6, tMin: 2, vrUp: 1.1, vrDown: 0.9 });
 
-const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
 const vari = (a) => {
   const m = mean(a);
   return a.reduce((x, y) => x + (y - m) ** 2, 0) / Math.max(1, a.length - 1);

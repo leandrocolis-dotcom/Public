@@ -35,13 +35,13 @@ import {
   realizedVol,
   tick,
 } from "./br.js";
+import { sgn } from "./num-util.js";
 
 const BR_STRENGTH_NOTE =
   "Intensidade (0 a 100, no sentido do regime): amplitude das razões de risco (30%), força da variação em desvios-padrão (25%) e direcionais das médias de 20 e 50 pregões (30%); sem VIX no Brasil (peso redistribuído). Escala: 0–19 muito fraca, 20–39 fraca, 40–59 moderada, 60–79 forte, 80+ muito forte.";
 
 export const LAYOUT_KEY = "localLayout";
 
-const sgn = (x) => (x > 0 ? "+" : x < 0 ? "−" : "");
 const tone = (x) => (!Number.isFinite(x) || Math.abs(x) < 1e-9 ? "" : x > 0 ? "up" : "dn");
 const pctTxt = (c) => (Number.isFinite(c) ? `${sgn(c)}${num(Math.abs(c) * 100, 2)}%` : "–");
 const HHMM = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" }); // prettier-ignore

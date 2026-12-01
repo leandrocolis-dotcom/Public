@@ -2,6 +2,7 @@
 // e diária (fechamentos). Puro (sem DOM): o desenho fica em flow-view.js; as barras vêm de api/intraday?symbols=.
 // Mesma leitura da rotação diária (inspirada em RRG): x = força relativa contra o benchmark, suavizada
 // (100 × MME rápida ÷ MME lenta da razão ativo/benchmark); y = momento dessa força (x agora ÷ x de `lag` barras atrás).
+import { mean } from "./num-util.js";
 
 /**
  * Completa a série com o preço ao vivo (puro; não muda a série recebida). series = { t, c, s? } (t em s);
@@ -48,8 +49,6 @@ const SLOW = 20; // MME lenta
 const LAG = 5; // barras para o momento
 const MIN_PTS = 4; // pontos mínimos na janela "Hoje" (abaixo disso, completa com o fim da sessão anterior)
 const MIN_SHARE = 0.3; // ponto da grade só entra se ≥30% dos ativos negociaram nele (tira a madrugada dos ETFs)
-
-const mean = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length;
 
 /**
  * Preço ao vivo mais recente da cotação. ext = incluir pré/pós (xp/xt) quando for posterior ao último negócio

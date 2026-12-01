@@ -6,8 +6,7 @@
 import { OPEN, PRE, nyClock } from "./sessions.js";
 import { PARAMS } from "./ls-params.js";
 import { tradingDay } from "./ls-clock.js";
-
-const fin = (x) => typeof x === "number" && Number.isFinite(x);
+import { fin } from "./num-util.js";
 
 /** Índices das barras do dia de trading de `ms` com minuto ET em [from, to). */
 export function dayIdx(bars, ms, from = PRE, to = 24 * 60) {

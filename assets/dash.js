@@ -18,6 +18,7 @@ import {
   sdChange,
 } from "./regime-strength.js";
 import { flowBarItem, flowPanelHtml, flowSummary } from "./flow-summary.js";
+import { sgn } from "./num-util.js";
 
 let EXTRA = {};
 let ADDING = null;
@@ -40,7 +41,6 @@ export function px(v, kind) {
   const d = a >= 1000 ? 0 : a >= 100 ? 2 : a >= 10 ? 2 : a >= 1 ? 3 : 4;
   return nf(d).format(v);
 }
-const sgn = (x) => (x > 0 ? "+" : x < 0 ? "−" : "");
 // Convenção de terminal: verde = subiu, vermelho = caiu, para todo ativo (juros, VIX e USD/xxx inclusive).
 // A leitura "bom/ruim para o risco" fica no quadro Regime e no Mapa de fluxo.
 const tone = (x) => (Math.abs(x) < 1e-9 ? "" : x > 0 ? "up" : "dn");

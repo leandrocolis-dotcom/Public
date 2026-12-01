@@ -6,8 +6,8 @@ import { ALERTS, PARAMS, alertDef, hhmm } from "./ls-params.js";
 import { alertaEventoCorporativo, pyRound, side } from "./ls-core.js";
 import { limitPrice } from "./ls-engine.js";
 import { num } from "./format.js";
+import { fin } from "./num-util.js";
 
-const fin = (x) => typeof x === "number" && Number.isFinite(x);
 const RANK = { info: 0, atencao: 1, acao: 2, critico: 3 };
 const SIDE_TXT = { VENDER: "VENDER", COMPRAR: "COMPRAR", COMPRAR_PARA_COBRIR: "COMPRAR PARA COBRIR", VENDER_A_DESCOBERTO: "VENDER A DESCOBERTO" }; // prettier-ignore
 export const sideText = (s) => SIDE_TXT[s] ?? s;

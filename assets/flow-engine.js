@@ -1,10 +1,10 @@
 // Motor do mapa de fluxo: funções puras (sem DOM). Fluxo inferido por preço e volume,
 // não por captação real dos ETFs (que não tem fonte gratuita).
 import { FLOW_ASSETS, FLOW_BY_SYM, FLOW_GROUPS, GROUP_BY_ID } from "./flow-universe.js";
+import { mean } from "./num-util.js";
 
 export const HORIZONS = { "1d": 1, "5d": 5, "1m": 21, "3m": 63 };
 const VOL_WIN = 60; // pregões para a volatilidade de referência
-const mean = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length;
 function std(xs) {
   if (xs.length < 2) return 0;
   const m = mean(xs);

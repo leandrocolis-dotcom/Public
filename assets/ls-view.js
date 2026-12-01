@@ -21,12 +21,12 @@ import { decSep, esc, num } from "./format.js";
 import { hooks, savePrefs, state, store } from "./state.js";
 import { toast } from "./widgets.js";
 import * as cloud from "./cloud.js";
+import { fin } from "./num-util.js";
 
 const KEY = "pendulo.ls.book";
 const PLAN = "pendulo.ls.plan";
 const PARAMS_KEY = "pendulo.ls.params";
 const ASSETS_KEY = "pendulo.ls.assets";
-const fin = (x) => typeof x === "number" && Number.isFinite(x);
 const sg = (x) => (x > 0 ? "+" : x < 0 ? "−" : "");
 const usd = (x, d = 2) => (fin(x) ? `${sg(x)}US$ ${num(Math.abs(x), d)}` : "–");
 const usdA = (x, d = 0) => (fin(x) ? `US$ ${num(x, d)}` : "–");

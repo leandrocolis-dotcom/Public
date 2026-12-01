@@ -1,6 +1,7 @@
 // Risco da carteira (estilo Bloomberg PORT): volatilidade, beta, VaR/CVaR histórico, queda máxima,
 // contribuição de cada posição para o risco, correlação e concentração. Funções puras, para testar.
 // Entrada: pesos atuais (valuation.rows) e históricos de fechamento { dates, close } por símbolo.
+import { mean } from "./num-util.js";
 
 const ANN = Math.sqrt(252);
 
@@ -19,7 +20,6 @@ export function alignReturns(history, syms, lookback = 252) {
   return { syms: ok, dates: win.slice(1), R };
 }
 
-const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
 export function cov(a, b) {
   const n = Math.min(a.length, b.length);
   if (n < 2) return NaN;

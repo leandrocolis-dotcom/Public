@@ -10,6 +10,7 @@ import { fetchQuotes } from "./quote-hub.js";
 import { hooks, state } from "./state.js";
 import { nyDate } from "./live.js";
 import { usSession } from "./refresh.js";
+import { mean } from "./num-util.js";
 
 const TTL = 60 * 60_000;
 export const mkt = { series: {}, at: 0, loading: false, quotes: {}, qAt: 0, qLoading: false, scan: null, scanBy: {}, scanAt: 0 }; // prettier-ignore
@@ -28,7 +29,6 @@ export function universe() {
   return out;
 }
 
-const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
 const ret = (s, k) => (s.length > k && s[s.length - 1 - k] > 0 ? s.at(-1) / s[s.length - 1 - k] - 1 : null); // prettier-ignore
 
 /** Métricas do Screener a partir de 1 ano de fechamentos (mínimo 200 pregões). Pura. */

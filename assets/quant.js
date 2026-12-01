@@ -1,6 +1,7 @@
 // Quant Aberto: réplica aberta das notas quant do Seeking Alpha e da carteira ProPicks (InvestingPro), a partir de
 // dados públicos do Yahoo. Funções puras; especificação e critério de validação em docs/QUANT-ABERTO.md.
 // Material educacional; não é recomendação de investimento.
+import { fin } from "./num-util.js";
 
 /**
  * Fatores e métricas (v2, 12/10/2026): alinhadas às listas que o Seeking Alpha usa em cada fator (vistas na área
@@ -32,7 +33,6 @@ export const RATINGS = [[4.5, "Compra forte", "buy"], [3.5, "Compra", "buy"], [2
 const MIN_SECTOR = 8; // setor com menos ações válidas que isso é comparado com o universo todo
 const CAP = 3.49; // teto "Manter" para quem tem fator desqualificante
 
-const fin = (x) => typeof x === "number" && Number.isFinite(x);
 const ratio = (a, b) => (fin(a) && fin(b) && b !== 0 ? a / b : null);
 
 /** Nota (letra) de um percentil 0–100. */

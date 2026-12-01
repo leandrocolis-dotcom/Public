@@ -13,9 +13,8 @@ import { quoteOf } from "./asset-pop.js";
 import { zoneOf } from "./regime-zones.js";
 import { decSep, esc, num } from "./format.js";
 import { hooks, savePrefs, state } from "./state.js";
+import { fin, sgn } from "./num-util.js";
 
-const fin = Number.isFinite;
-const sgn = (x) => (x > 0 ? "+" : x < 0 ? "−" : "");
 const usd = (x, d = 0) => (fin(x) ? `${x < 0 ? "−" : ""}US$ ${num(Math.abs(x), d)}` : "–");
 const sUsd = (x, d = 0) => (fin(x) ? `${sgn(x)}US$ ${num(Math.abs(x), d)}` : "–");
 const sPct = (x, d = 1) => (fin(x) ? `${sgn(x)}${num(Math.abs(x) * 100, d)}%` : "–");

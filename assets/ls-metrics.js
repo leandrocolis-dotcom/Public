@@ -2,8 +2,8 @@
 // Toda métrica em R é comparada já arredondada a 2 casas (o número que o usuário vê na tela, como a referência).
 import { PARAMS } from "./ls-params.js";
 import { aluguel, desvioDirecional, devolucaoPct, distStop, exposure, pyRound, rValue } from "./ls-core.js"; // prettier-ignore
+import { fin } from "./num-util.js";
 
-const fin = (x) => typeof x === "number" && Number.isFinite(x);
 const pos = (x) => fin(x) && x > 0;
 
 /** Idade máxima da cotação (s) na sessão. */
