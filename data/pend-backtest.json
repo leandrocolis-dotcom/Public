@@ -1,13 +1,13 @@
 {
  "meta": {
-  "generated": "2026-12-01 11:17 UTC",
-  "n": 12963
+  "generated": "2026-12-01 11:51 UTC",
+  "n": 12971
  },
  "weights": {
   "cut": "2026-11-09",
   "days": 44,
   "trainN": 8496,
-  "testN": 4467,
+  "testN": 4475,
   "variants": 66,
   "best": {
    "w": {
@@ -24,7 +24,7 @@
     "left": 22
    },
    "test": {
-    "hit60": 54.8,
+    "hit60": 55,
     "rho": 0.89,
     "bandN": 46,
     "confirm30": 51.1,
@@ -47,7 +47,7 @@
     "left": 25
    },
    "test": {
-    "hit60": 57.5,
+    "hit60": 57.7,
     "rho": 0.88,
     "bandN": 33,
     "confirm30": 30.3,
@@ -56,7 +56,7 @@
    }
   },
   "gain": -2.7,
-  "p": 0.819,
+  "p": 0.825,
   "rules": {
    "a": false,
    "b": false,
@@ -219,7 +219,7 @@
   "single": [
    {
     "id": "eq",
-    "hit60": 55.2,
+    "hit60": 55.4,
     "rho": 0.87,
     "bandN": 47,
     "confirm30": 58.7,
@@ -228,7 +228,7 @@
    },
    {
     "id": "cls",
-    "hit60": 54.8,
+    "hit60": 55,
     "rho": 0.81,
     "bandN": 50,
     "confirm30": 45.8,
@@ -237,7 +237,7 @@
    },
    {
     "id": "vol",
-    "hit60": 50.9,
+    "hit60": 51,
     "rho": 0.38,
     "bandN": 48,
     "confirm30": 46.8,
@@ -268,11 +268,11 @@
    "medLeftPct": 22
   },
   "watch": {
-   "n": 357,
+   "n": 358,
    "whipsawPct": null,
-   "confirm30": 46.9,
-   "meanFwd30": -0.01,
-   "confirm60": 47,
+   "confirm30": 47,
+   "meanFwd30": 0,
+   "confirm60": 47.2,
    "meanFwd60": 0,
    "medLateMin": 60,
    "medLeftPct": 25
@@ -467,22 +467,22 @@
     "kind": "turn"
    },
    {
-    "t": 1796098800,
+    "t": 1796112900,
     "ses": "night",
-    "d": -1,
+    "d": 1,
     "fwd": {
-     "6": -0.01100000000000001,
-     "12": -0.007000000000000006
+     "6": -0.03600000000000003,
+     "12": -0.016000000000000014
     },
-    "lateMin": 85,
-    "leftPct": 1,
-    "strength": 70,
-    "kind": "turn"
+    "lateMin": 110,
+    "leftPct": 7,
+    "strength": 92,
+    "kind": "burst"
    }
   ]
  },
  "priceMomentum": {
-  "n": 11009,
-  "hitPct": 50.4
+  "n": 11017,
+  "hitPct": 50.5
  }
 }
