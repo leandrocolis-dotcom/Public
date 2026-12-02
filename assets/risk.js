@@ -20,6 +20,28 @@ export function alignReturns(history, syms, lookback = 252) {
   return { syms: ok, dates: win.slice(1), R };
 }
 
+/**
+ * Beta de um ativo contra o benchmark no histórico PRÓPRIO dele (últimos `lookback` pregões em comum só com o
+ * benchmark). 02/12/2026: antes o beta saía da janela comum a TODA a carteira, e um ETF novo (154 pregões) encurtava
+ * a janela de todos os outros, desviando o beta da carteira (0,47 contra 0,41 com a carteira real de 25/11).
+ * Mínimo de 20 retornos; senão null.
+ */
+export function pairBeta(history, sym, bench = "SPY", lookback = 252) {
+  const a = history?.[sym];
+  const b = history?.[bench];
+  if (!a?.dates?.length || !b?.dates?.length) return null;
+  const mb = new Map(b.dates.map((d, i) => [d, b.close[i]]));
+  const pts = a.dates
+    .map((d, i) => [a.close[i], mb.get(d)])
+    .filter(([x, y]) => x > 0 && y > 0)
+    .slice(-(lookback + 1));
+  if (pts.length < 21) return null;
+  const ra = pts.slice(1).map(([x], i) => x / pts[i][0] - 1);
+  const rb = pts.slice(1).map(([, y], i) => y / pts[i][1] - 1);
+  const v = cov(rb, rb);
+  return v > 0 ? cov(ra, rb) / v : null;
+}
+
 export function cov(a, b) {
   const n = Math.min(a.length, b.length);
   if (n < 2) return NaN;
@@ -80,13 +102,15 @@ export function portfolioRisk(rows, history, { bench = "SPY", lookback = 252, to
         sym: r.sym,
         weight: w[r.sym],
         vol: Math.sqrt(cov(ri, ri)) * ANN,
-        beta: b ? cov(ri, b) / cov(b, b) : null,
+        beta: b ? (pairBeta(history, r.sym, bench, lookback) ?? cov(ri, b) / cov(b, b)) : null,
         corrPort: c / Math.sqrt(cov(ri, ri) * varP),
         riskShare: (w[r.sym] * c) / varP, // soma 1: quanto do risco total vem da posição
         mdd: maxDrawdown(ri),
       };
     })
     .sort((x, y) => y.riskShare - x.riskShare);
+  // beta da carteira = soma ponderada dos betas de cada posição (o mesmo número do termômetro da Início)
+  const pBeta = b ? positions.reduce((a, p) => a + p.weight * p.beta, 0) : null;
   const hhi = Object.values(w).reduce((a, x) => a + x * x, 0);
   // apostas independentes = (razão de diversificação)²: soma dos riscos isolados ÷ risco da carteira, ao quadrado.
   // 1 = tudo anda junto (uma aposta só); N ativos sem correlação = N apostas.
@@ -100,7 +124,7 @@ export function portfolioRisk(rows, history, { bench = "SPY", lookback = 252, to
     missing,
     coverage: covered,
     vol: Math.sqrt(varP) * ANN,
-    beta: b ? cov(port, b) / cov(b, b) : null,
+    beta: pBeta,
     benchVol: b ? Math.sqrt(cov(b, b)) * ANN : null,
     var95: tail.var,
     cvar95: tail.cvar,
@@ -108,7 +132,7 @@ export function portfolioRisk(rows, history, { bench = "SPY", lookback = 252, to
     mdd: maxDrawdown(port),
     effN: 1 / hhi,
     effBets: Number.isFinite(dr) ? dr * dr : null,
-    spyExposure: b && value ? (cov(port, b) / cov(b, b)) * value : null,
+    spyExposure: b && value ? pBeta * value : null,
     topWeight: Math.max(...Object.values(w)),
     positions,
     corr: { syms: top, m: top.map((a) => top.map((c) => (a === c ? 1 : corr(R[a], R[c])))) },
