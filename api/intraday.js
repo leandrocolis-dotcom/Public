@@ -91,7 +91,9 @@ export async function fetchIntraday(
  * short = 2 pregões em barras de 5 min (janelas 1h, 2h e Hoje, com a véspera para aquecer as médias);
  * long = 5 pregões em barras de 30 min (2 e 5 dias). Só fechamento, horário e sessão (resposta enxuta).
  */
-export const MAX_BATCH = 40;
+// 48: o pêndulo pede 42 (pernas + VIX + substitutos); com 40, a chave em ordem alfabética cortava ^VIX e ^VIX3M
+// (02/12/2026) e as janelas 1h/3h/5h, o histórico e o radar ficavam cegos para o VIX.
+export const MAX_BATCH = 48;
 // hour = 1 mês em barras de 60 min SÓ do pregão regular: a aceleração da Watchlist (assets/accel.js), mesma base do estudo
 // trend = motor de tendência forte (assets/strong-trend.js): 1 mês de 5 min do pregão, devolve só hoje + perfil
 export const BATCH_WIN = {
@@ -101,13 +103,17 @@ export const BATCH_WIN = {
   trend: ["1mo", "5m"],
 };
 export function parseSymbols(raw) {
+  return validSymbols(raw).slice(0, MAX_BATCH);
+}
+/** Todos os símbolos válidos do pedido (sem o corte de MAX_BATCH): o excedente vai para `missing`, nunca some calado. */
+function validSymbols(raw) {
   const out = [];
   for (const s of String(raw ?? "").split(",")) {
     const v = s.trim();
     if (v && (ALLOWED.has(v) || SYMBOL_RE.test(v.replace(/^\^/, ""))) && !out.includes(v))
       out.push(v);
   }
-  return out.slice(0, MAX_BATCH);
+  return out;
 }
 const r6 = (x) => Number(x.toPrecision(7));
 export async function fetchBatch(symbols, win = "short") {
@@ -143,13 +149,15 @@ export default async function handler(req, res) {
   // Candidatos a liderança (api/_leaders.js): mesma função, para não passar do limite de 12 funções do plano
   if (params.has("leaders")) return (await import("./_leaders.js")).default(req, res);
   if (params.has("symbols")) {
-    const syms = parseSymbols(params.get("symbols"));
+    const all = validSymbols(params.get("symbols"));
+    const syms = all.slice(0, MAX_BATCH);
     if (!syms.length) {
       res.setHeader("Cache-Control", "no-store");
       return res.status(400).json({ error: "nenhum símbolo válido" });
     }
     const w = params.get("win");
     const out = await fetchBatch(syms, ["long", "hour", "trend"].includes(w) ? w : "short");
+    if (all.length > syms.length) out.missing.push(...all.slice(MAX_BATCH)); // excedente aparece como faltando
     const ok = Object.keys(out.series).length > 0;
     res.setHeader("Cache-Control", ok ? "public, s-maxage=60, stale-while-revalidate=120" : "no-store"); // prettier-ignore
     return res.status(ok ? 200 : 502).json(out);
