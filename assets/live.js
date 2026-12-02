@@ -56,19 +56,34 @@ function overlay(table, live, key, symOf) {
   const last = table.dates[table.dates.length - 1];
   if (session < last) return { table, applied: [], session, adjusted: [] };
   const out = structuredClone(table);
-  const append = session > last;
-  if (append) {
-    out.dates.push(session);
+  const push = (date) => {
+    out.dates.push(date);
     for (const s of Object.values(out[key])) s.push(s[s.length - 1]);
     for (const v of Object.values(out.vol ?? {})) v.push(0);
-  }
+  };
+  // modo Off: a cotação transformada (offQuote) leva o horário de agora, mas o último pregão regular está em
+  // regT/regP. Se a base ainda não tem esse pregão (robô do fechamento atrasado, cópia velha no aparelho),
+  // entra a linha dele com o fechamento regular antes da linha de agora (02/12/2026: sem isso a base do app
+  // perdia o pregão de 01/12 inteiro e a "variação de hoje" de madrugada contava dois pregões).
+  const regDay = spy.regT > 0 ? nyDate(spy.regT) : null;
+  const regIdx =
+    regDay && regDay > last && regDay < session ? (push(regDay), out.dates.length - 1) : -1;
+  const append = session > out.dates[out.dates.length - 1];
+  if (append) push(session);
   const applied = [];
   const adjusted = [];
   const fixedPrev = [];
   for (const code of Object.keys(out[key])) {
     const q = live.quotes[symOf(code)];
-    if (!q || !(q.p > 0) || nyDate(q.t) < session) continue;
+    if (!q || !(q.p > 0)) continue;
     const s = out[key][code];
+    // linha do último pregão regular inserida acima: o fechamento regular de cada ativo (mesmo sem preço agora)
+    const rp = q.regP > 0 ? q.regP : q.p;
+    if (regIdx >= 0 && nyDate(q.regT ?? q.t) === regDay && Math.abs(rp / s[regIdx] - 1) < 0.25) {
+      s[regIdx] = rp;
+      if (append && regIdx === s.length - 2) s[s.length - 1] = rp; // sem preço agora: repete o fechamento de ontem
+    }
+    if (nyDate(q.t) < session) continue;
     const f = splitFactor(q.pc, s[s.length - 2]);
     if (f) {
       s[s.length - 2] = q.pc; // fechamento anterior oficial, já na escala nova
@@ -80,9 +95,12 @@ function overlay(table, live, key, symOf) {
     // fechamento anterior = o oficial da cotação: a variação do dia da tabela é a mesma do painel do ativo e da
     // carteira (preço ÷ fechamento anterior). Corrige a base quando ela traz outro valor no lugar (futuro gravado
     // com o preço da sessão da noite, ajuste de dividendo no dia "ex"). Diferença absurda (> 25%) não mexe.
-    if (!f && q.pc > 0 && s.length > 1 && Math.abs(q.pc / s[s.length - 2] - 1) < 0.25) {
-      if (s[s.length - 2] !== q.pc) fixedPrev.push({ code, from: s[s.length - 2], to: q.pc });
-      s[s.length - 2] = q.pc;
+    // Modo Off depois da meia-noite: o pc do Yahoo ainda é o de dois pregões atrás; o anterior certo à linha de
+    // agora é o último fechamento regular (regP), quando ele é de um dia anterior ao de agora.
+    const prev = q.regP > 0 && q.regT > 0 && nyDate(q.regT) < session ? q.regP : q.pc;
+    if (!f && prev > 0 && s.length > 1 && Math.abs(prev / s[s.length - 2] - 1) < 0.25) {
+      if (s[s.length - 2] !== prev) fixedPrev.push({ code, from: s[s.length - 2], to: prev });
+      s[s.length - 2] = prev;
     }
     if (out.vol?.[code] && q.v > 0) out.vol[code][out.vol[code].length - 1] = q.v;
     applied.push(code);

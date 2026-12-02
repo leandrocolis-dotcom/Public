@@ -34,3 +34,31 @@ Ver também `docs/COERENCIA.md` (variação do dia igual em todas as telas) e `d
    pacote do canal não traz o nome e o UVIX não estava em `KNOWN_LEVERAGED` (corrigido: UVIX 2x e SVIX inverso).
 5. **Esperado, não é erro:** futuros de boi e porco (`LE=F`, `HE=F`: último negócio × ajuste oficial) e cripto
    (referência de 24 h × fechamento UTC) divergem da base todo dia; o app usa o `pc` oficial na tela.
+
+## 02/12/2026: pêndulo "favorável ao risco" de madrugada com os futuros em queda
+
+Relato do usuário (05:45 de Brasília, 03:45 de NY): Início com +23 "levemente favorável ao risco" e o histórico de
+1h entre +24 e +35, enquanto futuros e demais métricas mostravam aversão desde o fechamento de 01/12. Medido com
+barras de 5 min e o motor do app: a nota do dia certa ficou entre −4 e −9 a noite toda. Três defeitos, todos
+corrigidos na origem, com testes que falham no código antigo:
+
+1. **`regimeAt` (`assets/regime-history.js`) com a base sem o fechamento de referência** usava calado o anterior:
+   de madrugada, com a base parada em 30/11 (robô do fechamento atrasado ou cópia velha no aparelho), a nota somava
+   o pregão inteiro de 01/12 (alta) e dava +38 a +40. Agora reconstrói o fechamento de referência pela barra de cada
+   ativo no fechamento de NY (sem barra, a razão fica de fora): −6 a −13 com a base velha. Afetava o histórico
+   "Como andou o regime", a velocidade do humor, o radar de virada e os avisos 🧭/🔄 do servidor toda noite até o
+   robô publicar.
+2. **`overlay` (`assets/live.js`) no modo Off depois da meia-noite** gravava como "ontem" o `pc` do Yahoo (que até a
+   abertura ainda é o de dois pregões atrás) e apagava o pregão de 01/12 da base do app (SPY 739,05 → 732,92). Agora
+   o anterior da linha de agora é o fechamento regular (`regP`) e, se a base não tem esse pregão, ele entra como
+   linha própria. Vale para `flow.json` e `prices.json` no app.
+3. **Lote de barras do pêndulo cortado** (`api/intraday.js`): o pêndulo pede 42 símbolos, o limite era 40 e a
+   chave em ordem alfabética deixava `^VIX` e `^VIX3M` por último: o VIX nunca chegava às janelas 1h/3h/5h, ao
+   histórico, à velocidade e ao radar (bloco "VIX e vol" parado em +8 com o VIX subindo, cerca de +10 pontos
+   falsos de risco). Limite 48 e excedente agora aparece em `missing` (nunca some calado); teste garante que o
+   pêndulo cabe no lote.
+
+Depois (03:55 de NY): nota do dia −9 e janela de 1h −22 "levemente defensivo", iguais com a base nova ou velha, e a
+tela bate com o cálculo no mesmo instante. Em aberto (decisão do usuário): de madrugada, o "dia" da carteira e das
+telas é `p / pc`, e o `pc` do Yahoo ainda é de dois pregões atrás; mostra o pregão de ontem + noite (desenho atual,
+espelha o Investing à noite).

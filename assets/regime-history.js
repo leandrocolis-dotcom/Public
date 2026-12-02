@@ -111,14 +111,25 @@ export function priceAt(sym, t, series) {
  * (radar de virada, assets/regime-reversal.js); sem ele vale o último fechamento regular antes de t.
  */
 export function regimeAt(t, daily, series, refIdx = null) {
-  const idx = refIdx ?? lastLE(daily.dates, usRefDate(t));
+  const ref = usRefDate(t);
+  const idx = refIdx ?? lastLE(daily.dates, ref);
   if (idx < 30) return null;
+  // base sem o fechamento de referência (robô do fechamento atrasado, cópia velha no aparelho): reconstrói pelo
+  // preço de cada ativo no fechamento de NY. Antes usava calado o fechamento anterior e a nota da madrugada
+  // somava o pregão inteiro de ontem (02/12/2026: +40 "risco" com os futuros em queda; certo era −6).
+  const refT =
+    refIdx == null && daily.dates[idx] < ref ? nyEpoch(ref, sessionInfo(ref).closeMin) : null;
   const close = {};
   for (const sym of [...LEGS, "^VIX", "^VIX3M"]) {
     const d = daily.close[sym];
     if (!d) continue;
     const p = priceAt(sym, t, series);
     const arr = d.slice(0, idx + 1);
+    if (refT) {
+      const r = barAt(series[sym], refT) ?? priceAt(sym, refT, series);
+      if (!(r?.p > 0)) continue; // sem o fechamento de referência a razão fica de fora (não inventa)
+      arr.push(r.p);
+    }
     if (p?.p > 0) arr.push(p.p);
     else arr.push(arr.at(-1));
     close[sym] = arr;
