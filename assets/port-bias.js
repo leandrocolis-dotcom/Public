@@ -29,6 +29,26 @@ export function nameBeta(name = "") {
 }
 
 /**
+ * Quem mais puxa a nota, pelo TAMANHO do efeito (sinal tanto faz), em pontos da escala (50 × peso × beta ÷
+ * cobertura), mais o resto somado: as pílulas fecham exatamente com a nota sem trava. Antes eram "3 altistas + 1
+ * baixista" e a 2ª maior aposta (vendida) sumia da tela (02/12/2026: HIBL, CRWU, QPUX e SOXS à mostra, SNDQ −85
+ * escondido, agulha em −100: parecia que a carteira era altista).
+ */
+export function pulls(parts, coverage = 1, n = 4) {
+  const pts = (p) => (50 * p.contrib) / (coverage || 1);
+  const ranked = [...parts].sort((a, b) => Math.abs(pts(b)) - Math.abs(pts(a)));
+  const top = ranked.slice(0, n).map((p) => ({ ...p, pts: Math.round(pts(p)) }));
+  const others = ranked.slice(n);
+  const total = Math.round(parts.reduce((a, p) => a + pts(p), 0));
+  // o resto fecha a conta com o total arredondado (sem sobrar 1 ponto de arredondamento)
+  const rest = total - top.reduce((a, p) => a + p.pts, 0);
+  return {
+    top,
+    rest: others.length ? { n: others.length, syms: others.map((p) => p.sym), pts: rest } : null,
+  };
+}
+
+/**
  * rows: linhas da valuation ({ sym, name, weight }); risk: saída de portfolioRisk (positions com beta);
  * market: score do regime (−100 a +100) ou null.
  */
@@ -51,6 +71,9 @@ export function portfolioBias(rows, risk, market = null) {
   if (!parts.length || coverage < 0.5) return { ok: false, coverage, missing };
   // pesos renormalizados no que tem beta (o resto fica de fora e é listado)
   const netBeta = parts.reduce((a, p) => a + p.contrib, 0) / coverage;
+  // raw = 50 × beta sem a trava de ±100: carteira alavancada passa do fim da escala (beta −2,36 = −118) e a tela
+  // precisa dizer isso em vez de mostrar −100 como se fosse o valor (02/12/2026)
+  const raw = Math.round(50 * netBeta);
   const score = Math.round(clamp(50 * netBeta));
   const lvl = biasLevel(score);
   const sorted = [...parts].sort((a, b) => b.contrib - a.contrib);
@@ -79,8 +102,10 @@ export function portfolioBias(rows, risk, market = null) {
     coverage,
     missing,
     parts,
+    raw,
     bull: sorted.filter((p) => p.contrib > 0).slice(0, 3),
     bear: sorted.filter((p) => p.contrib < 0).reverse().slice(0, 3), // prettier-ignore
+    ...pulls(parts, coverage),
     fit,
   };
 }

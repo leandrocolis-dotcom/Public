@@ -87,7 +87,7 @@ const arc = (a, b, r) => {
 };
 const BAND_COLOR = { vbear: "var(--sell)", bear: "color-mix(in srgb, var(--sell) 50%, var(--surface-3))", flat: "var(--surface-3)", bull: "color-mix(in srgb, var(--buy) 50%, var(--surface-3))", vbull: "var(--buy)" }; // prettier-ignore
 const sgn = (x) => (x > 0 ? `+${x}` : x < 0 ? `−${Math.abs(x)}` : "0");
-const chip = (p) => `<span class="pb-chip" title="peso ${share(p.weight)} × beta ${num(p.beta, 2)}${p.est ? " (estimado pelo nome)" : ""}"><b>${esc(p.sym)}</b> ${sgn(Math.round(p.contrib * 50))}</span>`; // prettier-ignore
+const chip = (p) => `<span class="pb-chip" title="peso ${share(p.weight)} × beta ${num(p.beta, 2)}${p.est ? " (estimado pelo nome)" : ""}"><b>${esc(p.sym)}</b> ${sgn(p.pts ?? Math.round(p.contrib * 50))}</span>`; // prettier-ignore
 
 const qtyTxt = (q) => num(q, q % 1 ? 4 : 0);
 /** "⚡ +1,2%/h · 15 min +0,3% · acelerando" (ao vivo, inclui pré/pós). */
@@ -166,11 +166,18 @@ function biasHead(b) {
     marker = `<polygon class="pb-mkt" points="${tip.join(" ")} ${l.map((x) => x.toFixed(1)).join(" ")} ${r.map((x) => x.toFixed(1)).join(" ")}"><title>Cenário: ${sgn(fit.market)} (${esc(fit.marketLevel)})</title></polygon>`; // prettier-ignore
   }
   const svg = `<svg class="pb-gauge" viewBox="0 -6 200 112" role="img" aria-label="Carteira ${sgn(b.score)} (${esc(b.level)})${fit ? `, cenário ${sgn(fit.market)}` : ""}">${bands}${marker}<line class="pb-needle" x1="${GX}" y1="${GY}" x2="${nx}" y2="${ny}"/><circle class="pb-hub" cx="${GX}" cy="${GY}" r="6"/></svg>`; // prettier-ignore
-  const pulls = [...b.bull, ...b.bear].slice(0, 4).map(chip).join("");
+  // quem mais puxa pelo tamanho do efeito + o resto: as pílulas somam exatamente a nota (b.raw)
+  const restChip = b.rest
+    ? `<span class="pb-chip" title="${esc(b.rest.syms.join(", "))}"><b>+${b.rest.n} ${b.rest.n === 1 ? "outro" : "outros"}</b> ${sgn(b.rest.pts)}</span>` // prettier-ignore
+    : "";
+  const pulls = (b.top ?? [...b.bull, ...b.bear].slice(0, 4)).map(chip).join("") + restChip;
+  const raw = Number.isFinite(b.raw) ? b.raw : b.score;
+  const beyond = Math.abs(raw) > 100;
   return `<div class="pf-bias">${svg}<div class="pb-read">
-      <div class="pb-score ${b.key}">${sgn(b.score)} <span>${esc(b.level)}</span>${hq("bias")}</div>
+      <div class="pb-score ${b.key}">${sgn(raw)} <span>${esc(b.level)}</span>${hq("bias")}</div>
+      ${beyond ? `<div class="muted small" data-keep>além do fim da escala (±100): a agulha fica no limite</div>` : ""}
       ${fit ? `<div class="pb-fit ${fit.key}">${esc(fit.label.replace(" que o cenário", ""))} <span class="muted">· cenário ${sgn(fit.market)}</span></div>` : `<div class="pb-fit muted">cenário indisponível</div>`}
-      <div class="pb-row"><span class="muted small">beta ${num(b.netBeta, 2)}</span>${pulls}</div>
+      <div class="pb-row"><span class="muted small" title="nota = 50 × beta líquido = soma das pílulas">beta ${num(b.netBeta, 2)} =</span>${pulls}</div>
     </div></div>`; // prettier-ignore
 }
 

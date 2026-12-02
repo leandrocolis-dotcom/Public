@@ -76,6 +76,8 @@ export function portfolioPendulum({
 }) {
   if (!bias?.ok) return { ok: false, coverage: bias?.coverage ?? 0, missing: bias?.missing ?? [] };
   const posture = clamp(bias.score, -100, 100);
+  // raw = 50 × beta sem a trava (alavancada passa de ±100): vale para os números; a trava fica só para o desenho
+  const raw = fin(bias.raw) ? bias.raw : posture;
   const zone = zoneOf(posture);
   const parts = {};
   let gap = null;
@@ -84,7 +86,7 @@ export function portfolioPendulum({
   if (fin(market)) {
     tb = targetBeta(market);
     target = 50 * tb;
-    gap = posture - target;
+    gap = raw - target;
     parts.align = 1 - Math.min(1, Math.abs(gap) / 50);
   }
   const asym = capture ? capture.up - capture.down : null;
@@ -129,6 +131,7 @@ export function portfolioPendulum({
   return {
     ok: true,
     posture,
+    raw,
     zone,
     netBeta: bias.netBeta,
     market: fin(market) ? market : null,
