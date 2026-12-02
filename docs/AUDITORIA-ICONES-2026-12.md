@@ -94,6 +94,11 @@ testado em celular emulado).
 Mantido de propósito: "Atualizado dd/mm hh:mm" no cartão do BTG (é dado: a hora da foto; os testes exigem a hora
 visível).
 
+Medição final com carteira de exemplo (Placar, Agora, Início, Notícias, Agenda, Fluxo): o que sobrou de texto fixo foi
+enxugado — fontes do pêndulo ("25 de 25 razões ao vivo ⓘ"), "Próxima hora (Nasdaq) ⏳" fora do horário, "fluxo
+inferido…" no Fluxo e o "por quê" da lista ⛔ O que NÃO fazer (rótulo e placar ficam). O que resta é conteúdo
+(manchetes, leituras do radar, alertas).
+
 Fora do alcance desta sessão: a Carteira real em produção pede o login do usuário; as telas foram medidas com carteira
 e fotos do BTG de exemplo.
 

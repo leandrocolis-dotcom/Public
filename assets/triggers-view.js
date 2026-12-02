@@ -132,8 +132,8 @@ function leverBlock(f) {
 }
 
 function avoidBlock() {
-  return `<section class="card"><h2>⛔ O que NÃO fazer (medido e perdeu)</h2>
-    <ul>${AVOID.map((a) => `<li><b>${esc(a.label)}</b>: ${esc(a.why)} ${a.logic ? scoreChip(scoreOf(a.src, a.logic, learn)) : ""}</li>`).join("")}</ul>
+  return `<section class="card"><h2>⛔ O que NÃO fazer ${it(`Medido e perdeu. ${AVOID.map((a) => `${a.label}: ${a.why}`).join(" · ")}`)}</h2>
+    <ul>${AVOID.map((a) => `<li class="tt" title="${esc(a.why)}"><b>${esc(a.label)}</b> ${a.logic ? scoreChip(scoreOf(a.src, a.logic, learn)) : ""}</li>`).join("")}</ul>
     <p class="muted small">Entrada “no dia certo” não ganhou de um dia qualquer em 10 anos (docs/ESTUDO-GATILHOS.md). Use o Scanner para achar volatilidade e o Fluxo para o contexto; o gatilho de entrada ainda é seu.</p></section>`;
 }
 

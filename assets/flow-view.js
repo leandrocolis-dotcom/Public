@@ -287,7 +287,7 @@ export function drawFlowDynamic(ctx) {
     hl.innerHTML = `<div class="hl-row"><span class="hl-lab neg">Saindo de</span>${out.map(chip).join("") || `<span class="muted">nenhum grupo com saída relevante</span>`}</div>
       <div class="hl-arrow" aria-hidden="true">→</div>
       <div class="hl-row"><span class="hl-lab pos">Entrando em</span>${into.map(chip).join("") || `<span class="muted">nenhum grupo com entrada relevante</span>`}</div>
-      <div class="muted hl-meta">${HORIZON_LABEL[ctx.prefs.flowHorizon]} · pregão de ${dateBR(snap.date)}${ctx.back === 0 && ctx.live ? " · com cotações ao vivo" : ""} · fluxo inferido por preço e volume, não por captação</div>`;
+      <div class="muted hl-meta">${HORIZON_LABEL[ctx.prefs.flowHorizon]} · pregão de ${dateBR(snap.date)}${ctx.back === 0 && ctx.live ? " · com cotações ao vivo" : ""} <span class="tt" title="Fluxo inferido por preço e volume, não por captação." aria-label="como é medido">ⓘ</span></div>`;
 
   const gb = shown("groupBars");
   if (gb)

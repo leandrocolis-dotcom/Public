@@ -661,7 +661,7 @@ function pendReadHtml(r, hk = "1d") {
     <div class="hm-pbar" aria-hidden="true">${PEND_ZONES.map((z) => `<span class="${z.tone}${z.key === r.zone.key ? " on" : ""}">${esc(z.label)}</span>`).join("")}<i style="left:${((r.score + 100) / 2).toFixed(1)}%"></i></div>
     <span class="hm-pzone"><b class="${r.zone.tone}">${esc(r.label)}</b> · ${esc(r.depth)}</span>
     ${r.at ? `<small class="hm-pat" title="Hora (Brasília) do dado mais novo que a nota considera${r.weekend ? ": cotação do cripto" : ""}">medido ${esc(measuredAt(r.at))}${r.weekend ? " · fds" : ""}</small>` : r.asOf ? `<small class="hm-pat">${esc(r.asOf)}</small>` : ""}
-    ${r.feed ? `<small class="hm-pat hm-pfeed" title="De onde vem cada dado da nota agora: no pregão, os preços do pregão; no pré e no pós, futuros e o pré/pós dos ETFs; de madrugada, futuros e bolsas de fora abertas. VIX pelos futuros de VIX (VIXY) no pré/pós; sem eles, estimado pelo S&P.">${esc(r.feed)}</small>` : ""}
+    ${r.feed ? `<small class="hm-pat hm-pfeed tt" title="${esc(r.feed)}. De onde vem cada dado da nota agora: no pregão, os preços do pregão; no pré e no pós, futuros e o pré/pós dos ETFs; de madrugada, futuros e bolsas de fora abertas. VIX pelos futuros de VIX (VIXY) no pré/pós; sem eles, estimado pelo S&P.">${esc(r.feed.split(" · ")[0])} ⓘ</small>` : ""}
     ${r.moves ? movesHtml(r.moves, r.steps) : ""}
     ${r.speed ? speedHtml(r.speed) : ""}
     ${r.move == null || r.moves ? "" : `<span class="hm-pmove ${r.move > 0 ? "up" : r.move < 0 ? "dn" : ""}">${r.move > 0 ? "▲" : r.move < 0 ? "▼" : "="} ${r.move ? `${Math.abs(Math.round(r.move))} ${Math.abs(Math.round(r.move)) === 1 ? "ponto" : "pontos"} na última hora (${r.move > 0 ? "rumo ao risco" : "rumo à defesa"})` : "estável na última hora"}</span>`}

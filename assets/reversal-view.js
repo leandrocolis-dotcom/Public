@@ -195,7 +195,7 @@ export function nextHourHtml({ score, move1h, quotes, flow, nowMs = Date.now() }
   }
   if (!fcModel) return "";
   const { min } = nyClock(nowMs);
-  if (usSession(nowMs) !== "open" || min < 630 || min > 900) return `<p class="nq-rv">Próxima hora (Nasdaq): previsão só no pregão, das 10:30 às 15:00 de NY.</p>`; // prettier-ignore
+  if (usSession(nowMs) !== "open" || min < 630 || min > 900) return `<p class="nq-rv">Próxima hora (Nasdaq) <span class="tt" title="Previsão só no pregão, das 10:30 às 15:00 de NY." aria-label="fora do horário">⏳</span></p>`; // prettier-ignore
   // no pregão, o próprio Nasdaq 100 (^NDX); sem ele, o QQQ (mesma variação em %)
   const nd = quotes?.["^NDX"]?.p > 0 && flow?.close?.["^NDX"] ? "^NDX" : "QQQ";
   const r = nextHour(fcModel, { score, move1h, q: quotes?.[nd], vix: quotes?.["^VIX"], vix3: quotes?.["^VIX3M"], closeQQQ: flow?.close?.[nd], closeVIX: flow?.close?.["^VIX"] }); // prettier-ignore
