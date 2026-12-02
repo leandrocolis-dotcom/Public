@@ -1,5 +1,9 @@
 # Alavanca Visível: o Raio-X da carteira
 
+> **Retirado em 02/12/2026 a pedido do usuário** (extenso demais para o dia a dia). O cartão voltou ao formato
+> compacto (barra por classe + legenda) com uma linha de leitura: Exposição líquida, Caixa US$ e Em dólar.
+> Este documento fica como registro.
+
 Movimento derivado do "Prumo Noturno" (`FILOSOFIA.md`), aplicado ao cartão Contas BTG da Carteira em 01/12/2026.
 Canvas: `raio-x-canvas.png` (gerado por `build-raio-x.py`, valores de EXEMPLO).
 

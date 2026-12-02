@@ -4,7 +4,7 @@
 import { cls, esc, fmtDT, num } from "./format.js";
 import { usSession } from "./sessions.js";
 import { CONNECTORS_URL } from "./btg-login.js";
-import { raioXHtml } from "./raio-x-view.js";
+import { currencyMix, offshoreExposure, onshoreIndexers } from "./exposure.js";
 import { toNum as fin } from "./num-util.js";
 
 /** Sem foto nova há mais que isso (cobre o fim de semana) = aviso de dado velho. */
@@ -259,6 +259,7 @@ const sBrl = (x) => sgn(x, (a) => `R$ ${num(a, 2)}`);
 const sUsd = (x) => sgn(x, (a) => `US$ ${num(a, 2)}`);
 const pctTxt = (x, d = 1) => (x == null ? "–" : `${num(x * 100, d)}%`);
 const sPct = (x, d = 1) => sgn(x, (a) => `${num(a * 100, d)}%`);
+const MIX_TONE = { "Renda fixa": 1, Fundos: 2, Caixa: 3, Outros: 4, "Ações e ETFs EUA": 5, "Caixa US$": 6 }; // prettier-ignore
 const brDate = (d) => (d ? String(d).slice(0, 10).split("-").reverse().join("/") : "–");
 
 /** Botão da barra de posições. */
@@ -343,10 +344,38 @@ export function btgParts(
     </div>
     ${sess}
   </div>`; // prettier-ignore
-  // Raio-X (01/12/2026, docs/design/RAIO-X.md): o exterior pelas MESMAS linhas da tabela da carteira (preço ao
-  // vivo/pré/pós, BTG Trader e ✎ inclusos); sem elas, pelas posições da foto. Caixa e Brasil vêm da foto.
+  // Cartão compacto (02/12/2026, pedido do usuário): uma linha de leitura + barra por classe + legenda. O exterior
+  // vem das MESMAS linhas da tabela da carteira (preço ao vivo/pré/pós, BTG Trader e ✎); caixa e Brasil, da foto.
   const xpos = Array.isArray(rows) && rows.length ? rows.map((r) => ({ sym: r.sym, value: r.value, name: r.name })) : v.positions.map((p) => ({ sym: p.sym, value: p.value })); // prettier-ignore
-  const mix = raioXHtml({ positions: xpos, cashUsd: v.cashUsd ?? 0, items: v.items, fx: v.fx, onshore: v.onshore }); // prettier-ignore
+  const ex = offshoreExposure(xpos, v.cashUsd ?? 0);
+  const fxNow = v.fx ?? null;
+  const classes = [];
+  for (const i of v.items) {
+    const c = classes.find((x) => x.k === i.kind);
+    if (c) c.brl += i.value ?? 0;
+    else classes.push({ k: i.kind, brl: i.value ?? 0 });
+  }
+  if (fxNow) {
+    const eqUsd = xpos.reduce((a, p) => a + (p.value ?? 0), 0);
+    classes.push({ k: "Ações e ETFs EUA", brl: eqUsd * fxNow }, { k: "Caixa US$", brl: (v.cashUsd ?? 0) * fxNow }); // prettier-ignore
+  }
+  const totBrl = classes.reduce((a, c) => a + c.brl, 0);
+  const mixRows = classes
+    .filter((c) => c.brl > 0.5)
+    .map((c) => ({ ...c, w: totBrl > 0 ? c.brl / totBrl : 0 }))
+    .sort((a, b) => b.brl - a.brl);
+  const cur = fxNow ? currencyMix(ex.equity * fxNow, onshoreIndexers(v.items), v.onshore) : null;
+  const xS = (x) =>
+    x == null ? "–" : `${x > 0.005 ? "+" : x < -0.005 ? "−" : ""}${num(Math.abs(x), 1)}x`;
+  const facts = [
+    ex.equity > 0 ? `<span title="Exposição líquida do exterior: valor × alavancagem × direção, sobre posições + caixa (bruta ${xS(ex.grossX)})">Exposição <b>${xS(ex.netX)}</b></span>` : "", // prettier-ignore
+    ex.equity > 0 ? `<span title="Caixa em dólar sobre o patrimônio do exterior">Caixa US$ <b>${pctTxt(ex.cashW, 0)}</b></span>` : "", // prettier-ignore
+    cur ? `<span title="Parte do patrimônio total em dólar: exterior + fundo cambial">Em dólar <b>${pctTxt(cur.w, 0)}</b></span>` : "", // prettier-ignore
+  ].filter(Boolean);
+  const mix = mixRows.length
+    ? `${facts.length ? `<div class="pf-btg-facts">${facts.join("")}</div>` : ""}<div class="pf-btg-mix" role="img" aria-label="Patrimônio por classe: ${mixRows.map((m) => `${esc(m.k)} ${pctTxt(m.w)}`).join(", ")}">${mixRows.map((m) => `<span class="mx t${MIX_TONE[m.k] ?? 4}" style="flex:${m.w.toFixed(4)}" title="${esc(m.k)} · ${brl(m.brl, 0)} · ${pctTxt(m.w)}"></span>`).join("")}</div>
+      <ul class="pf-btg-leg">${mixRows.map((m) => `<li><i class="mx t${MIX_TONE[m.k] ?? 4}"></i>${esc(m.k)} <b>${pctTxt(m.w)}</b> <small class="muted">${brl(m.brl, 0)}</small></li>`).join("")}</ul>`
+    : ""; // prettier-ignore
   const card = `<section class="card pf-btg" aria-label="Contas BTG">
     <div class="pf-btg-head"><span class="lab">Contas BTG</span><span class="pf-btg-act"><small class="muted pf-btg-at" title="Última foto do BTG gravada na nuvem">Atualizado ${upd ? fmtDT(upd) : "–"}</small>${btgButton(sync)}${btgTraderButton()}</span></div>
     ${manualWarn}
