@@ -126,6 +126,17 @@ Correção em `api/analyze.js`: juros guardados 10 min (`memo`) e FRED com limit
 | 2ª (12:07, atalho das barras) | 6 min 56 s | 11 min 30 s        |
 | 3ª (12:23, juros guardados)   | **48 s**   | **3 min 41 s**     |
 
+## Noite de 01/12: o GitHub segurou todos os agendamentos
+
+- 22:41 UTC: nenhuma execução agendada do `fechamento.yml` tinha disparado (21:20 e 22:47). Disparado à mão depois do
+  fechamento de NY: 5 min 14 s, preços validados até 01/12, trava `data/fechamento.json` gravada (day 2026-12-01),
+  commit `2fe6068` e deploy READY às 22:47 UTC.
+- 02:31 UTC de 02/12: ainda nenhuma execução agendada do `fechamento.yml` (nem a reserva das 01:13), e nenhum outro
+  robô agendado do repositório rodou desde 12:20 UTC de 01/12 (macro 14:17 e 21:17, balanços 22:25, CI 23:55).
+  Atraso do GitHub no repositório todo, não do workflow. Macro e balanços disparados à mão.
+- Conclusão: o agendamento do GitHub não é confiável para dado de fechamento. O disparo pelo Supabase
+  (`supabase/fechamento-dispatch.sql`, pg_cron em ponto) é a correção; depende do token do GitHub no Vault.
+
 ## O que falta ver
 
 - A execução agendada das 21:20 UTC (primeira pelo horário): conferência agendada para 22:40 UTC.
