@@ -30,3 +30,18 @@ describe("termômetro da carteira: as pílulas explicam a agulha", () => {
     expect(c.top.reduce((a, p) => a + p.pts, 0) + (c.rest?.pts ?? 0)).toBe(c.raw);
   });
 });
+
+describe("carteira vendida: textos não chamam de 'protegida'", async () => {
+  const { portfolioPendulum } = await import("../assets/port-pendulum.js");
+  const b = portfolioBias(rows, risk, -15);
+  it("termômetro: 'Vendida: aposta na queda'", () => {
+    expect(b.fit.label).toBe("Vendida: aposta na queda");
+  });
+  it("pêndulo da carteira: alta do S&P tira, não 'rende 0,00%'", () => {
+    const pp = portfolioPendulum({ bias: b, market: -15, total: 9000 });
+    expect(pp.read.text).toMatch(/Vendida contra o S&P/);
+    expect(pp.read.text).toMatch(/tirar 2[,.]\d\d% da carteira/);
+    expect(pp.read.text).not.toMatch(/rende só 0/);
+    expect(pp.gap).toBe(pp.raw - pp.target); // distância pela nota real, sem a trava de ±100
+  });
+});

@@ -90,7 +90,9 @@ export function portfolioBias(rows, risk, market = null) {
           ? "Aderente ao cenário"
           : gap > 0
             ? "Mais agressiva que o cenário"
-            : "Mais defensiva que o cenário",
+            : netBeta < 0
+              ? "Vendida: aposta na queda" // beta negativo não é "defensiva": a alta do S&P dá prejuízo
+              : "Mais defensiva que o cenário",
     };
   }
   return {

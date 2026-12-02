@@ -822,7 +822,7 @@ export function portPendHtml(pp) {
   const expRows = dGroup("Exposição × cenário", [
     dRow("Postura atual", `${esc(pp.zone.label)} ${sgnPts(pp.raw ?? pp.posture)}`, `beta ${br(pp.netBeta)} contra o S&amp;P${Math.abs(pp.raw ?? 0) > 100 ? " · além do fim da escala (±100)" : ""}`, pp.zone.tone), // prettier-ignore
     pp.target == null ? "" : dRow("Alvo pelo cenário", sgnPts(pp.target), `beta ${br(pp.targetBeta)}${Number.isFinite(pp.market) ? ` · regime ${sgnPts(pp.market)}` : ""}`),
-    pp.target == null ? "" : dRow("Distância ao alvo", sgnPts(pp.gap), Math.abs(pp.gap) < 10 ? "alinhada" : pp.gap > 0 ? "mais exposta que o cenário" : "mais protegida que o cenário", Math.abs(pp.gap) < 10 ? "up" : "dn"), // prettier-ignore
+    pp.target == null ? "" : dRow("Distância ao alvo", sgnPts(pp.gap), Math.abs(pp.gap) < 10 ? "alinhada" : pp.gap > 0 ? "mais exposta que o cenário" : pp.netBeta < 0 ? "vendida (aposta na queda) contra o cenário" : "mais protegida que o cenário", Math.abs(pp.gap) < 10 ? "up" : "dn"), // prettier-ignore
     pp.read?.move > 0 ? dRow("Para alinhar", `${pp.read.dir === "reduzir" ? "▼" : "▲"} ~${usd(pp.read.move)}`, `${esc(pp.read.dir)} exposição em S&amp;P`) : "",
   ]); // prettier-ignore
   const behRows = dGroup(pp.capture ? `Comportamento · ${pp.capture.days} pregões` : "Comportamento", [

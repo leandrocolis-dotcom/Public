@@ -123,7 +123,13 @@ export function portfolioPendulum({
     else
       read = {
         key: "cold",
-        text: `Mais protegida que o cenário: beta ${br(bias.netBeta)} para um alvo de ${br(tb)}. Uma alta de 1% do S&P rende só ${br(Math.max(0, bias.netBeta))}% à carteira.`,
+        // beta negativo não é "protegida": é vendida (aposta na queda) e uma alta do S&P dá prejuízo. Antes o texto
+        // cortava o beta em zero e dizia "rende só 0,00%" com beta −2,35 (02/12/2026)
+        text:
+          bias.netBeta < 0
+            ? `Vendida contra o S&P (aposta na queda): beta ${br(bias.netBeta)} para um alvo de ${br(tb)}. Uma alta de 1% do S&P tende a tirar ${br(-bias.netBeta)}% da carteira; uma queda de 1%, render ${br(-bias.netBeta)}%.`
+            : `Mais protegida que o cenário: beta ${br(bias.netBeta)} para um alvo de ${br(tb)}. Uma alta de 1% do S&P rende só ${br(bias.netBeta)}% à carteira.`,
+        short: bias.netBeta < 0,
         move,
         dir: "aumentar",
       };
