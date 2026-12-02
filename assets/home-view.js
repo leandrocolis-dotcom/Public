@@ -834,7 +834,7 @@ export function portPendHtml(pp) {
   return `<section class="card hm-card hm-ppend ${A(2)}" aria-label="Pêndulo da carteira">
     <header class="hm-ch"><div><span class="hm-eyebrow">Carteira × mercado</span><h3>Pêndulo da carteira ${it("Leitura educacional, separada do pêndulo do mercado; não é recomendação.")}</h3></div><button class="linkish" data-tab="portfolio">Plano na Carteira →</button></header>
     <div class="hm-ppend-b">
-      <div class="hm-hero-g">${pendulumSvg(deg, pp.zone.tone, pp.zone.key, ghost)}<p class="hm-pses hm-pleg"><i class="hm-lg-n"></i>carteira <i class="hm-lg-g"></i>alvo pelo cenário</p></div>
+      <div class="hm-hero-g">${pendulumSvg(deg, pp.zone.tone, pp.zone.key, ghost)}<p class="hm-pses hm-pleg"><i class="hm-lg-n ${pp.zone.tone ?? ""}"></i>carteira <i class="hm-lg-g"></i>alvo pelo cenário</p></div>
       <div class="hm-pread" title="Postura = 50 × beta líquido da carteira contra o S&amp;P (beta 1 = +50). Alvo = beta pela nota do regime, para carteira comprada: 0,2 na defesa forte, 0,7 no neutro, 1,2 no risco forte. Sinergia (0–100) = 50% alinhamento ao alvo + 30% assimetria (captura de alta − captura de queda, 63 pregões) + 20% alfa de hoje.">
         ${pp.synergy == null ? "" : `<b class="hm-pscore ${pp.level.key === "ok" ? "up" : pp.level.key === "bad" ? "dn" : "mid"}">${pp.synergy}</b><span class="hm-pzone"><b>Sinergia</b> · ${esc(pp.level.label)}</span>`}
         ${pp.read ? `<span class="hm-pses ${pp.read.key === "ok" ? "" : "hm-pwarn"}">${esc(pp.read.text)}</span>` : ""}

@@ -5645,6 +5645,13 @@ button.hm-chip:hover {
   height: 0;
   border-top: 3px solid var(--wait);
 }
+/* o tracinho "carteira" tem a cor da haste (que segue a faixa: verde em alta, vermelho em queda, âmbar no meio) */
+.hm-pleg i.hm-lg-n.up {
+  border-top-color: var(--buy);
+}
+.hm-pleg i.hm-lg-n.dn {
+  border-top-color: var(--sell);
+}
 .hm-pleg i.hm-lg-g {
   border-top: 2px dashed var(--text-3);
   margin-left: 8px;
