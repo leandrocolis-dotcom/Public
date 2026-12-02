@@ -2,6 +2,7 @@
 import { NOTIF_KINDS, notifOn } from "./notif-prefs.js";
 import { esc } from "./format.js";
 import { cloudBox, importBoxHtml } from "./portfolio-view.js";
+import { it } from "./info-tips.js";
 
 export const SUBS = [
   ["conta", "Conta e sincronia"],
@@ -16,8 +17,9 @@ const INTERVALS = [
   [0, "Desligado"],
 ];
 
-const row = (title, desc, control) =>
-  `<div class="set-row"><div><b>${title}</b>${desc ? `<small>${desc}</small>` : ""}</div><div class="set-ctl">${control}</div></div>`;
+// A ajuda de cada ajuste fica no "i" ao lado do nome; keep = texto que pede ação (permissão, status) segue na tela.
+const row = (title, desc, control, keep = false) =>
+  `<div class="set-row"><div><b>${title}</b>${desc ? (keep || /<[a-z]/i.test(desc) ? `<small>${desc}</small>` : ` ${it(desc)}`) : ""}</div><div class="set-ctl">${control}</div></div>`; // prettier-ignore
 
 function conta(ctx) {
   return `<section class="card"><h2>Conta e sincronia</h2>${cloudBox(ctx.cloud)}</section>`;
@@ -93,8 +95,8 @@ function avisos(ctx) {
     unsupported: [`<span class="tag neutral">Não suportado</span>`, "Este navegador não suporta push."],
   }[ctx.pushState ?? "unsupported"] ?? ["", ""]; // prettier-ignore
   return `<section class="card"><h2>Avisos</h2>
-    ${row("Avisos com o app fechado (push)", PUSH[1], PUSH[0])}
-    ${row("Notificações do sistema", perm === "denied" ? "Liberar nas configurações do navegador/iPhone para este site." : "Aparecem fora da tela: no PC, mesmo com o app minimizado ou em outra aba (ele continua vigiando a carteira). Para avisos com o app fechado, use o push acima.", notif)}
+    ${row("Avisos com o app fechado (push)", PUSH[1], PUSH[0], true)}
+    ${row("Notificações do sistema", perm === "denied" ? "Liberar nas configurações do navegador/iPhone para este site." : "Aparecem fora da tela: no PC, mesmo com o app minimizado ou em outra aba (ele continua vigiando a carteira). Para avisos com o app fechado, use o push acima.", notif, perm === "denied")}
     ${row(
       "Silenciar no fim de semana",
       "Sábado e domingo (horário de Nova York) a bolsa dos EUA está fechada: nenhuma notificação toca (do sistema ou push). Os avisos ficam no histórico do sino, e as notícias do período estão em Notícias › 🗓 Resumo do fds.",

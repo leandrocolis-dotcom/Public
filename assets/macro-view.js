@@ -87,7 +87,7 @@ export function viewMacro() {
   return `<section class="card mc-head"><div class="mc-score"><span class="mc-n ${d.overall > 15 ? "pos" : d.overall < -15 ? "neg" : ""}">${sgn(d.overall, 0)}</span><span class="muted small">nota macro para ações<br>(−100 a +100)</span></div>
       <div><h2 style="margin:0">Ciclo econômico: ${esc(r.label)}</h2><p class="muted" style="margin:4px 0">${esc(r.text)} (dado de ${esc(r.month)}: produção industrial e CPI, variação do ritmo em 3 meses)</p>
       <div class="mc-probs">${probs}</div>
-      <p class="small" style="margin:8px 0 0">Surpresas da agenda (30 dias): <b class="${tone(d.surprises.index)}">${sgn(d.surprises.index, 2)}</b> em ${d.surprises.n} divulgações · Temas nas manchetes (3 dias, ${d.news.n}): ${themes}</p></div></section>
+      <p class="small" data-keep style="margin:8px 0 0">Surpresas da agenda (30 dias): <b class="${tone(d.surprises.index)}">${sgn(d.surprises.index, 2)}</b> em ${d.surprises.n} divulgações · Temas nas manchetes (3 dias, ${d.news.n}): ${themes}</p></div></section>
     <h2 class="home-h">Pilares <span class="muted small">(EUA; cada indicador: −2,5 a +2,5; + é bom para ações)</span></h2>
     <div class="mc-grid">${pillars}</div>
     ${world ? `<h2 class="home-h">Mundo <span class="muted small">(${d.pillars.global ? `nota ${sgn(d.pillars.global.score, 2)}, 15% da nota macro` : ""}; bancos centrais, inflação, emprego, comércio, moeda e bolsa)</span></h2><div class="mc-grid">${world}</div>` : ""}

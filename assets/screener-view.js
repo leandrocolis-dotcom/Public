@@ -1,6 +1,7 @@
 // Gatilhos › Scanner de volatilidade: filtros rápidos em σ, grupo, faixa de RSI e ordenação sobre o universo do app.
 import { esc, num } from "./format.js";
 import { PRESETS, SCAN, SORTS, groupsOf, presetCounts, screen } from "./screener.js";
+import { it } from "./info-tips.js";
 
 const zc = (x) =>
   x == null || !Number.isFinite(x)
@@ -43,7 +44,7 @@ export function viewScreener({ assets, f, progress }) {
       <button class="btn ghost" data-scr="dir" data-val="${f.dir === "asc" ? "desc" : "asc"}">${f.dir === "asc" ? "↑ crescente" : "↓ decrescente"}</button>
       <button class="btn ghost" data-scr="reset">Limpar</button>
     </div>
-    <p class="muted">${list.length} de ${assets.filter((a) => a.ok).length} ativos${progress?.loading ? ` (carregando: ${progress.have} de ${progress.n})` : ""}. σ = oscilação diária típica do próprio ativo (20 pregões): “+2,5σ” é um dia 2,5 vezes maior que o normal dele, o que compara ações calmas com alavancados. Amplitude = máxima − mínima do dia. Universo: S&P 500, rótulos de setores e campeões, com preço ao vivo. Filtros ⚡ = intraday. Isto acha volatilidade; não é gatilho de entrada (veja Agora). Comando: SCAN (Ctrl+K).</p>
+    <p class="muted">${list.length} de ${assets.filter((a) => a.ok).length} ativos${progress?.loading ? ` (carregando: ${progress.have} de ${progress.n})` : ""} ${it("σ = oscilação diária típica do próprio ativo (20 pregões): “+2,5σ” é um dia 2,5 vezes maior que o normal dele, o que compara ações calmas com alavancados. Amplitude = máxima − mínima do dia. Universo: S&P 500, rótulos de setores e campeões, com preço ao vivo. Filtros ⚡ = intraday. Isto acha volatilidade; não é gatilho de entrada (veja Agora). Comando: SCAN (Ctrl+K).")}</p>
     <div class="table-wrap"><table class="cal-table scr-table"><thead><tr><th>Código</th><th>Nome</th><th>Grupo</th><th>Preço</th><th>Dia</th><th>Dia σ</th><th>σ diário</th><th>Amplitude σ</th><th>vs MM20 σ</th><th>Vol./média</th><th>5D</th><th>RSI</th><th>vs MM200</th></tr></thead>
     <tbody>${rows || `<tr><td colspan="13" class="muted">Nenhum ativo passa nesse filtro.</td></tr>`}</tbody></table></div>
   </section>`;

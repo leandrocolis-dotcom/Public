@@ -286,7 +286,6 @@ function viewModel(c, plan, res) {
         <button type="button" class="rb-info" data-rb-act="info" aria-label="O que é o modelo ${esc(m.label)}?" title="O que é este modelo?">?</button>
         ${modelParams(c, res)}
       </div>
-      <p class="muted small">${esc(m.desc)}</p>
       ${plan.lines.length ? `<ul class="rb-lines">${plan.lines.map((l) => `<li>${esc(l)}</li>`).join("")}</ul>` : ""}
       ${plan.warn ? `<p class="amber small">${esc(plan.warn)}</p>` : ""}
     </div>`;

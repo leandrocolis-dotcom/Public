@@ -23,6 +23,7 @@ import { drawLeaders, drawNames } from "./leaders-view.js";
 import { ROT_DEFAULT, ROT_WINDOWS, intradaySymbols, rotWindow, rotationIntraday, segIntensity, playTimeline, frameTail, resampleTail, TRAIL, fitAxis, followAxis, ROT_SPEEDS, rotSpeed, playStep, playStart, speedBoard, SPEED_LEVELS } from "./rot-intraday.js"; // prettier-ignore
 
 export const REPLAY_DAYS = 20;
+import { it } from "./info-tips.js";
 const HORIZON_LABEL = { "1d": "Hoje", "5d": "5 dias", "1m": "1 mês", "3m": "3 meses" };
 const Z_CLIP = 2.5;
 
@@ -132,7 +133,7 @@ export function viewFlow(ctx) {
         <input id="flowFind" type="search" placeholder="Destacar ativo…" value="${esc(find)}" aria-label="Destacar ativo no mapa" autocomplete="off" />
         <button class="btn small" data-action="flow-strong" aria-pressed="${!!p.flowStrong}" title="Apaga os ativos com movimento menor que 1σ">Só fortes (≥1σ)</button></div>
         <div id="treemap" class="treemap" role="img" aria-label="Mapa de calor do fluxo por ativo"></div>
-        <div class="legend-z"><span>Saindo</span><span class="ramp"></span><span>Entrando</span><span class="muted">cor = movimento em σ (±${Z_CLIP}σ satura) · ◆ = volume acima de 1,5x a média · borda tracejada = cotação atrasada · clique no nome do grupo para ampliar</span></div>`,
+        <div class="legend-z"><span>Saindo</span><span class="ramp"></span><span>Entrando</span>${it(`Cor = movimento em σ (±${Z_CLIP}σ satura) · ◆ = volume acima de 1,5x a média · borda tracejada = cotação atrasada · clique no nome do grupo para ampliar.`)}</div>`,
       )}
     </div>
     ${fold(
