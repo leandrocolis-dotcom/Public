@@ -34,14 +34,24 @@ export function nameBeta(name = "") {
  * baixista" e a 2ª maior aposta (vendida) sumia da tela (02/12/2026: HIBL, CRWU, QPUX e SOXS à mostra, SNDQ −85
  * escondido, agulha em −100: parecia que a carteira era altista).
  */
-export function pulls(parts, coverage = 1, n = 4) {
+export function pulls(parts, coverage = 1, n = 4, total = null) {
   const pts = (p) => (50 * p.contrib) / (coverage || 1);
   const ranked = [...parts].sort((a, b) => Math.abs(pts(b)) - Math.abs(pts(a)));
   const top = ranked.slice(0, n).map((p) => ({ ...p, pts: Math.round(pts(p)) }));
   const others = ranked.slice(n);
-  const total = Math.round(parts.reduce((a, p) => a + pts(p), 0));
+  // fecha contra a MESMA nota arredondada da tela (52,5 podia virar 52 de um lado e 53 do outro)
+  if (total == null) total = Math.round(parts.reduce((a, p) => a + pts(p), 0));
   // o resto fecha a conta com o total arredondado (sem sobrar 1 ponto de arredondamento)
-  const rest = total - top.reduce((a, p) => a + p.pts, 0);
+  let rest = total - top.reduce((a, p) => a + p.pts, 0);
+  if (!others.length && rest !== 0) {
+    // sem "outros": a sobra do arredondamento vai para a pílula cujo valor exato ficou mais longe do arredondado
+    const k = top.reduce((best, p, i) => {
+      const err = (x) => Math.abs(pts(x) - x.pts);
+      return err(p) > err(top[best]) ? i : best;
+    }, 0);
+    top[k].pts += rest;
+    rest = 0;
+  }
   return {
     top,
     rest: others.length ? { n: others.length, syms: others.map((p) => p.sym), pts: rest } : null,
@@ -107,7 +117,7 @@ export function portfolioBias(rows, risk, market = null) {
     raw,
     bull: sorted.filter((p) => p.contrib > 0).slice(0, 3),
     bear: sorted.filter((p) => p.contrib < 0).reverse().slice(0, 3), // prettier-ignore
-    ...pulls(parts, coverage),
+    ...pulls(parts, coverage, 4, raw),
     fit,
   };
 }
