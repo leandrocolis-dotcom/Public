@@ -143,7 +143,6 @@ export function viewPerformance() {
   const st = windowStats(points, key);
   const ptsWin = st ? points.filter((p) => p.day > st.from) : [];
   const seg = WINDOWS.map((k) => `<button data-perf-win="${k}" aria-pressed="${k === key}">${WINDOW_LABEL[k]}</button>`).join(""); // prettier-ignore
-  const srcTxt = { btg: "BTG", app: "app", live: "ao vivo" };
   const lastBtg = [...btg.daily, ...btg.monthly]
     .map((p) => p.day)
     .sort()
@@ -167,7 +166,6 @@ export function viewPerformance() {
         ${metric("Melhor dia", st.best ? `${sPct(st.best.r, 2)}` : "–", `${T.best} Melhor: ${st.best ? brDate(st.best.day) : "–"}.`, tone(st.best?.r))}
         ${metric("Pior dia", st.worst ? `${sPct(st.worst.r, 2)}` : "–", `${T.best} Pior: ${st.worst ? brDate(st.worst.day) : "–"}.`, tone(st.worst?.r))}
         ${metric("Dias positivos", fin(st.up) ? `${num(st.up * 100, 0)}%` : "–", `${T.up} ${st.days} dias.`)}
-        ${metric("Fontes", st.srcs.map((s) => srcTxt[s]).join(" + "), T.src)}
       </div>
       ${barsSvg(st.curve, ptsWin)}`; // prettier-ignore
   return `<section class="pd pp">

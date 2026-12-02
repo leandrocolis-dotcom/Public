@@ -149,7 +149,7 @@ export function viewArchive() {
   const rows = ARCHIVE.map((id) => {
     const side = marketOf(id);
     const label = side ? `${side.flag} ${side.label} › ${name[id]}` : name[id];
-    return `<li><button class="home-link" data-tab="${id}">${esc(label)}</button><span class="muted small">${esc(TAB_INFO[id].replace(/^(Offshore|Onshore) · /, ""))}</span></li>`;
+    return `<li><button class="home-link" data-tab="${id}" title="${esc(TAB_INFO[id].replace(/^(Offshore|Onshore) · /, ""))}">${esc(label)}</button></li>`;
   }).join("");
   return `<section class="card"><h2>Arquivo</h2><p class="muted">Telas congeladas desde 18/11/2026 (sem trabalho novo, ver docs/ROADMAP-DINHEIRO.md). Saíram das sub-abas para a navegação mostrar só o que serve ao objetivo; continuam funcionando e abrem por aqui, pela busca (<kbd>/</kbd>) ou pelos atalhos (ex.: JUROS, BRMACRO).</p><ul class="archive-list">${rows}</ul></section>`;
 }

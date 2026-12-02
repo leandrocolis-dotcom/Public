@@ -47,7 +47,7 @@ function card(c, today) {
   const n = c.next;
   return `<article class="earn-card">
     <header><div>${tick(c)} <span class="muted">${esc(c.name ?? "")}</span></div>${badge(c)}</header>
-    <p class="earn-when"><b>${day(n.date)}</b> · ${until(n.date, today)} · ${TIME_PT[n.time] ?? TIME_PT.na}${n.estimated ? ` <span class="muted">(data estimada)</span>` : ""}</p>
+    <p class="earn-when"><b>${day(n.date)}</b> · ${until(n.date, today)} · ${TIME_PT[n.time] ?? TIME_PT.na}${n.estimated ? ` <span class="muted" title="Data estimada" aria-label="data estimada">≈</span>` : ""}</p>
     <div class="earn-chips">${themeChips(c)}</div>
     <dl class="earn-kv">
       <div><dt>Consenso LPA${n.fiscal ? ` (${esc(n.fiscal)})` : ""}</dt><dd>${eps(n.eps)}${n.low != null && n.high != null ? ` <span class="muted earn-sub">faixa ${(n.low ?? 0).toFixed(2).replace(".", decSep())} a ${(n.high ?? 0).toFixed(2).replace(".", decSep())}</span>` : ""}</dd></div>

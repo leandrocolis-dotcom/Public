@@ -251,7 +251,7 @@ function studyCard(study) {
         <td class="num ${tone(cp.weak?.nextBps)}">${bps(cp.weak?.nextBps)} <span class="muted small">${hit(cp.weak?.nextHit)} · ${cp.weak?.n ?? 0}</span></td></tr>`;
     })
     .join("");
-  return `<details class="card" id="brFlowStudy" style="margin-top:12px"><summary><h2 style="display:inline">Assertividade do Fluxo agora (dados reais da B3)</h2> <span class="muted">${num(study.days, 0)} pregões · ${esc(dBR(study.from))} a ${esc(dBR(study.to))}</span></summary>
+  return `<details class="card" id="brFlowStudy" style="margin-top:12px"><summary><h2 style="display:inline"><span title="Dados reais da B3">Assertividade do Fluxo agora</span></h2> <span class="muted">${num(study.days, 0)} pregões · ${esc(dBR(study.from))} a ${esc(dBR(study.to))}</span></summary>
     ${(() => {
       const m = studyPoint(study, 0.5, true);
       return m ? `<p><b>Leitura (meio do pregão):</b> ${esc(studyVerdict(m))}</p>` : "";
@@ -327,7 +327,7 @@ export function viewBrFlow(ctx) {
       <section class="card"><h2>Mais compradas (preço × volume)</h2>${list(f.inflow, "Nenhuma ação com pressão de compra agora.")}</section>
       <section class="card"><h2>Mais vendidas (preço × volume)</h2>${list(f.outflow, "Nenhuma ação com pressão de venda agora.")}</section>
     </div>
-    <section class="card"><h2>Volume fora do normal (1,5× a média ou mais)</h2>${list(f.unusual, "Nenhuma ação com volume fora do normal agora.")}</section>
+    <section class="card"><h2 title="1,5× a média ou mais">Volume fora do normal</h2>${list(f.unusual, "Nenhuma ação com volume fora do normal agora.")}</section>
     <p class="note">Entre ${f.n} ações acompanhadas (as maiores de cada setor). Inferido por preço e volume do Yahoo (B3 com ~15 min de atraso); não é o fluxo oficial por tipo de investidor da B3. Material educacional; não é recomendação de investimento.</p>
   </div>`;
 }

@@ -91,7 +91,7 @@ function viewEconomic(ctx) {
           <td class="num">${clock(e.t)}</td><td><span class="cal-cc">${esc(e.cc)}</span></td>
           <td><span class="cal-imp ${e.impact}" title="Impacto ${IMPACT_PT[e.impact]}">${IMPACT_PT[e.impact]}</span></td>
           <td>${esc(e.titlePT)}${e.titlePT !== e.title ? `<span class="muted cal-orig"> ${esc(e.title)}</span>` : ""}</td>
-          <td class="num">${e.actual ? `<b class="${actualCls(e)}">${esc(e.actual)}</b>` : e.t < now ? `<span class="muted" title="Já saiu; o valor aparece assim que a fonte publica">aguardando</span>` : "–"}</td><td class="num">${esc(e.forecast ?? "–")}</td><td class="num">${esc(e.previous ?? "–")}</td></tr>`,
+          <td class="num">${e.actual ? `<b class="${actualCls(e)}">${esc(e.actual)}</b>` : e.t < now ? `<span class="muted" title="Já saiu; o valor aparece assim que a fonte publica" aria-label="aguardando">⏳</span>` : "–"}</td><td class="num">${esc(e.forecast ?? "–")}</td><td class="num">${esc(e.previous ?? "–")}</td></tr>`,
         )
         .join("")}`,
     )

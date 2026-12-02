@@ -67,13 +67,25 @@ usuário **ficam na tela**; explicação, legenda, metodologia, fonte e aviso le
 Medição com carteira de exemplo (app local, celular 390 px): Posições, Risco, Rebalancear, P&L, Diário, Long & Short
 e Watchlist sem erro; o texto longo que sobra é alerta (Risco) ou o passo a passo de tela vazia (Diário).
 
-## Fase 3 (B/C, menor ganho ou mais risco)
+## Fase 3 (entregue em 02/12/2026)
 
-- Status repetido por linha → ícone + `title`: "até agora" (Placar), "amostra ok / faltam N dias", "aguardando"
-  (Agenda), "sem leitura / abre 10h05 / faltam X h" (Watchlist), "fora da conta" (Visão geral).
-- Datas de atualização → 🕒 + `title` (BTG "Atualizado dd/mm hh:mm", Performance "BTG até dd/mm").
-- Arquivo: frase de cada tela congelada → `title` no botão.
-- Telas congeladas do Onshore (`br-views.js`): títulos longos com parênteses → `title`.
+| Tela                   | Mudança                                                                                   |
+| ---------------------- | ----------------------------------------------------------------------------------------- |
+| Placar                 | "até agora" sob cada % → ⏳ com `title`; "desde dd/mm" sob o status → `title` da etiqueta |
+| Agenda                 | "aguardando" → ⏳ (o `title` explica)                                                     |
+| Visão geral › regime   | "fora da conta" por linha e por grupo → ∅ com `title`                                     |
+| Agenda › Balanços tech | "(data estimada)" → ≈                                                                     |
+| Performance            | métrica "Fontes" removida (o cabeçalho já diz "BTG até dd/mm + app ⓘ")                    |
+| Arquivo                | frase de cada tela congelada → `title` do botão                                           |
+| Onshore (congelado)    | parênteses dos títulos do Fluxo → `title`                                                 |
+
+Medição de Histórico com fotos do BTG (dados sintéticos dos testes, celular): só "N dias guardados desde dd/mm (N com
+posições)" + "i" fica de texto; o balão abre no toque. Performance já era enxuta.
+
+Mantido de propósito: "Atualizado dd/mm hh:mm" no cartão do BTG (os testes exigem a hora visível) e os estados por
+célula da Watchlist ("sem leitura", "abre 10h05", "faltam X h"), que já têm `title` e trocam a leitura da coluna.
+
+Limite conhecido: `title` em cabeçalho de tabela só aparece com mouse. No celular a explicação fica no "i" do cartão.
 
 ## Não mexer
 
