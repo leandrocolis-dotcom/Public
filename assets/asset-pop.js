@@ -2,11 +2,12 @@
 // rentabilidade de cada uma → faixa do dia e de 52 semanas → liquidez. Usado em Painel, Fluxo, Carteira, Análise e busca.
 import { esc, num, pct } from "./format.js";
 import { hq } from "./help.js";
-import { drawerChart, sma } from "./charts.js";
+import { drawerChart } from "./charts.js";
 import { fetchJSON } from "./net.js";
 import { barsKey, getBars, peekBars } from "./bars-hub.js";
 import { pal } from "./theme.js";
-import { state } from "./state.js";
+import { savePrefs, state } from "./state.js";
+import { INDICATORS, TOOLS, addDrawing, bollinger, drawingsFor, indOn, rsi, shortLab, smaOf, taPlugin } from "./chart-ta.js"; // prettier-ignore
 import { mkt } from "./market.js";
 import { fetchQuotes, hubQuote } from "./quote-hub.js";
 import { meanOrNull as mean } from "./num-util.js";
@@ -45,15 +46,18 @@ const big = (x) =>
             ? `${num(x / 1e3, 1)} mil`
             : num(x, 0);
 
+/** Ficha curta com balão (texto puro; linhas separadas por \n). */
+export const apChip = (label, value, tip = "", cls = "") =>
+  `<span class="ap-chip${tip ? " tipc" : ""}${cls ? ` ${cls}` : ""}"${tip ? ` role="button" tabindex="0" aria-haspopup="dialog" data-tip="${esc(tip)}"` : ""}><span>${label}</span><b>${value}</b></span>`; // prettier-ignore
+
 function rangeBar(title, lo, hi, x, d) {
   const p = rangePos(lo, hi, x);
   if (p === null)
     return `<div class="ap-range"><div class="lab">${title}</div><div class="muted">sem dado</div></div>`;
-  return `<div class="ap-range"><div class="lab">${title}</div>
+  return `<div class="ap-range tipc" role="button" tabindex="0" data-tip="${esc(`${pct(x / lo - 1)} acima da mínima (${num(lo, d)})\n${pct(x / hi - 1)} da máxima (${num(hi, d)})`)}"><div class="lab">${title}</div>
     <div style="position:relative;height:8px;border-radius:4px;background:linear-gradient(90deg,var(--sell),var(--wait),var(--buy));opacity:.85;margin:10px 0 4px">
       <div title="atual" style="position:absolute;left:calc(${(p * 100).toFixed(1)}% - 2px);top:-5px;width:4px;height:18px;border-radius:2px;background:var(--text)"></div></div>
-    <div style="display:flex;justify-content:space-between;font-family:var(--mono);font-size:.8rem"><span>${num(lo, d)}</span><b>${num(x, d)}</b><span>${num(hi, d)}</span></div>
-    <div class="muted" style="font-size:.75rem;display:flex;justify-content:space-between"><span>${pct(x / lo - 1)} da mínima</span><span>${pct(x / hi - 1)} da máxima</span></div></div>`;
+    <div style="display:flex;justify-content:space-between;font-family:var(--mono);font-size:.8rem"><span>${num(lo, d)}</span><b>${num(x, d)}</b><span>${num(hi, d)}</span></div></div>`;
 }
 
 /** Cotação de reserva a partir das barras diárias (ativo fora do universo ao vivo, ex.: ticker colado na Análise). */
@@ -138,7 +142,6 @@ export function assetPanelHtml(sym, local, fb = null, head = "") {
   const tradable = !/^\^|=/.test(sym);
   const liq = tradable ? liquidityOf(price, avg) : null;
   const rel = q.v > 0 && q.av > 0 ? q.v / q.av : null;
-  const k = (l, v) => `<div><span>${l}</span><b>${v}</b></div>`;
   const hasVol = avg > 0 || q.v > 0;
   const rets = windowReturns(c, live.p > 0 ? live : null);
   const st = priceStatus(live, local?.dates?.at(-1));
@@ -146,27 +149,60 @@ export function assetPanelHtml(sym, local, fb = null, head = "") {
     ([l]) =>
       `<button data-ap-win="${l}" aria-pressed="${l === "1A"}"><span>${l}</span><b class="${retCls(rets[l])}" data-ap-ret="${l}">${retHtml(rets[l])}</b></button>`,
   ).join("");
+  const on = indOn(state.prefs);
+  const inds = INDICATORS.map(
+    ([k, l]) =>
+      `<button class="ap-ind" data-ap-ind="${k}" aria-pressed="${!!on[k]}"><i class="ap-dot ${k}"></i>${l}</button>`,
+  ).join("");
+  const tools = TOOLS.map(
+    ([k, l, t]) =>
+      `<button class="ap-tool" data-ap-tool="${k}" aria-pressed="${k === ta.tool}" title="${esc(t)}" aria-label="${esc(l)}">${GLYPH[k]}</button>`,
+  ).join("");
+  // liquidez: uma ficha; volumes, giro e a regra no balão
+  const liqTip = hasVol
+    ? [
+        `Volume hoje: ${big(q.v)}${rel === null ? "" : ` (${num(rel, 2)}x a média)`}`,
+        `Média 10 dias: ${big(q.av)} · 3 meses: ${big(q.av3)}`,
+        ...(tradable ? [`Giro médio diário: ${liq ? `US$ ${big(liq.dollars)}` : "–"}`, "Alta ≥ US$ 100 mi/dia, média ≥ US$ 10 mi; baixa: spread largo e ordens grandes mexem no preço."] : ["Índice, futuro ou moeda: volume agregado do mercado; para liquidez, veja o ETF correspondente."]), // prettier-ignore
+      ].join("\n")
+    : "Sem volume negociado (índice, taxa ou moeda).";
+  const liqChips = [
+    apChip("Liquidez", liq ? liq.label : hasVol ? big(avg) : "–", liqTip, liq ? `liq-${liq.label === "Alta" ? "hi" : liq.label === "Média" ? "md" : "lo"}` : ""), // prettier-ignore
+    rel !== null ? apChip("Vol. hoje", `${num(rel, 1)}x`, `Volume de hoje ÷ média de 10 dias (parcial durante o pregão).\nHoje: ${big(q.v)} · média: ${big(q.av)}`) : "", // prettier-ignore
+    q.mc && !head ? apChip("Valor de mercado", `US$ ${big(q.mc)}`) : "",
+  ].join("");
   return `<div class="card ap" data-ap="${esc(sym)}">
+    <div class="ap-top"><div class="ap-price" id="apPrice" data-sym="${esc(sym)}">${priceHtml(price, q.pc ?? (c.length > 1 ? c.at(-2) : null))}</div><span id="apLive">${liveHtml(st)}</span></div>
     ${head ? `<div class="ap-head">${head}</div>` : ""}
-    <div class="ap-price" id="apPrice" data-sym="${esc(sym)}">${priceHtml(price, q.pc ?? (c.length > 1 ? c.at(-2) : null))}</div>
-    <div class="ap-chart-h"><h3 style="margin:0">Histórico de preço</h3><span id="apLive">${liveHtml(st)}</span></div>
-    <div class="ap-legend" id="apLegend"></div>
-    <div class="chart-box" style="height:280px;margin-top:4px"><canvas id="apChart"></canvas></div>
     <div class="ap-wins" role="group" aria-label="Janela e rentabilidade">${wins}</div>
+    <div class="ap-bar"><div class="ap-inds" role="group" aria-label="Indicadores">${inds}</div><span class="ap-legend" id="apLegend"></span></div>
+    <div class="ap-plot">
+      <div class="ap-tools" role="toolbar" aria-label="Ferramentas de análise técnica">${tools}<button class="ap-tool" data-ap-clear title="Apagar os desenhos deste ativo" aria-label="Apagar desenhos">${GLYPH.x}</button></div>
+      <div class="ap-charts">
+        <div class="chart-box ap-main"><canvas id="apChart"></canvas></div>
+        <div class="chart-box ap-rsi" id="apRsiBox"${on.rsi ? "" : " hidden"}><canvas id="apRsi"></canvas></div>
+      </div>
+    </div>
     <p class="note" id="apNote">Com médias de 50 e 200 dias.</p>
-    <div class="ap-sec grid" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:18px">
+    <div class="ap-sec ap-ranges">
       ${rangeBar(live.dl == null && q.fb ? "Faixa do último pregão" : "Faixa do dia", q.dl, q.dh, price, d)}
       ${rangeBar(`Faixa de 52 semanas ${hq("range52", { sym, price, h52, l52 })}`, l52, h52, price, d)}
+      <div class="ap-chips">${liqChips}</div>
     </div>
-    <div class="ap-sec"><h3>Liquidez</h3>
-    ${
-      hasVol
-        ? `<div class="kv">${k("Volume hoje", big(q.v))}${k("Média 10 dias", big(q.av))}${k("Média 3 meses", big(q.av3))}${k("Volume hoje vs. média", rel === null ? "–" : `${num(rel, 2)}x`)}${tradable ? `${k("Giro médio diário", liq ? `US$ ${big(liq.dollars)}` : "–")}${k("Liquidez", liq ? `<span class="tag ${liq.label === "Alta" ? "buy" : liq.label === "Média" ? "wait" : "sell"}">${liq.label}</span>` : "–")}` : ""}${q.mc ? k("Valor de mercado", `US$ ${big(q.mc)}`) : ""}</div>
-           <p class="note">${tradable ? "" : "Índice, futuro ou moeda: o volume mostrado é o agregado do mercado, não dá para comprar o índice em si. Para liquidez, veja o ETF correspondente. "}Giro = preço × volume médio de 3 meses. Alta ≥ US$ 100 mi/dia, média ≥ US$ 10 mi, baixa abaixo: pode ter spread largo e ordens grandes mexem no preço. Volume de hoje é parcial durante o pregão.</p>`
-        : `<p class="muted">Sem volume negociado (índice, taxa ou moeda).</p>`
-    }</div>
   </div>`;
 }
+
+const GLYPH = {
+  cross: '<svg viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></svg>',
+  h: '<svg viewBox="0 0 24 24"><path d="M3 12h18"/><circle cx="12" cy="12" r="2.2" fill="currentColor"/></svg>',
+  t: '<svg viewBox="0 0 24 24"><path d="M4 19 20 5"/><circle cx="7" cy="16.4" r="1.8" fill="currentColor"/><circle cx="16" cy="8.5" r="1.8" fill="currentColor"/></svg>',
+  r: '<svg viewBox="0 0 24 24"><path d="M5 19V6h14M8 6v3M11 6v3M14 6v3M17 6v3"/></svg>',
+  f: '<svg viewBox="0 0 24 24"><path d="M4 5h16M6 9.5h14M8 13h12M10 16.5h10M4 20h16"/></svg>',
+  x: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+}; // prettier-ignore
+
+// ferramenta ativa e régua (efêmeras); o plugin do gráfico aberto
+const ta = { tool: "cross", ruler: null, plugin: null, sym: null };
 
 /** Atualiza a rentabilidade de cada janela (depois de chegar o histórico longo). */
 function paintReturns(sym, close) {
@@ -310,6 +346,76 @@ function loadIntra(sym, force = false) {
 const EXT_COLOR = (k) =>
   k === "pre" ? pal().info : k === "post" || k === "night" ? pal().violet : undefined;
 
+const TOUCH = "#8c9bff"; // periwinkle: a mão (desenhos do usuário), como no pêndulo
+
+/** Plugin de análise técnica do gráfico aberto (mira, régua lateral, desenhos). */
+function taFor(sym, mode, labels, close, ref, d) {
+  ta.sym = sym;
+  const ctx = {
+    labels,
+    close,
+    ref,
+    decimals: d,
+    mode,
+    get ruler() {
+      return ta.ruler;
+    },
+    set ruler(v) {
+      ta.ruler = v;
+    },
+    tool: () => ta.tool,
+    drawings: () => drawingsFor(state.prefs.apDraw, sym, mode),
+    onDone: (dr) => {
+      state.prefs.apDraw = addDrawing(state.prefs.apDraw, sym, dr);
+      savePrefs();
+    },
+    colors: () => ({ ...pal(), touch: TOUCH, cross: pal().text3 }),
+  };
+  ta.plugin = taPlugin(ctx);
+  ta.ctx = ctx;
+  return ta.plugin;
+}
+
+/** Painel do IFR 14 embaixo do gráfico (mesmos rótulos). */
+function paintRsi(labels, close, from = 0) {
+  const box = document.getElementById("apRsiBox");
+  if (!box) return;
+  const on = indOn(state.prefs).rsi;
+  box.hidden = !on;
+  if (!on) return;
+  const r = rsi(close).slice(from);
+  const p = pal();
+  drawerChart("apRsi", {
+    type: "line",
+    data: { labels, datasets: [
+      { label: "IFR 14", data: r, borderColor: TOUCH, borderWidth: 1.3, pointRadius: 0 },
+      { label: "70", data: r.map(() => 70), borderColor: p.sell, borderWidth: 1, borderDash: [3, 4], pointRadius: 0 },
+      { label: "30", data: r.map(() => 30), borderColor: p.buy, borderWidth: 1, borderDash: [3, 4], pointRadius: 0 },
+    ] }, // prettier-ignore
+    options: {
+      plugins: { legend: { display: false }, tooltip: { filter: (it) => it.datasetIndex === 0 } },
+      scales: {
+        x: { display: false },
+        y: { position: "right", min: 0, max: 100, afterFit: (ax) => (ax.width = 64), afterBuildTicks: (ax) => (ax.ticks = [{ value: 30 }, { value: 70 }]) }, // prettier-ignore
+      },
+    },
+  });
+}
+
+// eixo X: sem rotação (no celular a rotação abria um vão à esquerda), datas curtas dd/mm/aa
+const xTicks = {
+  maxTicksLimit: 6,
+  maxRotation: 0,
+  align: "inner",
+  callback(v) {
+    return shortLab(this.getLabelForValue(v));
+  },
+};
+// a dica de valores some enquanto uma ferramenta de desenho está ativa (não cobre o que se desenha)
+const tipOpt = () => ({ enabled: ta.tool === "cross" });
+
+const yRight = { position: "right", afterFit: (ax) => (ax.width = 64), ticks: { maxTicksLimit: 7 } }; // prettier-ignore
+
 function drawIntra(sym, j, win) {
   const s = intradaySeries(j, INTRA[win], quoteOf(sym));
   const note = document.getElementById("apNote");
@@ -325,15 +431,17 @@ function drawIntra(sym, j, win) {
         // pré-mercado em azul, pós-mercado em violeta (tracejados); pregão regular na cor da variação
         segment: s.sess ? { borderColor: (x) => EXT_COLOR(s.sess[x.p1DataIndex]), borderDash: (x) => (s.sess[x.p1DataIndex] !== "reg" ? [3, 2] : undefined) } : undefined },
       { label: win === "1D" ? "Fechamento anterior" : "Início da janela", data: s.close.map(() => s.ref), borderColor: pal().text, borderWidth: 1, borderDash: [4, 4], pointRadius: 0 },
+      ...bandSets(s.close, 0),
     ] }, // prettier-ignore
+    plugins: [taFor(sym, win, s.labels, s.close, s.ref, s.close.at(-1) < 10 ? 4 : 2)],
     options: {
       interaction: { mode: "index", intersect: false },
-      plugins: { legend: { display: false } },
-      scales: { x: { ticks: { maxTicksLimit: 6 } } },
+      plugins: { legend: { display: false }, tooltip: tipOpt() },
+      scales: { x: { ticks: xTicks }, y: yRight },
     },
   });
+  paintRsi(s.labels, s.close);
   paintLegend([
-    [sym, up ? pal().buy : pal().sell],
     [win === "1D" ? "Fechamento anterior" : "Início da janela", pal().text, null, null, true],
   ]);
   paintLive(sym, s.labels.at(-1));
@@ -344,39 +452,58 @@ function drawIntra(sym, j, win) {
   }
 }
 
+/** Bandas de Bollinger 20,2 (se ligadas), a partir de `from`. */
+function bandSets(c, from) {
+  if (!indOn(state.prefs).bb) return [];
+  const b = bollinger(c);
+  const col = pal().text2;
+  return [
+    { label: "Bollinger sup.", data: b.up.slice(from), borderColor: `${col}88`, borderWidth: 1, borderDash: [4, 4], pointRadius: 0 },
+    { label: "Bollinger inf.", data: b.dn.slice(from), borderColor: `${col}88`, borderWidth: 1, borderDash: [4, 4], pointRadius: 0, fill: "-1", backgroundColor: `${col}14` },
+  ]; // prettier-ignore
+}
+
 function draw(sym, data, win, extra) {
   const n = WINDOWS.find(([l]) => l === win)[1];
   const c = data.close;
   const from = Math.max(0, c.length - n);
-  const s50 = sma(c, 50).slice(from);
-  const s200 = sma(c, 200).slice(from);
+  const on = indOn(state.prefs);
+  const p = pal();
+  const MA = [
+    ["ma20", 20, TOUCH],
+    ["ma50", 50, p.info],
+    ["ma200", 200, p.wait],
+  ].map(([k, len, color]) => ({ k, len, color, s: smaOf(c, len).slice(from) }));
+  const labels = data.dates.slice(from);
+  const close = c.slice(from);
   drawerChart("apChart", {
     type: "line",
-    data: { labels: data.dates.slice(from), datasets: [
-      { label: sym, data: c.slice(from), borderColor: pal().text, borderWidth: 1.6, pointRadius: 0 },
-      { label: "MM50", data: s50, borderColor: pal().info, borderWidth: 1.1, pointRadius: 0 },
-      { label: "MM200", data: s200, borderColor: pal().wait, borderWidth: 1.1, pointRadius: 0 },
-      ...(extra?.avg ? [{ label: "Preço médio", data: c.slice(from).map(() => extra.avg), borderColor: pal().sell, borderWidth: 1, borderDash: [4, 4], pointRadius: 0 }] : []),
+    data: { labels, datasets: [
+      { label: sym, data: close, borderColor: p.text, borderWidth: 1.6, pointRadius: 0 },
+      ...MA.filter((m) => on[m.k]).map((m) => ({ label: `MM${m.len}`, data: m.s, borderColor: m.color, borderWidth: 1.1, pointRadius: 0 })),
+      ...bandSets(c, from),
+      ...(extra?.avg ? [{ label: "Preço médio", data: close.map(() => extra.avg), borderColor: p.sell, borderWidth: 1, borderDash: [4, 4], pointRadius: 0 }] : []),
     ] }, // prettier-ignore
+    plugins: [taFor(sym, "d", labels, close, close[0], close.at(-1) < 10 ? 4 : 2)],
     options: {
       interaction: { mode: "index", intersect: false },
-      plugins: { legend: { display: false } },
-      scales: { x: { ticks: { maxTicksLimit: 6 } } },
+      plugins: { legend: { display: false }, tooltip: tipOpt() },
+      scales: { x: { ticks: xTicks }, y: yRight },
     },
   });
+  paintRsi(labels, c, from);
   const price = c.at(-1);
-  const ma50 = s50.at(-1);
-  const ma200 = s200.at(-1);
+  const ma50 = MA[1].s.at(-1);
+  const ma200 = MA[2].s.at(-1);
   paintLegend([
-    [sym, pal().text],
-    ["MM50", pal().info, "ma50", { sym, price, ma50, ma200 }],
-    ["MM200", pal().wait, "ma200", { sym, price, ma50, ma200 }],
-    ...(extra?.avg ? [["Preço médio", pal().sell, null, null, true]] : []),
+    ...(on.ma50 ? [["MM50", p.info, "ma50", { sym, price, ma50, ma200 }]] : []),
+    ...(on.ma200 ? [["MM200", p.wait, "ma200", { sym, price, ma50, ma200 }]] : []),
+    ...(extra?.avg ? [["Preço médio", p.sell, null, null, true]] : []),
   ]);
   paintLive(sym, data.dates.at(-1));
   const note = document.getElementById("apNote");
   if (note)
-    note.textContent = `${c.length - from} pregões${c.length < n ? ` (histórico disponível: ${c.length})` : ""}. Rentabilidade de cada janela = último preço ÷ preço no início da janela.`;
+    note.textContent = `${c.length - from} pregões${c.length < n ? ` (histórico disponível: ${c.length})` : ""}. Rentabilidade da janela = último preço ÷ preço no início.`;
 }
 
 /** Busca 5 anos (uma vez por ativo) quando a janela pedida é maior que o histórico local. */
@@ -399,6 +526,7 @@ export function redrawAssetPanel() {
 /** Desenha o gráfico e liga os botões de janela. Chamar no `after` do openDrawer. */
 let priceTick = null;
 export function mountAssetPanel(sym, local, extra = {}) {
+  ta.ruler = null;
   let data = local?.close?.length ? local : null;
   const root = document.getElementById("drawerBody");
   const token = {};
@@ -445,8 +573,62 @@ export function mountAssetPanel(sym, local, extra = {}) {
     bound = true;
     document.addEventListener("click", (e) => {
       const b = e.target.closest("[data-ap-win]");
-      if (b) current?.go?.(b.dataset.apWin);
+      if (b) {
+        ta.ruler = null; // a régua mede pontos da janela em que foi feita
+        return current?.go?.(b.dataset.apWin);
+      }
+      const ind = e.target.closest("[data-ap-ind]");
+      if (ind) {
+        const k = ind.dataset.apInd;
+        const on = indOn(state.prefs);
+        state.prefs.apInd = { ...on, [k]: !on[k] };
+        savePrefs();
+        ind.setAttribute("aria-pressed", String(!on[k]));
+        return current?.go?.(current.win);
+      }
+      const tool = e.target.closest("[data-ap-tool]");
+      if (tool) {
+        ta.tool = tool.dataset.apTool;
+        ta.plugin?.reset();
+        ta.ruler = null;
+        document.querySelectorAll("[data-ap-tool]").forEach((x) => x.setAttribute("aria-pressed", String(x === tool))); // prettier-ignore
+        document.querySelector(".ap-plot")?.setAttribute("data-tool", ta.tool);
+        const ch = globalThis.Chart?.getChart?.(document.getElementById("apChart"));
+        if (ch) {
+          ch.options.plugins.tooltip.enabled = ta.tool === "cross";
+          ch.update("none");
+        }
+        return;
+      }
+      if (e.target.closest("[data-ap-clear]") && ta.sym) {
+        const n = state.prefs.apDraw?.[ta.sym]?.length ?? 0;
+        if (n && !confirm(`Apagar ${n} desenho(s) de ${ta.sym}?`)) return;
+        const all = { ...(state.prefs.apDraw ?? {}) };
+        delete all[ta.sym];
+        state.prefs.apDraw = all;
+        ta.ruler = null;
+        savePrefs();
+        current?.go?.(current.win);
+      }
     });
+    document.addEventListener(
+      "keydown",
+      (e) => {
+        if (e.key !== "Escape" || !ta.plugin || ta.tool === "cross") return;
+        // Esc com ferramenta ativa: cancela o desenho e volta à mira (não fecha a janela)
+        ta.plugin.reset();
+        ta.tool = "cross";
+        document.querySelectorAll("[data-ap-tool]").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.apTool === "cross"))); // prettier-ignore
+        document.querySelector(".ap-plot")?.setAttribute("data-tool", "cross");
+        const ch = globalThis.Chart?.getChart?.(document.getElementById("apChart"));
+        if (ch) {
+          ch.options.plugins.tooltip.enabled = true;
+          ch.update("none");
+        }
+        e.stopImmediatePropagation();
+      },
+      true,
+    );
   }
   go("1A");
   // preço grande ao vivo: a cada 15 s lê a cotação do app; quem não está em nenhuma lista busca a sua a cada minuto

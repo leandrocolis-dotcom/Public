@@ -15,13 +15,14 @@ function leadOf(card, h) {
 export function foldCards(root) {
   const ap = root?.querySelector(".card.ap");
   if (!ap) return;
-  // "Sobre a empresa/o fundo" vira parte do primeiro cartão (gráfico e preço): um bloco só, sempre aberto
+  // "Sobre a empresa/o fundo" vira parte do primeiro cartão (gráfico e preço), recolhido
   for (const src of root.querySelectorAll(".card.ap-about-src")) {
     const sec = document.createElement("div");
-    sec.className = "ap-sec ap-about";
+    sec.className = "ap-sec ap-about ap-info";
     sec.append(...src.childNodes);
     ap.append(sec);
     src.remove();
+    foldEl(sec); // Janela Suspensa: "Sobre" também dorme recolhido (só o título e o essencial na tela)
   }
   // Dois balões: (1) INFORMAÇÕES do ativo (gráfico, preço, empresa, números, financeiros, manchetes) num cartão só;
   // (2) ANÁLISES E RECOMENDAÇÕES (decisão do trader, plano, notas, Quant, riscos, analistas, notícias com impacto).

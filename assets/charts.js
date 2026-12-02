@@ -1,6 +1,7 @@
 // Gráficos (Chart.js) e painel lateral: criação, limpeza e tema.
 import { applyChartTheme, pal } from "./theme.js";
 import { watchDrawer } from "./fold.js";
+import { initDrawerDrag } from "./drawer-drag.js";
 import { state } from "./state.js";
 
 /**
@@ -97,6 +98,7 @@ export function openDrawer(html, after) {
   destroyDrawerCharts(); // o conteúdo antigo sai: seus canvases também
   document.getElementById("drawerBody").innerHTML = html;
   d.hidden = false;
+  initDrawerDrag();
   document.documentElement.classList.add("drawer-open"); // trava a rolagem da página por trás (iOS)
   d.querySelector(".drawer-box").scrollTop = 0;
   d.querySelector(".x").focus({ preventScroll: true });
@@ -144,7 +146,7 @@ export function drawerChart(id, cfg) {
   if (c) {
     state.charts.pop();
     drawerCharts.push(c);
-    // depois da animação de entrada do painel (0,4 s), mede de novo o tamanho real
+    // depois da animação de entrada da janela (0,3 s), mede de novo o tamanho real
     setTimeout(() => {
       if (c.canvas) {
         c.resize();

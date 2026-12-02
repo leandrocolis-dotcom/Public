@@ -41,6 +41,7 @@ import {
 } from "./flow-view.js";
 import { BR_FLOW_PREFS } from "./br-flow.js";
 import { openAssetPage } from "./search-view.js";
+import { FLOW_BY_SYM } from "./flow-universe.js";
 import { openRegimeHistory, selectRegimeWindow } from "./regime-history-view.js";
 import { GROUPS, TAB_ALIAS, hooks, savePrefs, state, store } from "./state.js";
 import { toast } from "./widgets.js";
@@ -351,8 +352,11 @@ export function initEvents(h) {
       if (!onFlowTab()) state.prefs.tab = "flow";
       render();
     } else if (d.hold) openHolding(pfCtx(), d.hold);
+    // ativo fora do universo do Fluxo (Agenda, balanços, diário, risco…): abre a página do ativo, não some em silêncio
     else if (d.sym)
-      state.prefs.tab === "brflow" ? openAssetPage(d.sym) : openFlowAsset(flowCtx(), d.sym);
+      state.prefs.tab === "brflow" || !FLOW_BY_SYM[d.sym]
+        ? openAssetPage(d.sym)
+        : openFlowAsset(flowCtx(), d.sym);
     else if (d.action === "flow-strong") {
       state.prefs[flowKey("flowStrong")] = !state.prefs[flowKey("flowStrong")];
       savePrefs();

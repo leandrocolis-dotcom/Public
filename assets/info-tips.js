@@ -9,6 +9,8 @@ const HEAD = ":scope > h2, :scope > h3, :scope > h4, :scope > summary h2, :scope
 const BOX = ".card, .ap-sec, .an-sec, section, details, .hm-card, .panel";
 
 const tips = new WeakMap(); // "i" → [html]
+// "i" e fichas com balão (.tipc: valor curto na tela, explicação e números de apoio no balão; linhas com \n)
+const TIP = ".it, .tipc";
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]); // prettier-ignore
 
@@ -128,7 +130,8 @@ function open(icon, pin) {
   const t =
     icon.dataset.tip ??
     (icon.matches(".pd-i") ? icon.closest("[title]") : icon)?.getAttribute("title");
-  const list = tips.get(icon) ?? (t ? [esc(t)] : null);
+  // linhas separadas por \n viram parágrafos (fichas .tipc da janela do ativo)
+  const list = tips.get(icon) ?? (t ? t.split("\n").map(esc) : null);
   if (!list?.length) return;
   pop = document.createElement("div");
   pop.className = "hq-pop it-pop";
@@ -168,11 +171,11 @@ export function initInfoTips() {
   const hover = window.matchMedia?.("(hover: hover)").matches;
   if (hover) {
     document.addEventListener("mouseover", (e) => {
-      const i = e.target.closest?.(".it");
+      const i = e.target.closest?.(TIP);
       if (i) (clearTimeout(hideT), open(i, false));
     });
     document.addEventListener("mouseout", (e) => {
-      if (e.target.closest?.(".it") && !pinned) hideT = setTimeout(close, 150);
+      if (e.target.closest?.(TIP) && !pinned) hideT = setTimeout(close, 150);
     });
   }
   // captura: o "i" dentro de um <summary> ou linha clicável não abre/fecha o que está por baixo
@@ -186,7 +189,7 @@ export function initInfoTips() {
         e.stopPropagation();
         return;
       }
-      const i = e.target.closest?.(".it, .pd-i, .tt[title]");
+      const i = e.target.closest?.(".it, .tipc, .pd-i, .tt[title]");
       if (i) {
         e.preventDefault();
         e.stopPropagation();
@@ -202,7 +205,7 @@ export function initInfoTips() {
     "keydown",
     (e) => {
       if (e.key === "Escape") return close();
-      const i = e.target.closest?.(".it");
+      const i = e.target.closest?.(TIP);
       if (i && (e.key === "Enter" || e.key === " ")) {
         e.preventDefault();
         e.stopPropagation();

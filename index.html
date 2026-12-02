@@ -79,6 +79,7 @@
     <link rel="modulepreload" href="assets/calendar-view.js" />
     <link rel="modulepreload" href="assets/calendar.js" />
     <link rel="modulepreload" href="assets/champions.js" />
+    <link rel="modulepreload" href="assets/chart-ta.js" />
     <link rel="modulepreload" href="assets/charts.js" />
     <link rel="modulepreload" href="assets/checks-center.js" />
     <link rel="modulepreload" href="assets/checks.js" />
@@ -93,6 +94,7 @@
     <link rel="modulepreload" href="assets/decision.js" />
     <link rel="modulepreload" href="assets/desk.js" />
     <link rel="modulepreload" href="assets/dismiss.js" />
+    <link rel="modulepreload" href="assets/drawer-drag.js" />
     <link rel="modulepreload" href="assets/drawers.js" />
     <link rel="modulepreload" href="assets/earnings-view.js" />
     <link rel="modulepreload" href="assets/earnings.js" />
@@ -337,6 +339,11 @@
     <aside id="drawer" class="drawer" hidden aria-modal="true" role="dialog">
       <div class="drawer-bg" data-action="close"></div>
       <div class="drawer-box">
+        <div
+          class="drawer-grip"
+          title="Arraste para mover · duplo clique centraliza"
+          aria-hidden="true"
+        ></div>
         <button class="x" data-action="close" aria-label="Fechar">×</button>
         <div id="drawerBody"></div>
       </div>

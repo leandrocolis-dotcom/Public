@@ -16,7 +16,7 @@ import {
   OFF_UNI,
 } from "./flow-engine.js";
 import { dateBR, decSep, esc, num, signed } from "./format.js";
-import { assetPanelHtml, mountAssetPanel } from "./asset-pop.js";
+import { apChip, assetPanelHtml, mountAssetPanel } from "./asset-pop.js";
 import { pal, cssVar, hexToRgb, readableOn } from "./theme.js";
 import { barsKey, useBars } from "./bars-hub.js";
 import { drawLeaders, drawNames } from "./leaders-view.js";
@@ -1168,14 +1168,16 @@ export function openFlowAsset(ctx, sym) {
     return [h, r];
   });
   const r1 = rows[0][1];
-  const kv = (k, v) => `<div><span>${k}</span><b>${v}</b></div>`;
+  const last = ctx.flow.close[sym].at(-1);
+  const chips = [
+    apChip("Grupo", esc(GROUP_BY_ID[a.group].label)),
+    ...rows.map(([h, r]) => apChip(`Fluxo ${HORIZON_LABEL[h]}`, r ? fmtVal(r) : "–", r ? `Força ${fmtZ(r.z)} (desvios contra o normal do ativo)` : "")), // prettier-ignore
+    apChip("Vol. relativo", r1?.relVol ? `${num(r1.relVol, 1)}x` : "–", "Volume de hoje ÷ média"),
+    apChip("Mais", "⋯", [`${a.yld ? "Taxa" : a.inv ? "Cotação (moeda por US$)" : "Preço"}: ${num(last, last < 10 ? 4 : 2)}`, `Último preço real: ${dateBR(ctx.flow.last_real?.[sym])}`, ...(a.inv ? [`Moeda contra o dólar: positivo = ${a.name} se valorizando.`] : []), ...(a.yld ? ["Taxa subindo = saída de títulos (vermelho no mapa)."] : [])].join("\n")), // prettier-ignore
+  ].join("");
   ctx.openDrawer(
     `<h2 style="padding-right:30px">${esc(a.name)} <span class="tk muted">${esc(sym)}</span></h2>
-    <div class="card"><div class="kv">${kv("Grupo", esc(GROUP_BY_ID[a.group].label))}${kv(a.yld ? "Taxa" : a.inv ? "Cotação (moeda por US$)" : "Preço", num(ctx.flow.close[sym].at(-1), ctx.flow.close[sym].at(-1) < 10 ? 4 : 2))}
-      ${rows.map(([h, r]) => kv(HORIZON_LABEL[h], r ? `${fmtVal(r)} · ${fmtZ(r.z)}` : "–")).join("")}
-      ${kv("Volume relativo", r1?.relVol ? `${num(r1.relVol, 1)}x` : "–")}${kv("Último preço real", dateBR(ctx.flow.last_real?.[sym]))}</div>
-      ${a.inv ? `<p class="note">Moeda mostrada contra o dólar: positivo = ${esc(a.name)} se valorizando.</p>` : ""}${a.yld ? `<p class="note">Taxa subindo = saída de títulos (vermelho no mapa).</p>` : ""}</div>
-    ${assetPanelHtml(sym, { dates: ctx.flow.dates, close: ctx.flow.close[sym] })}`,
+    ${assetPanelHtml(sym, { dates: ctx.flow.dates, close: ctx.flow.close[sym] }, null, `<div class="ap-chips">${chips}</div>`)}`,
     () => mountAssetPanel(sym, { dates: ctx.flow.dates, close: ctx.flow.close[sym] }),
   );
 }

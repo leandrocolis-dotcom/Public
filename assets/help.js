@@ -383,6 +383,12 @@ export function helpText(key, ctx = {}) {
   return { title: e.t, body: lines.map((l) => `<p>${esc(l)}</p>`).join("") };
 }
 
+/** Linhas de texto puro da chave (título + explicação com os dados atuais), para balões de fichas. Puro. */
+export function helpLines(key, ctx = {}) {
+  const e = T[key];
+  return e ? [e.t, ...e.f(ctx).filter(Boolean)] : [];
+}
+
 /** Botão "?" do termo. ctx vai serializado no próprio botão (só números e textos curtos). */
 export function hq(key, ctx = {}) {
   if (!T[key]) return "";

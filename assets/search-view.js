@@ -7,7 +7,7 @@ import { parseCommand, suggestCommands } from "./command.js";
 import { ASSETS } from "./universe.js";
 import { FLOW_ASSETS } from "./flow-universe.js";
 import { closeDrawer, openDrawer } from "./charts.js";
-import { assetPanelHtml, mountAssetPanel, quoteOf } from "./asset-pop.js";
+import { apChip, assetPanelHtml, mountAssetPanel, quoteOf } from "./asset-pop.js";
 import { load as loadProfile, mountContext } from "./analysis-context.js";
 import { ensureAnalysis } from "./analysis-data.js";
 import { openAnalysis } from "./analysis-view.js";
@@ -18,7 +18,7 @@ import { markMatch, mergeSuggestions, rankLocal } from "./search.js";
 import { openInstrumentPage } from "./instrument-view.js";
 import { loadMomentum, momLineHtml } from "./momentum-study.js";
 import { champBadge, loadChampions } from "./champions.js";
-import { hq } from "./help.js";
+import { helpLines } from "./help.js";
 import { it } from "./info-tips.js";
 
 const RECENT_KEY = "pendulo.searchRecent";
@@ -174,63 +174,53 @@ export function pageHeadHtml(sym, p, hint = {}, opts = {}) {
   const chg = live.p != null && live.pc ? live.p - live.pc : q.chg;
   const d = price !== null && price < 10 ? 4 : 2;
   const cur = q.currency ?? "";
-  const k = (l, v, h = "") => `<div><span>${l}${h}</span><b>${v}</b></div>`;
   const f = (x, dd = 2) => (Number.isFinite(x) ? num(x, dd) : "–");
-  const pc = (x) => (Number.isFinite(x) ? pct(x, 2) : "–");
+  const pc = (x) => (Number.isFinite(x) ? pct(x, 2).replace("+", "") : "–");
   const type = TYPE_PT[q.type] ?? hint.type ?? null;
   const isEtf = q.type === "ETF" || q.type === "MUTUALFUND";
   const when = q.t ? new Date(q.t * 1000).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : null; // prettier-ignore
   const up = Number.isFinite(chg) ? chg >= 0 : null;
   const ids = [sym, q.exch ?? hint.exch, cur, type, hint.isin ? `ISIN ${hint.isin}` : null].filter(Boolean); // prettier-ignore
+  // Janela Suspensa: na tela só fichas que decidem; a explicação e os números de apoio ficam no balão de cada uma
+  const tip = (key, ctx, extra = []) => [...helpLines(key, ctx), ...extra].join("\n");
   const stats = [
-    k("Abertura", f(q.open, d)),
-    k("Fech. anterior", f(q.prev, d)),
-    k("Máx./mín. do dia", `${f(q.dh, d)} / ${f(q.dl, d)}`),
-    k(
-      "Máx./mín. 52 sem.",
-      `${f(q.h52, d)} / ${f(q.l52, d)}`,
-      hq("range52", { sym, price, h52: q.h52, l52: q.l52 }),
-    ),
-    k(
-      "Compra / venda",
-      `${f(q.bid, d)} / ${f(q.ask, d)}`,
-      hq("spread", { bid: q.bid, ask: q.ask }),
-    ),
-    k("Volume", big(q.v), hq("vol", { v: q.v, av3: q.av3 })),
-    k("Vol. médio 3 m", big(q.av3)),
-    k(
-      "Média 50 / 200 d",
-      `${f(q.ma50, d)} / ${f(q.ma200, d)}`,
-      hq("ma", { price, ma50: q.ma50, ma200: q.ma200 }),
-    ),
     ...(isEtf
-      ? [k("Patrimônio", q.aum ? `${big(q.aum)} ${esc(cur)}` : "–"), k("Taxa de adm.", pc(q.er), hq("er", { er: q.er })), k("Dividend yield", pc(q.dy), hq("dy", { dy: q.dy })), k("Beta", f(q.beta), hq("beta", { sym, beta: q.beta }))] // prettier-ignore
+      ? [
+          apChip("Patrimônio", q.aum ? `${big(q.aum)} ${esc(cur)}` : "–", "Patrimônio do fundo (dinheiro aplicado nele)."), // prettier-ignore
+          apChip("Taxa adm.", pc(q.er), tip("er", { er: q.er })),
+          apChip("Div. yield", pc(q.dy), tip("dy", { dy: q.dy })),
+          apChip("Beta", f(q.beta), tip("beta", { sym, beta: q.beta })),
+        ]
       : [
-          k(
-            "Valor de mercado",
-            q.mc ? `${big(q.mc)} ${esc(cur)}` : "–",
-            hq("mcap", { sym, mc: q.mc, mcTxt: q.mc ? `${big(q.mc)} ${cur}` : null }),
-          ),
-          k("P/L (12 m)", f(q.pe, 1), hq("pe", { sym, pe: q.pe, fpe: q.fpe })),
-          k("P/L projetado", f(q.fpe, 1)),
-          k("LPA (12 m)", f(q.eps), hq("eps", { sym, eps: q.eps })),
-          k("Preço/valor patr.", f(q.pb), hq("pb", { pb: q.pb })),
-          k("Dividend yield", pc(q.dy), hq("dy", { dy: q.dy })),
-          k("Beta", f(q.beta), hq("beta", { sym, beta: q.beta })),
-          k("Ações em circulação", big(q.shares)),
-          k("Próximo resultado", esc(p?.earnings?.next ?? "–")),
+          apChip("Valor de mercado", q.mc ? `${big(q.mc)}` : "–", tip("mcap", { sym, mc: q.mc, mcTxt: q.mc ? `${big(q.mc)} ${cur}` : null })), // prettier-ignore
+          apChip("P/L", f(q.pe, 1), tip("pe", { sym, pe: q.pe, fpe: q.fpe }, [`P/L projetado: ${f(q.fpe, 1)}`, `LPA (12 m): ${f(q.eps)}`, `Preço/valor patrimonial: ${f(q.pb)}`])), // prettier-ignore
+          apChip("Div. yield", pc(q.dy), tip("dy", { dy: q.dy })),
+          apChip("Beta", f(q.beta), tip("beta", { sym, beta: q.beta })),
+          ...(p?.earnings?.next ? [apChip("Resultado", esc(p.earnings.next), "Data do próximo balanço (Yahoo).")] : []), // prettier-ignore
         ]),
+    apChip(
+      "Mais",
+      "⋯",
+      [
+        `Abertura: ${f(q.open, d)}`,
+        `Fechamento anterior: ${f(q.prev, d)}`,
+        `Máx./mín. do dia: ${f(q.dh, d)} / ${f(q.dl, d)}`,
+        `Máx./mín. 52 semanas: ${f(q.h52, d)} / ${f(q.l52, d)}`,
+        `Compra / venda: ${f(q.bid, d)} / ${f(q.ask, d)}`,
+        `Volume: ${big(q.v)} · média 3 m: ${big(q.av3)}`,
+        `Média 50 / 200 d: ${f(q.ma50, d)} / ${f(q.ma200, d)}`,
+        ...(isEtf ? [] : [`Ações em circulação: ${big(q.shares)}`]),
+      ].join("\n"),
+    ),
   ];
   const title = `<h2 style="padding-right:30px">${esc(sym)} <span class="muted" style="font-size:.9rem">${esc(q.name ?? hint.name ?? "")}</span></h2>`;
-  const inner = `<div class="muted" style="font-size:.8rem">${ids.map(esc).join(" · ")}</div>
-      <div style="display:flex;gap:12px;align-items:baseline;flex-wrap:wrap;margin-top:6px">
-        <span style="font-size:2rem;font-weight:700;font-family:var(--mono)">${f(price, d)}</span>
-        ${up === null ? "" : `<span class="${up ? "pos" : "neg"}" style="font-family:var(--mono)">${up ? "+" : ""}${f(chg, d)} (${pc(chgPct)})</span>`}
-        <span class="muted" style="font-size:.8rem">${[STATE_PT[q.state], when].filter(Boolean).map(esc).join(" · ")}</span></div>
-      <div class="kv" style="margin-top:10px">${stats.join("")}</div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn" data-sr-analyze="${esc(sym)}">Nota e plano (Análise)</button></div>`;
+  // o preço grande e a variação ficam no topo do painel (ao vivo); aqui só identidade, pregão e fichas
+  const inner = `<div class="muted" style="font-size:.8rem">${[...ids, STATE_PT[q.state], when].filter(Boolean).map(esc).join(" · ")}</div>
+      <div class="ap-chips">${stats.join("")}<button class="btn ap-an" data-sr-analyze="${esc(sym)}">Nota e plano</button></div>`;
   if (opts.parts) return { title, inner, follow: followHtml(sym, price) };
-  return `${title}<div class="card">${inner}</div>
+  // tela de carregamento (sem o painel): o preço vem aqui mesmo
+  const px = `<div style="display:flex;gap:12px;align-items:baseline;flex-wrap:wrap;margin-bottom:6px"><span style="font-size:2rem;font-weight:700;font-family:var(--mono)">${f(price, d)}</span>${up === null ? "" : `<span class="${up ? "pos" : "neg"}" style="font-family:var(--mono)">${up ? "+" : ""}${f(chg, d)} (${pct(chgPct, 2)})</span>`}</div>`; // prettier-ignore
+  return `${title}<div class="card">${px}${inner}</div>
     ${followHtml(sym, price)}`;
 }
 

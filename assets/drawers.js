@@ -2,20 +2,27 @@
 import { dateBR, esc, num, pct } from "./format.js";
 import { state, store } from "./state.js";
 import { openDrawer, seriesOf } from "./charts.js";
-import { assetPanelHtml, mountAssetPanel } from "./asset-pop.js";
+import { apChip, assetPanelHtml, mountAssetPanel } from "./asset-pop.js";
 import { ASSETS } from "./universe.js";
 
 export function openAsset(code) {
   const a = state.snap.assets[code];
   const s = seriesOf(code);
   if (!a?.ok || !s) return;
-  const kv = (k, v) => `<div><span>${k}</span><b>${v}</b></div>`;
+  const pane = { dates: state.prices.dates, close: s };
+  const sym = ASSETS[code]?.yahoo ?? code;
+  const chips = [
+    apChip("Momentum", `${Math.round(a.momentum)}`, `Faixa: ${a.band}`),
+    apChip("Fluxo", esc(a.flow)),
+    apChip("IFR", num(a.rsi, 0), a.timing ? `Momento: ${a.timing}` : ""),
+    apChip("vs MM50", pct(a.vsMa50)),
+    apChip("Do topo 52s", pct(a.fromHigh)),
+    apChip("Mais", "⋯", [`Preço: ${num(a.price, 2)} ${a.unit}`, `No ano: ${pct(a.ytd)} · 1 ano: ${pct(a.r1y)}`, `Último preço real: ${dateBR(a.lastReal)}`].join("\n")), // prettier-ignore
+  ].join("");
   openDrawer(
     `<h2 style="padding-right:30px"><span class="tk">${a.code}</span> ${esc(a.name)} ${a.stale ? `<span class="tag sell">defasado</span>` : ""}</h2>
-    <div class="card"><div class="kv">${kv("Preço", `${num(a.price, 2)} ${esc(a.unit)}`)}${kv("Momentum", `${Math.round(a.momentum)} · ${a.band}`)}${kv("Fluxo", a.flow)}${kv("RSI", `${num(a.rsi, 0)}${a.timing ? ` · ${a.timing}` : ""}`)}
-      ${kv("1d", pct(a.r1d))}${kv("5d", pct(a.r5d))}${kv("1m", pct(a.r1m))}${kv("3m", pct(a.r3m))}${kv("6m", pct(a.r6m))}${kv("No ano", pct(a.ytd))}${kv("1a", pct(a.r1y))}${kv("vs MM50", pct(a.vsMa50))}${kv("Topo 52s", pct(a.fromHigh))}${kv("Último preço real", dateBR(a.lastReal))}</div></div>
-    ${assetPanelHtml(ASSETS[code]?.yahoo ?? code, { dates: state.prices.dates, close: s })}`,
-    () => mountAssetPanel(ASSETS[code]?.yahoo ?? code, { dates: state.prices.dates, close: s }),
+    ${assetPanelHtml(sym, pane, null, `<div class="ap-chips">${chips}</div>`)}`,
+    () => mountAssetPanel(sym, pane),
   );
 }
 
