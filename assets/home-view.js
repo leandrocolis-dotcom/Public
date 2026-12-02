@@ -1006,7 +1006,7 @@ function mapDetails() {
                 .filter((id) => id !== "entry" && !ARCHIVE.includes(id))
                 .map(
                   (id) =>
-                    `<li><button class="home-link" data-tab="${id}">${esc(NAME[id])}</button><span class="muted small">${esc(TAB_INFO[id].replace(/^(Offshore|Onshore) · /, ""))}</span></li>`,
+                    `<li><button class="home-link" data-tab="${id}" title="${esc(TAB_INFO[id].replace(/^(Offshore|Onshore) · /, ""))}">${esc(NAME[id])}</button></li>`,
                 )
                 .join("")}</ul>`,
           )
