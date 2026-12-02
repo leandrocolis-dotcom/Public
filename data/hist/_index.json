@@ -616,7 +616,7 @@
    "currency": "USD"
   },
   "CARZ": {
-   "last": "2026-12-01",
+   "last": "2026-12-02",
    "n": 507,
    "currency": "USD"
   },
@@ -2376,8 +2376,8 @@
    "currency": "USD"
   },
   "LTL": {
-   "last": "2026-12-02",
-   "n": 507,
+   "last": "2026-12-01",
+   "n": 506,
    "currency": "USD"
   },
   "LULU": {
@@ -3061,8 +3061,8 @@
    "currency": "USD"
   },
   "PST": {
-   "last": "2026-12-02",
-   "n": 507,
+   "last": "2026-12-01",
+   "n": 506,
    "currency": "USD"
   },
   "PSX": {
@@ -4991,8 +4991,8 @@
    "currency": "USD"
   },
   "XLYX": {
-   "last": "2026-12-02",
-   "n": 127,
+   "last": "2026-12-01",
+   "n": 126,
    "currency": "USD"
   },
   "AMDL": {
@@ -5041,7 +5041,7 @@
    "currency": "USD"
   }
  },
- "updated_at": "2026-12-02T17:53:28.681Z",
+ "updated_at": "2026-12-02T21:52:17.622Z",
  "n": 1008,
  "errors": [
   "ANTD: histórico curto",
