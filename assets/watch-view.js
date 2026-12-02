@@ -15,7 +15,7 @@ import { mkt } from "./market.js";
 import { barsKey, useBars } from "./bars-hub.js";
 import { accelAt, accelSignal } from "./accel.js";
 import { strongTrend } from "./strong-trend.js";
-import { POST_OPEN, postOpenWindows } from "./post-open-trend.js";
+import { POST_OPEN, nextPoWant, passPostOpen, postOpenWindows } from "./post-open-trend.js";
 import { TREND, trendRead } from "./trend-id.js";
 import { nyClock } from "./sessions.js";
 import { esc, num, signed } from "./format.js";
@@ -288,10 +288,19 @@ export function viewWatch() {
   // filtro único pelo sinal da aceleração (prefs.watchSig = lista de sinais marcados)
   const sigs = Array.isArray(p.watchSig) ? p.watchSig : [];
   const onlyStrong = p.watchStrong === "true";
-  const shown = items.filter((it) => (!sigs.length || sigs.includes(acc[it.sym]?.sig)) && (!onlyStrong || trd[it.sym]?.level === "forte")); // prettier-ignore
+  // janelas da coluna Tendência (prefs.watchPo = { "10m": "up"|"dn", ... }): qualquer combinação, ▲/▼ por janela
+  const poWant = p.watchPo && typeof p.watchPo === "object" ? p.watchPo : {};
+  const poOn = PO_WIN.some((k) => poWant[k]);
+  const shown = items.filter((it) => (!sigs.length || sigs.includes(acc[it.sym]?.sig)) && (!onlyStrong || trd[it.sym]?.level === "forte") && passPostOpen(po[it.sym], poWant)); // prettier-ignore
+  const poChip = (k) => {
+    const v = poWant[k];
+    const lab = v === "up" ? "▲" : v === "dn" ? "▼" : "·";
+    return `<button class="wl-chip wl-po-chip${v ? ` ${v === "up" ? "pos" : "neg"}` : ""}" data-w-po="${k}" aria-pressed="${!!v}" title="${esc(PO_LABEL[k])}: toque para alternar entre qualquer (·), subindo (▲) e caindo (▼)">${esc(PO_LABEL[k])} ${lab}</button>`; // prettier-ignore
+  };
+  const poBar = `<span class="wl-fgrp"><span class="dim tt" title="Filtra pela coluna Tendência (mínima da abertura). Cada janela alterna entre qualquer (·), ▲ e ▼; as escolhidas valem juntas. Ex.: 30 min ▲ e 1 h ▲ = as duas mais longas subindo, as outras tanto faz.">Tendência</span>${PO_WIN.map(poChip).join("")}<button class="wl-chip" data-w-po="all-up" title="Todas as janelas subindo">Todas ▲</button><button class="wl-chip" data-w-po="all-dn" title="Todas as janelas caindo">Todas ▼</button></span>`; // prettier-ignore
   const chip = (id) => `<button class="wl-chip" data-w-sig="${id}" aria-pressed="${sigs.includes(id)}">${esc(ACC_TXT[id][0])}</button>`; // prettier-ignore
   const filterBar = items.length
-    ? `<div class="wl-filters" role="group" aria-label="Filtrar pela aceleração"><span class="wl-fgrp"><span class="dim">Tendência 1–2 h</span><button class="wl-chip" data-setpref="watchStrong" data-val="${onlyStrong ? "false" : "true"}" aria-pressed="${onlyStrong}" title="Mostrar só os ativos com tendência FORTE agora">Só FORTE</button></span><span class="wl-fgrp"><span class="dim">Aceleração</span>${["entrar", "segurar", "sair", "repique", "aguardar"].map(chip).join("")}</span>${sigs.length || onlyStrong ? `<span class="wl-fgrp"><b>${shown.length} de ${items.length}</b><button class="btn small ghost" data-w-sig="clear">Limpar</button></span>` : ""}</div>` // prettier-ignore
+    ? `<div class="wl-filters" role="group" aria-label="Filtros da lista"><span class="wl-fgrp"><span class="dim">Tendência 1–2 h</span><button class="wl-chip" data-setpref="watchStrong" data-val="${onlyStrong ? "false" : "true"}" aria-pressed="${onlyStrong}" title="Mostrar só os ativos com tendência FORTE agora">Só FORTE</button></span>${poBar}<span class="wl-fgrp"><span class="dim">Aceleração</span>${["entrar", "segurar", "sair", "repique", "aguardar"].map(chip).join("")}</span>${sigs.length || onlyStrong || poOn ? `<span class="wl-fgrp"><b>${shown.length} de ${items.length}</b><button class="btn small ghost" data-w-sig="clear">Limpar</button></span>` : ""}</div>` // prettier-ignore
     : "";
 
   const tabs = lists
@@ -392,7 +401,7 @@ export function initWatch() {
   document.addEventListener(
     "click",
     (e) => {
-      const t = e.target.closest("[data-w-act],[data-w-tab],[data-w-f],[data-w-sig]");
+      const t = e.target.closest("[data-w-act],[data-w-tab],[data-w-f],[data-w-sig],[data-w-po]");
       if (!t) return;
       const p = state.prefs;
       if (t.dataset.wSig) {
@@ -401,7 +410,25 @@ export function initWatch() {
         const id = t.dataset.wSig;
         p.watchSig =
           id === "clear" ? [] : cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id];
-        if (id === "clear") p.watchStrong = "false";
+        if (id === "clear") {
+          p.watchStrong = "false";
+          p.watchPo = {};
+        }
+        savePrefs();
+        return hooks.render();
+      }
+      if (t.dataset.wPo) {
+        e.stopPropagation();
+        const k = t.dataset.wPo;
+        const cur = p.watchPo && typeof p.watchPo === "object" ? p.watchPo : {};
+        if (k === "all-up" || k === "all-dn") {
+          p.watchPo = Object.fromEntries(PO_WIN.map((w) => [w, k.slice(4)]));
+        } else {
+          const v = nextPoWant(cur[k]);
+          p.watchPo = { ...cur };
+          if (v) p.watchPo[k] = v;
+          else delete p.watchPo[k];
+        }
         savePrefs();
         return hooks.render();
       }

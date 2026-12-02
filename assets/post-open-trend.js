@@ -59,3 +59,18 @@ export function postOpenWindows(day, price = null) {
   }
   return { ...base, w };
 }
+
+/**
+ * Filtro das janelas da Watchlist (pedido do usuário em 02/12/2026: combinar as janelas livremente).
+ * want = { "10m": "up" | "dn" | undefined, ... }; janela sem escolha aceita qualquer leitura.
+ * Sem filtro ativo passa tudo; com filtro, ativo sem leitura (antes das 10h05, Brasil, índice) não passa.
+ */
+export function passPostOpen(read, want) {
+  const on = Object.entries(want ?? {}).filter(([k, v]) => POST_OPEN.windows[k] && (v === "up" || v === "dn")); // prettier-ignore
+  if (!on.length) return true;
+  if (!read?.w) return false;
+  return on.every(([k, v]) => read.w[k]?.dir === (v === "up" ? 1 : -1));
+}
+
+/** Próximo estado do botão de uma janela: qualquer → ▲ → ▼ → qualquer. */
+export const nextPoWant = (v) => (v === "up" ? "dn" : v === "dn" ? undefined : "up");
