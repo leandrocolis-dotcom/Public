@@ -5,6 +5,7 @@ import { runChecks } from "./checks.js";
 import { state } from "./state.js";
 import { toast } from "./widgets.js";
 import { fetchJSON } from "./net.js";
+import { it } from "./info-tips.js";
 
 export const VERIFY_EVERY = 15 * 60000; // conferência com a Nasdaq: no máximo a cada 15 min (a função tem cache de 5 min)
 
@@ -105,7 +106,7 @@ export function viewChecks() {
     .join("");
   return `
   <section class="card">
-    <h2>Verificação dos dados</h2>
+    <h2>Verificação dos dados ${it("Não cobre: premissas dos modelos (a conta está certa, mas a regra pode não funcionar no futuro); preços de futuros, moedas e juros (só a fonte Yahoo, checados por formato, horário e continuidade); saldos e custos reais da corretora (confira com o extrato).")}</h2>
     <p class="muted">Cada item refaz a conta por um caminho independente do motor do site ou compara com uma segunda fonte. Roda sozinho a cada atualização; a conferência com a Nasdaq, a cada 15 min.</p>
   </section>
   <div class="grid g3">
@@ -136,9 +137,5 @@ export function viewChecks() {
     <p class="note">Tolerância: fechamento anterior até 0,15% (é um número oficial, deve bater); preço até 0,15% com mercado fechado e 0,6% com mercado aberto (as fontes atualizam em momentos diferentes). A Nasdaq não cobre futuros, moedas e índices.</p></section>`
       : ""
   }
-  <section class="card"><h2>O que a verificação não cobre</h2><ul>
-    <li>Premissas dos modelos (pares, sinais): a conta está certa, mas a regra pode não funcionar no futuro.</li>
-    <li>Preços de futuros, moedas e juros: só têm a fonte Yahoo; são checados por formato, horário e continuidade.</li>
-    <li>Saldos e custos reais da corretora: a carteira é a que você colou do Investing; confira com o extrato.</li>
-  </ul></section>`;
+`;
 }

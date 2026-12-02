@@ -14,6 +14,7 @@ import { zoneOf } from "./regime-zones.js";
 import { decSep, esc, num } from "./format.js";
 import { hooks, savePrefs, state } from "./state.js";
 import { fin, sgn } from "./num-util.js";
+import { it } from "./info-tips.js";
 
 const usd = (x, d = 0) => (fin(x) ? `${x < 0 ? "−" : ""}US$ ${num(Math.abs(x), d)}` : "–");
 const sUsd = (x, d = 0) => (fin(x) ? `${sgn(x)}US$ ${num(Math.abs(x), d)}` : "–");
@@ -294,11 +295,10 @@ export function viewPairDesk({ score = null, move = null } = {}) {
     ? `<p class="muted">Importe a carteira para usar o painel.</p>`
     : `${book(d, c, add)}${regimeLine(score, move)}${d.pairs.length ? `<div class="pd-grid">${d.pairs.map((p, i) => pairCard(p, i, c)).join("")}</div>` : `<p class="muted">Nenhuma dupla com as duas pontas na carteira.</p>`}`; // prettier-ignore
   return `<section class="pd">
-    <div class="pd-head"><h2>Long & Short</h2><span class="pd-src" ${tip(T.src)}>${src} <i class="pd-i" aria-hidden="true">ⓘ</i></span>${btgButton(state.btgSync)}</div>
+    <div class="pd-head"><h2>Long & Short ${it("O app não envia ordens: execute na corretora. Material educacional; não é recomendação de investimento.")}</h2><span class="pd-src" ${tip(T.src)}>${src} <i class="pd-i" aria-hidden="true">ⓘ</i></span>${btgButton(state.btgSync)}</div>
     ${clockLine()}
     ${body}
     ${rows.length ? howTo() : ""}
-    <p class="pd-sub">O app não envia ordens: execute na corretora. Material educacional; não é recomendação de investimento.</p>
   </section>`; // prettier-ignore
 }
 

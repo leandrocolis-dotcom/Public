@@ -5,6 +5,7 @@ import { RULES as SIG_RULES } from "./signals.js";
 import { RULES, STATUS, actionable } from "./learner.js";
 import { TYPE_LABEL, levelLabel } from "./simulator.js";
 import { dateBR, decSep, esc, intTxt } from "./format.js";
+import { it } from "./info-tips.js";
 
 const share = (x) => (Number.isFinite(x) ? `${Math.round(x * 100)}%` : "–");
 const toneCls = (t) => (t === "buy" ? "buy" : t === "sell" ? "sell" : "wait");
@@ -88,7 +89,7 @@ export function viewLearn({ model: m, error, loading, retro = null }) {
   const last = m.versions?.at(-1);
   const u = m.universe ?? {};
   const cmp = m.compare ?? {};
-  const head = `<section class="card"><h3>${m.final ? "✅ Modelo final" : "🧠 Modelo em treino"} <span class="muted small">modo sombra: só observa; os gatilhos não mudam</span></h3>
+  const head = `<section class="card"><h3>${m.final ? "✅ Modelo final" : "🧠 Modelo em treino"} ${it("Modo sombra: só observa; os gatilhos não mudam.")}</h3>
     <div class="kv"><div><span>Início do diário</span><b>${dateBR(m.startDate)}</b></div><div><span>Último treino</span><b>${dateBR(m.lastRun)}</b></div>
     <div><span>Pregões de diário</span><b>${m.sessions} de ${RULES.finalSessions}</b></div><div><span>Retreino (versão)</span><b>${last ? `v${last.n} · ${dateBR(last.date)}` : "–"}</b></div>
     <div><span>Ativos no treino</span><b>${u.n ?? "–"}</b></div><div><span>Da sua carteira / listas</span><b>${u.note ? "–" : `${u.held ?? 0} / ${u.lists ?? 0}`}</b></div></div>

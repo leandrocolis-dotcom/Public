@@ -4,6 +4,7 @@
 import { STATUS, RULES } from "./learner.js";
 import { speedCodeLabel } from "./speed-learn.js";
 import { decSep, esc } from "./format.js";
+import { it } from "./info-tips.js";
 
 const fR = (x) =>
   Number.isFinite(x)
@@ -57,6 +58,6 @@ function liveHtml(m) {
 /** Cartão do Simulador. learn = { speed, speedStudy } (assets/model-status.js). */
 export function speedLearnHtml(learn = {}) {
   if (!learn.speed && !learn.speedStudy) return "";
-  return `<section class="card"><h3>⚡ Velocidade do fluxo <span class="muted small">entrar no que ganha tração? short no que acelera para baixo? (modo sombra)</span></h3>
+  return `<section class="card"><h3>⚡ Velocidade do fluxo ${it("Entrar no que ganha tração? Short no que acelera para baixo? Modo sombra: só observa.")}</h3>
     ${studyHtml(learn.speedStudy)}${liveHtml(learn.speed)}</section>`;
 }

@@ -134,7 +134,7 @@ function regimePanel(rg, close, hk) {
     return `<tr><td class="n">${esc(label)}<small class="ts">percentil ${Math.round(v.pct * 100)} no último ano</small></td><td class="v">${num(v.v * 100, 1)}%</td><td class="c ${hi ? "dn" : v.pct <= 0.3 ? "up" : ""}">${hi ? "alta" : v.pct <= 0.3 ? "baixa" : "normal"}</td><td></td></tr>`;
   };
   const stress = rg.stress
-    ? `<p class="dn-note"><b>Estresse:</b> dólar ${pctTxt(rg.usd)} e prefixados ${pctTxt(rg.jur)} contra o Tesouro Selic no mesmo horizonte (fuga de risco local).</p>`
+    ? `<p class="dn-note" data-keep><b>Estresse:</b> dólar ${pctTxt(rg.usd)} e prefixados ${pctTxt(rg.jur)} contra o Tesouro Selic no mesmo horizonte (fuga de risco local).</p>`
     : "";
   return `<section class="dp"><h3>Regime Brasil (${esc(hk)})</h3><table>${body}${vol("^BVSP", "Vol. 20d do Ibovespa")}${vol("BRL=X", "Vol. 20d do dólar")}</table>${stress}${strengthHtml(rg.strength, BR_STRENGTH_NOTE)}</section>`;
 }

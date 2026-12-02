@@ -11,6 +11,7 @@ import { nextHour } from "./pend-forecast.js";
 import { tapeRead } from "./ext-tape.js";
 import { fetchJSON } from "./net.js";
 import { nyClock, usSession } from "./sessions.js";
+import { it } from "./info-tips.js";
 
 let memo = { bars: null, quotes: null, flow: null, min: null, val: null };
 
@@ -152,8 +153,7 @@ export function revDetailHtml(r) {
   return `<div class="hm-dg rv-dg" id="hm-rv"><span class="hm-dgh">Radar de virada · ${esc(cap(r.session))} · força ${r.strength}/100</span>
     ${r.stage === "none" ? `<p class="rv-body muted">Nenhuma volta em formação nas últimas 3 h.</p>` : `<p class="rv-body">${esc(tx.body)}</p>`}
     ${r.stage === "none" && /fechad/i.test(r.session ?? "") ? "" : revSpark(r)}
-    <details class="rv-why"${r.stage === "none" ? "" : " open"}><summary>Critérios (ruído: ${r.sigma.toFixed(1).replace(".", decSep())} ponto por 5 min)</summary><ul class="rv-checks">${checks}</ul></details>
-    <small class="rv-foot">⚠ tendência: devolveu ≥ 25% da perna com velocidade · ‼ confirmada: ≥ 50%, médias 15/60 min cruzadas, blocos e SPY juntos. Modo sombra, sem estudo fora da amostra; não é recomendação.</small>
+    <details class="rv-why"${r.stage === "none" ? "" : " open"}><summary>Critérios (ruído: ${r.sigma.toFixed(1).replace(".", decSep())} ponto por 5 min) ${it("⚠ tendência: devolveu ≥ 25% da perna com velocidade · ‼ confirmada: ≥ 50%, médias 15/60 min cruzadas, blocos e SPY juntos. Modo sombra, sem estudo fora da amostra; não é recomendação.")}</summary><ul class="rv-checks">${checks}</ul></details>
   </div>`;
 }
 

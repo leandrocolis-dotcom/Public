@@ -3,6 +3,7 @@ import { ptSum, ptTitle } from "./translate.js";
 import { esc } from "./format.js";
 import { DEFAULT_TAGS, NEWS_TAGS, TAG_LABEL, marketScore, passTags } from "./news.js";
 import { weekendDigest, weekendWindow } from "./weekend.js";
+import { it } from "./info-tips.js";
 
 const HM = new Intl.DateTimeFormat("pt-BR", {
   timeZone: "America/Sao_Paulo",
@@ -170,6 +171,6 @@ export function viewNews(ctx) {
     ${top.length ? `<div class="bb-sec">${bar("Mais relevantes")}<ul class="bb-list">${rows(top)}</ul></div>` : ""}
     <details class="bb-sec news-sec" data-news-sec="all" ${ctx.open?.all !== false ? "open" : ""}><summary>${bar(`Por horário (${rest.length})`, "mais novas primeiro")}</summary>
       ${rest.length ? `<ul class="bb-list">${rows(rest)}</ul>` : `<p class="bb-empty">Sem outras manchetes neste filtro.</p>`}</details>
-    <div class="bb-foot"><span><b>Fontes</b> ${esc((n.sources ?? []).join(", "))}</span><span>Só a manchete e o link: a matéria abre no site de origem (alguns exigem assinatura). Renova a cada 2 min com a aba aberta; “novo” dura 20 min.</span></div>
+    <div class="bb-foot"><span><b>Fontes</b> ${it(`${(n.sources ?? []).join(", ")}. Só a manchete e o link: a matéria abre no site de origem (alguns exigem assinatura). Renova a cada 2 min com a aba aberta; “novo” dura 20 min.`)}</span></div>
   </div>`;
 }

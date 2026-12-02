@@ -44,6 +44,7 @@ import {
 } from "./reversal-view.js";
 import { fgHtml } from "./fear-greed.js";
 import { fetchJSON } from "./net.js";
+import { it } from "./info-tips.js";
 
 const NAME = Object.fromEntries(TABS);
 
@@ -831,7 +832,7 @@ export function portPendHtml(pp) {
     Number.isFinite(pp.alpha) ? dRow("Alfa de hoje", ppTxt(pp.alpha), "além do que o beta explica", toneOf(pp.alpha)) : "",
   ]); // prettier-ignore
   return `<section class="card hm-card hm-ppend ${A(2)}" aria-label="Pêndulo da carteira">
-    <header class="hm-ch"><div><span class="hm-eyebrow">Carteira × mercado</span><h3>Pêndulo da carteira</h3></div><button class="linkish" data-tab="portfolio">Plano na Carteira →</button></header>
+    <header class="hm-ch"><div><span class="hm-eyebrow">Carteira × mercado</span><h3>Pêndulo da carteira ${it("Leitura educacional, separada do pêndulo do mercado; não é recomendação.")}</h3></div><button class="linkish" data-tab="portfolio">Plano na Carteira →</button></header>
     <div class="hm-ppend-b">
       <div class="hm-hero-g">${pendulumSvg(deg, pp.zone.tone, pp.zone.key, ghost)}<p class="hm-pses hm-pleg"><i class="hm-lg-n"></i>carteira <i class="hm-lg-g"></i>alvo pelo cenário</p></div>
       <div class="hm-pread" title="Postura = 50 × beta líquido da carteira contra o S&amp;P (beta 1 = +50). Alvo = beta pela nota do regime, para carteira comprada: 0,2 na defesa forte, 0,7 no neutro, 1,2 no risco forte. Sinergia (0–100) = 50% alinhamento ao alvo + 30% assimetria (captura de alta − captura de queda, 63 pregões) + 20% alfa de hoje.">
@@ -839,7 +840,6 @@ export function portPendHtml(pp) {
         ${pp.read ? `<span class="hm-pses ${pp.read.key === "ok" ? "" : "hm-pwarn"}">${esc(pp.read.text)}</span>` : ""}
         <div class="hm-dgs">${synRows}${expRows}${behRows}</div>
         ${pp.coverage < 0.99 ? `<em class="hm-pses">Beta medido em ${br(pp.coverage * 100, 0)}% da carteira${pp.missing.length ? ` (sem histórico: ${esc(pp.missing.slice(0, 4).join(", "))})` : ""}.</em>` : ""}
-        <em class="hm-pses">Leitura educacional, separada do pêndulo do mercado; não é recomendação.</em>
       </div>
     </div>
   </section>`;
@@ -919,10 +919,9 @@ function flowHtml(sum) {
     })
     .join("");
   return `<section class="card hm-card hm-flow ${A(8)}">
-    <header class="hm-ch"><div><span class="hm-eyebrow">Fluxo</span><h3>Para onde vai o dinheiro</h3></div><button class="linkish" data-tab="flow">Fluxo →</button></header>
+    <header class="hm-ch"><div><span class="hm-eyebrow">Fluxo</span><h3>Para onde vai o dinheiro ${it("Força do grupo hoje em desvios-padrão; inferida por preço e volume.")}</h3></div><button class="linkish" data-tab="flow">Fluxo →</button></header>
     <p class="hm-tone ${T[0]}"><i></i>${T[1]}</p>
     <div class="hm-frs">${rows}</div>
-    <p class="hm-foot">Força do grupo hoje em desvios-padrão; inferida por preço e volume.</p>
   </section>`;
 }
 

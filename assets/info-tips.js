@@ -123,7 +123,11 @@ function open(icon, pin) {
     return;
   }
   close();
-  const list = tips.get(icon) ?? (icon.dataset.tip ? [esc(icon.dataset.tip)] : null);
+  // ⓘ antigo (.pd-i dentro de um elemento com title): o texto do title vira o balão, para abrir também no toque
+  const t =
+    icon.dataset.tip ??
+    (icon.matches(".pd-i") ? icon.closest("[title]")?.getAttribute("title") : null);
+  const list = tips.get(icon) ?? (t ? [esc(t)] : null);
   if (!list?.length) return;
   pop = document.createElement("div");
   pop.className = "hq-pop it-pop";
@@ -174,7 +178,7 @@ export function initInfoTips() {
   document.addEventListener(
     "click",
     (e) => {
-      const i = e.target.closest?.(".it");
+      const i = e.target.closest?.(".it, .pd-i");
       if (i) {
         e.preventDefault();
         e.stopPropagation();
