@@ -137,6 +137,14 @@ Correção em `api/analyze.js`: juros guardados 10 min (`memo`) e FRED com limit
 - Conclusão: o agendamento do GitHub não é confiável para dado de fechamento. O disparo pelo Supabase
   (`supabase/fechamento-dispatch.sql`, pg_cron em ponto) é a correção; depende do token do GitHub no Vault.
 
+## Disparo garantido sem token (02/12/2026)
+
+Tarefa agendada do Claude `Pêndulo: disparo do fechamento` (dias úteis, 21:22 UTC, sessão nova a cada disparo): lê
+`data/fechamento.json`; se o pregão de NY ainda não foi fechado e não há execução em curso, dispara o
+`fechamento.yml` pelo `gh` (como foi feito à mão cinco vezes em 01/12) e confere a trava. Não altera arquivos.
+O agendamento do Claude dispara no horário (as conferências de 22:40 e 02:30 chegaram no minuto certo). Os crons
+do GitHub e o disparo pelo Supabase seguem como reserva; a trava evita trabalho em dobro.
+
 ## O que falta ver
 
 - A execução agendada das 21:20 UTC (primeira pelo horário): conferência agendada para 22:40 UTC.
