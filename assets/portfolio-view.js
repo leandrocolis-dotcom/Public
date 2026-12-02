@@ -176,6 +176,7 @@ function biasHead(b) {
   return `<div class="pf-bias">${svg}<div class="pb-read">
       <div class="pb-score ${b.key}">${sgn(raw)} <span>${esc(b.level)}</span>${hq("bias")}</div>
       ${beyond ? `<div class="muted small" data-keep>além do fim da escala (±100): a agulha fica no limite</div>` : ""}
+      ${b.missing?.length ? `<div class="muted small" data-keep>fora da conta (sem histórico para o beta): ${esc(b.missing.join(", "))} · ${share(1 - b.coverage)} da carteira</div>` : ""}
       ${fit ? `<div class="pb-fit ${fit.key}">${esc(fit.label.replace(" que o cenário", ""))} <span class="muted">· cenário ${sgn(fit.market)}</span></div>` : `<div class="pb-fit muted">cenário indisponível</div>`}
       <div class="pb-row"><span class="muted small" title="nota = 50 × beta líquido = soma das pílulas">beta ${num(b.netBeta, 2)} =</span>${pulls}</div>
     </div></div>`; // prettier-ignore
