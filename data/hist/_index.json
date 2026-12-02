@@ -4999,10 +4999,50 @@
    "last": "2026-12-01",
    "n": 501,
    "currency": "USD"
+  },
+  "BIP": {
+   "last": "2026-12-02",
+   "n": 502,
+   "currency": "USD"
+  },
+  "ELF": {
+   "last": "2026-12-02",
+   "n": 502,
+   "currency": "USD"
+  },
+  "EXPO": {
+   "last": "2026-12-02",
+   "n": 502,
+   "currency": "USD"
+  },
+  "KNSA": {
+   "last": "2026-12-02",
+   "n": 502,
+   "currency": "USD"
+  },
+  "MTCH": {
+   "last": "2026-12-02",
+   "n": 502,
+   "currency": "USD"
+  },
+  "OGE": {
+   "last": "2026-12-02",
+   "n": 502,
+   "currency": "USD"
+  },
+  "PAYC": {
+   "last": "2026-12-02",
+   "n": 502,
+   "currency": "USD"
+  },
+  "RGLD": {
+   "last": "2026-12-02",
+   "n": 502,
+   "currency": "USD"
   }
  },
- "updated_at": "2026-12-02T16:53:09.524Z",
- "n": 1000,
+ "updated_at": "2026-12-02T17:53:28.681Z",
+ "n": 1008,
  "errors": [
   "ANTD: histórico curto",
   "ANTO: histórico curto",
@@ -5010,7 +5050,6 @@
   "EATZ: histórico vazio",
   "IGS: gráfico HTTP 404",
   "IGU: gráfico HTTP 404",
-  "LXP: histórico curto",
   "MMC: gráfico HTTP 404",
   "UCYB: histórico curto",
   "USDBRL: gráfico HTTP 404",
