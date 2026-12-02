@@ -149,7 +149,7 @@ function watchPanel(b, open) {
 }
 
 /** Cabeça do termômetro: mostrador pequeno, nota, aderência e quem mais puxa. */
-function biasHead(b) {
+export function biasHead(b) {
   if (!b) return "";
   if (!b.ok)
     return `<div class="pf-bias"><div class="pb-read"><b>Termômetro</b><span class="muted small">aguardando histórico${b.missing?.length ? ` (${esc(b.missing.join(", "))})` : ""}</span></div></div>`; // prettier-ignore
