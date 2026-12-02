@@ -1,6 +1,7 @@
 // Aba Risco: painel de risco da carteira (estilo Bloomberg PORT).
 import { esc, num } from "./format.js";
 import { riskNotes } from "./risk.js";
+import { it } from "./info-tips.js";
 
 const pc = (x, d = 1) => (x == null || !Number.isFinite(x) ? "–" : `${num(x * 100, d)}%`);
 const fx = (x, d = 2) => (x == null || !Number.isFinite(x) ? "–" : num(x, d));
@@ -41,15 +42,15 @@ export function viewRisk({ risk, structure = null, hasPortfolio }) {
   if (!risk.ok) return `<div class="card empty">Risco indisponível: ${esc(risk.reason)}.</div>`;
   const tiles = [
     ["Volatilidade anual", pc(risk.vol), `S&P 500: ${pc(risk.benchVol)}`],
-    ["Beta (vs S&P 500)", fx(risk.beta), "1,00 = anda igual ao índice"],
+    ["Beta (vs S&P 500)", fx(risk.beta), "", "1,00 = anda igual ao índice"],
     ["VaR 95% (1 dia)", pc(risk.var95), usd(risk.var95Usd)],
-    ["CVaR 95% (1 dia)", pc(risk.cvar95), "média dos 5% piores dias"],
+    ["CVaR 95% (1 dia)", pc(risk.cvar95), "", "Média dos 5% piores dias."],
     ["Queda máxima", pc(risk.mdd), `${risk.days} pregões`],
     ["Posições efetivas", fx(risk.effN, 1), `maior peso ${pc(risk.topWeight, 0)}`],
-    ["Apostas independentes", fx(risk.effBets, 1), "descontada a correlação"],
-    ["Exposição ao S&P 500", usd(risk.spyExposure), "beta × valor da carteira"],
+    ["Apostas independentes", fx(risk.effBets, 1), "", "Posições efetivas descontada a correlação entre elas."],
+    ["Exposição ao S&P 500", usd(risk.spyExposure), "", "Beta × valor da carteira."],
   ]
-    .map(([l, v, s]) => `<div class="rk-tile"><span class="l">${l}</span><b>${v}</b><span class="muted">${esc(s)}</span></div>`)
+    .map(([l, v, s, t]) => `<div class="rk-tile"><span class="l">${l}${t ? ` ${it(t)}` : ""}</span><b>${v}</b>${s ? `<span class="muted">${esc(s)}</span>` : ""}</div>`)
     .join(""); // prettier-ignore
   const notes = riskNotes(risk)
     .map((n) => `<li class="rk-note ${n.tone}">${esc(n.text)}</li>`)
@@ -68,13 +69,13 @@ export function viewRisk({ risk, structure = null, hasPortfolio }) {
         .map((row, i) => `<tr><th>${esc(syms[i])}</th>${row.map((c, j) => `<td class="num" style="${i === j ? "" : heat(c)}">${i === j ? "" : fx(c)}</td>`).join("")}</tr>`)
         .join("")}</tbody></table></div>`
     : `<p class="muted">Precisa de 2 ou mais posições.</p>`; // prettier-ignore
-  return `<section class="card"><h2>Risco da carteira</h2>
-    <p class="muted">Últimos ${risk.days} pregões (${esc(risk.from)} a ${esc(risk.to)}), retornos diários, pesos atuais${risk.coverage < 0.999 ? `, cobrindo ${pc(risk.coverage, 0)} do valor` : ""}. Histórico não garante o futuro.</p>
+  return `<section class="card"><h2>Risco da carteira ${it(`Últimos ${risk.days} pregões (${risk.from} a ${risk.to}), retornos diários, pesos atuais. Histórico não garante o futuro.`)}</h2>
+    ${risk.coverage < 0.999 ? `<p class="muted" data-keep>Cobre ${pc(risk.coverage, 0)} do valor da carteira.</p>` : ""}
     <div class="rk-tiles">${tiles}</div>
     ${notes ? `<ul class="rk-notes">${notes}</ul>` : ""}
   </section>
   <section class="card"><h2>De onde vem o risco</h2>
-    <div class="table-wrap"><table class="cal-table"><thead><tr><th>Ativo</th><th>Peso</th><th>Parte do risco</th><th>Vol. anual</th><th>Beta</th><th>Correl. c/ carteira</th><th>Queda máx.</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <div class="table-wrap"><table class="cal-table"><thead><tr><th>Ativo</th><th>Peso</th><th title="Quanto do risco total da carteira vem deste ativo (peso × volatilidade × correlação).">Parte do risco</th><th>Vol. anual</th><th>Beta</th><th title="Correlação dos retornos diários do ativo com a carteira.">Correl.</th><th>Queda máx.</th></tr></thead><tbody>${rows}</tbody></table></div>
     <p class="note">"Parte do risco" soma 100%: uma posição pequena e volátil pode pesar mais no risco do que no valor.</p>
   </section>
   <section class="card"><h2>Correlação entre posições</h2>${corrTbl}

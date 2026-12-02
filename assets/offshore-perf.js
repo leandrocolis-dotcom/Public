@@ -4,6 +4,7 @@
 // Ver docs/BTG-PONTE.md. Não é recomendação.
 import { cls, num } from "./format.js";
 import { toNum as fin } from "./num-util.js";
+import { it } from "./info-tips.js";
 
 export const BENCHES = ["Nasdaq", "MSCI World"];
 
@@ -164,9 +165,9 @@ export function perfCard(rows) {
     .join(""); // prettier-ignore
   const flows = s.windows[0].flowIn || s.windows[0].flowOut ? ` · no mês: aportes US$ ${num(s.windows[0].flowIn, 0)}, saques US$ ${num(s.windows[0].flowOut, 0)}` : ""; // prettier-ignore
   return `<section class="card op-card" aria-label="Exterior: rentabilidade real">
-    <div class="pf-hist-bar"><span class="lab">🌎 Exterior · rentabilidade real</span><small class="muted">sem aportes e saques · dados do BTG até ${brDate(s.asOf)}</small></div>
+    <div class="pf-hist-bar"><span class="lab">🌎 Exterior · rentabilidade real</span><small class="muted">BTG até ${brDate(s.asOf)} ${it(`Retorno ponderado no tempo calculado pelo BTG, sem aportes e saques: dinheiro que entra ou sai não conta como ganho ou perda. Resultado em US$ já desconta impostos e taxas. "Desde o início" = desde ${monYr(s.start)}. Não é recomendação.`)}</small></div>
     <div class="tw"><table class="op-t"><thead><tr><th>Período</th><th class="num">Carteira</th><th class="num">Resultado</th><th class="num">Nasdaq</th><th class="num">MSCI World</th><th class="num">vs Nasdaq</th></tr></thead><tbody>${body}</tbody></table></div>
     ${perfChart(perfSeries(rows))}
-    <p class="pf-note">Retorno ponderado no tempo calculado pelo BTG: dinheiro que entra ou sai não conta como ganho ou perda. Resultado em US$ já desconta impostos e taxas${flows}. "Desde o início" = desde ${monYr(s.start)}. Não é recomendação.</p>
+    ${flows ? `<p class="pf-note" data-keep>${flows.replace(/^ · n/, "N")}</p>` : ""}
   </section>`; // prettier-ignore
 }

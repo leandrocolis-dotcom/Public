@@ -217,7 +217,7 @@ export function viewFixedIncome() {
       <td class="num">${taxTag(r)}<div class="muted small">${r.ir > 0 ? `IR ${brl(r.ir)}` : "IR R$ 0"}${r.iof > 0 ? ` · IOF ${brl(r.iof)}` : ""}${r.other > 0 ? ` · ${esc(r.otherLabel)} ${brl(r.other)}` : ""}</div></td>
       <td class="num"><b>${brl(r.netGain)}</b><div class="muted small">${pct(r.netPct, 2)} no período</div></td>
       <td class="num">${pct(r.netAA, 2)}<div class="muted small">${r.netPctCdi === null ? "–" : `${num(r.netPctCdi * 100, 1)}% do CDI`}</div></td>
-      <td class="num">${r.cdbEq === null ? `<span class="muted">–</span>` : `<b>${num(r.cdbEq, 1)}%</b><div class="muted small">do CDI num CDB</div>`}</td>
+      <td class="num">${r.cdbEq === null ? `<span class="muted">–</span>` : `<b>${num(r.cdbEq, 1)}%</b>`}</td>
       <td class="num">${brl(r.net)}<div class="muted small">${r.vsBest === null || r.rank === 1 ? "melhor" : brl(r.vsBest)}</div></td></tr>`,
     )
     .join("");
@@ -263,7 +263,7 @@ export function viewFixedIncome() {
     <div class="card">
       <h2>Bruto, impostos e líquido</h2>
       <div class="table-wrap"><table class="cal-table rfx-table">
-        <thead><tr><th>Produto</th><th class="num">Rendimento bruto</th><th class="num">Impostos e custos</th><th class="num">Rendimento líquido</th><th class="num">Líquido a.a.</th><th class="num">CDB equivalente</th><th class="num">Valor final</th></tr></thead>
+        <thead><tr><th>Produto</th><th class="num">Rendimento bruto</th><th class="num">Impostos e custos</th><th class="num">Rendimento líquido</th><th class="num">Líquido a.a.</th><th class="num" title="Quanto um CDB precisa pagar, em % do CDI, para dar o mesmo líquido (isentos).">CDB equiv. (% CDI)</th><th class="num">Valor final</th></tr></thead>
         <tbody>${table}</tbody></table></div>
       <p class="note">"% do CDI" do líquido = rendimento líquido ÷ CDI bruto do mesmo prazo. "CDB equivalente" (isentos) = quanto um CDB precisa pagar, em % do CDI, para dar o mesmo líquido neste prazo.</p>
     </div>

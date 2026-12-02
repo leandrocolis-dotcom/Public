@@ -5,6 +5,7 @@ import { brokerView } from "./btg.js";
 import { cls, esc, fmtDT, num } from "./format.js";
 import { perfCard, perfOnDay, perfRows } from "./offshore-perf.js";
 import { toNum as fin } from "./num-util.js";
+import { it } from "./info-tips.js";
 
 /** Data de Brasília (AAAA-MM-DD) de um instante. */
 export function brDay(t) {
@@ -118,7 +119,7 @@ export function historyCard(index, sel, today, perf = null) {
       ${day !== today ? `<button class="btn small" data-action="pf-day" data-step="0">Hoje</button>` : ""}
     </span>
   </div>`; // prettier-ignore
-  const note = `<small class="muted">${n ? `${n} dia${n > 1 ? "s" : ""} guardado${n > 1 ? "s" : ""} desde ${brDate(min)} (${full} com posições; os demais só com o total)` : "Nenhuma foto guardada ainda"} · uma foto por dia, a última leitura do BTG; às 23h59 o dia fecha com a foto vigente.</small>`; // prettier-ignore
+  const note = `<small class="muted">${n ? `${n} dia${n > 1 ? "s" : ""} guardado${n > 1 ? "s" : ""} desde ${brDate(min)} (${full} com posições)` : "Nenhuma foto guardada ainda"} ${it(`Uma foto por dia, a última leitura do BTG; às 23h59 o dia fecha com a foto vigente. Os dias sem posições guardam só o total. Valores da foto daquele dia (sem preço ao vivo); a variação do patrimônio inclui aportes, resgates e câmbio · não é recomendação.`)}</small>`; // prettier-ignore
   const r = dayReport(index, day);
   // exterior pelo desempenho do BTG (pendulo_offshore_perf): retorno do dia sem aportes, ou o último saldo até a data
   const pd = perf ? perfOnDay(perf, day) : null;
@@ -161,7 +162,7 @@ export function historyCard(index, sel, today, perf = null) {
       <tfoot><tr><td><b>Total</b></td><td></td><td></td><td class="num"><b>${usd(v.offLiveUsd, 0)}</b></td><td class="num">${two(sgn(v.offPL, (a) => `US$ ${num(a, 0)}`), sPct(v.offPLPct, 1), cls(v.offPL))}</td></tr></tfoot></table></div>
     <div class="tw"><table class="pf-hist-t"><thead><tr><th>🇧🇷 Produto</th><th class="num">Aplicado</th><th class="num">Valor · peso</th><th class="num">Rendimento</th></tr></thead><tbody>${onRows}</tbody>
       <tfoot><tr><td><b>Total</b></td><td></td><td class="num"><b>${brl(v.onshore, 0)}</b></td><td class="num">${v.onPL != null ? two(sgn(v.onPL, (a) => `R$ ${num(a, 0)}`), sPct(v.onPLPct, 1), cls(v.onPL)) : ""}</td></tr></tfoot></table></div>`; // prettier-ignore
-  return `<section class="card pf-hist" aria-label="Posição histórica">${bar}${head}${kpis}${perfDay}${tables}<p class="pf-note">Valores da foto do BTG daquele dia (sem preço ao vivo). Variação do patrimônio inclui aportes, resgates e câmbio · não é recomendação.</p>${note}</section>`; // prettier-ignore
+  return `<section class="card pf-hist" aria-label="Posição histórica">${bar}${head}${kpis}${perfDay}${tables}${note}</section>`; // prettier-ignore
 }
 
 /** Carteira › Histórico: a posição do dia escolhido (hoje por padrão). */

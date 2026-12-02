@@ -18,6 +18,7 @@ import { livePrice } from "./market.js";
 import { assetPanelHtml, mountAssetPanel, quoteFromBars } from "./asset-pop.js";
 import { state } from "./state.js";
 import { initQuant, quantDetailHtml, quantOf } from "./quant-view.js";
+import { it } from "./info-tips.js";
 
 const TAG = { buy: "buy", sell: "sell", wait: "wait" };
 const sc = (x) => (Number.isFinite(x) ? Math.round(x) : "–");
@@ -160,7 +161,7 @@ export function openAnalysis(sym) {
     ${r.risk.warn.length ? dismissible("card alert-box", `<h3>Riscos</h3>${r.risk.warn.map((w) => `<p>${esc(w)}</p>`).join("")}`) : ""}
     ${numbersCard(r)}
     <div id="anCtx" data-sym="${esc(r.sym)}"><div class="card"><p class="muted">Carregando resumo, analistas, financeiros e manchetes…</p></div></div>
-    <p class="note">Material educacional; não é recomendação de investimento.</p>`;
+    <p class="note" data-keep>Educacional ${it("Material educacional; não é recomendação de investimento.")}</p>`;
   openDrawer(html, () => {
     mountAssetPanel(r.sym, r.series);
     mountContext(r.sym, r.price, r.name);

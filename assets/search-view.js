@@ -19,6 +19,7 @@ import { openInstrumentPage } from "./instrument-view.js";
 import { loadMomentum, momLineHtml } from "./momentum-study.js";
 import { champBadge, loadChampions } from "./champions.js";
 import { hq } from "./help.js";
+import { it } from "./info-tips.js";
 
 const RECENT_KEY = "pendulo.searchRecent";
 const remote = new Map(); // q -> Promise<items>
@@ -276,7 +277,7 @@ export async function openAssetPage(sym, hint = {}) {
      ${momLineHtml(sym)}
      ${head.follow}
      <div id="anCtx" data-sym="${esc(sym)}"><div class="card"><p class="muted">Carregando resumo, analistas, financeiros e manchetes…</p></div></div>
-     <p class="note">Fonte: Yahoo Finance (pode ter atraso). Material educacional; não é recomendação de investimento.</p>`,
+     <p class="note" data-keep>Educacional ${it("Fonte: Yahoo Finance (pode ter atraso). Material educacional; não é recomendação de investimento.")}</p>`,
     () => {
       mountAssetPanel(sym, null);
       mountContext(sym, price, q.name ?? hint.name ?? "");

@@ -14,6 +14,7 @@ import {
   modelTargets,
 } from "./rebalance-models.js";
 import { hooks, savePrefs, state } from "./state.js";
+import { it } from "./info-tips.js";
 
 const MAX_ROWS = 60;
 export const rb = { quotes: {}, loading: false, error: null, tried: {} };
@@ -193,7 +194,7 @@ export function viewRebalance() {
       <p class="muted">Informe o valor total, os tickers e os pesos-alvo. O app busca o último preço e diz quanto comprar ou vender de cada ativo para enquadrar a carteira.</p>
       <div class="rb-top">
         <label>Valor total da carteira (US$)<input class="rb-in rb-total" data-rb-field="total" value="${esc(c.total ?? "")}" inputmode="decimal" placeholder="${hasCur ? `atual: ${num(res.curTotal, 2)}` : "ex.: 50000"}" /></label>
-        <span class="muted small">${hasCur ? "Vazio = valor atual da carteira. Maior que o atual = aporte; menor = resgate." : "Sem carteira atual: o resultado é a compra de cada ativo do zero."}</span>
+        ${it(hasCur ? "Vazio = valor atual da carteira. Maior que o atual = aporte; menor = resgate." : "Sem carteira atual: o resultado é a compra de cada ativo do zero.")}
       </div>
     </div>
 

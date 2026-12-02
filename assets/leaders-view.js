@@ -11,6 +11,7 @@ const shown = (id) => {
 import { decSep, esc } from "./format.js";
 import { namesOf, PROXY } from "./theme-names.js";
 import { dayChange } from "./leaders.js";
+import { it } from "./info-tips.js";
 
 const CONF = { alta: ["Alta", "conf-alta"], media: ["Média", "conf-media"], baixa: ["Baixa", "conf-baixa"] }; // prettier-ignore
 const pct = (x) => (x == null ? "–" : `${x >= 0 ? "+" : "−"}${Math.abs(x * 100).toFixed(1).replace(".", decSep())}%`); // prettier-ignore
@@ -145,7 +146,7 @@ export function drawLeaders(ctx, goto) {
     ? c.err
       ? `Sem varredura agora (${esc(c.err)}). Tenta de novo em 2 min.`
       : "Varrendo todos os grupos…"
-    : `Atualizado às ${at} · ${j.ext ? "com pré e pós-mercado (Off)" : "só pregão regular (On)"} · ${j.scanned}/${j.asked} ativos${c.loading ? " · atualizando…" : ""}`; // prettier-ignore
+    : `Atualizado às ${at}${c.loading ? " · atualizando…" : ""} ${it(`${j.ext ? "Com pré e pós-mercado (Off)" : "Só pregão regular (On)"} · ${j.scanned}/${j.asked} ativos varridos.`)}`; // prettier-ignore
   el.innerHTML = leadersHtml(j, { first: seen.first, status });
   el.onclick = (e) => {
     const b = e.target.closest("[data-rot-goto]");

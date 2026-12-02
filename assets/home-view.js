@@ -721,7 +721,7 @@ function pendDetailHtml(r, rev = null) {
     }
     ${r.warn ? `<span class="hm-pwarn">⚠ ${esc(r.warn)}</span>` : ""}
     ${revDetailHtml(rev)}
-    <em class="hm-pses">${esc(r.session)}${r.at ? ` · dado de ${HMS.format(new Date(r.at * 1000))}` : ""}</em>
+    <em class="hm-pses">${r.at ? `dado de ${HMS.format(new Date(r.at * 1000))} ${it(r.session)}` : esc(r.session)}</em>
     <button class="hm-hist-btn" data-reg-hist>Como andou o regime <span aria-hidden="true">›</span></button>
   </div>`;
 }

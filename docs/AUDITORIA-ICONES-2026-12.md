@@ -47,37 +47,25 @@ usuário **ficam na tela**; explicação, legenda, metodologia, fonte e aviso le
 | Verificação                       | cartão inteiro "O que a verificação não cobre"   | "i" no título                                                          |
 | Configurações                     | descrição sob cada ajuste (19 linhas)            | "i" ao lado do nome; status do push e permissão negada seguem visíveis |
 
-## Backlog (Fase 2: prioridade A, seguro)
+## Fase 2 (entregue em 02/12/2026)
 
-- **Cabeçalhos de tabela crípticos ou longos** → rótulo curto + `title`: Scanner (Dia σ, σ diário, Amplitude σ,
-  vs MM20 σ, Vol./média), Watchlist (tirar o `span.dim` "(60 min)", "(1–2 h)", "9h30–10h": já está no title),
-  Agenda › Balanços tech (Consenso LPA, vs. ano ant., Corrida pré), Placar (Em N pregões, Gatilho (no
-  fechamento…), Prévia (60 pregões…), Coef. (bps por 1σ)), Risco (Correl. c/ carteira, Parte do risco).
-- **Fluxo**: dicas entre parênteses nos títulos dos blocos ("(intensidade, não só direção)", "(toque para
-  focar)", "(ETFs e ações dos EUA)") → `title` no resumo; Liderança "Atualizado às HH:MM · com pré e pós…" →
-  🕒 HH:MM + resto no balão (erro "Sem varredura" fica).
-- **Watchlist**: dicas de colagem "(tickers ou a tabela…)" e "Códigos dos EUA como no Yahoo…" → "i"
-  (o retorno da colagem — convertidos/ignorados — fica).
-- **Placar › Pilares**: 3 parágrafos de metodologia sem classe (`pillar-view.js:51, 91, 128`) → `class="note"`
-  (mantendo "N notas" visível).
-- **Gatilhos › Agora**: lista `ul.small` de "por quê" de cada proteção → "i" no título 🛡 (rótulo e chip do
-  placar ficam).
-- **Início**: linha de método da sessão ("1H · preço agora × 1 h atrás…") → 🕒 HH:MM + balão; "11 de 15 razões
-  ao vivo" → ícone com o title que já existe.
-- **Carteira › Posições**: legenda "Quantidades da foto do BTG × preço ao vivo…" → juntar ao "?" `pfHelp` que
-  já existe; "Valores brutos da foto do BTG…" → "i" na barra 🇧🇷.
-- **Risco**: sub-linhas explicativas dos cartões ("1,00 = anda igual ao índice", "média dos 5% piores dias",
-  "descontada a correlação") → "i" no rótulo; "Últimos N pregões…" → "i" no título (cobertura < 100% vira chip).
-- **Rebalancear**: "Informe o valor total…" e "Vazio = valor atual…" → "i".
-- **Histórico**: "N dias guardados desde… · uma foto por dia…" e "Valores da foto do BTG daquele dia…" → manter
-  "N dias desde X" + "i".
-- **Renda fixa BR**: introduções do Comparador e do Preço → taxa → "i" no título; "do CDI num CDB" repetido por
-  linha → no cabeçalho.
-- **Busca / página do ativo**: "Material educacional; não é recomendação" (57 caracteres, repetido nos painéis)
-  → um "i" central.
-- **Ganho de alcance** (uma mudança cobre ~10 itens da Carteira): incluir `p.pf-note` e `p.pd-sub` no seletor
-  do `infoize`, depois de pôr `data-keep` nos estados vazios que ensinam o primeiro passo (`pf-history.js:180`,
-  `risk-view.js:38-41`, `pnl-view.js:166`, `journal-view.js:210`).
+| Tela                                               | Mudança                                                                                                                              |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Watchlist                                          | dicas da colagem → "i"; cabeçalhos sem o trecho cinza ("Tend. 10 min", "Aceleração", "Tend. forte", "Tend. 3 h"), detalhe no `title` |
+| Fluxo                                              | dicas entre parênteses dos títulos dos blocos removidas; Liderança: "Atualizado às HH:MM" + "i" (sessão e ativos varridos)           |
+| Gatilhos › Agora                                   | "por quê" de cada proteção vai para o "i" do título 🛡 e para o `title` da linha; rótulo e placar ficam                               |
+| Placar › Pilares                                   | metodologia em `p.note` (vira "i"); "N notas reconstruídas" fica visível                                                             |
+| Scanner, Agenda › Balanços tech, Risco, Renda fixa | cabeçalhos com `title` (Dia σ, σ diário, Consenso LPA, Corrida pré, Parte do risco, Correl., CDB equiv. (% CDI))                     |
+| Início › pêndulo                                   | linha de método da janela → "dado de HH:MM" + "i"                                                                                    |
+| Carteira › Posições                                | legenda da tabela → "Foto do BTG × preço ao vivo" + "i"; rodapé do Brasil → "i" na barra 🇧🇷                                          |
+| Risco                                              | sub-linhas explicativas dos cartões → "i" no rótulo; período do cálculo → "i" no título; cobertura < 100% fica visível               |
+| Rebalancear                                        | dica do valor total → "i"                                                                                                            |
+| Histórico                                          | rodapés → "i" ao lado de "N dias guardados"; rentabilidade real: "BTG até dd/mm" + "i"; aportes e saques do mês ficam visíveis       |
+| Long & Short                                       | "⚙ Ajustes" + "i"                                                                                                                    |
+| Busca / ativo                                      | aviso legal → "Educacional" + "i"                                                                                                    |
+
+Medição com carteira de exemplo (app local, celular 390 px): Posições, Risco, Rebalancear, P&L, Diário, Long & Short
+e Watchlist sem erro; o texto longo que sobra é alerta (Risco) ou o passo a passo de tela vazia (Diário).
 
 ## Fase 3 (B/C, menor ganho ou mais risco)
 

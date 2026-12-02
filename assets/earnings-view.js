@@ -77,7 +77,7 @@ function upcomingTable(list, today) {
         <td>${badge(c)}</td></tr>`;
     })
     .join("");
-  return `<div class="table-wrap"><table class="cal-table earn-table"><thead><tr><th>Data</th><th>Empresa</th><th>Subtema</th><th>Consenso LPA</th><th>vs. ano ant.</th><th>Revisões</th><th>Bateu</th><th>Corrida pré</th><th>Reação</th><th>Leitura</th></tr></thead><tbody>${rows}</tbody></table></div>`; // prettier-ignore
+  return `<div class="table-wrap"><table class="cal-table earn-table"><thead><tr><th>Data</th><th>Empresa</th><th>Subtema</th><th title="Lucro por ação esperado pelos analistas para o trimestre.">Consenso LPA</th><th title="Consenso contra o LPA do mesmo trimestre do ano anterior.">vs. ano ant.</th><th title="Revisões do consenso de LPA nas últimas semanas.">Revisões</th><th>Bateu</th><th title="Quanto a ação andou nos pregões antes do balanço (expectativa já no preço).">Corrida pré</th><th>Reação</th><th>Leitura</th></tr></thead><tbody>${rows}</tbody></table></div>`; // prettier-ignore
 }
 
 function pastTable(list) {
@@ -94,7 +94,7 @@ function pastTable(list) {
         <td class="num ${cls(p.react)}">${pct(p.react)}</td></tr>`,
     )
     .join("");
-  return `<div class="table-wrap"><table class="cal-table earn-table"><thead><tr><th>Divulgado</th><th>Empresa</th><th>Trimestre</th><th>LPA</th><th>Consenso</th><th>Surpresa</th><th>Corrida pré</th><th>Reação</th></tr></thead><tbody>${rows}</tbody></table></div>`; // prettier-ignore
+  return `<div class="table-wrap"><table class="cal-table earn-table"><thead><tr><th>Divulgado</th><th>Empresa</th><th>Trimestre</th><th>LPA</th><th>Consenso</th><th title="LPA divulgado contra o consenso.">Surpresa</th><th title="Quanto a ação andou nos pregões antes do balanço (expectativa já no preço).">Corrida pré</th><th>Reação</th></tr></thead><tbody>${rows}</tbody></table></div>`; // prettier-ignore
 }
 
 /** ctx: { data, prefs, held: Set, today } */

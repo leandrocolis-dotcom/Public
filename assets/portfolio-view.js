@@ -15,6 +15,7 @@ import { brazilTable, btgParts } from "./btg.js";
 import { TREND_PT } from "./speed-live.js";
 
 import { mountAbout } from "./analysis-context.js";
+import { it } from "./info-tips.js";
 
 const share0 = (x) => (Number.isFinite(x) ? `${num(x * 100, 0)}%` : "–");
 const share = (x) => (Number.isFinite(x) ? `${num(x * 100, 1)}%` : "–");
@@ -289,14 +290,14 @@ export function viewPortfolio(ctx) {
         ${colMenu}
         <div class="tw pf-tw2"><table class="pf-t${hideCls}" data-sortable="pf2" data-tt-filter style="--pf-gc: ${mGrid}"><thead><tr><th class="c-sym">Ativo<span class="pf-mo"> · preço</span></th><th class="num c-qty">Qtd · PM</th><th class="num c-px">Preço</th><th class="num c-val">Valor<span class="pf-dk"> · peso${hq("weight")}</span></th><th class="num c-day">Dia</th><th class="num c-tot">Total</th><th class="c-sig">Sinais${hq("sigs")}</th></tr></thead><tbody>${rows}</tbody>
         <tfoot>${btg ? `<tr><td class="c-sym" title="Caixa disponível para investir">Caixa <button class="pf-edit" data-action="btg-cash-edit" title="Editar caixa" aria-label="Editar caixa em dólar">✎</button></td><td class="c-qty"></td><td class="c-px"></td><td class="num c-val">${two(usd(btg.v.cashUsd, 0), share(acct ? btg.v.cashUsd / acct : NaN))}</td><td class="num c-day"></td><td class="num c-tot"></td><td class="c-sig"></td></tr>` : ""}<tr><td class="c-sym"><b>Total</b></td><td class="c-qty"></td><td class="c-px"></td><td class="num c-val">${two(`<b>${usd(acct ?? v.total, 0)}</b>`, "100%")}</td><td class="num c-day">${two(usdSigned(v.dayPL), pct(v.dayPLPct, 2), cls(v.dayPL))}</td><td class="num c-tot">${two(usdSigned(v.netPL), pct(v.netPLPct, 1), cls(v.netPL))}</td><td class="c-sig"></td></tr></tfoot></table></div>
-        <p class="pf-note">${btg ? "Quantidades da foto do BTG × preço ao vivo (* = preço da foto)" : `Importada em ${fmtDT(new Date(pf.importedAt))}`} · toque num ativo para detalhes · ✎ edita${btg ? " (ajuste manual, se a leitura do BTG falhar)" : ""} · ≈ estimado fora do pregão${hq("pfHelp")}</p>
+        <p class="pf-note">${btg ? "Foto do BTG × preço ao vivo" : `Importada em ${fmtDT(new Date(pf.importedAt))}`} ${it(`${btg ? "Quantidades da foto do BTG × preço ao vivo (* = preço da foto). " : ""}Toque num ativo para detalhes · ✎ edita${btg ? " (ajuste manual, se a leitura do BTG falhar)" : ""} · ≈ estimado fora do pregão.`)}${hq("pfHelp")}</p>
         </div>
         ${
           btg
-            ? `<div class="pf-sec"><div class="pf-bar"><span class="lab">🇧🇷 Brasil · ${btg.v.items.length}</span><span class="pf-acts"><button class="btn small" data-action="btg-item-add">+ Produto</button></span></div>${brazilTable(
+            ? `<div class="pf-sec"><div class="pf-bar"><span class="lab">🇧🇷 Brasil · ${btg.v.items.length} ${it("Valores brutos da foto do BTG; renda fixa e fundos têm preço uma vez por dia · ✎ ajusta à mão se a leitura falhar · não é recomendação.")}</span><span class="pf-acts"><button class="btn small" data-action="btg-item-add">+ Produto</button></span></div>${brazilTable(
                 btg.v,
                 [...hide].filter((k) => k !== "day" && k !== "sig"),
-              )}<p class="pf-note">Valores brutos da foto do BTG; renda fixa e fundos têm preço uma vez por dia · ✎ ajusta à mão se a leitura falhar · não é recomendação.</p></div>`
+              )}</div>`
             : ""
         }
       </div>

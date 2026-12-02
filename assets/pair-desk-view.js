@@ -201,7 +201,7 @@ function book(d, c, add) {
     ${postureBar(t.posture, null, T.rumo)}
     <div class="pd-row pd-locked" ${tip(T.locked)}>${lab("Garantido pelas travas")}<b class="mono ${tone(t.locked)}">${fin(t.locked) ? sUsd(t.locked) : "–"}</b></div>
     ${bookLock(d, c)}
-    <details class="pd-adj" id="pd-adj"><summary>Ajustes <span class="pd-sub">base, travas padrão, custo, nova dupla</span></summary>
+    <details class="pd-adj" id="pd-adj"><summary>⚙ Ajustes ${it("Ativo-base, travas padrão, custo por ordem e nova dupla.")}</summary>
     <div class="pd-glob">
       <div class="pd-in" ${tip(T.base)}><span>Base</span><span class="seg"><button data-pair-base="cost" aria-pressed="${c.base === "cost"}">Médio</button><button data-pair-base="day" aria-pressed="${c.base === "day"}">Hoje</button></span></div>
       <label class="pd-in" ${tip(T.stepsDef)}><span>Travas padrão</span><input data-pd-keepdef value="${stepsIn(c.steps)}" inputmode="text"><i>%</i></label>

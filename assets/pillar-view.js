@@ -48,7 +48,7 @@ export function pillarStudyHtml() {
   if (!d) return `<section class="card" style="margin-top:12px"><h2>⚖️ Pesos dos pilares</h2><p class="muted">Carregando o estudo…</p></section>`; // prettier-ignore
   const pick = ["acoes|21", "todos|21", "etfs|21", "acoes|5", "todos|5", "etfs|5"].map((k) => d.models[k]).filter(Boolean); // prettier-ignore
   return `<section class="card" style="margin-top:12px"><h2>⚖️ Pesos dos pilares (teste múltiplo diário)</h2>
-    <p>${num(d.tests, 0)} testes: uma regressão por pregão, horizonte e universo, em ${d.assets} ativos e ~2 anos. Cada pilar vira um z-score no dia (1σ = um desvio-padrão acima da média dos ativos); o coeficiente diz quantos pontos-base de retorno em excesso aquele pilar entregou em média. O <b>peso</b> só conta pilares com sinal estável (|t| ≥ 1,5), proporcional ao coeficiente; peso negativo = o pilar funcionou ao contrário.</p>
+    <p class="note">${num(d.tests, 0)} testes: uma regressão por pregão, horizonte e universo, em ${d.assets} ativos e ~2 anos. Cada pilar vira um z-score no dia (1σ = um desvio-padrão acima da média dos ativos); o coeficiente diz quantos pontos-base de retorno em excesso aquele pilar entregou em média. O <b>peso</b> só conta pilares com sinal estável (|t| ≥ 1,5), proporcional ao coeficiente; peso negativo = o pilar funcionou ao contrário.</p>
     ${pick
       .slice(0, 3)
       .map((m) => modelHtml(d, m))
@@ -88,7 +88,7 @@ export function modelBacktestHtml() {
       : `<td colspan="4" class="muted">amostra pequena</td>`;
   const rows = d.table.map((r) => `<tr><td>${esc(r.label)}</td>${c(r.all[21])}${c(r.oos[21])}</tr>`).join(""); // prettier-ignore
   return `<section class="card" style="margin-top:12px"><h2>🧪 Backtest do modelo novo (${num(d.sims, 0)} simulações)</h2>
-    <p>Cada gatilho de entrada, em cada ativo (${d.assets}) e pregão de ${esc(d.from)} a ${esc(d.to)}, com o contexto que se sabia <b>naquele dia</b>: técnica, S&P × MM200, regime macro (dado do FRED com 1 mês de atraso), inclinação do setor no regime (só meses anteriores) e estresse de crédito. Retorno em 21 pregões <b>acima do SPY</b>.</p>
+    <p class="note">Cada gatilho de entrada, em cada ativo (${d.assets}) e pregão de ${esc(d.from)} a ${esc(d.to)}, com o contexto que se sabia <b>naquele dia</b>: técnica, S&P × MM200, regime macro (dado do FRED com 1 mês de atraso), inclinação do setor no regime (só meses anteriores) e estresse de crédito. Retorno em 21 pregões <b>acima do SPY</b>.</p>
     <div class="tw" style="box-shadow:none"><table><thead><tr><th rowspan="2">Filtro</th><th colspan="4">Período todo</th><th colspan="4">Fora da amostra (desde ${esc(d.cut)})</th></tr><tr><th class="num">Média</th><th class="num">Acerto</th><th class="num">t</th><th class="num">n</th><th class="num">Média</th><th class="num">Acerto</th><th class="num">t</th><th class="num">n</th></tr></thead><tbody>${rows}</tbody></table></div>
     <p class="note">t por dia (gatilhos do mesmo dia andam juntos), sem sobreposição. Sem custos. O modelo não cria vantagem própria: o ganho está em <b>descartar</b> os gatilhos que historicamente perdem para o SPY. Material educacional.</p></section>`;
 }
@@ -125,7 +125,7 @@ export function quantBacktestHtml() {
   const exCell = (x) => (x?.exVsMedia != null ? `<td class="num ${x.exVsMedia >= 0 ? "pos" : "neg"}">${pct(x.exVsMedia, 2)}</td><td class="num">${num(x.t, 1)}</td>` : `<td colspan="2">–</td>`); // prettier-ignore
   const c = d.curve.at(-1);
   return `<section class="card" style="margin-top:12px"><h2>📊 Backtest da nota Quant (réplica Seeking Alpha)</h2>
-    <p>${num(d.snapshots, 0)} fotos diárias × ~500 ações = <b>${num(d.stockDays, 0)} notas</b> reconstruídas de ${esc(d.from)} a ${esc(d.to)}, só com balanços já publicados (anual +75 dias, trimestral +45). Retorno nos 21 pregões seguintes. <b>Revisões de analistas (25% da nota) ficam fora</b>: sem histórico por data.</p>
+    <p><b>${num(d.stockDays, 0)} notas</b> reconstruídas (${esc(d.from)} a ${esc(d.to)})</p><p class="note">${num(d.snapshots, 0)} fotos diárias × ~500 ações, só com balanços já publicados (anual +75 dias, trimestral +45). Retorno nos 21 pregões seguintes. <b>Revisões de analistas (25% da nota) ficam fora</b>: sem histórico por data.</p>
     <div class="tw" style="box-shadow:none"><table><thead><tr><th></th><th colspan="2">Período todo</th><th colspan="2">Fora da amostra (desde ${esc(d.cut)})</th></tr><tr><th></th><th class="num">valor</th><th class="num">t</th><th class="num">valor</th><th class="num">t</th></tr></thead><tbody>
     ${row("<b>Nota final: correlação com o retorno (IC)</b>", (e) => icCell(e.ic ? { ic: e.ic.mean, t: e.ic.t } : null))}
     ${Object.keys(FL)

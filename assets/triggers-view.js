@@ -14,6 +14,7 @@ import { nyDate } from "./live.js";
 import { esc, num } from "./format.js";
 import { hooks, state } from "./state.js";
 import { pairsBlock } from "./pairs-view.js";
+import { it } from "./info-tips.js";
 
 const MAX_SYMS = 40;
 const pctTxt = (x, d = 1) =>
@@ -81,8 +82,9 @@ function protectBlock(u) {
         .map((r) => `<tr data-sr-open="${esc(r.sym)}" tabindex="0"><td><b>${esc(r.sym)}</b> <span class="muted small">${esc(r.name)}</span></td><td class="small">${r.held ? "posição" : "watchlist"}${r.lev ? " · ⚡ alavancado" : ""}</td><td class="num">${num(r.price ?? NaN, 2)}</td><td class="small">${r.hits.map((h) => esc(label[h])).join(" · ")}</td></tr>`) // prettier-ignore
         .join("")}</tbody></table></div>`
     : `<p class="muted">${u.syms.length ? `Nenhum alerta de proteção nos ${u.syms.length} ativos acompanhados (posições e watchlists).` : "Importe a carteira ou crie uma watchlist para acompanhar."}${fetching && u.syms.length ? " Carregando a análise…" : ""}</p>`; // prettier-ignore
-  const legend = PROTECT.map((p) => `<li><b>${esc(p.label)}</b>: ${esc(p.why)} ${scoreChip(scoreOf("model", p.logic, learn))}</li>`).join(""); // prettier-ignore
-  return `<section class="card"><h2>🛡 Proteção: já estou alocado</h2>
+  const legend = PROTECT.map((p) => `<li title="${esc(p.why)}"><b>${esc(p.label)}</b> ${scoreChip(scoreOf("model", p.logic, learn))}</li>`).join(""); // prettier-ignore
+  const why = PROTECT.map((p) => `${p.label}: ${p.why}`).join(" · ");
+  return `<section class="card"><h2>🛡 Proteção: já estou alocado ${it(why)}</h2>
     <p class="muted small">Não acertam a direção; cortam a queda máxima. Em posição alavancada isso pesa mais (a perda por volatilidade é maior). Posições e watchlists, alavancados primeiro.</p>
     ${body}<ul class="small">${legend}</ul></section>`;
 }
