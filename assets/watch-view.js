@@ -1,4 +1,4 @@
-// Mercados › Watchlist (Offshore e Onshore, as mesmas listas): abas de listas como no Investing.com, colagem de
+// Carteira › Watchlist (desde 02/12/2026; antes em Mercados › Offshore e Onshore): abas de listas como no Investing.com, colagem de
 // tickers ou da tabela do Investing, e uma tabela com preço, dia, decisão do trader, nota, confiança e a velocidade
 // do fluxo (quadrante, intensidade, força e momento contra o benchmark). Contas puras em watchlist.js.
 import { MAX_LISTS, SESS_LABEL, WATCH_DEFAULT_WIN, WATCH_MAX, WATCH_WINDOWS, activeList, currentSession, normFilter, toggleFilter, itemsOf, benchOf, dailyTail, deleteList, mergeItems, newList, parseWatchlist, removeItem, renameList, watchLists } from "./watchlist.js"; // prettier-ignore
@@ -309,7 +309,7 @@ export function viewWatch() {
       const dec = r ? traderDecision(price > 0 ? { ...r, price } : r, { regime: state.snap?.regime, spy: state.prices?.series?.SPY, quantOf }, { gate: true }) : null; // prettier-ignore
       const fail = an.fail?.[it.sym];
       return `<tr class="click" data-an-sym="${esc(it.sym)}" tabindex="0">
-        <td><b>${esc(it.sym)}</b> <span class="muted">${esc((it.name ?? r?.name ?? "").slice(0, 28))}</span>${it.note ? `<div class="dim wl-note">${esc(it.note)}</div>` : ""}</td>
+        <td><b class="tt"${(it.name ?? r?.name) ? ` title="${esc(it.name ?? r?.name)}"` : ""}>${esc(it.sym)}</b>${it.note ? `<div class="dim wl-note">${esc(it.note)}</div>` : ""}</td>
         <td class="num">${price > 0 ? num(price, price < 10 ? 4 : 2) : "–"}</td>
         <td class="num ${cls(day)}">${pctTxt(day)}</td>
         ${/\.SA$|^\^/.test(it.sym) ? `<td class="num">–</td>`.repeat(PO_WIN.length + 1) : [...PO_WIN, "ref"].map((k) => `<td class="num wl-po">${postOpenCell(po[it.sym], k)}</td>`).join("")}

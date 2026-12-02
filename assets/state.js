@@ -15,7 +15,6 @@ export const TABS = [
   ["brnews", "Notícias"],
   ["brcal", "Agenda"],
   ["brflow", "Fluxo"],
-  ["brwatch", "Watchlist"],
   ["portfolio", "Posições"],
   ["journal", "Diário"],
   ["risk", "Risco"],
@@ -34,13 +33,13 @@ export const TABS = [
 ];
 
 /**
- * Mercados em dois lados com as MESMAS sete telas, na mesma ordem (Visão geral, Macro, Juros, Notícias, Agenda, Fluxo, Watchlist):
+ * Mercados em dois lados com as MESMAS seis telas, na mesma ordem (Visão geral, Macro, Juros, Notícias, Agenda, Fluxo; a Watchlist foi para a Carteira em 02/12/2026):
  * Offshore = EUA e mundo (dólar, Yahoo/FRED/Forex Factory); Onshore = Brasil (B3, real, BCB/Focus).
  * Ids antigos do offshore não mudam (?tab=dash etc.); o onshore usa "local" e o prefixo "br".
  */
 export const MARKETS = [
-  { id: "off", label: "Offshore", flag: "🌎", hint: "EUA e mundo", tabs: ["dash", "macro", "rates", "news", "calendar", "flow", "watch"] },
-  { id: "on", label: "Onshore", flag: "🇧🇷", hint: "Brasil", tabs: ["local", "brmacro", "brrates", "brnews", "brcal", "brflow", "brwatch"] },
+  { id: "off", label: "Offshore", flag: "🌎", hint: "EUA e mundo", tabs: ["dash", "macro", "rates", "news", "calendar", "flow"] },
+  { id: "on", label: "Onshore", flag: "🇧🇷", hint: "Brasil", tabs: ["local", "brmacro", "brrates", "brnews", "brcal", "brflow"] },
 ]; // prettier-ignore
 
 /** Lado do mercado (Offshore/Onshore) de uma aba, ou null fora de Mercados. */
@@ -54,8 +53,8 @@ export const isOnshore = (tab) => marketOf(tab)?.id === "on";
  */
 export const GROUPS = [
   { id: "home", label: "Início", q: "O que olhar hoje?", tabs: ["home"] },
-  { id: "market", label: "Mercados", q: "Como estão os mercados agora? Offshore (EUA e mundo) e Onshore (Brasil), com as mesmas sete telas.", tabs: MARKETS.flatMap((m) => m.tabs), segs: MARKETS },
-  { id: "wallet", label: "Carteira", q: "Como estão os meus investimentos?", tabs: ["portfolio", "pnl", "pairdesk", "pfperf", "journal", "risk", "rebal", "phist", "rfix"] },
+  { id: "market", label: "Mercados", q: "Como estão os mercados agora? Offshore (EUA e mundo) e Onshore (Brasil), com as mesmas seis telas.", tabs: MARKETS.flatMap((m) => m.tabs), segs: MARKETS },
+  { id: "wallet", label: "Carteira", q: "Como estão os meus investimentos?", tabs: ["portfolio", "watch", "pnl", "pairdesk", "pfperf", "journal", "risk", "rebal", "phist", "rfix"] },
   { id: "opps", label: "Gatilhos", q: "Tem gatilho com evidência agora? Só o que passou no teste fora da amostra.", tabs: ["trig", "screener", "sim", "archive"] },
 ]; // prettier-ignore
 
@@ -70,6 +69,8 @@ export const TAB_ALIAS = {
   // 30/11/2026: as duas telas de long & short viraram uma só (Duplas). O motor antigo (assets/ls-*.js) segue no
   // repositório com os testes, fora do menu.
   longshort: "pairdesk",
+  // 02/12/2026: a Watchlist saiu de Mercados (Offshore e Onshore) e foi para a Carteira, uma tela só.
+  brwatch: "watch",
 };
 
 /** Uma frase por aba: para que serve (aparece sob as sub-abas e no mapa do Início). */
@@ -85,7 +86,7 @@ export const TAB_INFO = {
     "Offshore · indicadores econômicos da semana (EUA, Europa, Ásia), resultados e dividendos dos seus ativos e 💻 balanços das empresas de tecnologia por subtema.",
   flow: "Offshore · para onde o dinheiro está indo: grupos que ganham e perdem força hoje (inferido por preço e volume).",
   watch:
-    "Offshore · suas watchlists em abas: cole os tickers (ou a tabela do Investing) e veja preço, decisão, nota e a velocidade do fluxo de cada ativo.",
+    "Suas watchlists em abas: cole os tickers (ou a tabela do Investing) e veja preço, tendência, decisão e nota de cada ativo; ações da B3 contra o Ibovespa, o resto contra o S&P 500. Toque no código para ver o nome.",
   local:
     "Onshore · Brasil ao vivo: Ibovespa, juros, câmbio, setores da B3, maiores altas e baixas e o regime do dia.",
   brmacro:
@@ -98,8 +99,6 @@ export const TAB_INFO = {
     "Onshore · indicadores do Brasil da semana (Copom, IPCA, PIB, emprego…) e resultados e dividendos das ações da B3.",
   brflow:
     "Onshore · para onde o dinheiro está indo na B3: Fluxo agora por fase do pregão, mapa de calor, rotação dos setores contra o Ibovespa e volume fora do normal (inferido por preço e volume).",
-  brwatch:
-    "Onshore · as mesmas watchlists: ações da B3 (.SA) contra o Ibovespa, o resto contra o S&P 500, com decisão, nota e velocidade do fluxo.",
   portfolio: "Suas posições, resultado e sinais de cada ativo. Comece importando a carteira.",
   journal:
     "Suas operações reais (entrada, tamanho pelo risco, stop, motivo, saída) e o placar: as suas decisões ganham do SPY?",
@@ -128,7 +127,7 @@ export const TAB_INFO = {
  * sub-abas, mas continuam na seção de origem (título, ?tab=, comandos e avisos seguem valendo). A Visão geral do
  * Onshore fica à vista: é o monitor do IBOV pedido pelo usuário.
  */
-export const ARCHIVE = ["rates", "brmacro", "brrates", "brnews", "brcal", "brflow", "brwatch"];
+export const ARCHIVE = ["rates", "brmacro", "brrates", "brnews", "brcal", "brflow"];
 /** Abas visíveis numa lista de sub-abas: sem as do Arquivo, salvo a que está aberta. */
 export const visibleTabs = (list, current = null) =>
   list.filter((id) => !ARCHIVE.includes(id) || id === current);

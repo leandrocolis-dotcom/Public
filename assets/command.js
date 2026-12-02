@@ -21,7 +21,7 @@ export const TAB_CMDS = {
   DIARIO: "journal", JOURNAL: "journal", DIÁRIO: "journal",
   SCR: "screener", EQS: "screener", FILTRO: "screener", SCAN: "screener", VOL: "screener",
   JUROS: "rates", RATES: "rates", CURVA: "rates", BRJUROS: "brrates", BRCURVA: "brrates",
-  WATCH: "watch", WL: "watch", BRWATCH: "brwatch", NOTICIAS: "news",
+  WATCH: "watch", WL: "watch", NOTICIAS: "news",
 }; // prettier-ignore
 
 /** Funções de ativo: "<TICKER> <FUNÇÃO>". */

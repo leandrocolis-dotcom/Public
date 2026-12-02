@@ -1,4 +1,4 @@
-// Watchlists (Mercados › Watchlist): parser da colagem, listas em abas e rotação/velocidade de cada ativo contra o
+// Watchlists (Carteira › Watchlist): parser da colagem, listas em abas e rotação/velocidade de cada ativo contra o
 // benchmark. Puro (sem DOM): o desenho e a carga ficam em watch-view.js.
 
 /**

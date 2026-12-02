@@ -281,7 +281,6 @@ export function makeViews({ settingsCtx, dashCtx, flowCtx, brFlowCtx, pfCtx }) {
         ? viewFlow(flowCtx())
         : `<div class="card empty">${state.flowError ? `Dados do mapa de fluxo indisponíveis (${esc(state.flowError)}).` : "Carregando o mapa de fluxo…"}</div>`,
     watch: viewWatch,
-    brwatch: viewWatch,
     checks: viewChecks,
     settings: () => viewSettings(settingsCtx()),
   };

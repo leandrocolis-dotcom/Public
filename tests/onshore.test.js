@@ -12,7 +12,7 @@ import { viewNews } from "../assets/news-view.js";
 import { viewBrCalendar } from "../assets/br-views.js";
 
 describe("Mercados: Offshore × Onshore", () => {
-  it("os dois lados têm as mesmas sete telas, na mesma ordem e com os mesmos nomes", () => {
+  it("os dois lados têm as mesmas seis telas, na mesma ordem e com os mesmos nomes", () => {
     const name = Object.fromEntries(TABS);
     const [off, on] = MARKETS;
     expect(off.tabs.map((t) => name[t])).toEqual([
@@ -22,7 +22,6 @@ describe("Mercados: Offshore × Onshore", () => {
       "Notícias",
       "Agenda",
       "Fluxo",
-      "Watchlist",
     ]);
     expect(on.tabs.map((t) => name[t])).toEqual(off.tabs.map((t) => name[t]));
     const g = GROUPS.find((x) => x.id === "market");
