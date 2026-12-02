@@ -185,7 +185,7 @@ function strongFor(syms) {
 }
 function strongCell(x) {
   if (!x) return `<span class="dim">…</span>`;
-  if (x.wait) return `<span class="dim" title="Precisa de 30 min de pregão e de preço fora da abertura">sem leitura</span>`; // prettier-ignore
+  if (x.wait) return `<span class="dim tt" title="Sem leitura: precisa de 30 min de pregão e de preço fora da abertura" aria-label="sem leitura">⏳</span>`; // prettier-ignore
   const arrow = x.dir > 0 ? "▲" : "▼";
   const tone = x.dir > 0 ? "up" : "dn";
   const parts = Object.entries(x.parts).map(([k, v]) => `${ST_PART[k]} ${Math.round(v * 100)}%`).join(" · "); // prettier-ignore
@@ -220,7 +220,7 @@ const poDate = (x) =>
 /** Célula de uma janela (k = "10m" …) ou da distância até a mínima (k = "ref"). */
 function postOpenCell(x, k) {
   if (!x) return `<span class="dim">…</span>`;
-  if (x.wait) return k === "ref" ? `<span class="dim" title="Lê a partir de 10h05 de NY (precisa da mínima dos 30 min iniciais)">abre 10h05</span>` : `<span class="dim">–</span>`; // prettier-ignore
+  if (x.wait) return k === "ref" ? `<span class="dim tt" title="Lê a partir de 10h05 de NY (precisa da mínima dos 30 min iniciais)">⏳ 10h05</span>` : `<span class="dim">–</span>`; // prettier-ignore
   const dp = x.ref < 10 ? 4 : 2;
   const fundo = x.held
     ? "a mínima da abertura segurou"
@@ -258,7 +258,7 @@ function trendFor(syms) {
 }
 function trendCell(x) {
   if (!x) return `<span class="dim">…</span>`;
-  if (x.wait > 0) return `<span class="dim" title="Precisa de 3 h de pregão hoje">faltam ${Math.ceil((x.wait * 5) / 60 * 10) / 10} h</span>`; // prettier-ignore
+  if (x.wait > 0) return `<span class="dim tt" title="Precisa de 3 h de pregão hoje; faltam estas horas">⏳ ${Math.ceil((x.wait * 5) / 60 * 10) / 10} h</span>`; // prettier-ignore
   const [txt, tone] = TR_TXT[x.key];
   return `<b class="${tone}">${esc(txt)}</b>`;
 }

@@ -661,7 +661,7 @@ function sectorsPanel(close, h) {
 function regimePanel(rg, h, preview) {
   const out = new Set((rg.outliers ?? []).map((o) => o.label));
   const row = (x) =>
-    `<tr><td class="n">${esc(x.label)}${out.has(x.label) ? ` <small class="out-tag">fora do padrão ${x.z > 0 ? "+" : "−"}${nf(1).format(Math.abs(x.z))}σ</small>` : ""}${preview && x.live ? "" : preview && x.sameProxy ? `<small class="ts" title="Mesmo futuro nas duas pontas: fora da conta" aria-label="fora da conta">∅</small>` : preview ? `<small class="ts" title="Sem preço fora do pregão: fora da conta" aria-label="fora da conta">∅</small>` : ""}</td><td class="v dim">${esc(x.b ? `${x.a}/${x.b}` : x.a)}</td>${chgCell(x.c, "px")}<td class="s">${spark(x.s, x.c)}</td></tr>`;
+    `<tr><td class="n">${esc(x.label)}${out.has(x.label) ? ` <small class="out-tag">fora do padrão ${x.z > 0 ? "+" : "−"}${nf(1).format(Math.abs(x.z))}σ</small>` : ""}${preview && x.live ? "" : preview && x.sameProxy ? `<small class="ts tt" title="Mesmo futuro nas duas pontas: fora da conta" aria-label="fora da conta">∅</small>` : preview ? `<small class="ts tt" title="Sem preço fora do pregão: fora da conta" aria-label="fora da conta">∅</small>` : ""}</td><td class="v dim">${esc(x.b ? `${x.a}/${x.b}` : x.a)}</td>${chgCell(x.c, "px")}<td class="s">${spark(x.s, x.c)}</td></tr>`;
   const sc = (b) => `${b.on}/${b.n} em alta · nota <b class="${b.score > 0 ? "up" : b.score < 0 ? "dn" : ""}">${b.score > 0 ? "+" : ""}${b.score}</b>`; // prettier-ignore
   const body = REGIME_MODULES.filter(([id]) => id !== "vol")
     .map(([id, label]) => {
@@ -672,10 +672,10 @@ function regimePanel(rg, h, preview) {
           const xs = rg.items.filter((x) => x.group === gid);
           if (!xs.length) return "";
           const g = m?.groups?.find((y) => y.id === gid);
-          return `<tr class="rg-grp"><td colspan="4">${esc(glabel)} <span class="dim"${g ? "" : ' title="Fora da conta" aria-label="fora da conta"'}>${g ? sc(g) : "∅"}</span></td></tr>${xs.map(row).join("")}`; // prettier-ignore
+          return `<tr class="rg-grp"><td colspan="4">${esc(glabel)} <span class="dim${g ? "" : " tt"}"${g ? "" : ' title="Fora da conta" aria-label="fora da conta"'}>${g ? sc(g) : "∅"}</span></td></tr>${xs.map(row).join("")}`; // prettier-ignore
         })
         .join("");
-      return rows ? `<tr class="rg-blk"><td colspan="4">${esc(label)} <span class="dim"${m ? "" : ' title="Fora da conta" aria-label="fora da conta"'}>${m ? sc(m) : "∅"}</span></td></tr>${rows}` : ""; // prettier-ignore
+      return rows ? `<tr class="rg-blk"><td colspan="4">${esc(label)} <span class="dim${m ? "" : " tt"}"${m ? "" : ' title="Fora da conta" aria-label="fora da conta"'}>${m ? sc(m) : "∅"}</span></td></tr>${rows}` : ""; // prettier-ignore
     })
     .join("");
   const vb = (rg.blocks ?? []).find((y) => y.id === "vol");

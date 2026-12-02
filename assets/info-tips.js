@@ -106,6 +106,7 @@ export function infoize(root = document) {
 let pop = null;
 let from = null;
 let pinned = false;
+let pressed = false;
 let hideT = 0;
 
 function close() {
@@ -123,10 +124,10 @@ function open(icon, pin) {
     return;
   }
   close();
-  // ⓘ antigo (.pd-i dentro de um elemento com title): o texto do title vira o balão, para abrir também no toque
+  // .pd-i: ⓘ dentro de um elemento com title; .tt (⏳ ∅ ≈) e cabeçalho de tabela: o próprio title (abre no toque)
   const t =
     icon.dataset.tip ??
-    (icon.matches(".pd-i") ? icon.closest("[title]")?.getAttribute("title") : null);
+    (icon.matches(".pd-i") ? icon.closest("[title]") : icon)?.getAttribute("title");
   const list = tips.get(icon) ?? (t ? [esc(t)] : null);
   if (!list?.length) return;
   pop = document.createElement("div");
@@ -178,7 +179,14 @@ export function initInfoTips() {
   document.addEventListener(
     "click",
     (e) => {
-      const i = e.target.closest?.(".it, .pd-i");
+      if (pressed) {
+        // toque longo num cabeçalho já abriu o balão: o clique que vem depois não ordena a tabela
+        pressed = false;
+        e.preventDefault();
+        e.stopPropagation();
+        return;
+      }
+      const i = e.target.closest?.(".it, .pd-i, .tt[title]");
       if (i) {
         e.preventDefault();
         e.stopPropagation();
@@ -204,6 +212,19 @@ export function initInfoTips() {
     },
     true,
   );
+  // toque longo (~0,45 s) num cabeçalho de tabela com title abre a explicação no celular (o toque curto segue ordenando)
+  let pressT = 0;
+  document.addEventListener(
+    "touchstart",
+    (e) => {
+      clearTimeout(pressT);
+      const th = e.target.closest?.("th[title]");
+      if (th) pressT = setTimeout(() => ((pressed = true), open(th, true)), 450);
+    },
+    { passive: true },
+  );
+  for (const ev of ["touchend", "touchmove", "touchcancel"])
+    document.addEventListener(ev, () => clearTimeout(pressT), { passive: true });
   window.addEventListener("scroll", close, { passive: true, capture: true });
   window.addEventListener("resize", close);
 }

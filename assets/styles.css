@@ -12375,3 +12375,8 @@ html[data-nav="bottom"] main {
   font-size: 11px;
   fill: var(--text-3);
 }
+
+/* ícone curto com explicação no title (⏳ ∅ ≈): toque abre o balão (assets/info-tips.js) */
+.tt[title] {
+  cursor: help;
+}

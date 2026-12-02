@@ -82,10 +82,20 @@ e Watchlist sem erro; o texto longo que sobra é alerta (Risco) ou o passo a pas
 Medição de Histórico com fotos do BTG (dados sintéticos dos testes, celular): só "N dias guardados desde dd/mm (N com
 posições)" + "i" fica de texto; o balão abre no toque. Performance já era enxuta.
 
-Mantido de propósito: "Atualizado dd/mm hh:mm" no cartão do BTG (os testes exigem a hora visível) e os estados por
-célula da Watchlist ("sem leitura", "abre 10h05", "faltam X h"), que já têm `title` e trocam a leitura da coluna.
+Watchlist: "sem leitura", "abre 10h05" e "faltam X h" viraram ⏳ (⏳ 10h05, ⏳ 1,5 h) com a explicação no balão.
 
-Limite conhecido: `title` em cabeçalho de tabela só aparece com mouse. No celular a explicação fica no "i" do cartão.
+Performance medida com a série do BTG dos testes (celular): 467 caracteres de texto, nenhum parágrafo longo; o ⓘ
+abre no toque.
+
+**Toque (02/12/2026):** ícones curtos com `title` levam a classe `.tt` (⏳ ∅ ≈) e abrem o balão no toque; em cabeçalho
+de tabela com `title`, toque longo (~0,45 s) abre a explicação e o toque curto segue ordenando (`assets/info-tips.js`,
+testado em celular emulado).
+
+Mantido de propósito: "Atualizado dd/mm hh:mm" no cartão do BTG (é dado: a hora da foto; os testes exigem a hora
+visível).
+
+Fora do alcance desta sessão: a Carteira real em produção pede o login do usuário; as telas foram medidas com carteira
+e fotos do BTG de exemplo.
 
 ## Não mexer
 
@@ -96,4 +106,4 @@ Limite conhecido: `title` em cabeçalho de tabela só aparece com mouse. No celu
 ## Regra para tela nova
 
 Explicação vai em `it("…")` ao lado do título (ou num `p.note`, que o `infoize` converte). Texto com dado ou
-que pede ação leva `data-keep`. Não usar `title` + ⓘ novo: não abre no toque.
+que pede ação leva `data-keep`. Ícone curto com explicação: `<span class="tt" title="…">⏳</span>` (abre no toque).

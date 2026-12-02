@@ -150,7 +150,7 @@ function eventRow(r) {
     <td><span class="muted small">${TYPE_LABEL[r.type]}</span><div>${esc(r.title)}</div></td>
     <td><span class="tag ${tone}">${esc(r.action)}</span></td>
     <td class="num">${num(r.price, 2)}</td>
-    <td class="num ${cls(r.ret ?? 0)}">${pct(r.ret, 1)}${r.done ? "" : ` <span class="muted" title="Em aberto: resultado até agora" aria-label="em aberto">⏳</span>`}</td>
+    <td class="num ${cls(r.ret ?? 0)}">${pct(r.ret, 1)}${r.done ? "" : ` <span class="muted tt" title="Em aberto: resultado até agora" aria-label="em aberto">⏳</span>`}</td>
     <td class="num muted">${r.dir ? `${r.dir > 0 ? "≥ +" : "≤ −"}${pct(r.expected, 1).replace(/^[+−-]/, "")}` : `≤ +${pct(0.5 * (r.vol5 ?? 0.02), 1).replace(/^\+/, "")}`}</td>
     <td>${outTag(r.outcome)}</td></tr>`;
 }
