@@ -15,6 +15,8 @@ const ROUTINES = [
   .filter(([url, token]) => url && token)
   .slice(0, 1)
   .map(([url, token]) => ["1", url, token]);
+const FIRE_TEXT =
+  "Leitura pedida pelo app (botão Atualizar BTG, Reconectei ou horário automático).";
 const COOLDOWN_MS = 3 * 60 * 1000;
 const FALLBACK_MIN_MS = 5 * 1000;
 const RECONNECT_MIN_MS = 60 * 1000;
@@ -44,11 +46,20 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ ok: false, why: "método" }, 405);
   if (!ROUTINES.length) return json({ ok: false, why: "nuvem_off" });
 
-  // quem pediu: o token de login do app
-  const auth = req.headers.get("Authorization") ?? "";
-  const u = await fetch(`${URL_}/auth/v1/user`, { headers: { apikey: KEY, Authorization: auth }, signal: AbortSignal.timeout(10000) }); // prettier-ignore
-  if (!u.ok) return json({ ok: false, why: "sem login" }, 401);
-  const uid = (await u.json())?.id;
+  // quem pediu: o horário automático (pg_cron com x-cron-key, supabase/btg-cron.sql) ou o token de login do app
+  let uid: string | undefined;
+  const cronKey = req.headers.get("x-cron-key");
+  if (cronKey) {
+    const k = await rest("pendulo_btg_cron?select=key,user_id").then((r) => r.json());
+    if (!Array.isArray(k) || !k[0] || k[0].key !== cronKey)
+      return json({ ok: false, why: "cron" }, 401);
+    uid = k[0].user_id;
+  } else {
+    const auth = req.headers.get("Authorization") ?? "";
+    const u = await fetch(`${URL_}/auth/v1/user`, { headers: { apikey: KEY, Authorization: auth }, signal: AbortSignal.timeout(10000) }); // prettier-ignore
+    if (!u.ok) return json({ ok: false, why: "sem login" }, 401);
+    uid = (await u.json())?.id;
+  }
   const own = await rest(`pendulo_broker?user_id=eq.${uid}&select=synced_at`).then((r) => r.json());
   if (!Array.isArray(own) || !own.length) return json({ ok: false, why: "sem permissão" }, 403);
 
@@ -133,9 +144,7 @@ async function fireOne(name: string, url: string, token: string): Promise<string
         "anthropic-version": "2023-06-01",
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({
-        text: "Leitura pedida pelo app (botão Atualizar BTG ou Reconectei).",
-      }),
+      body: JSON.stringify({ text: FIRE_TEXT }),
       signal: AbortSignal.timeout(20000),
     });
   } catch (e) {

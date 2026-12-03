@@ -216,10 +216,16 @@ quando o filtro deixa.
 ## Rotina única (03/12/2026, pedido do usuário)
 
 Uma só rotina faz tudo: **BTG carteira (botão do app)** (`trig_01Uh6ScVcYQv9JVXLCGVD6ei`, conectores BTGPactual e
-Supabase). Ela tem o horário automático (dias úteis 10h41, 13h41, 16h41, 19h41 e 22h41 de Brasília, editado pelo
-usuário na tela de rotinas, porque rotina criada pela tela não aceita edição pela ferramenta) e é a que o botão dispara.
+Supabase, sem horário próprio). Quem a dispara é sempre a `btg-fire` (v24, `verify_jwt` desligado, autenticação
+própria):
 
-- `trig_018xpRKNFk1XgWK8ZEB9jhpT` ("BTG carteira na nuvem") apagada; não há mais conta 2 nem fallback.
-- `btg-fire` v21: usa só o primeiro par de segredos gravado (`BTG_ROUTINE_URL_2`/`TOKEN_2`, senão
-  `BTG_ROUTINE_URL`/`TOKEN`), que aponta para `trig_01Uh…`; pedido `{ fallback: true }` responde `sem_conta2`.
-- Roteiro da rotina: lê as 4 respostas do BTG e chama `pendulo_btg_raw_put` (seção acima); não roda nada no terminal.
+- **Botão do app:** token de login do usuário, como antes.
+- **Horário automático:** pg_cron `pendulo-btg-dia` (`41 13,16,19,22 * * 1-5` UTC) e `pendulo-btg-noite`
+  (`41 1 * * 2-6` UTC) = dias úteis 10h41, 13h41, 16h41, 19h41 e 22h41 de Brasília → `pendulo_btg_cron_fire()` →
+  `btg-fire` com `x-cron-key` (chave em `pendulo_btg_cron`, RLS sem políticas; `supabase/btg-cron.sql`). Não pôr
+  horário na rotina (leria duas vezes).
+- `trig_018xpRKNFk1XgWK8ZEB9jhpT` ("BTG carteira na nuvem") apagada; sem conta 2 nem fallback (`sem_conta2`).
+- O texto da rotina tem de ser o roteiro da leitura crua (`pendulo_btg_raw_put`). Rotina criada pela tela não aceita
+  edição pela ferramenta: o usuário cola o roteiro em claude.ai/code/routines. Teste de 03/12/2026 21h51 e 21h55 UTC: o
+  horário disparou a rotina (HTTP 200), mas com o roteiro antigo o filtro de segurança bloqueou "baixar e rodar" o
+  script; instrução enviada no texto do disparo é (corretamente) ignorada pela sessão, então não serve de atalho.
