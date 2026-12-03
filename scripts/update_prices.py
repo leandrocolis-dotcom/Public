@@ -153,6 +153,26 @@ def fix_fx_dates(close: pd.DataFrame) -> None:
             close[s] = pd.Series(col.to_numpy()[1:], index=col.index[:-1]).reindex(close.index)
 
 
+def fix_ahead_dates(close: pd.DataFrame, cal: pd.DatetimeIndex) -> list:
+    """Bolsa à frente de NY no fuso (Tóquio, Seul, Mumbai...): o yfinance carimba a última barra com a data LOCAL
+    de agora. Às 21-23 h UTC (horário do fechamento.yml) já é o dia seguinte lá, então o fechamento do último
+    pregão de NY sai datado amanhã, fica fora do calendário do SPY e o ffill repetia a véspera (02/12/2026:
+    Nikkei 60.632 virou 60.355 de 01/12). Se falta o valor no último pregão de NY e há UMA barra no dia seguinte,
+    ela volta para o último pregão."""
+    last = cal[-1]
+    fixed = []
+    for s in close.columns:
+        col = close[s]
+        if pd.notna(col.get(last)):
+            continue
+        ahead = col[col.index > last].dropna()
+        if len(ahead) == 1 and (ahead.index[0] - last).days == 1:
+            close.loc[last, s] = ahead.iloc[0]
+            close.loc[ahead.index[0], s] = float("nan")
+            fixed.append(s)
+    return fixed
+
+
 def main() -> int:
     assets = load_assets()
     if len(assets) != 47:
@@ -165,6 +185,12 @@ def main() -> int:
     )
     raw = data["Close"].copy()
     fix_fx_dates(raw)
+    if "SPY" in raw.columns:
+        raw = raw.reindex(raw.index.union(raw["SPY"].dropna().index))
+        moved = fix_ahead_dates(raw, raw["SPY"].dropna().index)
+        if moved:
+            print(f"Aviso: última barra datada amanhã (fuso local) devolvida ao último pregão de NY: {moved}",
+                  file=sys.stderr)
     series = {c: raw[s].dropna() for c, s in assets.items() if s in raw.columns and raw[s].notna().any()}
     missing = sorted(set(assets) - set(series))
     if missing:

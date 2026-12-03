@@ -62,3 +62,10 @@ Depois (03:55 de NY): nota do dia −9 e janela de 1h −22 "levemente defensivo
 tela bate com o cálculo no mesmo instante. Em aberto (decisão do usuário): de madrugada, o "dia" da carteira e das
 telas é `p / pc`, e o `pc` do Yahoo ainda é de dois pregões atrás; mostra o pregão de ontem + noite (desenho atual,
 espelha o Investing à noite).
+
+## 03/12/2026: bolsas da Ásia com o último pregão repetindo a véspera
+
+- **Sintoma:** em `data/flow.json`, toda rodada do fechamento gravava o último pregão de Nikkei, Kospi, Hang Seng, Taiex e Nifty igual ao anterior (02/12: Nikkei 60.355 de 01/12 no lugar de 60.632). A Europa saía certa.
+- **Causa:** o yfinance carimba a última barra com a data LOCAL da bolsa. O fechamento roda às 21–23 h UTC, quando na Ásia já é o dia seguinte: a barra saía datada amanhã, fora do calendário do SPY, e o `ffill` repetia a véspera. Prova: às 17:57 UTC de 02/12 o Nifty (23:27 em Mumbai) saiu certo e o Nikkei (02:57 do dia 03 em Tóquio) não.
+- **Correção:** `fix_ahead_dates` em `scripts/update_prices.py`: faltando o valor no último pregão de NY e havendo UMA barra no dia seguinte, ela volta para o último pregão. Bolsa em feriado local fica sem valor (o `ffill` segue valendo). Limite: na rodada de reserva de 01:13 UTC, com Tóquio já negociando, uma sessão genuína de hoje sem barra de ontem seria puxada para ontem (só acontece se ontem não houve barra).
+- **Efeito na tela:** `sinceNyClose` usa esse fechamento para tirar o que NY andou depois da sessão local; com a véspera repetida, a bolsa aberta da Ásia era corrigida pela variação errada.
