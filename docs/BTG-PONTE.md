@@ -229,3 +229,5 @@ própria):
   edição pela ferramenta: o usuário cola o roteiro em claude.ai/code/routines. Teste de 03/12/2026 21h51 e 21h55 UTC: o
   horário disparou a rotina (HTTP 200), mas com o roteiro antigo o filtro de segurança bloqueou "baixar e rodar" o
   script; instrução enviada no texto do disparo é (corretamente) ignorada pela sessão, então não serve de atalho.
+- **Teste de ponta a ponta (03/12/2026, 22h24 UTC):** roteiro novo colado pelo usuário; `pendulo_btg_cron_fire()` → `btg-fire` 200
+  → rotina → `pendulo_btg_raw` id 2 "OK: 2 posições (SNDQ, SOXS)" → `pendulo_broker.synced_at` 22h25, sem passo manual.
