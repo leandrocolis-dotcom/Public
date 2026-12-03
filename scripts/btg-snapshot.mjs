@@ -258,8 +258,9 @@ if (
     }
     if (r.ok) {
       const o = r.snap.offshore;
-      console.error(`OK: ${o.positions.length} posições (${o.positions.map((p) => p.sym).join(", ")}), exterior US$ ${o.totalUsd}, Brasil R$ ${r.snap.onshore.total}, asOf ${r.snap.asOf}`); // prettier-ignore
+      // SQL primeiro: rotinas que juntam stdout e stderr veem "select" no começo (03/12/2026)
       console.log(r.sql);
+      console.error(`OK: ${o.positions.length} posições (${o.positions.map((p) => p.sym).join(", ")}), exterior US$ ${o.totalUsd}, Brasil R$ ${r.snap.onshore.total}, asOf ${r.snap.asOf}`); // prettier-ignore
     } else console.log(`RECUSADA: ${r.why}`);
   });
 }
