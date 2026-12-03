@@ -4,7 +4,7 @@ import { marketClock, marketClockText } from "./sessions.js";
 import { hq } from "./help.js";
 import { fmtStamp } from "./dash.js";
 import { tickAttr } from "./flash.js";
-import { num, pct, signed, cls, esc, fmtDT } from "./format.js";
+import { num, pct, signed, cls, esc, fmtDT, plainNum } from "./format.js";
 import { assetPanelHtml, mountAssetPanel } from "./asset-pop.js";
 import { thumbBtn } from "./trades.js";
 import { mountHoldingDecision } from "./analysis-view.js";
@@ -90,6 +90,9 @@ const sgn = (x) => (x > 0 ? `+${x}` : x < 0 ? `−${Math.abs(x)}` : "0");
 const chip = (p) => `<span class="pb-chip" title="peso ${share(p.weight)} × beta ${num(p.beta, 2)}${p.est ? " (estimado pelo nome)" : ""}"><b>${esc(p.sym)}</b> ${sgn(p.pts ?? Math.round(p.contrib * 50))}</span>`; // prettier-ignore
 
 const qtyTxt = (q) => num(q, q % 1 ? 4 : 0);
+/** Botãozinho ⧉ que copia o número cru (sem milhar) para colar no BTG Trader ou em outro sistema. */
+const copyBtn = (v, what, sym, d) =>
+  `<button class="pf-copy" data-action="copy-num" data-copy="${esc(plainNum(v, d))}" title="Copiar ${what}" aria-label="Copiar ${what} de ${esc(sym)}">⧉</button>`;
 /** "⚡ +1,2%/h · 15 min +0,3% · acelerando" (ao vivo, inclui pré/pós). */
 function speedTxt(s) {
   if (!s) return `<span class="muted small">⚡ aguardando barras</span>`;
@@ -269,7 +272,7 @@ export function viewPortfolio(ctx) {
       const ext = r.xk ? `${(EXT_LAB[r.xk] ?? "Pré").toLowerCase()} <span class="${cls(r.xc)}"${tickAttr(`${r.sym}:x`, r.xp)}>${num(r.xp, 2)}</span>` : r.quoteTime ? fmtStamp(r.quoteTime) : ""; // prettier-ignore
       return `<tr class="click${sh ? " regime-shift" : ""}" data-hold="${esc(r.sym)}" tabindex="0" ${sh ? `title="Regime piorou: ${esc(sh.why.join("; "))}"` : ""}>
         <td class="c-sym"><span class="tk">${esc(r.sym)}</span>${r.leveraged ? ` <span class="pf-lev" title="ETF alavancado ou inverso">alav</span>` : ""} <button class="pf-edit" data-action="hold-edit" data-hold-sym="${esc(r.sym)}" title="Editar posição" aria-label="Editar posição de ${esc(r.sym)}">✎</button><small class="c2s nm">${esc(r.name ?? "")}</small><small class="c2s m-px"><span${tickAttr(`${r.sym}:m`, r.price)}>${num(r.price, 2)}</span>${approx(r)}</small></td>
-        <td class="num c-qty">${two(qtyTxt(r.qty), num(r.avg, 2))}</td>
+        <td class="num c-qty">${two(`${qtyTxt(r.qty)}${copyBtn(r.qty, "quantidade", r.sym, 6)}`, `${num(r.avg, 2)}${copyBtn(r.avg, "preço médio", r.sym, 4)}`)}</td>
         <td class="num c-px">${two(`<span${tickAttr(r.sym, r.price)}>${num(r.price, 2)}</span>${approx(r)}`, ext)}</td>
         <td class="num c-val">${two(usd(r.value, 0), share(acct ? r.value / acct : r.weight))}</td>
         <td class="num c-day">${two(usdSigned(r.dayPL), pct(r.dayPLPct, 2), cls(r.dayPLPct))}</td>

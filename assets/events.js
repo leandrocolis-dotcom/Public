@@ -45,6 +45,23 @@ import { FLOW_BY_SYM } from "./flow-universe.js";
 import { openRegimeHistory, selectRegimeWindow } from "./regime-history-view.js";
 import { GROUPS, TAB_ALIAS, hooks, savePrefs, state, store } from "./state.js";
 import { toast } from "./widgets.js";
+
+/** Copia um texto curto para a área de transferência (com reserva para navegador sem clipboard API). */
+async function copyText(txt) {
+  if (!txt) return;
+  try {
+    await navigator.clipboard.writeText(txt);
+  } catch {
+    const ta = Object.assign(document.createElement("textarea"), { value: txt });
+    ta.style.cssText = "position:fixed;opacity:0";
+    document.body.appendChild(ta);
+    ta.select();
+    const ok = document.execCommand("copy");
+    ta.remove();
+    if (!ok) return void toast(`Não deu para copiar. Valor: ${txt}`, "warn");
+  }
+  toast(`Copiado: ${txt}`, "ok", 2500);
+}
 import { closeDrawer, openDrawer } from "./charts.js";
 import { openAsset, openManual } from "./drawers.js";
 import { setPortfolio, syncCloud } from "./cloud-sync.js";
@@ -517,6 +534,7 @@ export function initEvents(h) {
       editHoldings(holdings, { keepManual: true });
       toast("Ajustes descartados: carteira de volta à foto do BTG.", "ok");
     } else if (d.action === "hold-add") openAddHolding(pfCtx());
+    else if (d.action === "copy-num") copyText(d.copy);
     else if (d.action === "hold-edit") openEditHolding(pfCtx(), d.holdSym);
     else if (d.action === "hold-remove" && state.portfolio) {
       if (!confirm(`Remover ${d.holdSym} da carteira?`)) return;

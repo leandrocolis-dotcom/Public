@@ -22,6 +22,9 @@ const nf = (d) =>
   new Intl.NumberFormat(LOC, { minimumFractionDigits: d, maximumFractionDigits: d });
 const F = (d) => (NF[d] ??= nf(d)); // qualquer nº de casas, criado sob demanda
 /** Inteiro com separador de milhar do usuário (troca o toLocaleString("pt-BR")). */
+/** Número para colar em outro sistema: sem separador de milhar, separador decimal do app, até `d` casas (sem zeros à direita). */
+export const plainNum = (x, d = 6) =>
+  Number.isFinite(+x) ? String(+(+x).toFixed(d)).replace(".", SEP === "," ? "," : ".") : "";
 export const intTxt = (x) => (Number.isFinite(+x) ? F(0).format(Math.round(+x)) : "–");
 export const num = (x, d = 2) => (Number.isFinite(x) ? F(d).format(x) : "–");
 // Sinal explícito, mas valores que arredondam para zero não levam sinal (evita "-0,0%").

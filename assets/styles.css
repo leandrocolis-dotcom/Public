@@ -4563,6 +4563,21 @@ button.desk-m {
 .pf-edit:hover {
   color: var(--text);
 }
+.pf-copy {
+  background: none;
+  border: 0;
+  padding: 0 0 0 3px;
+  cursor: pointer;
+  color: var(--text-3);
+  font-size: 11px;
+  line-height: 1;
+  opacity: 0.7;
+}
+.pf-copy:hover,
+.pf-copy:focus-visible {
+  color: var(--text);
+  opacity: 1;
+}
 
 /* ───────────── busca de ativo (lupa do cabeçalho) ───────────── */
 .sr-input {
@@ -8149,6 +8164,7 @@ html.rail-hidden .rail {
   .anews,
   .aout,
   .pf-edit,
+  .pf-copy,
   .fs-open {
     position: relative;
   }
@@ -8159,10 +8175,15 @@ html.rail-hidden .rail {
   .anews::after,
   .aout::after,
   .pf-edit::after,
+  .pf-copy::after,
   .fs-open::after {
     content: "";
     position: absolute;
     inset: -11px;
+  }
+  /* quantidade e preço médio ficam em linhas coladas: a área de toque de um não cobre o outro */
+  .pf-copy::after {
+    inset: -6px -12px;
   }
 }
 /* tabelas largas no celular: a primeira coluna fica presa à esquerda enquanto o resto desliza */
