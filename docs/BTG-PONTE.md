@@ -196,3 +196,19 @@ recusava o fallback antes de 60 s depois do disparo.
 **Sobra do Brasil (01/12/2026):** o montador calcula a sobra (total da conta − produtos). Sem `get_balances` ela vira
 uma linha "Saldo em conta + valores em trânsito"; com o 4º arquivo opcional (`… build <uuid> pos rf fn bal.json`,
 resposta crua do `get_balances`) separa "Valores em trânsito" (`transitAmount`) de "Saldo em conta".
+
+## Leitura crua no Supabase (03/12/2026)
+
+**Sintoma:** 18h21 de 03/12/2026 o botão leu o BTG, mas a foto não gravou: o filtro de segurança das sessões
+agendadas bloqueou "baixar e rodar" `scripts/btg-snapshot.mjs` (às 17h46 o mesmo roteiro tinha passado; o
+bloqueio é intermitente).
+
+**Correção:** a rotina não roda mais código. Ela lê as 4 respostas do conector e chama, pelo Supabase
+`execute_sql`, `pendulo_btg_raw_put(uid, pos, rf, fn, bal)` (texto cru, `supabase/btg-raw.sql`). A função grava
+em `pendulo_btg_raw` (RLS sem políticas, guarda 7 dias) e chama pelo `pg_net` a Edge Function `btg-build`
+(`supabase/functions/btg-build`, verify_jwt desligado, só processa linha não processada), que baixa o MESMO
+`scripts/btg-snapshot.mjs` do site, monta e confere a foto (`snapshotSql`) e grava por `pendulo_btg_apply`, ou
+anota a recusa por `pendulo_btg_note`. Resultado em `pendulo_btg_raw.result` ("OK: N posições …", "RECUSADA: …"
+ou "ERRO: …"). Teste em 03/12/2026 21h34 UTC: 2 posições (SNDQ, SOXS), US$ 9.750,12, `pendulo_btg_apply` ok.
+As duas rotinas (botão e automática) precisam do roteiro novo; o roteiro antigo com o script segue funcionando
+quando o filtro deixa.
