@@ -231,3 +231,5 @@ própria):
   script; instrução enviada no texto do disparo é (corretamente) ignorada pela sessão, então não serve de atalho.
 - **Teste de ponta a ponta (03/12/2026, 22h24 UTC):** roteiro novo colado pelo usuário; `pendulo_btg_cron_fire()` → `btg-fire` 200
   → rotina → `pendulo_btg_raw` id 2 "OK: 2 posições (SNDQ, SOXS)" → `pendulo_broker.synced_at` 22h25, sem passo manual.
+- **2º teste (22h28 UTC):** a rotina colou "=" antes de rf/fn/bal e a foto foi recusada ("resposta do BTG ilegível").
+  `btg-build` v2 passa a começar cada resposta no 1º `{` ou `[` (`clean`); a mesma leitura reprocessada gravou OK.

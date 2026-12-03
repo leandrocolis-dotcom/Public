@@ -34,6 +34,13 @@ const snapMod = () =>
       throw e;
     }));
 
+// A rotina às vezes cola lixo antes do JSON (03/12/2026 22h29 UTC: "={...}" em rf/fn/bal): começa no 1º { ou [.
+const clean = (t: string | null) => {
+  if (t == null) return t;
+  const i = t.search(/[{[]/);
+  return i > 0 ? t.slice(i) : t.trim();
+};
+
 const json = (b: unknown, s = 200) =>
   new Response(JSON.stringify(b), { status: s, headers: { "Content-Type": "application/json" } });
 
@@ -46,7 +53,7 @@ Deno.serve(async (req) => {
   let result: string;
   try {
     const m = await snapMod();
-    const r = m.snapshotSql(row.user_id, row.pos, row.rf, row.fn, Date.now(), row.bal ?? null);
+    const r = m.snapshotSql(row.user_id, clean(row.pos), clean(row.rf), clean(row.fn), Date.now(), clean(row.bal ?? null)); // prettier-ignore
     if (r.ok) {
       const a = await rpc("pendulo_btg_apply", { p_user: row.user_id, p_snap: r.snap });
       const body = await a.text();
