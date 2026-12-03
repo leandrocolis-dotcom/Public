@@ -192,4 +192,18 @@ describe("bolsa de fora fechada: ETF do país em NY (sem futuro no Yahoo)", () =
     const open = { p: 5000, pc: 4900, t: t - 60, ms: "REGULAR" };
     expect(offQuote("^KS11", open, { EWY: ewy }, t).offSrc).toBe("live");
   });
+  it("no pré de NY mede o ETF desde o último fechamento REGULAR, não pelo pc (de dois pregões atrás)", async () => {
+    const { impliedByCountryEtf, offQuote } = await import("../assets/offmarket.js");
+    // 03/12/2026, 11h UTC: Taiwan fechou +1,21%; EWT −3,0% no pregão de 02/12 (já na referência), pré +0,89%
+    const t = 1796296286;
+    const tw = { p: 42043.09, pc: 41540, t: 1796275995, ms: "POSTPOST" };
+    const ewt = { p: 91.22, pc: 94.06, t: 1796245200, ms: "PRE", xp: 92.03, xt: 1796294111 };
+    const imp = impliedByCountryEtf(tw, ewt);
+    expect(imp.fchg).toBeCloseTo(92.03 / 91.22 - 1, 6); // +0,89%, antes −2,16% (92,03 ÷ 94,06)
+    const q = offQuote("^TWII", tw, { EWT: ewt }, t);
+    expect(q.p / tw.pc - 1).toBeCloseTo(92.03 / 91.22 - 1, 6);
+    // pós de NY sem negócio estendido: o pregão de hoje já está na referência, nada a somar
+    const post = { p: 92, pc: 91.22, t: tw.t + 3600, ms: "POST" };
+    expect(impliedByCountryEtf(tw, post).fchg).toBe(0);
+  });
 });

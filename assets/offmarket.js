@@ -107,7 +107,7 @@ export function impliedYield(q, f, dur) {
 
 /**
  * Índice de fora estimado pelo ETF do país em NY, quando a bolsa local está fechada e o ETF negociou DEPOIS do
- * último negócio local. Índice ≈ fechamento local anterior × (ETF agora ÷ fechamento anterior do ETF): a
+ * último negócio local. Índice ≈ fechamento local anterior × (ETF agora ÷ último fechamento de NY do ETF): a
  * variação fica medida desde o último fechamento de NY, sem contar duas vezes a sessão local (o ETF já a
  * embute). Aproximado: o ETF está em dólar (inclui o câmbio) e o pré/pós dele tem pouca liquidez.
  */
@@ -117,7 +117,12 @@ export function impliedByCountryEtf(q, f, k = 1) {
   const fp = ext ? f.xp : f.p;
   const ft = ext ? f.xt : f.t;
   if (!(fp > 0) || !ft || ft <= q.t + 600) return null;
-  const fchg = fp / f.pc - 1;
+  // referência = último fechamento de NY do ETF: no pregão é o pc; fora dele (pré, pós, noite) é o último regular
+  // (p/regP). O pc do Yahoo só troca na abertura: no pré ele é de DOIS pregões atrás e contava de novo o pregão de
+  // ontem, que já está na referência do regime (03/12/2026: Taiwan fechou +1,2% e a tela mostrava −2,2%).
+  const ref = f.ms && f.ms !== "REGULAR" ? (f.regP ?? f.p) : f.pc;
+  if (!(ref > 0)) return null;
+  const fchg = fp / ref - 1;
   const p = q.pc * (1 + k * fchg);
   return { p, t: ft, chgVsClose: p / q.p - 1, fchg, rolled: false };
 }
