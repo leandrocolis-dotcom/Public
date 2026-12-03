@@ -1,27 +1,20 @@
 // Supabase Edge Function "btg-fire": botão "Atualizar BTG" sem o Mac.
 // POST (com o token de login do app) -> dispara a rotina do Claude pelo endereço de API (claude.ai/code/routines › API).
-// A sessão disparada lê o BTG, monta a foto com scripts/btg-snapshot.mjs (baixado do site) e grava por
-// pendulo_btg_apply; o app acompanha pela data de pendulo_broker.synced_at. Duas contas do Claude (o conector do BTG
-// só fica ativo numa por vez): tenta a 1ª; o app pede { fallback: true } se ela não ler (anotou a recusa em
-// try_detail ou 90 s sem foto) e a função dispara a 2ª. Fallback de 5 s a 6 min depois do disparo. Só o dono da
+// A sessão disparada lê o BTG e entrega as respostas cruas por pendulo_btg_raw_put; a Edge Function btg-build monta,
+// confere e grava a foto (supabase/btg-raw.sql). O app acompanha pela data de pendulo_broker.synced_at. Só o dono da
 // conta BTG dispara; no máximo 1 disparo a cada 3 min.
 const URL_ = Deno.env.get("SUPABASE_URL")!;
 const KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-// Ordem (01/12/2026): 1º a rotina desta conta do Claude (BTG_ROUTINE_URL_2/TOKEN_2), mas SÓ se o endereço estiver
-// gravado: a rotina tem de ser criada na tela do claude.ai com os conectores BTGPactual e Supabase marcados (criada pela
-// ferramenta, sem conectores, ela abre uma sessão que não lê nada nem anota a falha). Depois a outra conta
-// (BTG_ROUTINE_URL/TOKEN). Os nomes "1"/"2" seguem a ordem de tentativa.
-const HOME: [string, string] = [
-  Deno.env.get("BTG_ROUTINE_URL_2") ?? "",
-  Deno.env.get("BTG_ROUTINE_TOKEN_2") ?? "",
-];
-const OTHER: [string, string] = [
-  Deno.env.get("BTG_ROUTINE_URL") ?? "",
-  Deno.env.get("BTG_ROUTINE_TOKEN") ?? "",
-];
-const ROUTINES = [HOME, OTHER]
+// Rotina ÚNICA (03/12/2026, pedido do usuário): "BTG carteira (botão do app)", que também tem o horário automático.
+// Usa o PRIMEIRO par de segredos gravado (o mesmo que a v20 disparava: trig_01Uh6ScVcYQv9JVXLCGVD6ei nos logs); sem
+// 2ª tentativa nem fallback, então { fallback: true } do app responde "sem_conta2".
+const ROUTINES = [
+  [Deno.env.get("BTG_ROUTINE_URL_2") ?? "", Deno.env.get("BTG_ROUTINE_TOKEN_2") ?? ""],
+  [Deno.env.get("BTG_ROUTINE_URL") ?? "", Deno.env.get("BTG_ROUTINE_TOKEN") ?? ""],
+]
   .filter(([url, token]) => url && token)
-  .map(([url, token], i) => [String(i + 1), url, token]);
+  .slice(0, 1)
+  .map(([url, token]) => ["1", url, token]);
 const COOLDOWN_MS = 3 * 60 * 1000;
 const FALLBACK_MIN_MS = 5 * 1000;
 const RECONNECT_MIN_MS = 60 * 1000;

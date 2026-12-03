@@ -212,3 +212,14 @@ anota a recusa por `pendulo_btg_note`. Resultado em `pendulo_btg_raw.result` ("O
 ou "ERRO: …"). Teste em 03/12/2026 21h34 UTC: 2 posições (SNDQ, SOXS), US$ 9.750,12, `pendulo_btg_apply` ok.
 As duas rotinas (botão e automática) precisam do roteiro novo; o roteiro antigo com o script segue funcionando
 quando o filtro deixa.
+
+## Rotina única (03/12/2026, pedido do usuário)
+
+Uma só rotina faz tudo: **BTG carteira (botão do app)** (`trig_01Uh6ScVcYQv9JVXLCGVD6ei`, conectores BTGPactual e
+Supabase). Ela tem o horário automático (dias úteis 10h41, 13h41, 16h41, 19h41 e 22h41 de Brasília, editado pelo
+usuário na tela de rotinas, porque rotina criada pela tela não aceita edição pela ferramenta) e é a que o botão dispara.
+
+- `trig_018xpRKNFk1XgWK8ZEB9jhpT` ("BTG carteira na nuvem") apagada; não há mais conta 2 nem fallback.
+- `btg-fire` v21: usa só o primeiro par de segredos gravado (`BTG_ROUTINE_URL_2`/`TOKEN_2`, senão
+  `BTG_ROUTINE_URL`/`TOKEN`), que aponta para `trig_01Uh…`; pedido `{ fallback: true }` responde `sem_conta2`.
+- Roteiro da rotina: lê as 4 respostas do BTG e chama `pendulo_btg_raw_put` (seção acima); não roda nada no terminal.
