@@ -12,6 +12,7 @@ import {
   updateDay,
 } from "./pnl.js";
 import { withManual } from "./btg.js";
+import { curveCard, initCurve, trackCurve } from "./pnl-curve-view.js";
 import { nyClock, sessionInfo } from "./sessions.js";
 import { osNotify } from "./signal-center.js";
 import { esc, num } from "./format.js";
@@ -56,6 +57,7 @@ let lastSave = 0;
 /** Chamado a cada nova avaliação da carteira: grava o dia (no máx. a cada 30 s) e avisa uma vez ao bater. */
 export function trackPnl(now = Date.now()) {
   if (!state.valuation) return;
+  trackCurve(now); // curva 24 h: grava em qualquer horário, não só em dia de pregão
   const { date } = nyClock(now);
   if (!sessionInfo(date).open) return;
   const store = loadStore();
@@ -181,12 +183,13 @@ export function viewPnl() {
         .join("")}</tbody></table></div></details>
       <p class="note">Crescimento composto dos retornos diários (sem aportes e saques). Resultado do dia = último patrimônio visto pelo app naquele pregão − base do dia.</p></div>`; // prettier-ignore
 
-  return `${banner}<div class="pnl-grid">${cfgCard}${posCard}</div>${longCard}
+  return `${banner}${curveCard(now)}<div class="pnl-grid">${cfgCard}${posCard}</div>${longCard}
     <p class="note">Material educacional; não é recomendação de investimento. O app não envia ordens.</p>`;
 }
 
 /** Campos da tela (change) e apagar dia. */
 export function initPnl() {
+  initCurve();
   document.addEventListener("change", (e) => {
     const t = e.target.closest?.("input[data-pnl]");
     if (!t) return;

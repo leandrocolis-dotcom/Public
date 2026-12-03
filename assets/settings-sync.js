@@ -26,6 +26,8 @@ export const FIELDS = {
   "pendulo.ui": new Set(["zoom"]),
   // P&L do dia (assets/pnl.js): cfg + um campo por pregão, mesclados um a um (dois aparelhos não se apagam)
   "pendulo.pnl": new Set(),
+  // Curva do P&L em US$ (assets/pnl-curve.js): âncora "a" + um campo por dia de NY
+  "pendulo.pnlCurve": new Set(),
 };
 export const STAMPS_KEY = "pendulo.cloudStamps";
 const SEP = "|";
