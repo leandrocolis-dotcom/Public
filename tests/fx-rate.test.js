@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { brFxOpen, usdBrl } from "../assets/fx-rate.js";
+import { brFxOpen, parsePtax, ptaxUrl, usdBrl } from "../assets/fx-rate.js";
+import { fxLineHtml } from "../assets/btg.js";
 
 const daily = { dates: ["2026-11-24", "2026-11-25", "2026-11-26"], close: [5.9, 5.8, 5.82] };
 const at = (iso) => Date.parse(iso);
@@ -35,5 +36,36 @@ describe("dólar da Carteira", () => {
   });
   it("sem dados: null", () => {
     expect(usdBrl({ nowMs: at("2026-11-26T23:00:00-03:00") })).toBeNull();
+  });
+
+  const ptax = [
+    { date: "2026-12-02", rate: 5.5686 },
+    { date: "2026-12-03", rate: 5.6011 },
+  ];
+  it("fechado: PTAX do dia útil anterior (não a de hoje, mesmo depois das 18h)", () => {
+    const evening = usdBrl({ daily, ptax: [...ptax, { date: "2026-12-04", rate: 5.7 }], nowMs: at("2026-12-04T19:00:00-03:00") }); // prettier-ignore
+    expect(evening).toEqual({ rate: 5.6011, src: "ptax", date: "2026-12-03" });
+    const morning = usdBrl({ daily, ptax, nowMs: at("2026-12-04T08:00:00-03:00") });
+    expect(morning).toEqual({ rate: 5.6011, src: "ptax", date: "2026-12-03" });
+  });
+  it("aberto: ao vivo vence a PTAX", () => {
+    const r = usdBrl({ quote: q(5.62, "2026-12-04T10:59:00-03:00"), ptax, nowMs: at("2026-12-04T11:00:00-03:00") }); // prettier-ignore
+    expect(r).toMatchObject({ rate: 5.62, src: "live" });
+  });
+  it("parsePtax: última cotação de cada dia, em ordem", () => {
+    const j = { value: [
+      { cotacaoVenda: 5.6, dataHoraCotacao: "2026-12-03 13:08:23.3" },
+      { cotacaoVenda: 5.55, dataHoraCotacao: "2026-12-02 13:07:36.3" },
+      { cotacaoVenda: 0, dataHoraCotacao: "2026-12-01 13:00:00" },
+    ] }; // prettier-ignore
+    expect(parsePtax(j)).toEqual([{ date: "2026-12-02", rate: 5.55 }, { date: "2026-12-03", rate: 5.6 }]); // prettier-ignore
+    expect(ptaxUrl(at("2026-12-04T12:00:00-03:00"))).toContain("@dataFinalCotacao='12-04-2026'");
+  });
+  it("linha do câmbio embaixo do patrimônio", () => {
+    expect(fxLineHtml({ fx: 5.6011, fxSrc: "ptax", fxDate: "2026-12-03" })).toContain(
+      "PTAX 03/12/2026",
+    );
+    expect(fxLineHtml({ fx: 5.62, fxSrc: "live", fxAt: new Date(at("2026-12-04T10:59:00-03:00")) })).toContain("Dólar ao vivo · 10:59"); // prettier-ignore
+    expect(fxLineHtml({ fx: null })).toBe("");
   });
 });

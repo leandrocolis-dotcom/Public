@@ -10195,6 +10195,16 @@ html[data-nav="bottom"] main {
   font-size: 0.85rem;
   color: var(--text-2);
 }
+.pf-fx {
+  font-size: 0.8rem;
+  color: var(--text-3);
+}
+.pf-fx b {
+  font-family: var(--mono);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-2);
+}
 .pf-chg b {
   font-family: var(--mono);
   font-weight: 600;

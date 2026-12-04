@@ -262,6 +262,33 @@ const sPct = (x, d = 1) => sgn(x, (a) => `${num(a * 100, d)}%`);
 const MIX_TONE = { "Renda fixa": 1, Fundos: 2, Caixa: 3, Outros: 4, "Ações e ETFs EUA": 5, "Caixa US$": 6 }; // prettier-ignore
 const brDate = (d) => (d ? String(d).slice(0, 10).split("-").reverse().join("/") : "–");
 
+/**
+ * Dólar usado no patrimônio em reais (04/12/2026, pedido do usuário): ao vivo com o câmbio do Brasil aberto
+ * (9h–18h), PTAX do dia útil anterior com ele fechado; sem cotação, o câmbio da própria foto do BTG.
+ */
+export function fxLineHtml(v) {
+  if (!(v?.fx > 0)) return "";
+  const rate = `R$ ${num(v.fx, 4)}`;
+  const hm = (d) => d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" }); // prettier-ignore
+  let lab;
+  let title;
+  if (v.fxSrc === "live") {
+    lab = `Dólar ao vivo${v.fxAt ? ` · ${hm(v.fxAt)}` : ""}`;
+    title =
+      "Câmbio do Brasil aberto (9h–18h de Brasília): o patrimônio em reais acompanha o dólar ao vivo";
+  } else if (v.fxSrc === "ptax") {
+    lab = `PTAX ${brDate(v.fxDate)}`;
+    title = "Câmbio do Brasil fechado: PTAX de venda do Banco Central do dia útil anterior";
+  } else if (v.fxSrc === "close") {
+    lab = `Dólar · fechamento ${brDate(v.fxDate)}`;
+    title = "Câmbio fechado e PTAX indisponível: fechamento diário do dólar";
+  } else {
+    lab = v.ptaxDate ? `PTAX ${brDate(v.ptaxDate)} (foto do BTG)` : "Câmbio da foto do BTG";
+    title = "Sem cotação do dólar: câmbio usado pelo BTG na última foto";
+  }
+  return `<div class="pf-fx" title="${title}" data-keep>${lab}: <b>${rate}</b></div>`;
+}
+
 /** Botão da barra de posições. */
 export function btgButton(sync, now = Date.now()) {
   const busy = !!sync?.busy;
@@ -335,8 +362,9 @@ export function btgParts(
   const sess = dayCell || sessionCells
     ? `<div class="pf-sess"><div class="pf-sess-h"><span class="lab">Exterior hoje</span>${sessionClock ? `<small>${sessionClock}</small>` : ""}</div><div class="pf-sess-c">${dayCell}${sessionCells}</div></div>`
     : ""; // prettier-ignore
+  const fxLine = fxLineHtml(v);
   const kpis = `<div class="pf-kpis pf-btg-kpis">
-    <div class="pf-hero"><span class="lab">Patrimônio</span><b>${brl(v.liveTotalBrl, 0)}</b>${chg ? `<div class="pf-chgs">${chg}</div>` : ""}</div>
+    <div class="pf-hero"><span class="lab">Patrimônio</span><b>${brl(v.liveTotalBrl, 0)}</b>${chg ? `<div class="pf-chgs">${chg}</div>` : ""}${fxLine}</div>
     ${split}
     <div class="pf-sides">
       ${side("br", "🇧🇷 Brasil", shareOn, brl(v.onshore, 0), brSub, brTitle)}

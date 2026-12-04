@@ -141,7 +141,10 @@ describe("contas BTG", () => {
     expect(v.liveTotalBrl).toBe(100 + 11 * 5);
     expect(v.positions[0].wTotal).toBeCloseTo(40 / 155, 6);
     expect(v.liveAt).toBeInstanceOf(Date);
-    expect(btgCard(r, now, { live, fx: { p: 5, t: 1795400000 } })).not.toContain("ao vivo"); // linha de status saiu
+    // linha de status saiu; o único "ao vivo" é o do dólar embaixo do patrimônio (04/12/2026)
+    const card = btgCard(r, now, { live, fx: { p: 5, t: 1795400000 } });
+    expect(card.replace(/<div class="pf-fx"[^]*?<\/div>/, "")).not.toContain("ao vivo");
+    expect(card).toContain("Dólar ao vivo");
     expect(brokerView(r, now).fx).toBeCloseTo(5.888, 3); // sem dólar ao vivo: câmbio da foto
   });
 });

@@ -7,7 +7,8 @@ import { withManual } from "./btg.js";
 import { viewPortfolio } from "./portfolio-view.js";
 import { viewTriggers } from "./triggers-view.js";
 import { viewPairDesk } from "./pair-desk-view.js";
-import { usdBrl } from "./fx-rate.js";
+import { parsePtax, ptaxUrl, spClock, usdBrl } from "./fx-rate.js";
+import { fetchJSON } from "./net.js";
 import { viewSettings } from "./settings-view.js";
 import { viewDash } from "./dash.js";
 import { viewMacro } from "./macro-view.js";
@@ -75,9 +76,28 @@ function riskNow() {
     riskMemo = { key, val: portfolioRisk(v.rows, state.history, { total: v.total }) };
   return riskMemo.val;
 }
-/** Dólar da Carteira: ao vivo com o câmbio do Brasil aberto (9h–18h); fechado, o fechamento diário. */
+// PTAX do BCB: carrega uma vez por dia de Brasília (nova tentativa em 5 min se falhar)
+let ptaxLoad = { day: "", at: 0 };
+function ptaxNow() {
+  const now = Date.now();
+  const day = spClock(now).day;
+  if (ptaxLoad.day !== day && now - ptaxLoad.at > 5 * 60000) {
+    ptaxLoad = { day: "", at: now };
+    fetchJSON(ptaxUrl(now))
+      .then((j) => {
+        const list = parsePtax(j);
+        if (!list.length) return;
+        state.ptax = list;
+        ptaxLoad = { day, at: now };
+        hooks.render?.();
+      })
+      .catch(() => {}); // sem PTAX: usdBrl cai no fechamento do Yahoo
+  }
+  return state.ptax ?? null;
+}
+/** Dólar da Carteira: ao vivo com o câmbio do Brasil aberto (9h–18h); fechado, a PTAX do dia útil anterior. */
 function brokerFxNow() {
-  const r = usdBrl({ quote: quoteOf("BRL=X"), daily: state.history?.["BRL=X"] });
+  const r = usdBrl({ quote: quoteOf("BRL=X"), daily: state.history?.["BRL=X"], ptax: ptaxNow() });
   return r ? { p: r.rate, t: r.at ? r.at.getTime() / 1000 : null, src: r.src, date: r.date ?? null } : null; // prettier-ignore
 }
 let rgMemo = { flow: null, quotes: null, val: null };
