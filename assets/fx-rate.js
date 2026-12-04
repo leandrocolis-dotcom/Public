@@ -61,16 +61,23 @@ export function parsePtax(json) {
 /**
  * Dólar a usar agora. quote = cotação BRL=X ({ p, t } em segundos); daily = { dates, close } (fechamentos
  * diários); ptax = [{ date, rate }] do BCB. Devolve { rate, src: "live" | "ptax" | "close", at?: Date,
- * date?: "yyyy-mm-dd" } ou null.
+ * date?: "yyyy-mm-dd", prev?: número de referência da variação do dia (pc ao vivo; PTAX anterior) } ou null.
  */
 export function usdBrl({ quote = null, daily = null, ptax = null, nowMs = Date.now() } = {}) {
   const t = Number(quote?.t) * 1000;
   if (brFxOpen(nowMs) && quote?.p > 0 && Number.isFinite(t) && nowMs - t <= STALE_MS)
-    return { rate: quote.p, src: "live", at: new Date(t) };
+    return {
+      rate: quote.p,
+      src: "live",
+      at: new Date(t),
+      ...(quote.pc > 0 ? { prev: quote.pc } : {}),
+    };
   const { day, wd, min } = spClock(nowMs);
   // câmbio fechado: PTAX do dia útil anterior a hoje (Brasília)
-  const pt = (ptax ?? []).filter((x) => x.rate > 0 && x.date < day).at(-1);
-  if (pt) return { rate: pt.rate, src: "ptax", date: pt.date };
+  const pts = (ptax ?? []).filter((x) => x.rate > 0 && x.date < day);
+  const pt = pts.at(-1);
+  // prev = PTAX do dia útil anterior a ela (variação do referido dia)
+  if (pt) return { rate: pt.rate, src: "ptax", date: pt.date, ...(pts.length > 1 ? { prev: pts.at(-2).rate } : {}) }; // prettier-ignore
   // antes da abertura (ou no fim de semana): só fechamentos de dias anteriores; depois das 18h, vale o de hoje
   const upTo = wd !== "Sat" && wd !== "Sun" && min >= BR_FX_CLOSE ? day : null;
   const dates = daily?.dates ?? [];

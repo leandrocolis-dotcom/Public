@@ -98,7 +98,7 @@ function ptaxNow() {
 /** Dólar da Carteira: ao vivo com o câmbio do Brasil aberto (9h–18h); fechado, a PTAX do dia útil anterior. */
 function brokerFxNow() {
   const r = usdBrl({ quote: quoteOf("BRL=X"), daily: state.history?.["BRL=X"], ptax: ptaxNow() });
-  return r ? { p: r.rate, t: r.at ? r.at.getTime() / 1000 : null, src: r.src, date: r.date ?? null } : null; // prettier-ignore
+  return r ? { p: r.rate, t: r.at ? r.at.getTime() / 1000 : null, src: r.src, date: r.date ?? null, prev: r.prev ?? null } : null; // prettier-ignore
 }
 let rgMemo = { flow: null, quotes: null, val: null };
 /** Cenário ao vivo: intensidade do regime de 1 dia (fora do pregão, com futuros e pré/pós). */

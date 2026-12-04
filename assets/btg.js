@@ -186,6 +186,7 @@ export function brokerView(row, now = Date.now(), live = {}, fxq = null) {
     fxAt: fxLive != null ? toDate(fxq?.t) : null,
     fxSrc: fxLive != null ? (fxq?.src ?? "live") : null, // "live" (câmbio aberto) | "close" (fechamento)
     fxDate: fxq?.date ?? null,
+    fxChg: fxLive != null && fin(fxq?.prev) > 0 ? fxLive / fin(fxq.prev) - 1 : null, // variação do dia do dólar
     liveCount: positions.filter((p) => p.live).length,
     liveAt: positions.reduce(
       (m, p) => (p.quoteTime && (!m || p.quoteTime > m) ? p.quoteTime : m),
@@ -286,7 +287,13 @@ export function fxLineHtml(v) {
     lab = v.ptaxDate ? `PTAX ${brDate(v.ptaxDate)} (foto do BTG)` : "Câmbio da foto do BTG";
     title = "Sem cotação do dólar: câmbio usado pelo BTG na última foto";
   }
-  return `<div class="pf-fx" title="${title}" data-keep>${lab}: <b>${rate}</b></div>`;
+  // variação do dia entre parênteses: verde se o dólar subiu, vermelho se caiu
+  const chg = v.fxSrc === "live" || v.fxSrc === "ptax" ? fin(v.fxChg) : null;
+  const pct =
+    chg != null
+      ? ` <span class="${chg > 0 ? "pos" : chg < 0 ? "neg" : ""}">(${sPct(chg, 2)})</span>`
+      : "";
+  return `<div class="pf-fx" title="${title}" data-keep>${lab}: <b>${rate}</b>${pct}</div>`;
 }
 
 /** Botão da barra de posições. */

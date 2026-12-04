@@ -44,9 +44,9 @@ describe("dólar da Carteira", () => {
   ];
   it("fechado: PTAX do dia útil anterior (não a de hoje, mesmo depois das 18h)", () => {
     const evening = usdBrl({ daily, ptax: [...ptax, { date: "2026-12-04", rate: 5.7 }], nowMs: at("2026-12-04T19:00:00-03:00") }); // prettier-ignore
-    expect(evening).toEqual({ rate: 5.6011, src: "ptax", date: "2026-12-03" });
+    expect(evening).toEqual({ rate: 5.6011, src: "ptax", date: "2026-12-03", prev: 5.5686 });
     const morning = usdBrl({ daily, ptax, nowMs: at("2026-12-04T08:00:00-03:00") });
-    expect(morning).toEqual({ rate: 5.6011, src: "ptax", date: "2026-12-03" });
+    expect(morning).toEqual({ rate: 5.6011, src: "ptax", date: "2026-12-03", prev: 5.5686 });
   });
   it("aberto: ao vivo vence a PTAX", () => {
     const r = usdBrl({ quote: q(5.62, "2026-12-04T10:59:00-03:00"), ptax, nowMs: at("2026-12-04T11:00:00-03:00") }); // prettier-ignore
@@ -67,5 +67,19 @@ describe("dólar da Carteira", () => {
     );
     expect(fxLineHtml({ fx: 5.62, fxSrc: "live", fxAt: new Date(at("2026-12-04T10:59:00-03:00")) })).toContain("Dólar ao vivo · 10:59"); // prettier-ignore
     expect(fxLineHtml({ fx: null })).toBe("");
+  });
+  it("variação do dia entre parênteses: verde subiu, vermelho caiu", () => {
+    const up = fxLineHtml({
+      fx: 5.6011,
+      fxSrc: "ptax",
+      fxDate: "2026-12-03",
+      fxChg: 5.6011 / 5.5686 - 1,
+    });
+    expect(up).toContain('<span class="pos">(+0,58%)</span>');
+    const dn = fxLineHtml({ fx: 5.6, fxSrc: "live", fxAt: new Date(), fxChg: -0.0002 });
+    expect(dn).toContain('<span class="neg">(−0,02%)</span>');
+    expect(
+      fxLineHtml({ fx: 5.6, fxSrc: "close", fxDate: "2026-12-03", fxChg: 0.01 }),
+    ).not.toContain("(");
   });
 });
