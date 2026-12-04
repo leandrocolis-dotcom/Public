@@ -5,9 +5,9 @@
 // conta BTG dispara; no máximo 1 disparo a cada 3 min.
 const URL_ = Deno.env.get("SUPABASE_URL")!;
 const KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-// Rotina ÚNICA (03/12/2026, pedido do usuário): "BTG carteira (botão do app)", que também tem o horário automático.
-// Usa o PRIMEIRO par de segredos gravado (o mesmo que a v20 disparava: trig_01Uh6ScVcYQv9JVXLCGVD6ei nos logs); sem
-// 2ª tentativa nem fallback, então { fallback: true } do app responde "sem_conta2".
+// Rotina ÚNICA (03/12/2026, pedido do usuário): "BTG carteira (botão do app)", sem horário automático desde 04/12/2026 (só o botão do app).
+// Usa o PRIMEIRO par de segredos gravado (trig_01Uh6ScVcYQv9JVXLCGVD6ei nos logs). Desde 04/12/2026 a repetição é do
+// vigia pendulo_btg_watch (até 3 tentativas, supabase/btg-watch.sql), não de uma 2ª conta.
 const ROUTINES = [
   [Deno.env.get("BTG_ROUTINE_URL_2") ?? "", Deno.env.get("BTG_ROUTINE_TOKEN_2") ?? ""],
   [Deno.env.get("BTG_ROUTINE_URL") ?? "", Deno.env.get("BTG_ROUTINE_TOKEN") ?? ""],
@@ -15,12 +15,9 @@ const ROUTINES = [
   .filter(([url, token]) => url && token)
   .slice(0, 1)
   .map(([url, token]) => ["1", url, token]);
-const FIRE_TEXT =
-  "Leitura pedida pelo app (botão Atualizar BTG, Reconectei ou horário automático).";
+const FIRE_TEXT = "Leitura pedida pelo app (botão Atualizar BTG ou Reconectei).";
 const COOLDOWN_MS = 3 * 60 * 1000;
-const FALLBACK_MIN_MS = 5 * 1000;
 const RECONNECT_MIN_MS = 60 * 1000;
-const FALLBACK_MAX_MS = 6 * 60 * 1000;
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, apikey, content-type",
@@ -46,7 +43,7 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ ok: false, why: "método" }, 405);
   if (!ROUTINES.length) return json({ ok: false, why: "nuvem_off" });
 
-  // quem pediu: o horário automático (pg_cron com x-cron-key, supabase/btg-cron.sql) ou o token de login do app
+  // quem pediu: o vigia das novas tentativas (pg_cron com x-cron-key, supabase/btg-watch.sql) ou o token de login do app
   let uid: string | undefined;
   const cronKey = req.headers.get("x-cron-key");
   if (cronKey) {
@@ -63,31 +60,39 @@ Deno.serve(async (req) => {
   const own = await rest(`pendulo_broker?user_id=eq.${uid}&select=synced_at`).then((r) => r.json());
   if (!Array.isArray(own) || !own.length) return json({ ok: false, why: "sem permissão" }, 403);
 
+  const body = await req.json().catch(() => ({}));
+  const setState = (patch: Record<string, unknown>) =>
+    rest(`pendulo_broker?user_id=eq.${uid}`, { method: "PATCH", body: JSON.stringify(patch) }).catch(() => null); // prettier-ignore
+  const [, url, token] = ROUTINES[0];
+
+  // nova tentativa pedida pelo vigia (pendulo_btg_watch, supabase/btg-watch.sql): ele já marcou tentativa e hora
+  if (cronKey && body?.retry === true) {
+    await rest(`pendulo_btg_fire?user_id=eq.${uid}`, { method: "PATCH", body: JSON.stringify({ fired_at: new Date().toISOString() }) }).catch(() => null); // prettier-ignore
+    const r = await fireOne("1", url, token);
+    if (r !== "ok") console.error("btg-fire: nova tentativa recusada", r);
+    return json(
+      { ok: r === "ok", retry: true, why: r === "ok" ? null : r },
+      r === "ok" ? 200 : 502,
+    );
+  }
+  // leitura sem clique (horário automático) não existe mais (04/12/2026, pedido do usuário): só o botão do app lê
+  if (cronKey) return json({ ok: false, why: "só pelo botão" }, 403);
+
   // um disparo por vez: a última hora de disparo fica em pendulo_btg_fire
   const readFire = () =>
     rest(`pendulo_btg_fire?user_id=eq.${uid}&select=fired_at`).then((r) => r.json());
   const last = await readFire();
   const prev: string | null = last?.[0]?.fired_at ?? null;
   const at = Date.parse(prev ?? "");
-  const body = await req.json().catch(() => ({}));
-  const fallback = body?.fallback === true;
   // "Reconectei" (27/11/2026): o usuário refez o login do conector BTG no claude.ai. Marca a hora (o login dura 6 h;
   // o push avisa 20 min antes) e dispara a leitura na hora, furando a espera de 3 min (mínimo 60 s entre disparos)
   const reconnected = body?.reconnected === true;
-  if (reconnected)
-    await rest(`pendulo_broker?user_id=eq.${uid}`, {
-      method: "PATCH",
-      body: JSON.stringify({ login_at: new Date().toISOString() }),
-    }).catch(() => {});
-  const second = ROUTINES.find(([name]) => name === "2");
+  if (reconnected) await setState({ login_at: new Date().toISOString() });
   const already = (since: string) =>
-    json({ ok: true, already: true, since, syncedAt: own[0].synced_at, hasFallback: !!second });
+    json({ ok: true, already: true, since, syncedAt: own[0].synced_at });
   const age = Date.now() - at;
-  if (fallback) {
-    if (!second) return json({ ok: false, why: "sem_conta2" });
-    if (!Number.isFinite(at) || age < FALLBACK_MIN_MS || age > FALLBACK_MAX_MS)
-      return json({ ok: false, why: "fallback_fora_do_prazo" });
-  } else if (Number.isFinite(at) && age < (reconnected ? RECONNECT_MIN_MS : COOLDOWN_MS))
+  if (body?.fallback === true) return json({ ok: false, why: "sem_conta2" });
+  if (Number.isFinite(at) && age < (reconnected ? RECONNECT_MIN_MS : COOLDOWN_MS))
     return already(prev!);
 
   // reserva atômica antes de disparar: dois cliques simultâneos não geram duas leituras
@@ -108,28 +113,21 @@ Deno.serve(async (req) => {
   if (!Array.isArray(won)) return json({ ok: false, why: "falha ao reservar o disparo" }, 500);
   if (!won.length) return already((await readFire())?.[0]?.fired_at ?? now);
 
-  // disparo falhou: devolve a reserva para o próximo clique não cair na espera de 3 min
-  const release = () =>
+  // estado da leitura (o app acompanha; o vigia repete até 3 vezes se a leitura não fechar)
+  await setState({ fire_state: "lendo", fire_attempt: 1, fire_at: now, fire_detail: null });
+  const r = await fireOne("1", url, token);
+  if (r === "ok") return json({ ok: true, since: now, syncedAt: own[0].synced_at, fired: "1" });
+  // disparo recusado (rotina pausada, token): devolve a reserva e encerra o estado com o motivo
+  await setState({ fire_state: "falhou", fire_detail: r });
+  await (
     prev
       ? rest(`pendulo_btg_fire?${mine}`, {
           method: "PATCH",
           body: JSON.stringify({ fired_at: prev }),
         })
-      : rest(`pendulo_btg_fire?${mine}`, { method: "DELETE" });
-
-  // prioridade: a conta principal; a 2ª só se a principal recusar (ou no fallback pedido pelo app)
-  const order = fallback ? [second!] : ROUTINES;
-  const tried: string[] = [];
-  const whys: string[] = [];
-  for (const [name, url, token] of order) {
-    const r = await fireOne(name, url, token);
-    if (r === "ok")
-      return json({ ok: true, since: now, syncedAt: own[0].synced_at, fired: name, hasFallback: !!second && name !== "2", firstWhy: whys[0] ?? null }); // prettier-ignore
-    whys.push(r);
-    tried.push(order.length === 1 ? r : `conta ${name}: ${r}`);
-  }
-  await release().catch(() => {});
-  return json({ ok: false, why: tried.join("; ") }, 502);
+      : rest(`pendulo_btg_fire?${mine}`, { method: "DELETE" })
+  ).catch(() => {});
+  return json({ ok: false, why: r }, 502);
 });
 
 /** Dispara uma rotina; devolve "ok" ou o motivo da recusa (log sem URL nem token). */

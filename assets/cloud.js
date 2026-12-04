@@ -194,7 +194,7 @@ export async function pullPortfolio() {
 /** Foto das contas BTG (só leitura: quem grava é a sincronização diária). */
 export async function pullBroker() {
   const rows = await call(
-    `/rest/v1/pendulo_broker?select=as_of,summary,status,status_detail,synced_at,try_at,try_detail,login_at`,
+    `/rest/v1/pendulo_broker?select=as_of,summary,status,status_detail,synced_at,try_at,try_detail,login_at,fire_state,fire_attempt,fire_detail`,
     {
       token: await token(),
     },
@@ -210,6 +210,9 @@ export async function pullBroker() {
         tryAt: r.try_at ?? null,
         tryDetail: r.try_detail ?? null,
         loginAt: r.login_at ?? null,
+        fireState: r.fire_state ?? null,
+        fireAttempt: r.fire_attempt ?? null,
+        fireDetail: r.fire_detail ?? null,
       }
     : null;
 }

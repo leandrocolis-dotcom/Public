@@ -233,3 +233,18 @@ própria):
   → rotina → `pendulo_btg_raw` id 2 "OK: 2 posições (SNDQ, SOXS)" → `pendulo_broker.synced_at` 22h25, sem passo manual.
 - **2º teste (22h28 UTC):** a rotina colou "=" antes de rf/fn/bal e a foto foi recusada ("resposta do BTG ilegível").
   `btg-build` v2 passa a começar cada resposta no 1º `{` ou `[` (`clean`); a mesma leitura reprocessada gravou OK.
+
+**Só pelo botão + 3 tentativas automáticas (04/12/2026, pedido do usuário).** Causa medida das falhas de 03–04/12: o
+conector BTG respondia, mas a sessão da rotina (Haiku) errava ao recopiar ~35 KB de JSON numa chamada SQL só (aspas
+escapadas a mais, trechos trocados por "stub", colchete faltando) e desistia; o app esperava 4 min e mostrava "não leu no
+prazo" como se fosse conector. Agora:
+- **Sem horário automático**: jobs `pendulo-btg-dia`/`-noite` apagados; a `btg-fire` recusa x-cron-key que não seja nova
+  tentativa (`supabase/btg-cron.sql`). O BTG só é lido por "Atualizar BTG" ou "Reconectei — atualizar".
+- **Vigia** `pendulo_btg_watch` (pg_cron a cada minuto + chamado pela `btg-build`; `supabase/btg-watch.sql`): estado em
+  `pendulo_broker.fire_state` (lendo/ok/desconectado/falhou, `fire_attempt`, `fire_detail`). Leitura não entregue em
+  3 min, recusada pela `btg-build` ou sem foto em 5 min dispara a rotina de novo, até 3 tentativas. Só age depois de um clique.
+- **Envio por partes** `pendulo_btg_raw_part(user, 'pos'|'rf'|'fn'|'bal', texto)`: devolve `json_ok` na hora; com as 4
+  partes chama a `btg-build`. Falta o usuário colar o roteiro novo na rotina (agente não edita rotina criada pela API).
+- **`btg-build` v6** = leitura tolerante (`robust.mjs`, conserta JSON e completa com leituras recentes) + chama o vigia.
+- **App** (`assets/btg-sync.js`): acompanha `fire_state` até 16 min, botão mostra "tentativa N de 3"; aviso de reconectar
+  só com `desconectado`; depois de 3 tentativas diz isso sem culpar o conector. Sem 2ª conta (`tests/btg-button.test.js`).

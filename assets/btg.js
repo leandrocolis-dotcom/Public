@@ -56,7 +56,7 @@ export function manualActive(row, manual) {
 }
 
 /**
- * Foto do BTG com o ajuste manual por cima (quando a leitura automática falha). holdings: posições da
+ * Foto do BTG com o ajuste manual por cima (quando a leitura do BTG falha). holdings: posições da
  * Carteira (editadas à mão viram as posições internacionais); manual: { baseAsOf, at, items, cashUsd }.
  * Sem ajuste ativo devolve a própria foto. Foto nova do BTG (asOf > baseAsOf) descarta o ajuste sozinha.
  */
@@ -267,7 +267,7 @@ export function btgButton(sync, now = Date.now()) {
   const busy = !!sync?.busy;
   const secs = busy && sync.startedAt ? Math.max(0, Math.round((now - sync.startedAt) / 1000)) : 0;
   const clock = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`;
-  return `<button class="btn small" data-action="btg-refresh" ${busy ? 'disabled aria-busy="true"' : ""} title="Buscar agora posições e valores no BTG (leitura na nuvem, ~1–2 min; desiste em 4 min com o motivo)">${busy ? `Lendo o BTG na nuvem… ${clock}` : "Atualizar BTG"}</button>`; // prettier-ignore
+  return `<button class="btn small" data-action="btg-refresh" ${busy ? 'disabled aria-busy="true"' : ""} title="Buscar agora posições e valores no BTG (leitura na nuvem, ~1 min; se a leitura não fechar, o servidor tenta de novo sozinho até 3 vezes). O BTG só é lido por este botão.">${busy ? `Lendo o BTG na nuvem… ${clock}${sync.attempt > 1 ? ` (tentativa ${sync.attempt} de 3)` : ""}` : "Atualizar BTG"}</button>`; // prettier-ignore
 }
 
 /** Pop-up do resultado do botão Atualizar BTG: confirmação ou motivo + reconectar e tentar de novo. */
