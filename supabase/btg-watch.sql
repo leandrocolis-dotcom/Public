@@ -5,9 +5,8 @@
 --    está legível (json_ok), então reenvia só a parte errada; com as 4 partes, chama a btg-build.
 -- 2) Estado da leitura em pendulo_broker (fire_state = lendo | ok | desconectado | falhou, fire_attempt, fire_at,
 --    fire_detail), que o app já lê (RLS select do dono).
--- 3) pendulo_btg_watch (pg_cron a cada minuto + chamada pela btg-build): leitura não entregue em 3 min, recusada pela
---    btg-build ou sem foto em 5 min dispara a rotina de novo, até 3 tentativas. Só para antes se a rotina anotar
---    "conector BTG desconectado".
+-- 3) pendulo_btg_watch (pg_cron a cada minuto + chamada pela btg-build): só REGISTRA o resultado do clique (ok,
+--    desconectado, ou falhou com o motivo / sem entrega em 5 min). Nunca dispara leitura: o BTG só é lido pelo botão.
 alter table public.pendulo_broker
   add column if not exists fire_state text,
   add column if not exists fire_attempt int,
@@ -76,12 +75,10 @@ language plpgsql security definer set search_path = public as $$
 declare
   b record;
   r record;
-  v_age interval;
-  v_retry text;
+  v_fail text;
   v_out text := '';
 begin
   for b in select * from pendulo_broker where fire_state = 'lendo' for update skip locked loop
-    v_age := now() - b.fire_at;
     if b.synced_at >= b.fire_at then
       update pendulo_broker set fire_state = 'ok', fire_detail = null where user_id = b.user_id;
       v_out := v_out || 'ok '; continue;
@@ -93,30 +90,17 @@ begin
     select id, done_at, result into r from pendulo_btg_raw
       where user_id = b.user_id and created_at >= b.fire_at order by id desc limit 1;
     if r.id is not null and r.done_at is not null and r.result like 'OK%' then
-      -- gravou, ou a foto do app já era mais nova que esta leitura
       update pendulo_broker set fire_state = 'ok', fire_detail = left(r.result, 300) where user_id = b.user_id;
       v_out := v_out || 'ok '; continue;
     end if;
-    v_retry := case
+    -- só registra o resultado do clique; nunca dispara outra leitura sozinho (04/12/2026, pedido do usuário)
+    v_fail := case
       when r.id is not null and r.done_at is not null then coalesce(r.result, 'leitura recusada')
-      when r.id is null and v_age > interval '3 minutes' then 'a rotina não entregou a leitura em 3 min'
-      when v_age > interval '5 minutes' then 'a leitura não fechou em 5 min'
+      when now() - b.fire_at > interval '5 minutes' then 'a rotina não entregou a leitura em 5 min'
     end;
-    if v_retry is null then continue; end if;
-    if coalesce(b.fire_attempt, 1) >= 3 then
-      update pendulo_broker set fire_state = 'falhou', fire_detail = left(v_retry, 300) where user_id = b.user_id;
-      v_out := v_out || 'falhou '; continue;
-    end if;
-    -- nova tentativa: marca antes de chamar (a próxima volta do vigia não dispara de novo)
-    update pendulo_broker set fire_attempt = coalesce(b.fire_attempt, 1) + 1, fire_at = now(),
-      fire_detail = left(v_retry, 300) where user_id = b.user_id;
-    perform net.http_post(
-      url := 'https://iufliktjawnfawerwvtg.supabase.co/functions/v1/btg-fire',
-      headers := jsonb_build_object('Content-Type', 'application/json',
-        'x-cron-key', (select key from pendulo_btg_cron where user_id = b.user_id)),
-      body := '{"retry":true}'::jsonb,
-      timeout_milliseconds := 30000);
-    v_out := v_out || 'nova tentativa ';
+    if v_fail is null then continue; end if;
+    update pendulo_broker set fire_state = 'falhou', fire_detail = left(v_fail, 300) where user_id = b.user_id;
+    v_out := v_out || 'falhou ';
   end loop;
   return v_out;
 end $$;

@@ -1,5 +1,5 @@
 // Botão Atualizar BTG (04/12/2026): o app acompanha o estado da leitura gravado pelo servidor (pendulo_broker.fire_state).
-// Só avisa falha com "desconectado" (a rotina anotou) ou depois das 3 tentativas automáticas do servidor.
+// Uma leitura por clique; aviso de reconectar só com "desconectado" (a rotina anotou).
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const calls = [];
@@ -45,19 +45,6 @@ describe("btg: espera o servidor, sem 2ª conta", () => {
     expect(last().ok).toBe(true);
   });
 
-  it("passa de 4 min lendo (servidor na 2ª tentativa): continua esperando e grava", async () => {
-    const { refreshBtg } = await import("../assets/btg-sync.js");
-    const p = refreshBtg();
-    await vi.advanceTimersByTimeAsync(5 * 60000);
-    broker = { ...broker, fireAttempt: 2 };
-    await vi.advanceTimersByTimeAsync(60000);
-    expect(shown).toHaveLength(0);
-    broker = { ...broker, syncedAt: new Date().toISOString(), fireState: "ok" };
-    await vi.advanceTimersByTimeAsync(8000);
-    await p;
-    expect(last().ok).toBe(true);
-  });
-
   it("desconectado: único aviso de reconectar", async () => {
     const { refreshBtg } = await import("../assets/btg-sync.js");
     const p = refreshBtg();
@@ -70,7 +57,7 @@ describe("btg: espera o servidor, sem 2ª conta", () => {
     expect(last().html).not.toMatch(/BTG_ROUTINE_TOKEN|Conta 1/);
   });
 
-  it("3 tentativas sem fechar: diz isso, sem culpar o conector", async () => {
+  it("leitura do clique não fechou: diz isso, sem culpar o conector", async () => {
     const { refreshBtg } = await import("../assets/btg-sync.js");
     const p = refreshBtg();
     await vi.advanceTimersByTimeAsync(20000);
@@ -82,7 +69,7 @@ describe("btg: espera o servidor, sem 2ª conta", () => {
     };
     await vi.advanceTimersByTimeAsync(8000);
     await p;
-    expect(last().html).toMatch(/3 tentativas/);
+    expect(last().html).toMatch(/Atualizar BTG de novo/);
     expect(last().html).not.toMatch(/desconectado/);
   });
 

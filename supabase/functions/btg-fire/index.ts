@@ -6,8 +6,8 @@
 const URL_ = Deno.env.get("SUPABASE_URL")!;
 const KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 // Rotina ÚNICA (03/12/2026, pedido do usuário): "BTG carteira (botão do app)", sem horário automático desde 04/12/2026 (só o botão do app).
-// Usa o PRIMEIRO par de segredos gravado (trig_01Uh6ScVcYQv9JVXLCGVD6ei nos logs). Desde 04/12/2026 a repetição é do
-// vigia pendulo_btg_watch (até 3 tentativas, supabase/btg-watch.sql), não de uma 2ª conta.
+// Usa o PRIMEIRO par de segredos gravado (trig_01Uh6ScVcYQv9JVXLCGVD6ei nos logs). Sem 2ª conta e sem nova tentativa
+// automática: o vigia pendulo_btg_watch (supabase/btg-watch.sql) só registra o resultado do clique.
 const ROUTINES = [
   [Deno.env.get("BTG_ROUTINE_URL_2") ?? "", Deno.env.get("BTG_ROUTINE_TOKEN_2") ?? ""],
   [Deno.env.get("BTG_ROUTINE_URL") ?? "", Deno.env.get("BTG_ROUTINE_TOKEN") ?? ""],
@@ -43,20 +43,12 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ ok: false, why: "método" }, 405);
   if (!ROUTINES.length) return json({ ok: false, why: "nuvem_off" });
 
-  // quem pediu: o vigia das novas tentativas (pg_cron com x-cron-key, supabase/btg-watch.sql) ou o token de login do app
-  let uid: string | undefined;
-  const cronKey = req.headers.get("x-cron-key");
-  if (cronKey) {
-    const k = await rest("pendulo_btg_cron?select=key,user_id").then((r) => r.json());
-    if (!Array.isArray(k) || !k[0] || k[0].key !== cronKey)
-      return json({ ok: false, why: "cron" }, 401);
-    uid = k[0].user_id;
-  } else {
-    const auth = req.headers.get("Authorization") ?? "";
-    const u = await fetch(`${URL_}/auth/v1/user`, { headers: { apikey: KEY, Authorization: auth }, signal: AbortSignal.timeout(10000) }); // prettier-ignore
-    if (!u.ok) return json({ ok: false, why: "sem login" }, 401);
-    uid = (await u.json())?.id;
-  }
+  // leitura sem clique (horário automático) não existe mais (04/12/2026, pedido do usuário): só o botão do app lê
+  if (req.headers.get("x-cron-key")) return json({ ok: false, why: "só pelo botão" }, 403);
+  const auth = req.headers.get("Authorization") ?? "";
+  const u = await fetch(`${URL_}/auth/v1/user`, { headers: { apikey: KEY, Authorization: auth }, signal: AbortSignal.timeout(10000) }); // prettier-ignore
+  if (!u.ok) return json({ ok: false, why: "sem login" }, 401);
+  const uid: string | undefined = (await u.json())?.id;
   const own = await rest(`pendulo_broker?user_id=eq.${uid}&select=synced_at`).then((r) => r.json());
   if (!Array.isArray(own) || !own.length) return json({ ok: false, why: "sem permissão" }, 403);
 
@@ -64,19 +56,6 @@ Deno.serve(async (req) => {
   const setState = (patch: Record<string, unknown>) =>
     rest(`pendulo_broker?user_id=eq.${uid}`, { method: "PATCH", body: JSON.stringify(patch) }).catch(() => null); // prettier-ignore
   const [, url, token] = ROUTINES[0];
-
-  // nova tentativa pedida pelo vigia (pendulo_btg_watch, supabase/btg-watch.sql): ele já marcou tentativa e hora
-  if (cronKey && body?.retry === true) {
-    await rest(`pendulo_btg_fire?user_id=eq.${uid}`, { method: "PATCH", body: JSON.stringify({ fired_at: new Date().toISOString() }) }).catch(() => null); // prettier-ignore
-    const r = await fireOne("1", url, token);
-    if (r !== "ok") console.error("btg-fire: nova tentativa recusada", r);
-    return json(
-      { ok: r === "ok", retry: true, why: r === "ok" ? null : r },
-      r === "ok" ? 200 : 502,
-    );
-  }
-  // leitura sem clique (horário automático) não existe mais (04/12/2026, pedido do usuário): só o botão do app lê
-  if (cronKey) return json({ ok: false, why: "só pelo botão" }, 403);
 
   // um disparo por vez: a última hora de disparo fica em pendulo_btg_fire
   const readFire = () =>
@@ -113,7 +92,7 @@ Deno.serve(async (req) => {
   if (!Array.isArray(won)) return json({ ok: false, why: "falha ao reservar o disparo" }, 500);
   if (!won.length) return already((await readFire())?.[0]?.fired_at ?? now);
 
-  // estado da leitura (o app acompanha; o vigia repete até 3 vezes se a leitura não fechar)
+  // estado da leitura: o app acompanha e o vigia registra ok/desconectado/falhou (não dispara de novo)
   await setState({ fire_state: "lendo", fire_attempt: 1, fire_at: now, fire_detail: null });
   const r = await fireOne("1", url, token);
   if (r === "ok") return json({ ok: true, since: now, syncedAt: own[0].synced_at, fired: "1" });

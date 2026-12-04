@@ -10,12 +10,8 @@ describe("botão Atualizar BTG: espera visível e curta", () => {
     );
     expect(btgButton({ busy: false })).toContain(">Atualizar BTG<");
   });
-  it("acompanha as 3 tentativas do servidor (até 16 min) e mostra a tentativa", () => {
-    expect(CLOUD_LIMIT_MS).toBe(16 * 60000);
+  it("espera até 6 min pelo resultado do clique, sem tentativa automática", () => {
+    expect(CLOUD_LIMIT_MS).toBe(6 * 60000);
     expect(BTG_SLOW_MSG).toContain("última foto");
-    const t0 = Date.UTC(2026, 11, 4, 10, 0, 0);
-    expect(btgButton({ busy: true, startedAt: t0, attempt: 2 }, t0 + 1000)).toContain(
-      "tentativa 2 de 3",
-    );
   });
 });

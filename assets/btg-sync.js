@@ -8,9 +8,9 @@ import { syncCloud } from "./cloud-sync.js";
 import { btgFireDone, btgResultHtml } from "./btg.js";
 
 const CLOUD_POLL_MS = 4000;
-/** Espera máxima: o servidor tenta até 3 vezes (pendulo_btg_watch, supabase/btg-watch.sql; ~1 min cada quando dá
- *  certo, até 5 min cada quando não fecha), então o app acompanha até 16 min pelo estado gravado em pendulo_broker. */
-export const CLOUD_LIMIT_MS = 16 * 60000;
+/** Espera máxima: uma leitura boa grava em ~1 min; o servidor marca "falhou" se nada chegar em 5 min. Sem nova
+ *  tentativa automática (04/12/2026, pedido do usuário): o BTG só é lido quando ele aperta o botão. */
+export const CLOUD_LIMIT_MS = 6 * 60000;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /**
@@ -34,9 +34,9 @@ export const BTG_SLOW_MSG =
 export const BTG_DISCONNECTED_MSG =
   "O conector BTGPactual está desconectado na conta do Claude da rotina. Reconecte em claude.ai › Configurações › Conectores › BTGPactual e toque em \"Reconectei — atualizar\". A Carteira segue com a última foto."; // prettier-ignore
 
-/** O servidor tentou 3 vezes e nenhuma leitura fechou (o conector respondeu, mas a cópia veio ilegível). */
+/** A leitura do clique não fechou (o conector respondeu, mas a cópia veio ilegível ou não chegou). */
 export const btgRetriesMsg = (detail) =>
-  `BTG não atualizado depois de 3 tentativas automáticas${detail ? ` (${String(detail).slice(0, 160)})` : ""}. Toque em Atualizar BTG de novo. A Carteira segue com a última foto.`; // prettier-ignore
+  `BTG não atualizado nesta leitura${detail ? ` (${String(detail).slice(0, 160)})` : ""}. O conector respondeu; toque em Atualizar BTG de novo. A Carteira segue com a última foto.`; // prettier-ignore
 
 export function btgFailMsg(why) {
   if (why === "nuvem_off")
@@ -62,7 +62,7 @@ export function btgTryFailed(b, since) {
 
 /**
  * Espera a leitura disparada: foto nova = sucesso; estado do servidor (pendulo_broker.fire_state) "desconectado" ou
- * "falhou" = aviso; "lendo" = segue esperando (o servidor repete sozinho até 3 vezes). Sem obrigação de 2ª conta.
+ * "falhou" = aviso; "lendo" = segue esperando. Sem 2ª conta e sem nova tentativa automática.
  */
 async function viaCloud(fire, onChanged) {
   const before = btgFireDone(fire) ? -1 : Date.parse(fire.syncedAt ?? "") || 0;
@@ -79,8 +79,7 @@ async function viaCloud(fire, onChanged) {
       );
     }
     if (b?.fireState === "ok") break; // leitura fechou sem foto mais nova (a do app já era a mais recente)
-    if (state.btgSync?.busy) state.btgSync.attempt = b?.fireAttempt ?? 1;
-    hooks.render(); // o botão mostra há quanto tempo espera e a tentativa
+    hooks.render(); // o botão mostra há quanto tempo espera
     await wait(CLOUD_POLL_MS);
     b = await cloud.pullBroker().catch(() => b);
   }

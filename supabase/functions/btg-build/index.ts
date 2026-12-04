@@ -4,7 +4,7 @@
 // scripts/btg-snapshot.mjs, baixado do site (com uma nova tentativa se o site falhar).
 // 04/12/2026: leitura tolerante (robust.mjs). Cada campo é lido sozinho, lixo e JSON quebrado são consertados, o que
 // faltar vem de uma leitura recente, da última foto boa ou da foto atual do app, e sem posições do exterior grava foto
-// parcial. Se nada fechar, o vigia (pendulo_btg_watch, supabase/btg-watch.sql) dispara a rotina de novo na hora.
+// parcial. Se nada fechar, o vigia (pendulo_btg_watch, supabase/btg-watch.sql) só registra a falha (sem nova leitura).
 import { jsonrepair } from "npm:jsonrepair@3.8.0";
 import { buildRobust } from "./robust.mjs";
 
@@ -115,7 +115,7 @@ Deno.serve(async (req) => {
     method: "PATCH",
     body: JSON.stringify({ done_at: new Date().toISOString(), result: result.slice(0, 1000) }),
   }).catch(() => null);
-  // decide já (ok, ou nova tentativa da rotina) sem esperar a volta do vigia de 1 min
+  // registra já o resultado (ok ou falhou) sem esperar a volta do vigia de 1 min
   await rpc("pendulo_btg_watch", {}).catch(() => null);
   console.log(`btg-build ${id}: ${result}`);
   return json({ ok, result });
