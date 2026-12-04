@@ -3721,8 +3721,8 @@
    "currency": "USD"
   },
   "TECH": {
-   "last": "2026-12-02",
-   "n": 507,
+   "last": "2026-12-01",
+   "n": 506,
    "currency": "USD"
   },
   "TECL": {
@@ -5041,7 +5041,7 @@
    "currency": "USD"
   }
  },
- "updated_at": "2026-12-03T21:03:46.668Z",
+ "updated_at": "2026-12-04T10:43:09.295Z",
  "n": 1008,
  "errors": [
   "ANTD: histórico curto",
