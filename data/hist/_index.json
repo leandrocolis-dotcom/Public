@@ -1196,8 +1196,8 @@
    "currency": "USD"
   },
   "EFO": {
-   "last": "2026-12-03",
-   "n": 507,
+   "last": "2026-12-04",
+   "n": 508,
    "currency": "USD"
   },
   "EFX": {
@@ -4986,13 +4986,13 @@
    "currency": "USD"
   },
   "XLPX": {
-   "last": "2026-12-03",
-   "n": 128,
+   "last": "2026-12-04",
+   "n": 129,
    "currency": "USD"
   },
   "XLYX": {
-   "last": "2026-12-03",
-   "n": 128,
+   "last": "2026-12-04",
+   "n": 129,
    "currency": "USD"
   },
   "AMDL": {
@@ -5041,7 +5041,7 @@
    "currency": "USD"
   }
  },
- "updated_at": "2026-12-04T21:24:03.469Z",
+ "updated_at": "2026-12-05T08:59:10.765Z",
  "n": 1008,
  "errors": [
   "ANTD: histórico curto",
