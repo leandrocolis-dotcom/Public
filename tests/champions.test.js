@@ -48,6 +48,10 @@ describe("campeões dos setores", () => {
     expect(parts.reduce((a, b) => a + b, 0)).toBe(all.length);
     expect(champListSyms("LEV", data)).toContain("TQQQ");
     expect(champTag("TQQQ", data)).toContain("LEV");
-    expect(champTag("MU", data)).toContain("🏆");
+    // Campeão e ex-campeão lidos do próprio JSON: a revisão mensal troca os nomes (MU saiu em 02/12/2026).
+    const [champ] = champSyms(data);
+    expect(champTag(champ, data)).toContain("🏆");
+    const out = (data.leaving ?? []).map((x) => x.s).find((s) => !champSyms(data).includes(s));
+    if (out) expect(champTag(out, data)).not.toContain("🏆");
   });
 });
