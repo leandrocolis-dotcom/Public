@@ -1,6 +1,7 @@
 // Mercado › Macro: nota do contexto macro, regime (relógio do investimento), pilares com cada indicador, setores
 // favorecidos pela história e pelas notícias, e a agenda dos EUA com projeção × resultado. Dados: data/macro.json.
 import { esc, num, pct } from "./format.js";
+import { nameTip } from "./info-tips.js";
 import { loadMacro, macro } from "./macro.js";
 
 const tone = (x) => (x == null ? "" : x > 0.25 ? "pos" : x < -0.25 ? "neg" : "muted");
@@ -78,7 +79,7 @@ export function viewMacro() {
   const tilts = d.tilts
     .map((t) => {
       const h = t.histRegime;
-      return `<tr data-sym="${esc(t.sym)}"><td><b>${esc(t.sym)}</b> <span class="muted">${esc(t.name)}</span></td><td class="num ${tone(t.score)}"><b>${sgn(t.score, 2)}</b></td><td class="num">${h ? `${pct(h.avg, 2)}/mês` : "–"}</td><td class="num">${h ? `${pct(h.hit, 0).replace("+", "")} (${h.n})` : "–"}</td><td class="num">${h ? num(h.t, 1) : "–"}</td><td class="num ${tone(t.news)}">${sgn(t.news, 2)}</td></tr>`;
+      return `<tr data-sym="${esc(t.sym)}"><td><b>${esc(t.sym)}</b>${nameTip(t.name)}</td><td class="num ${tone(t.score)}"><b>${sgn(t.score, 2)}</b></td><td class="num">${h ? `${pct(h.avg, 2)}/mês` : "–"}</td><td class="num">${h ? `${pct(h.hit, 0).replace("+", "")} (${h.n})` : "–"}</td><td class="num">${h ? num(h.t, 1) : "–"}</td><td class="num ${tone(t.news)}">${sgn(t.news, 2)}</td></tr>`;
     })
     .join("");
   const themes = d.news.themes.length

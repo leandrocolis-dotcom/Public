@@ -42,3 +42,22 @@ No modo On market a janela "Hoje" só usa barras do pregão em pontos de 30 min:
 ## Filtros por coluna (11/11/2026)
 
 Chips acima da tabela: **Quadrante** (Liderando, Ganhando força, Perdendo força, Atrasado), **Velocidade** (muito rápido, rápido, normal, lento) e **Momento** (Acelerando = momento > 0, Freando = momento < 0). Dentro de um grupo vale qualquer um dos marcados (OU); entre grupos, todos (E). Ativo sem o dado da coluna filtrada fica de fora. Estado em `prefs.watchFilter` (`normFilter`, `toggleFilter`, `passFilter` em `assets/watchlist.js`, puros). O clique no cabeçalho continua ordenando.
+
+## Escada de alta (estrelas) e colunas (07/12/2026)
+
+- **O que mede** (1 min desde 07/12/2026, day trade): variação do preço em 1 min, 5 min, 15 min, 30 min, 1 h e 2 h (preço mais novo ÷ preço N minutos de negócio antes; barras de 1 min do lote `api/intraday?symbols=…&win=m1` (últimas 180, com pré/pós; sem barra de 1 min, as de 5 min) + cotação ao vivo, a mais nova). `assets/streak.js` (puro, `tests/streak.test.js`).
+- **Estrelas** = em quantas das 6 janelas o ativo sobe (todas = 6★). **Resiliência** = a menor variação entre as janelas (positiva = sobe em todas; quanto maior, mais firme).
+- **Ranking automático**: estrelas, depois resiliência (`streakRank`). O clique no cabeçalho ordena por qualquer coluna; o 3º clique volta ao ranking.
+- **Filtros**: "Estrelas mínimas" (≥1★ a ≥5★) e "Subindo em" (janelas marcadas precisam estar positivas, todas ao mesmo tempo), somados aos filtros de quadrante/velocidade/momento; `prefs.watchStreak` (`normStreakFilter`, `passStreak`).
+- **Colunas**: botão "Colunas" mostra/esconde e muda a ordem (◀ ▶) de cada coluna; "Voltar ao padrão". `prefs.watchCols = { order, hide }` (`colLayout`, `moveCol`); coluna nova entra ao lado da vizinha padrão. Ativo e ✕ ficam fixos.
+- **Tempo de negócio**: as janelas contam só pré, pregão e pós (4:00–20:00 de NY); vão sem barras > 30 min (noite, fim de semana) vale 1 barra. No começo do pré, "2 h" pega o fim do pós anterior: mede a tendência que atravessa o vão, não o salto de abertura isolado.
+
+### Backtest da escada (07/12/2026, `docs/ESTUDO-ESCADA.md`, `scripts/streak-study.mjs`)
+
+61 ativos líquidos dos EUA, 60 pregões de barras de 5 min com pré e pós, retorno seguinte em excesso sobre a média do universo, treino 2/3 × teste 1/3, t por pregão.
+
+- **Estrelas sozinhas não preveem alta** de 30 min a 2 h: a escada é levemente invertida (0★ → +3,5 pb em 1 h; 5★ → −2,9 pb, t −2,5). Movimento curto intraday tende a devolver um pouco. Nada passa do custo (5 pb no pregão, 20 pb no pré/pós).
+- Variações reprovadas: estrelas contra o SPY, degraus sem sobreposição, alta acima de 0,5σ, eficiência da trajetória e volume ≥ 2x. Com volume ficou pior (sinal de exaustão).
+- **Pré/pós**: comprar 5★ perde nas duas metades (−8 pb no pré, −8 a −19 pb no pós em 1 h). Não perseguir alta no pré/pós.
+- **Veto consistente**: tendência diária de queda (abaixo da MM50 e pior que o SPY em 20 pregões) + 5★ intraday = repique que falha (treino t −4,1 e teste t −1,4 em 1 h).
+- **Candidato, não provado**: tendência diária de alta + 5★ no pregão regular (teste +15 pb em 1 h, +57 pb até o fechamento, t 1,2–1,5). Precisa de mais pregões: o Yahoo dá só 60 dias de barras de 5 min.

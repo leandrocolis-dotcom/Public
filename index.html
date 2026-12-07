@@ -1,7 +1,7 @@
 <!doctype html>
 <html
   lang="pt-BR"
-  data-theme="midnight"
+  data-theme="cofre"
   data-mode="dark"
   data-cb="0"
   data-density="comfortable"
@@ -18,7 +18,7 @@
       name="description"
       content="Regime macro, fluxo por região e setor, sinais de entrada com veto do modelo, carteira com diário de operações e análise por ativo. Material educacional."
     />
-    <meta name="theme-color" content="#070a12" />
+    <meta name="theme-color" content="#0b0e13" />
     <link rel="manifest" href="manifest.webmanifest" crossorigin="use-credentials" />
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -31,6 +31,10 @@
       try {
         var u = JSON.parse(localStorage.getItem("pendulo.ui") || "{}");
         var themes = {
+          cofre: "dark",
+          marfim: "light",
+          onix: "dark",
+          safira: "dark",
           midnight: "dark",
           graphite: "dark",
           ember: "dark",
@@ -41,8 +45,8 @@
         var t =
           u.theme === "auto"
             ? matchMedia("(prefers-color-scheme: dark)").matches
-              ? "midnight"
-              : "paper"
+              ? "cofre"
+              : "marfim"
             : u.theme;
         if (themes[t]) {
           var h = document.documentElement;
@@ -80,6 +84,7 @@
     <link rel="modulepreload" href="assets/calendar.js" />
     <link rel="modulepreload" href="assets/champions.js" />
     <link rel="modulepreload" href="assets/chart-ta.js" />
+    <link rel="modulepreload" href="assets/chart-zoom.js" />
     <link rel="modulepreload" href="assets/charts.js" />
     <link rel="modulepreload" href="assets/checks-center.js" />
     <link rel="modulepreload" href="assets/checks.js" />
@@ -88,6 +93,9 @@
     <link rel="modulepreload" href="assets/command.js" />
     <link rel="modulepreload" href="assets/contexts.js" />
     <link rel="modulepreload" href="assets/correl.js" />
+    <link rel="modulepreload" href="assets/custody-sync.js" />
+    <link rel="modulepreload" href="assets/custody-view.js" />
+    <link rel="modulepreload" href="assets/custody.js" />
     <link rel="modulepreload" href="assets/dash-extra.js" />
     <link rel="modulepreload" href="assets/dash-layout.js" />
     <link rel="modulepreload" href="assets/dash.js" />
@@ -123,6 +131,8 @@
     <link rel="modulepreload" href="assets/fx-rate.js" />
     <link rel="modulepreload" href="assets/help.js" />
     <link rel="modulepreload" href="assets/home-view.js" />
+    <link rel="modulepreload" href="assets/ibkr-ladder.js" />
+    <link rel="modulepreload" href="assets/ibkr-view.js" />
     <link rel="modulepreload" href="assets/info-tips.js" />
     <link rel="modulepreload" href="assets/instrument-view.js" />
     <link rel="modulepreload" href="assets/integrated.js" />
@@ -223,6 +233,7 @@
     <link rel="modulepreload" href="assets/speed-view.js" />
     <link rel="modulepreload" href="assets/state.js" />
     <link rel="modulepreload" href="assets/status-issues.js" />
+    <link rel="modulepreload" href="assets/streak.js" />
     <link rel="modulepreload" href="assets/strong-trend.js" />
     <link rel="modulepreload" href="assets/structure-cost.js" />
     <link rel="modulepreload" href="assets/ta-data.js" />

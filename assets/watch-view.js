@@ -21,13 +21,15 @@ import { nyClock } from "./sessions.js";
 import { esc, num, signed } from "./format.js";
 import { hooks, savePrefs, state } from "./state.js";
 import { pushLists } from "./cloud-sync.js";
-import { it } from "./info-tips.js";
+import { it, nameTip } from "./info-tips.js";
+import { STREAK_WINDOWS, colLayout, moveCol, normStreakFilter, passStreak, starsTxt, streakFilterOn, streakOf, streakRank } from "./streak.js"; // prettier-ignore
 
 const TTL = 10 * 60_000;
 let loadingAn = false;
 let parsed = null; // prévia da colagem { items, ignored, aliased, cut }
 let draft = ""; // texto colado (sobrevive ao redesenho automático)
 let pasteOpen = null; // caixa "Colar ativos" aberta? (null = automático: aberta com a lista vazia)
+let colsOpen = false; // menu "Colunas" aberto?
 
 // cotação dos ativos da lista que não estão no canal ao vivo nem no mercado inteiro: central de cotações
 // (validade de 1 min por ativo); a lista aberta vai na presença e passa a chegar pelo canal
@@ -131,6 +133,35 @@ function sessionsFor(items) {
   }
   return { by: out, iso };
 }
+/** Escada de alta (1 min a 2 h) de cada ativo: barras de 1 min (ou 5 min) com pré/pós + cotação ao vivo mais nova. */
+function streaksFor(items) {
+  const groups = {};
+  for (const it of items) (groups[benchOf(it.sym)] ??= []).push(it.sym);
+  const out = {};
+  // barras de 1 min (janela de 1 min de verdade); ativo sem barra de 1 min usa as de 5 min
+  for (const [win, bar] of [
+    ["m1", 60],
+    ["short", 300],
+  ]) {
+    for (const [bench, syms] of Object.entries(groups)) {
+      const own = syms.filter((s) => s !== bench);
+      const lots = loadIntra(own.length ? own : [], bench, win);
+      for (const c of lots) {
+        if (!c?.data) continue;
+        for (const sym of syms) {
+          if (out[sym] || !c.data.series?.[sym]?.t?.length) continue;
+          const q = quoteFor(sym);
+          out[sym] = streakOf(c.data.series[sym], [
+            { price: q?.p, t: q?.t },
+            { price: q?.xp, t: q?.xt },
+          ], { bar }); // prettier-ignore
+        }
+      }
+    }
+  }
+  return out;
+}
+
 const sessCell = (sp) =>
   sp
     ? `<span class="wl-ss ${sp.vx >= 0 ? "wl-up" : "wl-dn"} lv-${sp.level.id}" title="${esc(`${sp.level.label} · força ${signed(sp.vx, 2)}/h`)}">${num(sp.rel, 1)}x ${sp.vx >= 0 ? "↑" : "↓"}</span>`
@@ -291,7 +322,21 @@ export function viewWatch() {
   // janelas da coluna Tendência (prefs.watchPo = { "10m": "up"|"dn", ... }): qualquer combinação, ▲/▼ por janela
   const poWant = p.watchPo && typeof p.watchPo === "object" ? p.watchPo : {};
   const poOn = PO_WIN.some((k) => poWant[k]);
-  const shown = items.filter((it) => (!sigs.length || sigs.includes(acc[it.sym]?.sig)) && (!onlyStrong || trd[it.sym]?.level === "forte") && passPostOpen(po[it.sym], poWant)); // prettier-ignore
+  // escada de alta (estrelas mínimas, janelas subindo) + ranking automático pelas estrelas
+  const stk = items.length ? streaksFor(items) : {};
+  const sf = normStreakFilter(p.watchStreak);
+  const sOn = streakFilterOn(sf);
+  const shown = items
+    .filter(
+      (it) =>
+        (!sigs.length || sigs.includes(acc[it.sym]?.sig)) &&
+        (!onlyStrong || trd[it.sym]?.level === "forte") &&
+        passPostOpen(po[it.sym], poWant),
+    ) // prettier-ignore
+    .filter((it) => passStreak(stk[it.sym], sf))
+    .map((it, i) => ({ it, i }))
+    .sort((x, y) => streakRank(stk[x.it.sym], stk[y.it.sym]) || x.i - y.i)
+    .map((x) => x.it);
   const poChip = (k) => {
     const v = poWant[k];
     const lab = v === "up" ? "▲" : v === "dn" ? "▼" : "·";
@@ -299,8 +344,10 @@ export function viewWatch() {
   };
   const poBar = `<span class="wl-fgrp"><span class="dim tt" title="Filtra pela coluna Tendência (mínima da abertura). Cada janela alterna entre qualquer (·), ▲ e ▼; as escolhidas valem juntas. Ex.: 30 min ▲ e 1 h ▲ = as duas mais longas subindo, as outras tanto faz.">Tendência</span>${PO_WIN.map(poChip).join("")}<button class="wl-chip" data-w-po="all-up" title="Todas as janelas subindo">Todas ▲</button><button class="wl-chip" data-w-po="all-dn" title="Todas as janelas caindo">Todas ▼</button></span>`; // prettier-ignore
   const chip = (id) => `<button class="wl-chip" data-w-sig="${id}" aria-pressed="${sigs.includes(id)}">${esc(ACC_TXT[id][0])}</button>`; // prettier-ignore
+  const sChip = (key, label, on) => `<button class="wl-chip" data-w-s="${esc(key)}" aria-pressed="${on}">${esc(label)}</button>`; // prettier-ignore
+  const streakBar = `<span class="wl-fgrp"><span class="dim tt" title="Estrelas = em quantas das 6 janelas (1 min, 5 min, 15 min, 30 min, 1 h, 2 h) o ativo está subindo">Estrelas mínimas</span>${STREAK_WINDOWS.map((w, i) => sChip(`min:${i + 1}`, `≥ ${i + 1}★`, sf.min === i + 1)).join("")}</span><span class="wl-fgrp"><span class="dim tt" title="Só quem está subindo em TODAS as janelas marcadas">Subindo em</span>${STREAK_WINDOWS.map((w) => sChip(`win:${w.id}`, w.label, sf.win.includes(w.id))).join("")}</span>`; // prettier-ignore
   const filterBar = items.length
-    ? `<div class="wl-filters" role="group" aria-label="Filtros da lista"><span class="wl-fgrp"><span class="dim">Tendência 1–2 h</span><button class="wl-chip" data-setpref="watchStrong" data-val="${onlyStrong ? "false" : "true"}" aria-pressed="${onlyStrong}" title="Mostrar só os ativos com tendência FORTE agora">Só FORTE</button></span>${poBar}<span class="wl-fgrp"><span class="dim">Aceleração</span>${["entrar", "segurar", "sair", "repique", "aguardar"].map(chip).join("")}</span>${sigs.length || onlyStrong || poOn ? `<span class="wl-fgrp"><b>${shown.length} de ${items.length}</b><button class="btn small ghost" data-w-sig="clear">Limpar</button></span>` : ""}</div>` // prettier-ignore
+    ? `<div class="wl-filters" role="group" aria-label="Filtros da lista">${streakBar}<span class="wl-fgrp"><span class="dim">Tendência 1–2 h</span><button class="wl-chip" data-setpref="watchStrong" data-val="${onlyStrong ? "false" : "true"}" aria-pressed="${onlyStrong}" title="Mostrar só os ativos com tendência FORTE agora">Só FORTE</button></span>${poBar}<span class="wl-fgrp"><span class="dim">Aceleração</span>${["entrar", "segurar", "sair", "repique", "aguardar"].map(chip).join("")}</span>${sigs.length || onlyStrong || poOn || sOn ? `<span class="wl-fgrp"><b>${shown.length} de ${items.length}</b><button class="btn small ghost" data-w-sig="clear">Limpar</button></span>` : ""}</div>` // prettier-ignore
     : "";
 
   const tabs = lists
@@ -309,29 +356,49 @@ export function viewWatch() {
         `<button class="wl-tab" data-w-tab="${esc(l.id)}" aria-pressed="${l.id === L.id}">📋 ${esc(l.name)} <span class="dim">${l.syms.length}</span></button>`,
     ) // prettier-ignore
     .join("");
+  const chCell = (x) => `<td class="num ${cls(x)}">${x == null ? "–" : pctTxt(x)}</td>`;
+  const usOnly = (sym) => !/\.SA$|^\^/.test(sym);
+  // colunas: [id, cabeçalho, célula(ctx)]; ordem e visibilidade em prefs.watchCols (menu Colunas)
+  const COLS = [
+    ["price", `<th class="num">Preço</th>`, (c) => `<td class="num">${c.price > 0 ? num(c.price, c.price < 10 ? 4 : 2) : "–"}</td>`],
+    ["day", `<th class="num">Dia %</th>`, (c) => `<td class="num ${cls(c.day)}">${pctTxt(c.day)}</td>`],
+    ["stars", `<th title="Em quantas das 6 janelas (1 min a 2 h) o ativo está subindo; a lista vem ranqueada por aqui">Estrelas</th>`, (c) => `<td class="wl-stars s${c.st?.stars ?? 0}">${c.st ? starsTxt(c.st.stars) : "–"}</td>`],
+    ...STREAK_WINDOWS.map((w) => [w.id, `<th class="num" title="Variação do preço nos últimos ${w.label} (agora ÷ ${w.label} antes)">${w.label}</th>`, (c) => chCell(c.st?.ch?.[w.id])]),
+    ["res", `<th class="num" title="Resiliência: a menor variação entre as 6 janelas. Positiva = sobe em todas; quanto maior, mais firme a alta">Resiliência</th>`, (c) => chCell(c.st?.res)],
+    ...[...PO_WIN, "ref"].map((k) => [`po${k}`, `<th class="num" title="${esc(PO_TIP)}">${k === "ref" ? "vs mínima" : `Tend. ${PO_LABEL[k]}`}</th>`, (c) => `<td class="num wl-po">${usOnly(c.sym) ? postOpenCell(po[c.sym], k) : "–"}</td>`]),
+    ["acc", `<th title="${esc(ACC_TIP)}">Aceleração</th>`, (c) => `<td class="wl-acc">${accCell(acc[c.sym])}</td>`],
+    ["strong", `<th title="${esc(ST_TIP)}">Tend. forte</th>`, (c) => `<td class="wl-trend">${strongCell(trd[c.sym])}</td>`],
+    ["stop", `<th class="num" title="Stop móvel da tendência: o mais próximo entre o VWAP do pregão e a borda da faixa de ruído. Sobe (alta) ou desce (queda) com o preço; fechou do outro lado, saia.">Stop móvel</th>`, (c) => `<td class="num">${strongStop(trd[c.sym])}</td>`],
+    ["trend3h", `<th title="${esc(TR_TIP)}">Tend. 3 h</th>`, (c) => `<td class="wl-trend">${trendCell(tr0[c.sym])}</td>`],
+    ["sess", sessHead, (c) => `<td class="num wl-sess">${sessCell(ss.by[cur.id][c.sym])}</td>`],
+    ["dec", `<th>Decisão do trader</th>`, (c) => `<td>${c.dec?.now ? `<span class="tag ${c.dec.now.tone}">${esc(c.dec.now.label)}</span>` : c.r ? `<span class="dim">sem decisão</span>` : `<span class="dim">${c.fail ? esc(c.fail).slice(0, 30) : "carregando…"}</span>`}</td>`],
+    ["score", `<th class="num">Nota</th>`, (c) => `<td class="num">${Number.isFinite(c.r?.score) ? Math.round(c.r.score) : "–"}</td>`],
+    ["conf", `<th>Confiança</th>`, (c) => `<td>${esc(c.dec?.final?.conf ?? c.r?.confidence ?? "–")}</td>`],
+    ["sector", `<th>Setor / tipo</th>`, (c) => `<td class="muted">${esc((c.r?.sector ?? c.r?.type ?? "").slice(0, 22) || "–")}</td>`],
+    ["bench", `<th>Contra</th>`, (c) => `<td class="muted">${esc(benchOf(c.sym) === "SPY" ? "S&P 500" : "Ibovespa")}</td>`],
+  ]; // prettier-ignore
+  const COL_NAME = { price: "Preço", day: "Dia %", stars: "Estrelas", res: "Resiliência", acc: "Aceleração", strong: "Tendência forte", stop: "Stop móvel", trend3h: "Tendência 3 h", sess: "Sessão (pré/pregão/pós)", dec: "Decisão do trader", score: "Nota", conf: "Confiança", sector: "Setor / tipo", bench: "Contra", ...Object.fromEntries(STREAK_WINDOWS.map((w) => [w.id, `Variação ${w.label}`])), ...Object.fromEntries(PO_WIN.map((k) => [`po${k}`, `Tendência ${PO_LABEL[k]}`])), poref: "vs mínima" }; // prettier-ignore
+  const lay = colLayout(
+    COLS.map((c) => c[0]),
+    p.watchCols,
+  );
+  const byId = Object.fromEntries(COLS.map((c) => [c[0], c]));
+  const colMenu = colsOpen
+    ? `<div class="wl-cols" role="group" aria-label="Colunas: mostrar, esconder e mudar a ordem">${lay.order
+        .map((id, i) => `<span class="wl-col"><button class="wl-chip" data-w-col="toggle:${id}" aria-pressed="${!lay.hide.has(id)}">${lay.hide.has(id) ? "○" : "●"} ${esc(COL_NAME[id])}</button><button class="btn small ghost" data-w-col="move:${id}:-1" ${i ? "" : "disabled"} aria-label="Mover ${esc(COL_NAME[id])} para a esquerda">◀</button><button class="btn small ghost" data-w-col="move:${id}:1" ${i < lay.order.length - 1 ? "" : "disabled"} aria-label="Mover ${esc(COL_NAME[id])} para a direita">▶</button></span>`)
+        .join("")}<button class="btn small ghost" data-w-col="reset">Voltar ao padrão</button></div>`
+    : ""; // prettier-ignore
   const rows = shown
-    .map((it) => {
+    .map((it, rank) => {
       const r = an.items[it.sym];
       const q = quoteFor(it.sym);
       const price = q?.p > 0 ? q.p : (r?.price ?? null);
       const day = q?.p > 0 && q?.pc > 0 ? q.p / q.pc - 1 : null; // variação do dia = p / pc (igual em todas as telas)
       const dec = r ? traderDecision(price > 0 ? { ...r, price } : r, { regime: state.snap?.regime, spy: state.prices?.series?.SPY, quantOf }, { gate: true }) : null; // prettier-ignore
-      const fail = an.fail?.[it.sym];
-      return `<tr class="click" data-an-sym="${esc(it.sym)}" tabindex="0">
-        <td><b class="tt"${(it.name ?? r?.name) ? ` title="${esc(it.name ?? r?.name)}"` : ""}>${esc(it.sym)}</b>${it.note ? `<div class="dim wl-note">${esc(it.note)}</div>` : ""}</td>
-        <td class="num">${price > 0 ? num(price, price < 10 ? 4 : 2) : "–"}</td>
-        <td class="num ${cls(day)}">${pctTxt(day)}</td>
-        ${/\.SA$|^\^/.test(it.sym) ? `<td class="num">–</td>`.repeat(PO_WIN.length + 1) : [...PO_WIN, "ref"].map((k) => `<td class="num wl-po">${postOpenCell(po[it.sym], k)}</td>`).join("")}
-        <td class="wl-acc">${accCell(acc[it.sym])}</td>
-        <td class="wl-trend">${strongCell(trd[it.sym])}</td>
-        <td class="num">${strongStop(trd[it.sym])}</td>
-        <td class="wl-trend">${trendCell(tr0[it.sym])}</td>
-        <td class="num wl-sess">${sessCell(ss.by[cur.id][it.sym])}</td>
-        <td>${dec?.now ? `<span class="tag ${dec.now.tone}">${esc(dec.now.label)}</span>` : r ? `<span class="dim">sem decisão</span>` : `<span class="dim">${fail ? esc(fail).slice(0, 30) : "carregando…"}</span>`}</td>
-        <td class="num">${Number.isFinite(r?.score) ? Math.round(r.score) : "–"}</td>
-        <td>${esc(dec?.final?.conf ?? r?.confidence ?? "–")}</td>
-        <td class="muted">${esc((r?.sector ?? r?.type ?? "").slice(0, 22) || "–")}</td>
-        <td class="muted">${esc(benchOf(it.sym) === "SPY" ? "S&P 500" : "Ibovespa")}</td>
+      const c = { sym: it.sym, r, price, day, dec, fail: an.fail?.[it.sym], st: stk[it.sym] };
+      return `<tr class="click" data-an-sym="${esc(it.sym)}" data-rank="${rank}" tabindex="0">
+        <td class="wl-sym"><b>${esc(it.sym)}</b>${nameTip(it.name ?? r?.name)}${it.note ? `<div class="dim wl-note">${esc(it.note)}</div>` : ""}</td>
+        ${lay.shown.map((id) => byId[id][2](c)).join("")}
         <td><button class="btn small ghost" data-w-act="del" data-w-sym="${esc(it.sym)}" title="Tirar ${esc(it.sym)} da lista" aria-label="Tirar ${esc(it.sym)} da lista">✕</button></td></tr>`;
     })
     .join("");
@@ -364,16 +431,19 @@ export function viewWatch() {
           ([k, w]) =>
             `<button data-setpref="watchWin" data-val="${k}" aria-pressed="${k === wk}">${w.label}</button>`,
         )
-        .join("")}</span>${status}</div>
+        .join(
+          "",
+        )}</span>${status}<button class="btn small${colsOpen ? " on" : ""}" data-w-col="open" aria-expanded="${colsOpen}">Colunas</button></div>
+      ${colMenu}
       ${filterBar}
       ${
         items.length && !shown.length
           ? `<div class="card empty">Nenhum ativo da lista passa nos filtros marcados. <button class="btn small ghost" data-w-sig="clear">Limpar filtros</button></div>`
           : items.length
-            ? `<div class="tw"><table data-sortable="watch"><thead><tr><th>Ativo</th><th class="num">Preço</th><th class="num">Dia %</th>${PO_WIN.map((k) => `<th class="num" title="${esc(PO_TIP)}">Tend. ${PO_LABEL[k]}</th>`).join("")}<th class="num" title="${esc(PO_TIP)}">vs mínima</th><th title="${esc(ACC_TIP)}">Aceleração</th><th title="${esc(ST_TIP)}">Tend. forte</th><th class="num" title="Stop móvel da tendência: o mais próximo entre o VWAP do pregão e a borda da faixa de ruído. Sobe (alta) ou desce (queda) com o preço; fechou do outro lado, saia.">Stop móvel</th><th title="${esc(TR_TIP)}">Tend. 3 h</th>${sessHead}<th>Decisão do trader</th><th class="num">Nota</th><th>Confiança</th><th>Setor / tipo</th><th>Contra</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
+            ? `<div class="tw"><table data-sortable="watch"><thead><tr><th>Ativo</th>${lay.shown.map((id) => byId[id][1]).join("")}<th></th></tr></thead><tbody>${rows}</tbody></table></div>`
             : `<div class="card empty">Lista vazia. Abra <b>Colar ativos</b> acima e cole os tickers ou a tabela do Investing.</div>`
       }
-      <p class="note">Toque numa linha para ver a análise completa (decisão, escala de preço, motivos). <b>Quadrante e velocidade</b> usam a mesma conta da Rotação relativa da aba Fluxo, cada ativo contra o seu benchmark (S&P 500; ações da B3 contra o Ibovespa), na janela ${esc(win.label.toLowerCase())}: <b>força /${unit}</b> = pontos de força relativa ganhos (+) ou perdidos (−) por ${win.intra ? "hora" : "pregão"} (1 ponto ≈ 1% contra o benchmark); <b>momento</b> = acelerando (+) ou freando (−); <b>velocidade</b> = quanto o ativo andou no gráfico ÷ ritmo típico dos ativos da lista (lento &lt; 0,5x · normal · rápido ≥ 1,5x · muito rápido ≥ 3x). <b>Coluna da sessão</b> (Pré, Pregão ou Pós) = só a sessão que está acontecendo agora em Nova York (● = ao vivo; fora do horário, o último pós): velocidade (× ritmo típico da lista) em barras de 5 min, ↑ força subindo, ↓ caindo; "–" = o ativo não negociou nessa sessão (comum no pré e no pós de ETFs pequenos e nas ações da B3). <b>Filtros</b>: marque quadrante, velocidade ou momento (acelerando = momento positivo) para ver só quem se encaixa; dentro de um grupo vale qualquer um dos marcados, entre grupos valem todos; o clique no cabeçalho continua ordenando. Preço e dia % da cotação ao vivo (dia = preço ÷ fechamento anterior). Decisão e nota como na aba Análise (dados até 10 min). Material educacional; não é recomendação de investimento.</p>
+      <p class="note"><b>Estrelas</b> = em quantas das 6 janelas (1 min, 5 min, 15 min, 30 min, 1 h, 2 h) o preço está acima do que era (agora ÷ N minutos de negócio antes: pré, pregão e pós contam, a noite e o fim de semana não; barras de 1 min + cotação ao vivo mais nova). A lista vem ranqueada por estrelas e, no empate, pela <b>resiliência</b> (a menor alta entre as janelas: positiva = sobe em todas). Filtre por <b>estrelas mínimas</b> ou pelas janelas que precisam estar subindo; <b>Colunas</b> mostra, esconde e muda a ordem; o clique no cabeçalho ordena por qualquer coluna (3º clique volta ao ranking). Toque numa linha para ver a análise completa (decisão, escala de preço, motivos). <b>Quadrante e velocidade</b> usam a mesma conta da Rotação relativa da aba Fluxo, cada ativo contra o seu benchmark (S&P 500; ações da B3 contra o Ibovespa), na janela ${esc(win.label.toLowerCase())}: <b>força /${unit}</b> = pontos de força relativa ganhos (+) ou perdidos (−) por ${win.intra ? "hora" : "pregão"} (1 ponto ≈ 1% contra o benchmark); <b>momento</b> = acelerando (+) ou freando (−); <b>velocidade</b> = quanto o ativo andou no gráfico ÷ ritmo típico dos ativos da lista (lento &lt; 0,5x · normal · rápido ≥ 1,5x · muito rápido ≥ 3x). <b>Coluna da sessão</b> (Pré, Pregão ou Pós) = só a sessão que está acontecendo agora em Nova York (● = ao vivo; fora do horário, o último pós): velocidade (× ritmo típico da lista) em barras de 5 min, ↑ força subindo, ↓ caindo; "–" = o ativo não negociou nessa sessão (comum no pré e no pós de ETFs pequenos e nas ações da B3). <b>Filtros</b>: marque quadrante, velocidade ou momento (acelerando = momento positivo) para ver só quem se encaixa; dentro de um grupo vale qualquer um dos marcados, entre grupos valem todos; o clique no cabeçalho continua ordenando. Preço e dia % da cotação ao vivo (dia = preço ÷ fechamento anterior). Decisão e nota como na aba Análise (dados até 10 min). Material educacional; não é recomendação de investimento.</p>
     </div>`;
 }
 
@@ -387,6 +457,15 @@ function setLists(lists, active) {
 }
 
 export function initWatch() {
+  // 3º clique no cabeçalho: volta na hora ao ranking por estrelas
+  // (o redesenho automático mantém a ordem da tela quando o HTML não muda, então reordena aqui pela posição)
+  document.addEventListener("tt-reset", () => {
+    const body = document.querySelector('table[data-sortable="watch"] tbody');
+    if (!body) return;
+    [...body.rows]
+      .sort((a, b) => a.dataset.rank - b.dataset.rank)
+      .forEach((r) => body.appendChild(r));
+  });
   document.addEventListener("input", (e) => {
     if (e.target.id === "wlInput") draft = e.target.value;
   });
@@ -401,7 +480,9 @@ export function initWatch() {
   document.addEventListener(
     "click",
     (e) => {
-      const t = e.target.closest("[data-w-act],[data-w-tab],[data-w-f],[data-w-sig],[data-w-po]");
+      const t = e.target.closest(
+        "[data-w-act],[data-w-tab],[data-w-f],[data-w-sig],[data-w-po],[data-w-s],[data-w-col]",
+      );
       if (!t) return;
       const p = state.prefs;
       if (t.dataset.wSig) {
@@ -413,6 +494,7 @@ export function initWatch() {
         if (id === "clear") {
           p.watchStrong = "false";
           p.watchPo = {};
+          p.watchStreak = normStreakFilter(null);
         }
         savePrefs();
         return hooks.render();
@@ -428,6 +510,35 @@ export function initWatch() {
           p.watchPo = { ...cur };
           if (v) p.watchPo[k] = v;
           else delete p.watchPo[k];
+        }
+        savePrefs();
+        return hooks.render();
+      }
+      if (t.dataset.wS) {
+        e.stopPropagation();
+        const sf = normStreakFilter(p.watchStreak);
+        const [k, v] = t.dataset.wS.split(":");
+        if (k === "min") sf.min = sf.min === Number(v) ? 0 : Number(v);
+        else sf.win = sf.win.includes(v) ? sf.win.filter((w) => w !== v) : [...sf.win, v];
+        p.watchStreak = sf;
+        savePrefs();
+        return hooks.render();
+      }
+      if (t.dataset.wCol) {
+        e.stopPropagation();
+        const [k, id, dir] = t.dataset.wCol.split(":");
+        if (k === "open") colsOpen = !colsOpen;
+        else if (k === "reset") p.watchCols = null;
+        else {
+          const ids = [...document.querySelectorAll("[data-w-col^='toggle:']")].map((b) =>
+            b.dataset.wCol.slice(7),
+          );
+          const lay = colLayout(ids, p.watchCols);
+          if (k === "toggle") lay.hide.has(id) ? lay.hide.delete(id) : lay.hide.add(id);
+          p.watchCols = {
+            order: k === "move" ? moveCol(lay.order, id, Number(dir)) : lay.order,
+            hide: [...lay.hide],
+          };
         }
         savePrefs();
         return hooks.render();

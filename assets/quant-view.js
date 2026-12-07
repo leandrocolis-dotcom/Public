@@ -1,6 +1,7 @@
 // Quant Aberto na aba Análise: notas do S&P 500 (estilo Seeking Alpha), carteira Top 20 do mês (estilo ProPicks),
 // diário fora da amostra e calibração. Dados de data/quant*.json (cron diário). Cálculo em assets/quant.js.
 import { FACTORS, evalJournal, healthLabel, ratingOf } from "./quant.js";
+import { nameTip } from "./info-tips.js";
 import { esc, num, pct } from "./format.js";
 import { fetchJSON } from "./net.js";
 import { hooks, state } from "./state.js";
@@ -58,7 +59,7 @@ const sec = (s) => PT_SECTOR[s] ?? s ?? "–";
 
 function row(r) {
   return `<tr class="click" data-q-sym="${esc(r.sym)}" tabindex="0">
-    <td><b>${esc(r.sym)}</b> <span class="muted">${esc((r.name ?? "").slice(0, 26))}</span></td>
+    <td><b>${esc(r.sym)}</b>${nameTip(r.name)}</td>
     <td class="num"><b>${num(r.score, 2)}</b></td><td>${rtag(r)}</td>
     ${KEYS.map((k) => `<td title="${FACTORS[k].label}: percentil ${r.f?.[k] ?? "–"} no setor">${gtag(r.g?.[k])}</td>`).join("")}
     <td class="muted">${esc(healthLabel(r.health) ?? "–")}</td>

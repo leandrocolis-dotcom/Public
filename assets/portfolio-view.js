@@ -1,5 +1,6 @@
 // Abas "Carteira" e "Sinais" e os cartões da visão geral. Recebe um contexto do app.js.
 import { dismissible } from "./dismiss.js";
+import { nameTip } from "./info-tips.js";
 import { marketClock, marketClockText } from "./sessions.js";
 import { hq } from "./help.js";
 import { fmtStamp } from "./dash.js";
@@ -12,6 +13,7 @@ import { shiftOf } from "./regime-watch.js";
 import { REGIME_TIP } from "./regime-rules.js";
 import { BIAS_LEVELS } from "./port-bias.js";
 import { brazilTable, btgParts } from "./btg.js";
+import { custodyButtons, custodyCard } from "./custody-view.js";
 import { TREND_PT } from "./speed-live.js";
 
 import { mountAbout } from "./analysis-context.js";
@@ -252,6 +254,27 @@ export function viewPortfolio(ctx) {
     sessionClock: esc(marketClockText(now)),
     marketOpen: marketClock(now).open,
     rows: v.rows,
+    extraAct: ctx.custody?.length
+      ? custodyButtons(
+          ctx.custody.map((c) => c.broker),
+          ctx.custodySync,
+          now,
+        )
+      : "",
+  });
+  const custCard = custodyCard({
+    btg: btg?.v ?? null,
+    broker: btg ? ctx.broker : null,
+    rows: ctx.custody ?? [],
+    live: Object.fromEntries(v.rows.filter((r) => r.live).map((r) => [r.sym, r])),
+    now,
+    act: btg
+      ? ""
+      : custodyButtons(
+          (ctx.custody ?? []).map((c) => c.broker),
+          ctx.custodySync,
+          now,
+        ),
   });
   const acct = btg?.v.offLiveUsd > 0 ? btg.v.offLiveUsd : null;
   const kpis = btg ? btg.kpis : `<div class="pf-kpis">
@@ -273,7 +296,7 @@ export function viewPortfolio(ctx) {
       const sh = shiftOf(r.sym);
       const ext = r.xk ? `${(EXT_LAB[r.xk] ?? "Pré").toLowerCase()} <span class="${cls(r.xc)}"${tickAttr(`${r.sym}:x`, r.xp)}>${num(r.xp, 2)}</span>` : r.quoteTime ? fmtStamp(r.quoteTime) : ""; // prettier-ignore
       return `<tr class="click${sh ? " regime-shift" : ""}" data-hold="${esc(r.sym)}" tabindex="0" ${sh ? `title="Regime piorou: ${esc(sh.why.join("; "))}"` : ""}>
-        <td class="c-sym"><span class="tk">${esc(r.sym)}</span>${copySymBtn(r.sym)}${r.leveraged ? ` <span class="pf-lev" title="ETF alavancado ou inverso">alav</span>` : ""} <button class="pf-edit" data-action="hold-edit" data-hold-sym="${esc(r.sym)}" title="Editar posição" aria-label="Editar posição de ${esc(r.sym)}">✎</button><small class="c2s nm">${esc(r.name ?? "")}</small><small class="c2s m-px"><span${tickAttr(`${r.sym}:m`, r.price)}>${num(r.price, 2)}</span>${approx(r)}</small></td>
+        <td class="c-sym"><span class="tk">${esc(r.sym)}</span>${copySymBtn(r.sym)}${nameTip(r.name)}${r.leveraged ? ` <span class="pf-lev" title="ETF alavancado ou inverso">alav</span>` : ""} <button class="pf-edit" data-action="hold-edit" data-hold-sym="${esc(r.sym)}" title="Editar posição" aria-label="Editar posição de ${esc(r.sym)}">✎</button><small class="c2s nm">${esc(r.name ?? "")}</small><small class="c2s m-px"><span${tickAttr(`${r.sym}:m`, r.price)}>${num(r.price, 2)}</span>${approx(r)}</small></td>
         <td class="num c-qty">${two(`${qtyTxt(r.qty)}${copyBtn(r.qty, "quantidade", r.sym, 6)}`, `${num(r.avg, 2)}${copyBtn(r.avg, "preço médio", r.sym, 4)}`)}</td>
         <td class="num c-px">${two(`<span${tickAttr(r.sym, r.price)}>${num(r.price, 2)}</span>${approx(r)}`, ext)}</td>
         <td class="num c-val">${two(usd(r.value, 0), share(acct ? r.value / acct : r.weight))}</td>
@@ -294,6 +317,7 @@ export function viewPortfolio(ctx) {
   const side = b ? `${b.ok ? planPanel(b, !!open.plan) : ""}${watchPanel(b, !!open.watch)}` : "";
   return `<div class="pf-top">${kpis}${biasHead(b)}</div>
     ${btg?.card ?? ""}
+    ${custCard}
     ${alerts.length ? dismissible("card alert-box pf-alerts", alerts.map((a) => `<p>⚠ ${a}</p>`).join("")) : ""}
     ${side ? `<div class="pf-side">${side}</div>` : ""}
     <div class="pf-grid solo">

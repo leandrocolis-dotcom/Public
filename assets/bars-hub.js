@@ -11,7 +11,7 @@ import { fetchJSON } from "./net.js";
 import { completeLastBar } from "./rot-intraday.js";
 
 /** Tamanho da barra (min) por lote da API: short = 5 min (2 pregões), long = 30 min (5 pregões). */
-export const BAR_MIN = { short: 5, long: 30 };
+export const BAR_MIN = { short: 5, long: 30, m1: 1 };
 /** Folga depois da virada da barra, para o Yahoo fechar a barra anterior. */
 export const GRACE = 20_000;
 /** Intervalo mínimo entre duas buscas da mesma URL (a borda guarda por 60 s). */
@@ -25,16 +25,23 @@ const IDLE = 30 * 60_000;
  * URL canônica (= chave do cache). { symbol, prepost } = um ativo em barras de 5 min (5 pregões);
  * { symbols, win } = lote da rotação (símbolos sem repetição e em ordem, para a mesma URL entre telas).
  */
-export function barsKey({ symbol, symbols, win = "short", prepost = false } = {}) {
+export function barsKey({ symbol, symbols, win = "short", prepost = false, iv = null } = {}) {
   if (symbols) {
     const list = [...new Set(symbols)].sort();
     return `api/intraday?symbols=${list.map(encodeURIComponent).join(",")}&win=${win}`;
   }
-  return `api/intraday?symbol=${encodeURIComponent(symbol)}${prepost ? "&prepost=1" : ""}`;
+  return `api/intraday?symbol=${encodeURIComponent(symbol)}${prepost ? "&prepost=1" : ""}${iv === "1m" ? "&iv=1m" : ""}`;
 }
 
 /** Tamanho da barra (min) de uma chave: lote long = 30; o resto (short e ?symbol=) = 5. */
-export const barMinOf = (key) => (/[?&]win=hour\b/.test(key) ? 60 : /[?&]win=long\b/.test(key) ? BAR_MIN.long : BAR_MIN.short); // prettier-ignore
+export const barMinOf = (key) =>
+  /[?&]win=hour\b/.test(key)
+    ? 60
+    : /[?&]win=long\b/.test(key)
+      ? BAR_MIN.long
+      : /[?&](win=m1|iv=1m)\b/.test(key)
+        ? BAR_MIN.m1
+        : BAR_MIN.short;
 
 /** Próxima virada da barra no relógio (ms) depois de `now`, mais a folga. */
 export function validUntil(now, barMin, grace = GRACE) {

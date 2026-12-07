@@ -18,6 +18,10 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&l
 export const it = (text) =>
   text ? `<span class="it" role="button" tabindex="0" aria-label="Explicação" aria-haspopup="dialog" data-tip="${esc(text)}">i</span>` : ""; // prettier-ignore
 
+/** Nome do ativo num "i" ao lado do ticker (economiza tela): balão no passe do mouse ou no toque. */
+export const nameTip = (name) =>
+  name ? `<span class="it nm-it" role="button" tabindex="0" aria-label="Nome: ${esc(name)}" aria-haspopup="dialog" data-tip="${esc(name)}">i</span>` : ""; // prettier-ignore
+
 const CTRL = "button, input, select, textarea, label, a.btn";
 /** Texto do parágrafo sem os controles (botões etc. ficam na tela). */
 const textOf = (el) => {

@@ -255,6 +255,86 @@ export async function fireBtg({ fallback = false, reconnected = false } = {}) {
   return call(`/functions/v1/btg-fire`, { method: "POST", token: await token(), body });
 }
 
+/** Custódias além do BTG (IBKR…): foto, estado e saúde da leitura. Tabela ausente = nenhuma. */
+export async function pullCustody() {
+  try {
+    const rows = await call(
+      `/rest/v1/pendulo_custody?select=broker,as_of,snap,status,status_detail,synced_at,last_attempt_at,last_ok_at,fail_count,missing,fired_at&order=broker.asc`,
+      { token: await token() },
+    );
+    return (rows ?? []).map((r) => ({
+      broker: r.broker,
+      asOf: r.as_of,
+      snap: r.snap,
+      status: r.status,
+      statusDetail: r.status_detail,
+      syncedAt: r.synced_at,
+      lastAttemptAt: r.last_attempt_at,
+      lastOkAt: r.last_ok_at,
+      failCount: r.fail_count ?? 0,
+      missing: r.missing ?? [],
+      firedAt: r.fired_at,
+    }));
+  } catch (e) {
+    if (e.status === 404) return [];
+    throw e;
+  }
+}
+
+/** Botão Atualizar IBKR (e futuras custódias): a função custody-fire dispara a rotina da leitura na nuvem. */
+export async function fireCustody(broker) {
+  return call(`/functions/v1/custody-fire`, {
+    method: "POST",
+    token: await token(),
+    body: { broker },
+  });
+}
+
+/** Pré-ordens da IBKR (Carteira › IBKR): fila pendulo_ibkr_orders, mais novas primeiro. */
+export async function pullIbkrOrders(limit = 200) {
+  try {
+    return (
+      (await call(
+        `/rest/v1/pendulo_ibkr_orders?select=*&order=created_at.desc&limit=${Number(limit)}`,
+        { token: await token() },
+      )) ?? []
+    );
+  } catch (e) {
+    if (e.status === 404) return [];
+    throw e;
+  }
+}
+
+/** Grava um lote de pré-ordens (status queued ou armed). Devolve as linhas gravadas. */
+export async function pushIbkrOrders(rows) {
+  return call(`/rest/v1/pendulo_ibkr_orders`, {
+    method: "POST",
+    token: await token(),
+    headers: { Prefer: "return=representation" },
+    body: rows,
+  });
+}
+
+/** Cancela (cancelled) ou solta uma vigiada para a fila (queued). O banco recusa outras transições. */
+export async function setIbkrOrderStatus(ids, status) {
+  const list = (Array.isArray(ids) ? ids : [ids]).map(Number).filter(Number.isFinite);
+  if (!list.length) return [];
+  return call(`/rest/v1/pendulo_ibkr_orders?id=in.(${list.join(",")})`, {
+    method: "PATCH",
+    token: await token(),
+    headers: { Prefer: "return=representation" },
+    body: { status },
+  });
+}
+
+/** Dispara a rotina que cria as instruções na IBKR para o que está na fila. */
+export async function fireIbkrOrders() {
+  return call(`/functions/v1/custody-fire`, {
+    method: "POST",
+    token: await token(),
+    body: { broker: "IBKR", job: "orders" },
+  });
+}
 /** Confere de verdade se a gravação chegou: relê a linha e compara a data. Devolve a data do servidor. */
 export async function verifyPortfolio(updatedAt) {
   const remote = await pullPortfolio();

@@ -12,7 +12,7 @@ const blocks = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, sel, body]) =>
     [...body.matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()]),
   ),
 }));
-const THEMES = { midnight: "dark", graphite: "dark", ember: "dark", terminal: "dark", paper: "light", mist: "light" }; // prettier-ignore
+const THEMES = { cofre: "dark", marfim: "light", onix: "dark", safira: "dark", midnight: "dark", graphite: "dark", ember: "dark", terminal: "dark", paper: "light", mist: "light" }; // prettier-ignore
 
 function tokens(theme, cb = false) {
   const t = { ...blocks.find((b) => b.sel.includes(`html[data-theme="${theme}"]`)).vars };

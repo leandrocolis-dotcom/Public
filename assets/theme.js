@@ -3,6 +3,10 @@
 
 /** `bg`, `surface`, `text`, `accent`, `buy`, `sell` só alimentam a miniatura no painel (as cores reais estão no CSS). */
 export const THEMES = [
+  { id: "cofre", name: "Cofre Grafite", note: "Noite, contornos definidos (padrão)", mode: "dark", bg: "#0b0e13", surface: "#181d26", text: "#e9ecf2", accent: "#8fa2ff", buy: "#3fd6a4", sell: "#ff7a98" },
+  { id: "marfim", name: "Cofre Marfim", note: "Dia, leitura longa", mode: "light", bg: "#f5f2ea", surface: "#fffdf8", text: "#1b1e24", accent: "#3d55d6", buy: "#087050", sell: "#b82a45" },
+  { id: "onix", name: "Cofre Ônix", note: "Alto contraste para o pregão", mode: "dark", bg: "#000000", surface: "#121212", text: "#ffffff", accent: "#a9b6ff", buy: "#4be3b0", sell: "#ff8aa5" },
+  { id: "safira", name: "Cofre Safira", note: "Azul-marinho de private banking, platina nos destaques", mode: "dark", bg: "#061024", surface: "#0b1830", text: "#f2f5fb", accent: "#d7deef", buy: "#45d6a3", sell: "#ff8ba3" },
   { id: "midnight", name: "Meia-noite", note: "Azul-noite profundo", mode: "dark", bg: "#070a12", surface: "#151c2f", text: "#e8edf8", accent: "#8c9bff", buy: "#3ddc97", sell: "#ff7088" },
   { id: "graphite", name: "Grafite", note: "Preto neutro, sem azul", mode: "dark", bg: "#0a0a0b", surface: "#1b1b1f", text: "#ececef", accent: "#7dd3fc", buy: "#4ade80", sell: "#fb7185" },
   { id: "ember", name: "Âmbar", note: "Quente, poupa a vista à noite", mode: "dark", bg: "#120e09", surface: "#261e15", text: "#f1e7d5", accent: "#f2b04a", buy: "#9bd98a", sell: "#f29a83" },
@@ -28,7 +32,7 @@ export function stepZoom(cur, dir) {
   return ZOOM_STEPS[Math.max(0, Math.min(ZOOM_STEPS.length - 1, idx))];
 }
 export const DEFAULT_UI = {
-  theme: "midnight",
+  theme: "cofre",
   cb: false,
   fs: "1",
   density: "comfortable",
@@ -59,13 +63,19 @@ export function saveUi(ui) {
 
 /** "auto" segue o sistema: escuro vira Meia-noite, claro vira Papel. */
 export function resolveTheme(id, prefersDark = matchMedia("(prefers-color-scheme: dark)").matches) {
-  if (id === "auto") return prefersDark ? "midnight" : "paper";
+  if (id === "auto") return prefersDark ? "cofre" : "marfim";
   return byId[id] ? id : DEFAULT_UI.theme;
 }
 
 /** Aplica as preferências no <html>. Devolve o tema resolvido. */
 export function applyUi(ui, root = document.documentElement) {
   const theme = resolveTheme(ui.theme);
+  // troca de tema funde as cores em 300 ms (sem flash); nada com "reduzir movimento"
+  if (root.dataset.theme && root.dataset.theme !== theme && ui.motion !== "off") {
+    root.classList.add("theme-fade");
+    clearTimeout(applyUi.fadeT);
+    applyUi.fadeT = setTimeout(() => root.classList.remove("theme-fade"), 360);
+  }
   root.dataset.theme = theme;
   root.dataset.mode = byId[theme].mode;
   root.dataset.cb = ui.cb ? "1" : "0";

@@ -680,7 +680,11 @@ function weekendRows(r) {
 function pendDetailHtml(r, rev = null) {
   if (!r) return "";
   const wk = r.weekend ? weekendRows(r) : null;
-  return `<div class="hm-hero-d">
+  // celular: recolhido (é estudo, não decisão; ocupava ~1.100 px acima da carteira); computador: aberto.
+  // A escolha do usuário vale até recarregar a página (heroDetailOpen).
+  const open = heroDetailOpen ?? !(globalThis.matchMedia?.("(max-width: 760px)").matches ?? false);
+  return `<details class="hm-hero-d" data-hero-detail${open ? " open" : ""}>
+    <summary class="hm-dsum">Detalhes do regime <small>módulos, razões e radar</small></summary>
     <div class="hm-dcol">${wk ? wk.group : ""}
     ${
       !r.weekend && r.parts?.length > 1
@@ -723,8 +727,14 @@ function pendDetailHtml(r, rev = null) {
     ${revDetailHtml(rev)}
     <em class="hm-pses">${r.at ? `dado de ${HMS.format(new Date(r.at * 1000))} ${it(r.session)}` : esc(r.session)}</em>
     <button class="hm-hist-btn" data-reg-hist>Como andou o regime <span aria-hidden="true">›</span></button>
-  </div>`;
+  </details>`;
 }
+let heroDetailOpen = null;
+globalThis.document?.addEventListener(
+  "toggle",
+  (e) => e.target.matches?.("[data-hero-detail]") && (heroDetailOpen = e.target.open),
+  true,
+);
 
 function heroHtml(c, ses, rg, trend, pb, hk = "1d") {
   let word = regimeWord(rg);
@@ -1103,15 +1113,17 @@ export function viewHome(ctx) {
   }
   const steps = stepsCard(firstSteps(ctx));
   const blocks = [
+    // ordem padrão (Cofre Aberto, docs/design/COFRE-ABERTO.md): o que decide o dia primeiro — manchete e
+    // pêndulo, carteira em números, próximo evento da agenda; depois o contexto (pulso, fluxo, composição)
     { id: "hero", html: heroHtml(c, ses, rg, trend, pb, hk) },
-    { id: "ppend", html: ctx.hasPortfolio ? portPendHtml(ctx.portPend) : "" },
     { id: "kpi", html: kpiHtml(pb, now) },
     ...(ctx.hasPortfolio ? [] : [{ id: "steps", html: steps }]),
-    { id: "wallet", html: walletHtml(pb), small: true },
+    { id: "agenda", html: agendaHtml(agenda, nowSec), small: true },
+    { id: "ppend", html: ctx.hasPortfolio ? portPendHtml(ctx.portPend) : "" },
+    { id: "news", html: newsHtml(ctx.news, nowSec), small: true },
     { id: "pulse", html: pulseHtml(pulseTiles(ctx.quotes), ctx.flow?.close) },
     { id: "flow", html: flowHtml(fsum), small: true },
-    { id: "agenda", html: agendaHtml(agenda, nowSec), small: true },
-    { id: "news", html: newsHtml(ctx.news, nowSec), small: true },
+    { id: "wallet", html: walletHtml(pb), small: true },
     ...(ctx.hasPortfolio ? [{ id: "steps", html: steps }] : []),
     { id: "shortcuts", html: shortcutsHtml() },
     { id: "map", html: mapDetails() },

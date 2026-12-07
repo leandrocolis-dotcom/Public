@@ -184,7 +184,7 @@ export function brokerView(row, now = Date.now(), live = {}, fxq = null) {
     fx,
     fxLive,
     fxAt: fxLive != null ? toDate(fxq?.t) : null,
-    fxSrc: fxLive != null ? (fxq?.src ?? "live") : null, // "live" (câmbio aberto) | "close" (fechamento)
+    fxSrc: fxLive != null ? (fxq?.src ?? "live") : null, // "live" (câmbio aberto) | "ptax" | "close" (fechamento)
     fxDate: fxq?.date ?? null,
     fxChg: fxLive != null && fin(fxq?.prev) > 0 ? fxLive / fin(fxq.prev) - 1 : null, // variação do dia do dólar
     liveCount: positions.filter((p) => p.live).length,
@@ -333,6 +333,7 @@ export function btgParts(
     sessionClock = "",
     marketOpen = false,
     rows = null,
+    extraAct = "",
   } = {},
 ) {
   const v = brokerView(row, now, live, fx);
@@ -412,7 +413,7 @@ export function btgParts(
       <ul class="pf-btg-leg">${mixRows.map((m) => `<li><i class="mx t${MIX_TONE[m.k] ?? 4}"></i>${esc(m.k)} <b>${pctTxt(m.w)}</b> <small class="muted">${brl(m.brl, 0)}</small></li>`).join("")}</ul>`
     : ""; // prettier-ignore
   const card = `<section class="card pf-btg" aria-label="Contas BTG">
-    <div class="pf-btg-head"><span class="lab">Contas BTG</span><span class="pf-btg-act"><small class="muted pf-btg-at" title="Última foto do BTG gravada na nuvem">Atualizado ${upd ? fmtDT(upd) : "–"}</small>${btgButton(sync)}${btgTraderButton()}</span></div>
+    <div class="pf-btg-head"><span class="lab">Contas BTG</span><span class="pf-btg-act"><small class="muted pf-btg-at" title="Última foto do BTG gravada na nuvem">Atualizado ${upd ? fmtDT(upd) : "–"}</small>${btgButton(sync)}${btgTraderButton()}${extraAct ? ` ${extraAct}` : ""}</span></div>
     ${manualWarn}
     ${mix}
   </section>`;

@@ -3,6 +3,7 @@
 // situações parecidas), médio prazo, nível de preço próximo (resistência/suporte/stop, com backtest) e os sinais de
 // curto prazo das regras. É a mesma conta do detalhe do ativo: o que a linha diz, o detalhe confirma.
 import { WATCH_MAX } from "./watchlist.js";
+import { nameTip } from "./info-tips.js";
 import { an, ensureAnalysis, parseList, portfolioSyms } from "./analysis-data.js";
 import { SUB_LABEL, decisionFromScan, holdNow, traderDecision } from "./decision.js";
 import { hq, hx } from "./help.js";
@@ -374,7 +375,7 @@ export function levelsHtml(r) {
 
 /** Colunas da tabela, na ordem padrão. Cada uma sabe desenhar o cabeçalho e a célula. */
 export const COLS = [
-  { id: "asset", th: () => "Ativo", td: (r, ctx) => `<td><span class="tk">${esc(r.sym)}</span>${ctx.sector === CH ? champTag(r.sym) : kindTag(ctx.sector, r.sym)}<div class="muted small nm">${esc(r.name)}</div><div class="small tax">${((t) => `${esc(t.theme)} · ${esc(t.sub)}`)(taxOf(r.sym, an.items[r.sym]))}</div></td>` },
+  { id: "asset", th: () => "Ativo", td: (r, ctx) => `<td><span class="tk">${esc(r.sym)}</span>${nameTip(r.name)}${ctx.sector === CH ? champTag(r.sym) : kindTag(ctx.sector, r.sym)}<div class="small tax">${((t) => `${esc(t.theme)} · ${esc(t.sub)}`)(taxOf(r.sym, an.items[r.sym]))}</div></td>` },
   { id: "price", th: () => "Preço / dia", num: true, td: (r) => `<td class="num"><b>${num(r.price, 2)}</b><div class="${r.day > 0 ? "pos" : r.day < 0 ? "neg" : "muted"} small">${Number.isFinite(r.day) ? pct(r.day, 2) : ""}</div></td>` },
   { id: "dec", th: () => `Decisão do trader${hq("decision")}`, td: (r) => { const f = r.dec?.final; return `<td>${f ? `<span class="tag ${r.dec.now.tone}">${esc(r.dec.now.label)}</span>${hq("decision", decCtx(r))}<div class="muted small">${r.dec.now.label !== f.step.label ? `análises: ${esc(f.step.label)} · ` : ""}confiança ${esc(f.conf)}${hq("conf", { conf: f.conf })}${f.conflict ? " · análises discordam" : ""}${r.dec.now.note ? `<br/>${esc(r.dec.now.note)}` : ""}${r.scan ? `<br/><span class="muted" title="Análise do fechamento (varredura diária); ação e níveis com o preço de agora. Ao abrir o ativo, a análise é refeita com os dados de hoje e a linha passa a usar ela.">análise do fechamento ${esc(r.scan.slice(8, 10))}/${esc(r.scan.slice(5, 7))}</span>` : ""}</div>` : `<span class="muted">–</span>`}</td>`; } },
   { id: "mt", th: () => `Médio prazo${hq("mt")}`, td: (r) => `<td>${r.mt ? `<span class="tag ${TONE(r.mt.dir)}">${esc(mtLabel(r))}</span>${hq("mt", { sym: r.sym, label: r.mt.label })}` : "–"}</td>` },

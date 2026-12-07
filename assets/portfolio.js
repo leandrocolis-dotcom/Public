@@ -242,6 +242,8 @@ export function withNight(quotes = {}, night = null) {
     const q = out[sym];
     if (!q || !(n.xp > 0)) continue;
     const reg = q.regP > 0 ? q.regP : n.regP > 0 ? n.regP : q.p;
+    // negócio noturno é fino: print a mais de 25% do fechamento é erro de fonte, não preço (não distorce a carteira)
+    if (reg > 0 && Math.abs(n.xp / reg - 1) > 0.25) continue;
     out[sym] = { ...q, xk: "night", xp: n.xp, xt: Math.floor(night.at / 1000), xc: reg > 0 ? n.xp / reg - 1 : null }; // prettier-ignore
   }
   return out;

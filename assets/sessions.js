@@ -97,6 +97,29 @@ export function overnightOpen(ms = Date.now()) {
   return sessionInfo(nyClock(ms + (1440 - min + 60) * 60000).date).open;
 }
 
+/**
+ * Bolsas dos EUA com sessão noturna (23x5) desde 06/12/2026 (domingo 21:00 de NY = 23:00 de Brasília):
+ * Nasdaq e NYSE Arca (ETFs). Grade de NY: noite 21:00–4:00, pré 4:00–9:30, pregão 9:30–16:00, pós 16:00–20:00,
+ * pausa 20:00–21:00 (só corretoras 24h/ATS, ex.: Blue Ocean). O pós NÃO foi esticado: continua até 20:00.
+ */
+export const EXCHANGE_NIGHT_FROM = "2026-12-06";
+export const NIGHT_START = 1260; // 21:00
+export const US_VENUES = {
+  nasdaq: { night: "21:00–4:00", from: EXCHANGE_NIGHT_FROM, pre: "4:00–9:30", post: "16:00–20:00" },
+  arca: { night: "21:00–4:00", from: EXCHANGE_NIGHT_FROM, pre: "4:00–9:30", post: "16:00–20:00" },
+  nyse: { night: null, pre: "4:00–9:30", post: "16:00–20:00" },
+  ats: { night: "20:00–4:00", note: "Blue Ocean e outras ATS (corretoras 24h)" },
+};
+
+/** Quem negocia na noite agora: "exchange" (Nasdaq/Arca, 21–4h) | "ats" (só ATS, 20–21h) | null. */
+export function nightVenue(ms = Date.now()) {
+  if (!overnightOpen(ms)) return null;
+  const { date, min } = nyClock(ms);
+  const tradeDate = min < PRE ? date : nyClock(ms + (1440 - min + 60) * 60000).date;
+  if (tradeDate < "2026-12-07") return "ats"; // 1ª noite em bolsa: domingo 06/12 21:00 (pregão de 07/12)
+  return min >= POST_END && min < NIGHT_START ? "ats" : "exchange";
+}
+
 /** Dia seguinte (AAAA-MM-DD). */
 const nextDay = (date) => new Date(Date.parse(`${date}T12:00:00Z`) + 86400000).toISOString().slice(0, 10); // prettier-ignore
 

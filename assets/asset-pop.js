@@ -3,6 +3,7 @@
 import { esc, num, pct } from "./format.js";
 import { hq } from "./help.js";
 import { drawerChart } from "./charts.js";
+import { bindPinch, carryZoom, sessionRun, yBounds } from "./chart-zoom.js";
 import { fetchJSON } from "./net.js";
 import { barsKey, getBars, peekBars } from "./bars-hub.js";
 import { pal } from "./theme.js";
@@ -12,9 +13,11 @@ import { mkt } from "./market.js";
 import { fetchQuotes, hubQuote } from "./quote-hub.js";
 import { meanOrNull as mean } from "./num-util.js";
 
-// 1D e 5D: barras de 5 min (intraday), com o último preço ao vivo; o resto: fechamentos diários
-export const INTRA = { "1D": 1, "5D": 5 };
-export const WINDOWS = [["1D", 1], ["5D", 5], ["1M", 21], ["3M", 63], ["6M", 126], ["1A", 252], ["2A", 504], ["5A", 1260]]; // prettier-ignore
+// 1min: o dia em barras de 1 min (janela padrão ao abrir, day trade); 1D e 5D: barras de 5 min (intraday), com o
+// último preço ao vivo; o resto: fechamentos diários
+export const INTRA = { "1min": 1, "1D": 1, "5D": 5 };
+export const DEFAULT_WIN = "1min";
+export const WINDOWS = [["1min", 1], ["1D", 1], ["5D", 5], ["1M", 21], ["3M", 63], ["6M", 126], ["1A", 252], ["2A", 504], ["5A", 1260]]; // prettier-ignore
 let current = null; // painel aberto agora (ignora respostas de um painel já fechado)
 let bound = false;
 let tick = null; // atualização automática do 1D/5D enquanto o painel está aberto
@@ -88,7 +91,7 @@ export function windowReturns(close, live = null) {
   const last = Number.isFinite(live?.p) && live.p > 0 ? live.p : c.at(-1);
   const out = {};
   for (const [l, n] of WINDOWS) {
-    if (l === "1D" && live?.p > 0 && live?.pc > 0) out[l] = live.p / live.pc - 1;
+    if ((l === "1D" || l === "1min") && live?.p > 0 && live?.pc > 0) out[l] = live.p / live.pc - 1;
     else {
       // "5 anos" da fonte costuma vir com alguns pregões a menos: aceita até 3% de falta (usa o 1º preço)
       const base = c.length > n ? c.at(-1 - n) : c.length >= n * 0.97 ? c[0] : null;
@@ -147,7 +150,7 @@ export function assetPanelHtml(sym, local, fb = null, head = "") {
   const st = priceStatus(live, local?.dates?.at(-1));
   const wins = WINDOWS.map(
     ([l]) =>
-      `<button data-ap-win="${l}" aria-pressed="${l === "1A"}"><span>${l}</span><b class="${retCls(rets[l])}" data-ap-ret="${l}">${retHtml(rets[l])}</b></button>`,
+      `<button data-ap-win="${l}" aria-pressed="${l === DEFAULT_WIN}"><span>${l}</span><b class="${retCls(rets[l])}" data-ap-ret="${l}">${retHtml(rets[l])}</b></button>`,
   ).join("");
   const on = indOn(state.prefs);
   const inds = INDICATORS.map(
@@ -175,6 +178,7 @@ export function assetPanelHtml(sym, local, fb = null, head = "") {
     <div class="ap-top"><div class="ap-price" id="apPrice" data-sym="${esc(sym)}">${priceHtml(price, q.pc ?? (c.length > 1 ? c.at(-2) : null))}</div><span id="apLive">${liveHtml(st)}</span></div>
     ${head ? `<div class="ap-head">${head}</div>` : ""}
     <div class="ap-wins" role="group" aria-label="Janela e rentabilidade">${wins}</div>
+    <div class="ap-sess" id="apSess" role="group" aria-label="Sessão e zoom" hidden></div>
     <div class="ap-bar"><div class="ap-inds" role="group" aria-label="Indicadores">${inds}</div><span class="ap-legend" id="apLegend"></span></div>
     <div class="ap-plot">
       <div class="ap-tools" role="toolbar" aria-label="Ferramentas de análise técnica">${tools}<button class="ap-tool" data-ap-clear title="Apagar os desenhos deste ativo" aria-label="Apagar desenhos">${GLYPH.x}</button></div>
@@ -239,14 +243,17 @@ function paintPrice(sym, p = null, pc = null) {
   }
 }
 
-/** Botão 1D = a mesma variação do preço grande (cotação). */
+/** Botões 1min e 1D = a mesma variação do preço grande (cotação). */
 function paintReturns1D(sym) {
   const q = quoteOf(sym);
-  const el = document.querySelector('#drawerBody [data-ap-ret="1D"]');
-  if (!el || !(q?.p > 0 && q?.pc > 0)) return;
+  if (!(q?.p > 0 && q?.pc > 0)) return;
   const r = q.p / q.pc - 1;
-  el.textContent = retHtml(r);
-  el.className = retCls(r);
+  for (const el of document.querySelectorAll(
+    '#drawerBody [data-ap-ret="1D"], #drawerBody [data-ap-ret="1min"]',
+  )) {
+    el.textContent = retHtml(r);
+    el.className = retCls(r);
+  }
 }
 
 /**
@@ -338,8 +345,8 @@ export function intradaySeries(j, days, live = null, nowSec = Date.now() / 1000)
 
 // barras de 5 min pela central de barras (a mesma do radar técnico): revalida na virada da barra; o preço ao
 // vivo entra no fim da série (intradaySeries). Erro: fica com as barras anteriores.
-function loadIntra(sym, force = false) {
-  const key = barsKey({ symbol: sym, prepost: true });
+function loadIntra(sym, force = false, iv = null) {
+  const key = barsKey({ symbol: sym, prepost: true, iv });
   return getBars(key, { force }).catch(() => peekBars(key)?.data ?? null);
 }
 
@@ -416,6 +423,93 @@ const tipOpt = () => ({ enabled: ta.tool === "cross" });
 
 const yRight = { position: "right", afterFit: (ax) => (ax.width = 64), ticks: { maxTicksLimit: 7 } }; // prettier-ignore
 
+// zoom do gráfico (pinça/Ctrl+roda) e sessão escolhida: { win, min, max, n, sess }; troca de janela zera
+let zoom = null;
+let lastSess = null; // sessões (pre/reg/post) das barras do gráfico intraday aberto
+const SESS = [
+  ["all", "Tudo"],
+  ["pre", "Pré"],
+  ["reg", "Pregão"],
+  ["post", "Pós"],
+];
+const fade = (c) => (c ? `${c}40` : undefined);
+
+/** Recorte atual da janela (colado no fim se a série cresceu) ou null. */
+function zoomFor(win, n) {
+  if (!zoom || zoom.win !== win) return null;
+  zoom = carryZoom(zoom, n);
+  return zoom.min > 0 || zoom.max < n - 1 ? zoom : null;
+}
+
+/** Opções de eixo com o recorte: X em índices, Y refeito no trecho visível (passos menores ao aproximar). */
+function zoomScales(z, main) {
+  if (!z) return { x: { ticks: xTicks }, y: yRight };
+  const yb = yBounds([main], z.min, z.max);
+  return {
+    x: { ticks: xTicks, min: z.min, max: z.max },
+    y: {
+      ...yRight,
+      ...(yb ? { min: yb.min, max: yb.max, ticks: { ...yRight.ticks, stepSize: yb.step } } : {}),
+    },
+  };
+}
+
+/** Aplica o recorte nos gráficos abertos sem redesenhar do zero. */
+function applyZoom(z) {
+  const ch = globalThis.Chart?.getChart?.(document.getElementById("apChart"));
+  if (!ch) return;
+  const n = ch.data.labels.length;
+  zoom = { ...zoom, win: current?.win, ...z, n };
+  const full = zoom.min <= 0 && zoom.max >= n - 1;
+  const sc = zoomScales(full ? null : zoom, ch.data.datasets[0].data);
+  ch.options.scales.x = { ...ch.options.scales.x, ...sc.x, min: sc.x.min, max: sc.x.max };
+  ch.options.scales.y = sc.y;
+  ch.update("none");
+  const rs = globalThis.Chart?.getChart?.(document.getElementById("apRsi"));
+  if (rs) {
+    rs.options.scales.x.min = sc.x.min;
+    rs.options.scales.x.max = sc.x.max;
+    rs.update("none");
+  }
+  paintSess(zoom.sessList);
+}
+
+/** Botões Tudo / Pré / Pregão / Pós (sessões presentes) ou só "Tudo" quando há zoom. */
+function paintSess(list = []) {
+  const el = document.getElementById("apSess");
+  if (!el) return;
+  const zoomed = zoom && (zoom.min > 0 || (zoom.n && zoom.max < zoom.n - 1));
+  const opts = SESS.filter(([k]) => k === "all" || list.includes(k));
+  el.hidden = opts.length < 2 && !zoomed;
+  const on = zoom?.sess ?? (zoomed ? null : "all");
+  el.innerHTML = opts
+    .map(([k, l]) => `<button data-ap-sess="${k}" aria-pressed="${on === k}">${k === "all" && zoomed && !zoom?.sess ? "↺ Tudo" : l}</button>`)
+    .join(""); // prettier-ignore
+  if (zoom) zoom.sessList = list;
+}
+
+// com o painel do ativo aberto, pinça fora do gráfico não amplia a tela (só o gráfico tem zoom)
+let pageLock = false;
+function lockPageZoom() {
+  if (pageLock) return;
+  pageLock = true;
+  const inPanel = (e) => e.target?.closest?.(".drawer") && document.getElementById("apChart");
+  for (const t of ["gesturestart", "gesturechange"])
+    document.addEventListener(t, (e) => inPanel(e) && e.preventDefault(), { passive: false });
+  document.addEventListener("touchmove", (e) => e.touches.length > 1 && inPanel(e) && e.preventDefault(), { passive: false }); // prettier-ignore
+}
+
+/** Liga a pinça ao canvas do gráfico principal (uma vez por canvas). */
+function pinch() {
+  const el = document.getElementById("apChart");
+  lockPageZoom();
+  bindPinch(
+    el,
+    () => globalThis.Chart?.getChart?.(el),
+    (z) => applyZoom({ ...z, sess: null }),
+  );
+}
+
 function drawIntra(sym, j, win) {
   const s = intradaySeries(j, INTRA[win], quoteOf(sym));
   const note = document.getElementById("apNote");
@@ -424,31 +518,41 @@ function drawIntra(sym, j, win) {
     return;
   }
   const up = s.close.at(-1) >= s.ref;
+  const list = [...new Set(s.sess ?? [])];
+  lastSess = s.sess;
+  const z = zoomFor(win, s.close.length);
+  const pick = () => (zoom?.win === win ? zoom.sess : null);
+  const base = (i) => EXT_COLOR(s.sess[i]) ?? (up ? pal().buy : pal().sell);
   drawerChart("apChart", {
     type: "line",
     data: { labels: s.labels, datasets: [
       { label: sym, data: s.close, borderColor: up ? pal().buy : pal().sell, borderWidth: 1.6, pointRadius: 0,
         // pré-mercado em azul, pós-mercado em violeta (tracejados); pregão regular na cor da variação
-        segment: s.sess ? { borderColor: (x) => EXT_COLOR(s.sess[x.p1DataIndex]), borderDash: (x) => (s.sess[x.p1DataIndex] !== "reg" ? [3, 2] : undefined) } : undefined },
-      { label: win === "1D" ? "Fechamento anterior" : "Início da janela", data: s.close.map(() => s.ref), borderColor: pal().text, borderWidth: 1, borderDash: [4, 4], pointRadius: 0 },
+        segment: s.sess ? { borderColor: (x) => (pick() && s.sess[x.p1DataIndex] !== pick() ? fade(base(x.p1DataIndex)) : EXT_COLOR(s.sess[x.p1DataIndex])), borderDash: (x) => (s.sess[x.p1DataIndex] !== "reg" ? [3, 2] : undefined) } : undefined },
+      { label: INTRA[win] === 1 ? "Fechamento anterior" : "Início da janela", data: s.close.map(() => s.ref), borderColor: pal().text, borderWidth: 1, borderDash: [4, 4], pointRadius: 0 },
       ...bandSets(s.close, 0),
     ] }, // prettier-ignore
     plugins: [taFor(sym, win, s.labels, s.close, s.ref, s.close.at(-1) < 10 ? 4 : 2)],
     options: {
       interaction: { mode: "index", intersect: false },
       plugins: { legend: { display: false }, tooltip: tipOpt() },
-      scales: { x: { ticks: xTicks }, y: yRight },
+      scales: zoomScales(z, s.close),
     },
   });
   paintRsi(s.labels, s.close);
+  if (zoom?.win !== win)
+    zoom = { win, min: 0, max: s.close.length - 1, n: s.close.length, sess: null };
+  if (z) applyZoom({ min: z.min, max: z.max });
+  paintSess(list);
+  pinch();
   paintLegend([
-    [win === "1D" ? "Fechamento anterior" : "Início da janela", pal().text, null, null, true],
+    [INTRA[win] === 1 ? "Fechamento anterior" : "Início da janela", pal().text, null, null, true],
   ]);
   paintLive(sym, s.labels.at(-1));
-  if (win === "1D" && s.close?.length) paintPrice(sym, s.close.at(-1), s.ref);
+  if (INTRA[win] === 1 && s.close?.length) paintPrice(sym, s.close.at(-1), s.ref);
   if (note) {
     const open = state.live?.market_state === "REGULAR";
-    note.textContent = `Barras de 5 min${s.sess?.some((k) => k !== "reg") ? ` · pré-mercado em azul, pós em violeta (tracejado)${win === "1D" ? ", desde o pós da véspera" : ""}` : ""}${win === "5D" ? ` (${s.days} pregões)` : ""}${s.live ? (s.sess?.at(-1) === "night" ? " + preço da sessão noturna (20h–4h)" : " + preço ao vivo") : ""}${open ? " · atualiza a cada minuto" : ""}. Horário da bolsa.`;
+    note.textContent = `Barras de ${win === "1min" ? "1 min" : "5 min"}${s.sess?.some((k) => k !== "reg") ? ` · pré-mercado em azul, pós em violeta (tracejado)${INTRA[win] === 1 ? ", desde o pós da véspera" : ""}` : ""}${win === "5D" ? ` (${s.days} pregões)` : ""}${s.live ? " + preço ao vivo" : ""}${open ? (win === "1min" ? " · atualiza a cada 15 s" : " · atualiza a cada minuto") : ""}. Horário da bolsa.`;
   }
 }
 
@@ -488,10 +592,14 @@ function draw(sym, data, win, extra) {
     options: {
       interaction: { mode: "index", intersect: false },
       plugins: { legend: { display: false }, tooltip: tipOpt() },
-      scales: { x: { ticks: xTicks }, y: yRight },
+      scales: zoomScales(zoomFor(win, close.length), close),
     },
   });
   paintRsi(labels, c, from);
+  if (zoom?.win !== win) zoom = { win, min: 0, max: close.length - 1, n: close.length, sess: null };
+  else if (zoomFor(win, close.length)) applyZoom({ min: zoom.min, max: zoom.max });
+  paintSess([]);
+  pinch();
   const price = c.at(-1);
   const ma50 = MA[1].s.at(-1);
   const ma200 = MA[2].s.at(-1);
@@ -539,16 +647,20 @@ export function mountAssetPanel(sym, local, extra = {}) {
     clearInterval(tick);
     tick = null;
     if (INTRA[win]) {
-      const j = await loadIntra(sym);
+      const iv = win === "1min" ? "1m" : null;
+      const j = await loadIntra(sym, false, iv);
       if (current !== token || token.win !== win || !document.getElementById("apChart")) return;
       drawIntra(sym, j, win);
       // dia ao vivo: redesenha a cada minuto com o preço ao vivo; as barras renovam na virada (central de barras)
-      tick = setInterval(async () => {
-        if (current !== token || token.win !== win || !document.getElementById("apChart"))
-          return clearInterval(tick);
-        if (document.hidden) return;
-        drawIntra(sym, await loadIntra(sym), win);
-      }, 60_000);
+      tick = setInterval(
+        async () => {
+          if (current !== token || token.win !== win || !document.getElementById("apChart"))
+            return clearInterval(tick);
+          if (document.hidden) return;
+          drawIntra(sym, await loadIntra(sym, false, iv), win);
+        },
+        iv ? 15_000 : 60_000,
+      );
       return;
     }
     const need = WINDOWS.find(([l]) => l === win)[1];
@@ -575,7 +687,18 @@ export function mountAssetPanel(sym, local, extra = {}) {
       const b = e.target.closest("[data-ap-win]");
       if (b) {
         ta.ruler = null; // a régua mede pontos da janela em que foi feita
+        zoom = null; // janela nova abre inteira
         return current?.go?.(b.dataset.apWin);
+      }
+      const ss = e.target.closest("[data-ap-sess]");
+      if (ss) {
+        const k = ss.dataset.apSess;
+        const ch = globalThis.Chart?.getChart?.(document.getElementById("apChart"));
+        if (!ch || !zoom) return;
+        const n = ch.data.labels.length;
+        const run = k === "all" ? null : sessionRun(lastSess, k);
+        zoom = { ...zoom, sess: run ? k : null, ...(run ?? { min: 0, max: n - 1 }), n };
+        return current?.go?.(current.win);
       }
       const ind = e.target.closest("[data-ap-ind]");
       if (ind) {
@@ -630,7 +753,7 @@ export function mountAssetPanel(sym, local, extra = {}) {
       true,
     );
   }
-  go("1A");
+  go(DEFAULT_WIN);
   // preço grande ao vivo: a cada 15 s lê a cotação do app; quem não está em nenhuma lista busca a sua a cada minuto
   clearInterval(priceTick);
   let n = 0;

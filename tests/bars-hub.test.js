@@ -21,6 +21,8 @@ describe("bars-hub: chave", () => {
     expect(barMinOf("api/intraday?symbols=A,B&win=long")).toBe(30);
     expect(barMinOf("api/intraday?symbols=A,B&win=short")).toBe(5);
     expect(barMinOf("api/intraday?symbol=SPY&prepost=1")).toBe(5);
+    expect(barMinOf("api/intraday?symbols=A,B&win=m1")).toBe(1);
+    expect(barMinOf("api/intraday?symbol=SPY&prepost=1&iv=1m")).toBe(1);
   });
 });
 

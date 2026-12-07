@@ -68,6 +68,7 @@ import { setPortfolio, syncCloud } from "./cloud-sync.js";
 import { refreshBtg } from "./btg-sync.js";
 import { exportedAt, parseBtgTrader } from "./btg-trader.js";
 import { trackPnl } from "./pnl-view.js";
+import { refreshCustody } from "./custody-sync.js";
 import { bellClick, computeSignals, openNotifCenter, osNotify } from "./signal-center.js";
 import { clearLog } from "./notif-log.js";
 import { showNote } from "./notif-center.js";
@@ -507,7 +508,8 @@ export function initEvents(h) {
     else if (d.action === "btg-reconnected") {
       closeDrawer();
       refreshBtg(load, { reconnected: true });
-    } else if (d.action === "pf-day") {
+    } else if (d.action === "custody-refresh") refreshCustody(d.broker, load);
+    else if (d.action === "pf-day") {
       const step = +d.step;
       const today = brDay(Date.now());
       state.pfDay = !step ? null : addDays(state.pfDay ?? today, step);

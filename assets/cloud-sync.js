@@ -168,6 +168,10 @@ export async function syncCloud({ force = false } = {}) {
       !(Date.parse(broker.syncedAt) <= Date.parse(seen ?? ""))
     )
       store.set("pendulo.btgSeen", broker.syncedAt);
+    const cust = await cloud.pullCustody().catch(() => state.custody ?? []);
+    if (JSON.stringify(cust.map((c) => [c.broker, c.syncedAt, c.lastAttemptAt])) !== JSON.stringify((state.custody ?? []).map((c) => [c.broker, c.syncedAt, c.lastAttemptAt])))
+      changed = true; // prettier-ignore
+    state.custody = cust;
   } catch (e) {
     state.cloud.error = cloud.authMessage(e);
     if (!cloud.cloudUser())

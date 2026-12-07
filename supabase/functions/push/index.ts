@@ -185,6 +185,72 @@ async function send(dry: boolean, only: string | null = null) {
   return { users: byUser.size, sent: sentN, via, log };
 }
 
+// Vigia da escada IBKR com o app fechado (07/12/2026, pedido do usuário; Carteira › IBKR, docs/IBKR-ORDENS.md).
+// Degrau "armed" (venda abaixo / compra acima do preço) que bateu: passa a "queued" (a tarefa agendada cria a
+// pré-ordem para aprovação no app da IBKR) e manda um push. Mesma regra de armedHit em assets/ibkr-ladder.js
+// (manter iguais). Só no pré/pregão/pós de NY: fora disso o último preço é velho e não deve disparar nada.
+const ibkrHit = (side: string, trigger: number, price: number) =>
+  price > 0 && trigger > 0 && (side === "SELL" ? price <= trigger : price >= trigger);
+const px = (v: number) => `US$ ${v.toFixed(v < 10 ? 3 : 2)}`;
+
+async function watchIbkr(dry: boolean) {
+  const armed = await rest(
+    "pendulo_ibkr_orders?status=eq.armed&select=id,user_id,sym,side,qty,trigger&limit=200",
+  );
+  if (!armed?.length) return { armed: 0, hit: 0 };
+  const { get } = await loadCore();
+  const syms = [...new Set(armed.map((o: any) => o.sym))].slice(0, 180);
+  const r: any = await (get as (p: string) => Promise<any>)(
+    `api/quotes?only=1&extra=${syms.join(",")}`,
+  );
+  const quotes = r?.quotes ?? {};
+  const hit = armed.filter((o: any) => ibkrHit(o.side, +o.trigger, +quotes[o.sym]?.p));
+  if (dry || !hit.length)
+    return { armed: armed.length, hit: hit.length, dry, priced: Object.keys(quotes).length };
+  let keys: { publicKey: string; privateKey: string } | null = null;
+  let pushed = 0;
+  for (const o of hit) {
+    // só quem ainda está "armed" troca (não briga com o app aberto, que faz a mesma coisa)
+    const moved = await rest(`pendulo_ibkr_orders?id=eq.${o.id}&status=eq.armed`, {
+      method: "PATCH",
+      prefer: "return=representation",
+      body: { status: "queued", triggered_at: new Date().toISOString() },
+    });
+    if (!moved?.length) continue;
+    const devices = await rest(
+      `pendulo_push_subscriptions?user_id=eq.${o.user_id}&select=endpoint,p256dh,auth`,
+    );
+    if (!devices?.length) continue;
+    if (!keys) {
+      keys = await vapidKeys();
+      webpush.setVapidDetails("https://github.com/leandrocolis-dotcom/etf-portfolio", keys.publicKey, keys.privateKey); // prettier-ignore
+    }
+    const price = +quotes[o.sym].p;
+    const payload = JSON.stringify({
+      title: `🪜 Gatilho IBKR: ${o.sym}`,
+      body: `${o.side === "SELL" ? "Venda" : "Compra"} de ${+o.qty} a ${px(price)} (gatilho ${px(+o.trigger)}). Pré-ordem na fila para aprovação no app da IBKR.`, // prettier-ignore
+      tag: `ibkr-${o.id}`,
+      url: "./?tab=ibkr",
+    });
+    for (const d of devices) {
+      try {
+        await webpush.sendNotification(
+          { endpoint: d.endpoint, keys: { p256dh: d.p256dh, auth: d.auth } },
+          payload,
+          { TTL: 6 * 3600, urgency: "high" },
+        );
+        pushed++;
+      } catch (e: any) {
+        if (e.statusCode === 404 || e.statusCode === 410)
+          await rest(`pendulo_push_subscriptions?endpoint=eq.${encodeURIComponent(d.endpoint)}`, {
+            method: "DELETE",
+          });
+      }
+    }
+  }
+  return { armed: armed.length, hit: hit.length, pushed };
+}
+
 const SILENT = new Set(["docs", "test", "tests", "chore", "ci", "build", "style"]);
 
 /** Mesma regra de scripts/lib/release-notice.mjs (manter as duas iguais). */
@@ -319,6 +385,13 @@ Deno.serve(async (req) => {
     }
     // ?tick = chamada do cron (a cada minuto). Pré/pregão/pós de NY: tudo, a cada minuto. Fora disso: tudo de
     // 10 em 10 min e, nos outros minutos, só o regime do mercado (chamada leve) enquanto houver futuro negociando
+    // ?ibkr = só a vigia da escada (teste manual; com ?dry não muda nada)
+    if (q.has("ibkr")) return json({ ok: true, ibkr: await watchIbkr(q.has("dry")) });
+    // vigia da escada IBKR: a cada minuto do pré/pregão/pós, em paralelo e sem derrubar os avisos
+    const ibkr =
+      q.has("tick") && fastWindow()
+        ? watchIbkr(false).catch((e) => ({ error: String((e as Error)?.message ?? e) }))
+        : Promise.resolve(null);
     let only: string | null = q.get("only");
     if (q.has("tick") && !fastWindow() && new Date().getUTCMinutes() % 10 !== 0) {
       if (!globexOpen()) return json({ ok: true, skipped: "fora do horário" });
@@ -328,6 +401,7 @@ Deno.serve(async (req) => {
       ok: true,
       only,
       ...(await send(q.has("dry"), only)),
+      ibkr: await ibkr,
       at: new Date().toISOString(),
     });
   } catch (e) {

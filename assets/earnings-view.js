@@ -1,6 +1,7 @@
 // Agenda › 💻 Balanços tech: próximos balanços das empresas de tecnologia por subtema, com o consenso do mercado,
 // o histórico de surpresas e o comportamento do preço antes/depois de cada divulgação. Material educacional.
 import { decSep, esc } from "./format.js";
+import { nameTip } from "./info-tips.js";
 import { SORTS, daysUntil, earningsView, setupOf } from "./earnings.js";
 
 const DAYF = new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC", weekday: "short", day: "2-digit", month: "2-digit" }); // prettier-ignore
@@ -66,7 +67,7 @@ function upcomingTable(list, today) {
       const n = c.next;
       return `<tr>
         <td class="num">${day(n.date)}<span class="muted earn-sub">${until(n.date, today)}${n.estimated ? " · estimada" : ""}</span></td>
-        <td>${tick(c)}<span class="muted earn-sub">${esc(c.name ?? "")}${c.mcap ? ` · ${cap(c.mcap)}` : ""}</span></td>
+        <td>${tick(c)}${nameTip(c.name)}${c.mcap ? `<span class="muted earn-sub">${cap(c.mcap)}</span>` : ""}</td>
         <td>${themeChips(c)}</td>
         <td class="num">${eps(n.eps)}<span class="muted earn-sub">${n.fiscal ? esc(n.fiscal) : ""}</span></td>
         <td class="num ${cls(n.yoy)}">${pct(n.yoy, 0)}</td>
@@ -85,7 +86,7 @@ function pastTable(list) {
     .map(
       (p) => `<tr>
         <td class="num">${day(p.date)}</td>
-        <td>${tick(p)}<span class="muted earn-sub">${esc(p.name ?? "")}</span></td>
+        <td>${tick(p)}${nameTip(p.name)}</td>
         <td class="muted">${esc(p.fiscal ?? "")}</td>
         <td class="num">${p.pending ? `<span class="muted">a confirmar</span>` : eps(p.eps)}</td>
         <td class="num">${eps(p.consensus)}</td>

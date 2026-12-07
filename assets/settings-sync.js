@@ -19,6 +19,8 @@ export const WHOLE = [
   "pendulo.ls.plan",
   "pendulo.ls.pairs",
   "pendulo.ls.assets",
+  // Carteira › IBKR: degraus da escada de pré-ordens por ativo
+  "pendulo.ibkrLadder",
 ];
 /** Objetos sincronizados campo a campo, com os campos que ficam só no aparelho. */
 export const FIELDS = {

@@ -1,5 +1,5 @@
 /* Pêndulo: temas. Cada tema define só variáveis; os componentes ficam em styles.css.
-   <html data-theme="midnight|graphite|ember|terminal|paper|mist" data-mode="dark|light" data-cb="0|1">.
+   <html data-theme="cofre|marfim|onix|safira|midnight|graphite|ember|terminal|paper|mist" data-mode="dark|light" data-cb="0|1">.
    Os fundos "soft" são cores sólidas (não rgba) para o contraste poder ser conferido nos testes. */
 
 /* ───────── escalas independentes do tema ───────── */
@@ -216,6 +216,133 @@ html[data-theme="mist"] {
   --shadow: 0 1px 2px rgba(23, 32, 51, 0.06), 0 8px 24px -14px rgba(23, 32, 51, 0.28);
   --tile-neutral: #dbe3ee;
   --heat-max: 0.07; /* intensidade máxima do realce de células (tabelas) */
+}
+
+/* ───────── Cofre Grafite: noite, padrão (identidade "Cofre Aberto", docs/design/COFRE-ABERTO.md) ───────── */
+html[data-theme="cofre"] {
+  color-scheme: dark;
+  --bg: #0b0e13;
+  --rail: #0d1117;
+  --surface: #12161d;
+  --surface-2: #181d26;
+  --surface-3: #20262f;
+  --line: #2a313d;
+  --line-2: #3a4352;
+  --text: #e9ecf2;
+  --text-2: #a6aebc;
+  --text-3: #8d96a6;
+  --accent: #8fa2ff;
+  --accent-soft: #1c2240;
+  --on-accent: #0b0e13;
+  --buy: #3fd6a4;
+  --buy-soft: #0f2a24;
+  --sell: #ff7a98;
+  --sell-soft: #34161f;
+  --wait: #f2b547;
+  --wait-soft: #33270f;
+  --info: #6cb4ff;
+  --info-soft: #0f2740;
+  --violet: #b79cff;
+  --glow-a: #1f2a48;
+  --glow-b: #0f3329;
+  --shadow: 0 1px 0 rgba(255, 255, 255, 0.03) inset;
+  --tile-neutral: #1a1f28;
+  --heat-max: 0.16;
+}
+
+/* ───────── Cofre Marfim: dia, leitura longa (identidade "Cofre Aberto", docs/design/COFRE-ABERTO.md) ───────── */
+html[data-theme="marfim"] {
+  color-scheme: light;
+  --bg: #f5f2ea;
+  --rail: #efebe1;
+  --surface: #fffdf8;
+  --surface-2: #f9f6ef;
+  --surface-3: #f0ece2;
+  --line: #e2dccd;
+  --line-2: #c9c0ad;
+  --text: #1b1e24;
+  --text-2: #4f5663;
+  --text-3: #5d6470;
+  --accent: #3d55d6;
+  --accent-soft: #e4e8fb;
+  --on-accent: #ffffff;
+  --buy: #087050;
+  --buy-soft: #dcf2e9;
+  --sell: #b82a45;
+  --sell-soft: #f8dfe4;
+  --wait: #8a5800;
+  --wait-soft: #f8e9cc;
+  --info: #1f5bc4;
+  --info-soft: #dde8f9;
+  --violet: #6d3fd0;
+  --glow-a: #c9c3f0;
+  --glow-b: #bfe6d6;
+  --shadow: 0 1px 2px rgba(27, 30, 36, 0.05);
+  --tile-neutral: #ebe6da;
+  --heat-max: 0.07;
+}
+
+/* ───────── Cofre Ônix: alto contraste, pregão (identidade "Cofre Aberto", docs/design/COFRE-ABERTO.md) ───────── */
+html[data-theme="onix"] {
+  color-scheme: dark;
+  --bg: #000000;
+  --rail: #050505;
+  --surface: #0a0a0a;
+  --surface-2: #121212;
+  --surface-3: #1c1c1c;
+  --line: #3a3d45;
+  --line-2: #5a6070;
+  --text: #ffffff;
+  --text-2: #c9ced8;
+  --text-3: #b0b6c2;
+  --accent: #a9b6ff;
+  --accent-soft: #1a1f3d;
+  --on-accent: #000000;
+  --buy: #4be3b0;
+  --buy-soft: #0c2a22;
+  --sell: #ff8aa5;
+  --sell-soft: #33141d;
+  --wait: #ffc65c;
+  --wait-soft: #33270f;
+  --info: #7cc0ff;
+  --info-soft: #0f2740;
+  --violet: #c4adff;
+  --glow-a: #000000;
+  --glow-b: #000000;
+  --shadow: none;
+  --tile-neutral: #141414;
+  --heat-max: 0.2;
+}
+
+html[data-theme="safira"] {
+  color-scheme: dark;
+  --bg: #061024;
+  --rail: #050d1e;
+  --surface: #0b1830;
+  --surface-2: #10203d;
+  --surface-3: #172a4c;
+  --line: #2a3d63;
+  --line-2: #3f5683;
+  --text: #f2f5fb;
+  --text-2: #c3cde0;
+  --text-3: #9fadc8;
+  --accent: #d7deef;
+  --accent-soft: #1a2a4a;
+  --on-accent: #061024;
+  --buy: #45d6a3;
+  --buy-soft: #0b2a2a;
+  --sell: #ff8ba3;
+  --sell-soft: #2e1424;
+  --wait: #f4c25c;
+  --wait-soft: #2c2512;
+  --info: #7fb7ff;
+  --info-soft: #0f2648;
+  --violet: #b9a8ff;
+  --glow-a: #0d2350;
+  --glow-b: #061024;
+  --shadow: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 8px 24px rgba(0, 0, 0, 0.35);
+  --tile-neutral: #11203c;
+  --heat-max: 0.16;
 }
 
 /* ───────── Daltonismo: azul = alta, laranja = baixa, violeta = espera (não depende de verde/vermelho) ───────── */

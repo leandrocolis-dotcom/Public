@@ -42,6 +42,7 @@ import { viewRebalance } from "./rebalance.js";
 import { viewPortfolioHistory } from "./pf-history.js";
 import { viewPerformance } from "./perf-view.js";
 import { viewPnl } from "./pnl-view.js";
+import { viewIbkr } from "./ibkr-view.js";
 
 let structLoading = false;
 /** Custo de estrutura (não residente): dividend yield de cada posição pela análise (busca em segundo plano). */
@@ -239,6 +240,8 @@ export function makeViews({ settingsCtx, dashCtx, flowCtx, brFlowCtx, pfCtx }) {
         brokerHist: state.brokerHist,
         brokerFx: brokerFxNow(),
         btgSync: state.btgSync,
+        custody: state.custody ?? [],
+        custodySync: state.custodySync ?? {},
         open: state.prefs.pfOpen,
         hide: state.prefs.pfHide,
         sigOpen: state.pfSigOpen,
@@ -258,6 +261,7 @@ export function makeViews({ settingsCtx, dashCtx, flowCtx, brFlowCtx, pfCtx }) {
     pnl: viewPnl,
     pairdesk: () =>
       viewPairDesk({ score: marketScore(), move: regimeMove(state.flow, state.live?.quotes) }),
+    ibkr: viewIbkr,
     sim: viewSim,
     news: () =>
       viewNews({

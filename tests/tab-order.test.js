@@ -25,6 +25,7 @@ describe("ordem das sub-abas", () => {
       "journal",
       "risk",
       "rfix",
+      "ibkr",
     ]);
   });
 });

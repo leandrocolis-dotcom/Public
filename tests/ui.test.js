@@ -59,17 +59,21 @@ describe("motion: ler e formatar números em pt-BR", () => {
 
 describe("tema: escolha e cores", () => {
   it("automático segue o sistema; id desconhecido volta ao padrão", () => {
-    expect(resolveTheme("auto", true)).toBe("midnight");
-    expect(resolveTheme("auto", false)).toBe("paper");
+    expect(resolveTheme("auto", true)).toBe("cofre");
+    expect(resolveTheme("auto", false)).toBe("marfim");
     expect(resolveTheme("graphite", false)).toBe("graphite");
     expect(resolveTheme("nao-existe", true)).toBe(DEFAULT_UI.theme);
   });
-  it("seis temas, quatro escuros e dois claros, com o escuro como padrão", () => {
+  it("dez temas, sete escuros e três claros, com o escuro como padrão", () => {
     expect(THEMES.map((t) => t.mode).sort()).toEqual([
       "dark",
       "dark",
       "dark",
       "dark",
+      "dark",
+      "dark",
+      "dark",
+      "light",
       "light",
       "light",
     ]);

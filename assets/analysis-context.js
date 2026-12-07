@@ -1,6 +1,7 @@
 // Contexto do ativo no detalhe da aba "Análise": resumo da empresa, manchetes, analistas e últimos financeiros.
 // Busca api/profile sob demanda (1 ativo por vez) e guarda na memória da sessão.
 import { ptTitle } from "./translate.js";
+import { nameTip } from "./info-tips.js";
 import { esc, num, pct } from "./format.js";
 import { fetchJSON } from "./net.js";
 import { leverageOf } from "./etf-fund.js";
@@ -64,7 +65,7 @@ function fundCard(f) {
   const rows = (l) => l.map(([a, b, t]) => `<tr><td title="${esc(t ?? "")}">${a}</td><td class="num">${b}</td></tr>`).join(""); // prettier-ignore
   const w = (x, d = 1) => pct(x, d).replace(/^\+/, ""); // peso, não variação: sem "+"
   return `<div class="card"><h3>Composição do fundo</h3><div class="grid fund-comp">
-    ${f.holdings.length ? `<div><div class="lab">10 maiores posições</div><table class="tbl"><tbody>${rows(f.holdings.map((h) => [`<b>${esc(h.sym ?? "")}</b> <span class="muted">${esc(h.name ?? "")}</span>`, w(h.w), `${h.sym ?? ""} ${h.name ?? ""}`]))}</tbody></table></div>` : ""}
+    ${f.holdings.length ? `<div><div class="lab">10 maiores posições</div><table class="tbl"><tbody>${rows(f.holdings.map((h) => [`<b>${esc(h.sym ?? "")}</b>${nameTip(h.name)}`, w(h.w), `${h.sym ?? ""} ${h.name ?? ""}`]))}</tbody></table></div>` : ""}
     ${f.sectors.length ? `<div><div class="lab">Setores</div><table class="tbl"><tbody>${rows(f.sectors.map((s) => [esc(s.k.replace(/_/g, " ")), w(s.w)]))}</tbody></table></div>` : ""}
     </div>${Number.isFinite(f.stock) ? `<p class="note">Ações ${w(f.stock, 0)} · títulos ${w(f.bond ?? 0, 0)} · caixa ${w(f.cash ?? 0, 0)}.</p>` : ""}</div>`;
 }

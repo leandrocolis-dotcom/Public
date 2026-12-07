@@ -96,12 +96,16 @@ export async function fetchIntraday(
 export const MAX_BATCH = 48;
 // hour = 1 mês em barras de 60 min SÓ do pregão regular: a aceleração da Watchlist (assets/accel.js), mesma base do estudo
 // trend = motor de tendência forte (assets/strong-trend.js): 1 mês de 5 min do pregão, devolve só hoje + perfil
+// m1 = 2 dias em barras de 1 min (escada de alta da Watchlist)
 export const BATCH_WIN = {
   short: ["2d", "5m"],
   long: ["5d", "30m"],
   hour: ["1mo", "60m"],
   trend: ["1mo", "5m"],
+  m1: ["2d", "1m"],
 };
+/** Lote de 1 min (escada de alta da Watchlist): só as últimas barras (2 h de negócio + folga), resposta enxuta. */
+export const M1_KEEP = 180;
 export function parseSymbols(raw) {
   return validSymbols(raw).slice(0, MAX_BATCH);
 }
@@ -135,7 +139,13 @@ export async function fetchBatch(symbols, win = "short") {
           else missing.push(sym);
           return;
         }
-        series[sym] = { t: b.t, c: b.c.map(r6), s: b.s, g: o.gmtoffset ?? 0 };
+        const k = win === "m1" ? Math.max(0, b.t.length - M1_KEEP) : 0;
+        series[sym] = {
+          t: b.t.slice(k),
+          c: b.c.slice(k).map(r6),
+          s: b.s?.slice(k),
+          g: o.gmtoffset ?? 0,
+        };
       } catch {
         missing.push(sym);
       }
@@ -156,7 +166,7 @@ export default async function handler(req, res) {
       return res.status(400).json({ error: "nenhum símbolo válido" });
     }
     const w = params.get("win");
-    const out = await fetchBatch(syms, ["long", "hour", "trend"].includes(w) ? w : "short");
+    const out = await fetchBatch(syms, ["long", "hour", "trend", "m1"].includes(w) ? w : "short");
     if (all.length > syms.length) out.missing.push(...all.slice(MAX_BATCH)); // excedente aparece como faltando
     const ok = Object.keys(out.series).length > 0;
     res.setHeader("Cache-Control", ok ? "public, s-maxage=60, stale-while-revalidate=120" : "no-store"); // prettier-ignore
@@ -168,7 +178,11 @@ export default async function handler(req, res) {
     return res.status(400).json({ error: "símbolo inválido" });
   }
   try {
-    const out = await fetchIntraday(symbol, params.get("prepost") === "1");
+    // ?iv=1m: barras de 1 min de 2 pregões (gráfico "1min" do painel do ativo); o padrão segue 5 min
+    const out =
+      params.get("iv") === "1m"
+        ? await fetchIntraday(symbol, params.get("prepost") === "1", "2d", "1m")
+        : await fetchIntraday(symbol, params.get("prepost") === "1");
     // Cache na borda: no máximo 1 consulta por minuto por ativo, qualquer que seja o número de acessos.
     res.setHeader("Cache-Control", "public, s-maxage=60, stale-while-revalidate=120");
     res.status(200).json(out);

@@ -24,6 +24,7 @@ export const TABS = [
   ["pnl", "P&L"],
   ["rfix", "Renda fixa BR"],
   ["pairdesk", "Long & Short"],
+  ["ibkr", "IBKR"],
   ["trig", "Agora"],
   ["screener", "Scanner"],
   ["sim", "Placar"],
@@ -54,7 +55,7 @@ export const isOnshore = (tab) => marketOf(tab)?.id === "on";
 export const GROUPS = [
   { id: "home", label: "Início", q: "O que olhar hoje?", tabs: ["home"] },
   { id: "market", label: "Mercados", q: "Como estão os mercados agora? Offshore (EUA e mundo) e Onshore (Brasil), com as mesmas seis telas.", tabs: MARKETS.flatMap((m) => m.tabs), segs: MARKETS },
-  { id: "wallet", label: "Carteira", q: "Como estão os meus investimentos?", tabs: ["portfolio", "watch", "pnl", "pairdesk", "pfperf", "journal", "risk", "rebal", "phist", "rfix"] },
+  { id: "wallet", label: "Carteira", q: "Como estão os meus investimentos?", tabs: ["portfolio", "watch", "pnl", "pairdesk", "pfperf", "journal", "risk", "rebal", "phist", "rfix", "ibkr"] },
   { id: "opps", label: "Gatilhos", q: "Tem gatilho com evidência agora? Só o que passou no teste fora da amostra.", tabs: ["trig", "screener", "sim", "archive"] },
 ]; // prettier-ignore
 
@@ -113,6 +114,7 @@ export const TAB_INFO = {
   pfperf:
     "Rentabilidade do exterior por janela (dia, semana, mês, ano, início): curva, queda máxima, volatilidade, Sharpe e mês a mês. BTG oficial + carteira de cada dia.",
   rfix: "Compara CDB, LCI, LCA, Tesouro, CRI/CRA, debêntures, fundo DI e poupança no mesmo valor e prazo: bruto, impostos e líquido.",
+  ibkr: "Conta da Interactive Brokers e escada de pré-ordens (venda/compra por queda ou alta em %, US$ ou preço) enviadas em lote para aprovação no app da IBKR.",
   screener:
     "Scanner de volatilidade do mercado inteiro: amplitude (ATR%), gap, volume fora do normal, esticado contra a MM20 e movimentos fortes de hoje.",
   sim: "Placar fora da amostra de cada gatilho (diário ao vivo) e o teste das regras no passado.",
@@ -178,6 +180,7 @@ if ((storedPrefs.prefsV ?? 0) < 5)
 
 // v6: navegação em 5 seções; todo mundo passa uma vez pelo Início (mapa novo do app).
 if ((storedPrefs.prefsV ?? 0) < 6) Object.assign(storedPrefs, { tab: "home", prefsV: 6 });
+if (storedPrefs.tab === "brwatch") storedPrefs.tab = "watch"; // Watchlist só na Carteira desde 07/12/2026
 // Aba salva que não existe mais (ex.: Pares, removida em 11/2026) volta para o Início.
 if (TAB_ALIAS[storedPrefs.tab]) storedPrefs.tab = TAB_ALIAS[storedPrefs.tab];
 if (storedPrefs.tab && !TABS.some(([id]) => id === storedPrefs.tab)) storedPrefs.tab = "home";
