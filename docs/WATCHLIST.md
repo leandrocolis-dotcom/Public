@@ -61,3 +61,11 @@ Chips acima da tabela: **Quadrante** (Liderando, Ganhando força, Perdendo forç
 - **Pré/pós**: comprar 5★ perde nas duas metades (−8 pb no pré, −8 a −19 pb no pós em 1 h). Não perseguir alta no pré/pós.
 - **Veto consistente**: tendência diária de queda (abaixo da MM50 e pior que o SPY em 20 pregões) + 5★ intraday = repique que falha (treino t −4,1 e teste t −1,4 em 1 h).
 - **Candidato, não provado**: tendência diária de alta + 5★ no pregão regular (teste +15 pb em 1 h, +57 pb até o fechamento, t 1,2–1,5). Precisa de mais pregões: o Yahoo dá só 60 dias de barras de 5 min.
+
+## Motor Surf (07/12/2026, plano v2, `docs/SURF-PREREG.md`)
+
+- Coluna "Surf" primeiro e lista ordenada por ela: PRONTO / ARMANDO / EVITAR / neutro / aguardando, pelo único sinal
+  provado (tendência das últimas 3 h: |t| ≥ 2 e VR(6) ≥ 1,1), das 12:30 às 15:00 de NY, giro ≥ US$ 20 mi.
+- Contexto diário (MM50 + força vs SPY em 20 pregões) e stop de referência (0,5 × movimento diário médio) em sombra.
+- Demais colunas ocultas por padrão (não excluídas): voltam pelo ⚙ Colunas (`prefs.watchCols.v = 2`).
+- `assets/surf-motor.js` (puro, `tests/surf-motor.test.js`). Não gera ordem nem aviso.
