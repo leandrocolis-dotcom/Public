@@ -17,7 +17,14 @@ export default [
     },
   },
   {
-    files: ["tests/**/*.js", "scripts/**/*.mjs", "api/**/*.js", "*.mjs", "*.config.*"],
+    files: [
+      "tests/**/*.js",
+      "scripts/**/*.mjs",
+      "supabase/functions/**/*.mjs",
+      "api/**/*.js",
+      "*.mjs",
+      "*.config.*",
+    ],
     languageOptions: { sourceType: "module", globals: { ...globals.node } },
   },
   {

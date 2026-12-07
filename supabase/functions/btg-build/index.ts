@@ -1,16 +1,16 @@
 // Monta e grava a foto do BTG a partir da leitura crua (pendulo_btg_raw, 03/12/2026; ver supabase/btg-raw.sql).
 // Chamada pelo pg_net de pendulo_btg_raw_put/pendulo_btg_raw_part com { id }. verify_jwt desligado: só processa
 // linha ainda não processada, então chamar de novo não faz mal. A lógica de montagem/conferência é a de
-// scripts/btg-snapshot.mjs, baixado do site (com uma nova tentativa se o site falhar).
+// scripts/btg-snapshot.mjs, copiada em ./snapshot.mjs (embutida desde 07/12/2026; antes era baixada do site).
 // 04/12/2026: leitura tolerante (robust.mjs). Cada campo é lido sozinho, lixo e JSON quebrado são consertados, o que
 // faltar vem de uma leitura recente, da última foto boa ou da foto atual do app, e sem posições do exterior grava foto
 // parcial. Se nada fechar, o vigia (pendulo_btg_watch, supabase/btg-watch.sql) só registra a falha (sem nova leitura).
 import { jsonrepair } from "npm:jsonrepair@3.8.0";
 import { buildRobust } from "./robust.mjs";
+import * as snap from "./snapshot.mjs";
 
 const URL_ = Deno.env.get("SUPABASE_URL")!;
 const KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-const APP = "https://etf-portfolio-ten.vercel.app";
 
 const db = (path: string, init: RequestInit = {}) =>
   fetch(`${URL_}/rest/v1/${path}`, {
@@ -31,22 +31,8 @@ const rows = async (path: string) => {
   return Array.isArray(j) ? j : [];
 };
 
-// deno-lint-ignore no-explicit-any
-let mod: Promise<any> | null = null;
-const loadOnce = () =>
-  fetch(`${APP}/scripts/btg-snapshot.mjs`, { signal: AbortSignal.timeout(10000) })
-    .then((r) => {
-      if (!r.ok) throw new Error(`btg-snapshot.mjs HTTP ${r.status}`);
-      return r.text();
-    })
-    .then((code) => import(`data:text/javascript;charset=utf-8,${encodeURIComponent(code)}`));
-const snapMod = () =>
-  (mod ??= loadOnce()
-    .catch(() => new Promise((ok) => setTimeout(ok, 1500)).then(loadOnce))
-    .catch((e) => {
-      mod = null;
-      throw e;
-    }));
+// montador embutido (07/12/2026): sem download do site, que pode estar publicado de um repositório com versão antiga
+const snapMod = () => Promise.resolve(snap);
 
 const json = (b: unknown, s = 200) =>
   new Response(JSON.stringify(b), { status: s, headers: { "Content-Type": "application/json" } });
