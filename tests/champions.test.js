@@ -48,6 +48,6 @@ describe("campeões dos setores", () => {
     expect(parts.reduce((a, b) => a + b, 0)).toBe(all.length);
     expect(champListSyms("LEV", data)).toContain("TQQQ");
     expect(champTag("TQQQ", data)).toContain("LEV");
-    expect(champTag("MU", data)).toContain("🏆");
+    expect(champTag(data.members[0].s, data)).toContain("🏆"); // membro atual (a lista muda a cada revisão)
   });
 });

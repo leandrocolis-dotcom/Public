@@ -8189,7 +8189,7 @@ html.rail-hidden .rail {
   .fs-open::after {
     content: "";
     position: absolute;
-    inset: -11px;
+    inset: -6px -11px;
   }
   /* quantidade e preço médio ficam em linhas coladas: a área de toque de um não cobre o outro */
   .pf-copy::after {
@@ -9885,7 +9885,13 @@ html[data-nav="bottom"] main {
 .anews::after {
   content: "";
   position: absolute;
-  inset: -12px;
+  inset: -4px; /* mouse: folga pequena, não invade o texto vizinho */
+}
+@media (pointer: coarse) {
+  /* toque: alvo largo, mas só 6 px para cima/baixo (com 12 px a área cobria a linha vizinha, ex.: o horário) */
+  :is(.it, .hq, .dp-min, .dp-add, .pf-x, .aout, .anews)::after {
+    inset: -6px -12px;
+  }
 }
 
 /* contagem dentro de botão ligado (fundo de destaque): o cinza "muted" sumia (contraste 1,1) */
