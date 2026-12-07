@@ -211,6 +211,7 @@ function strongFor(syms) {
       const rd = strongTrend(d, { sig: d.sig, vcum: d.vcum }, d.pc);
       out[s] = {
         ...(rd ?? { wait: true, date: d.date }),
+        bars: d,
         slope: slopeOf(d.t, d.c),
         side: d.c?.length
           ? sideways(d, d.sig?.[Math.min(77, Math.max(0, barIndex(d.t.at(-1))))])
