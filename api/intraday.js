@@ -105,7 +105,7 @@ export const BATCH_WIN = {
   m1: ["2d", "1m"],
 };
 /** Lote de 1 min (escada de alta da Watchlist): só as últimas barras (2 h de negócio + folga), resposta enxuta. */
-export const M1_KEEP = 180;
+export const M1_KEEP = 330; // 5 h 30 de barras de 1 min (janela mais longa da escada = 5 h)
 export function parseSymbols(raw) {
   return validSymbols(raw).slice(0, MAX_BATCH);
 }

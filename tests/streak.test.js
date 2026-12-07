@@ -58,7 +58,7 @@ describe("ranking e filtros", () => {
     expect(passStreak(null, f)).toBe(false);
     expect(passStreak(null, normStreakFilter(null))).toBe(true);
   });
-  it("texto das estrelas começa pelo número", () => expect(starsTxt(3)).toBe("3★ ★★★☆☆☆"));
+  it("texto das estrelas começa pelo número", () => expect(starsTxt(3)).toBe("3★ ★★★☆☆☆☆☆☆"));
 });
 
 import { colLayout, moveCol } from "../assets/streak.js";

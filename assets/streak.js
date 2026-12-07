@@ -12,6 +12,9 @@ export const STREAK_WINDOWS = [
   { id: "m30", min: 30, label: "30 min" },
   { id: "h1", min: 60, label: "1 h" },
   { id: "h2", min: 120, label: "2 h" },
+  { id: "h3", min: 180, label: "3 h" },
+  { id: "h4", min: 240, label: "4 h" },
+  { id: "h5", min: 300, label: "5 h" },
 ];
 const BAR5 = 300; // barra padrão de 5 min (segundos)
 const GAP = 1800; // vão maior que 30 min sem barra = fora de negociação
