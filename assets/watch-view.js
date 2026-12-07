@@ -16,9 +16,7 @@ import { mkt } from "./market.js";
 import { barsKey, useBars } from "./bars-hub.js";
 import { accelAt, accelSignal } from "./accel.js";
 import { strongTrend } from "./strong-trend.js";
-import { POST_OPEN, nextPoWant, passPostOpen, postOpenWindows } from "./post-open-trend.js";
-import { TREND, trendRead } from "./trend-id.js";
-import { nyClock } from "./sessions.js";
+import { slopeOf } from "./slope.js";
 import { esc, num, signed } from "./format.js";
 import { hooks, savePrefs, state } from "./state.js";
 import { pushLists } from "./cloud-sync.js";
@@ -201,99 +199,28 @@ function accCell(a) {
 
 // Tendência forte de 1–2 h (01/12/2026, assets/strong-trend.js; desenho e fontes em docs/TENDENCIA-FORTE.md):
 // faixa de ruído do horário (14 pregões), VWAP, t e eficiência da última hora, ADX, volume relativo e 3 tempos.
-const ST_TIP =
-  "Tendência forte de 1–2 h (barras de 5 min do pregão de hoje). FORTE = força ≥ 70 de 100, preço fora da faixa de ruído normal daquele horário (média de 14 pregões, Zarattini-Aziz-Barbon 2024) e do lado certo do VWAP. Formando = força ≥ 50. A força soma: faixa de ruído 25, VWAP 15, inclinação da última hora 15, eficiência 15, ADX 10, volume relativo 10, 15 min/60 min/abertura juntos 10. Stop móvel = o mais próximo entre o VWAP e a borda da faixa (saída do artigo); zere até o fechamento. Depois das 15h: tarde para 1 h de tendência. Pré e pós não entram. Estudo (46 pregões, 137 ativos, set–nov/2026, docs/ESTUDO-TENDENCIA-FORTE.md): FORTE ganhou +0,14 p.p. por operação acima da deriva do ativo (líquido de 0,10%, acerto 50%), mas NÃO passou: p 0,31 e a 1ª metade do período perdeu (só a 2ª ganhou). Formando não é entrada (perdeu). Use como filtro, com stop e meta do dia. Modo sombra, não é recomendação.";
-const ST_PART = { N: "faixa de ruído", V: "VWAP", T: "inclinação 1 h", E: "eficiência", A: "ADX", R: "volume relativo", M: "3 tempos" }; // prettier-ignore
 function strongFor(syms) {
   const out = {};
   for (let k = 0; k < syms.length; k += 40) {
     const e = useBars(barsKey({ symbols: syms.slice(k, k + 40), win: "trend" }), { bg: true, onUpdate: () => hooks.render() }); // prettier-ignore
     for (const [s, d] of Object.entries(e?.data?.series ?? {})) {
       const rd = strongTrend(d, { sig: d.sig, vcum: d.vcum }, d.pc);
-      out[s] = rd ?? { wait: true, date: d.date };
+      out[s] = { ...(rd ?? { wait: true, date: d.date }), slope: slopeOf(d.t, d.c) };
     }
   }
   return out;
 }
-function strongCell(x) {
-  if (!x) return `<span class="dim">…</span>`;
-  if (x.wait) return `<span class="dim tt" title="Sem leitura: precisa de 30 min de pregão e de preço fora da abertura" aria-label="sem leitura">⏳</span>`; // prettier-ignore
-  const arrow = x.dir > 0 ? "▲" : "▼";
-  const tone = x.dir > 0 ? "up" : "dn";
-  const parts = Object.entries(x.parts).map(([k, v]) => `${ST_PART[k]} ${Math.round(v * 100)}%`).join(" · "); // prettier-ignore
-  const why = `Força ${Math.round(x.score)} · ${num(x.exc, 1)}σ desde a abertura · volume ${x.rvol ? num(x.rvol, 1) + "x" : "–"} · ${parts}`; // prettier-ignore
-  const late = x.late ? ` <span class="dim">tarde</span>` : "";
-  if (x.level === "forte") return `<b class="${tone}" title="${esc(why)}">${arrow} FORTE ${Math.round(x.score)}</b>${late}`; // prettier-ignore
-  if (x.level === "formando") return `<span class="${tone}" title="${esc(why)}">${arrow} formando ${Math.round(x.score)}</span>${late}`; // prettier-ignore
-  return `<span class="dim" title="${esc(why)}">sem (${Math.round(x.score)})</span>`;
+const SL_TIP =
+  "Inclinação do dia: reta ajustada (regressão linear do log do preço) nas barras de 5 min do pregão de hoje, em % por hora. Confiança = R² da reta (quanto da curva do dia ela explica): alta ≥ 0,8 = subindo ou caindo quase em linha reta; média ≥ 0,5; baixa = vai e volta. Precisa de 30 min de pregão. Modo sombra, não é recomendação.";
+function slopeCell(x) {
+  if (!x) return `<td class="num"><span class="dim">…</span></td>`;
+  if (!x.slope)
+    return `<td class="num"><span class="dim tt" title="Precisa de 30 min de pregão hoje">⏳</span></td>`;
+  const { pctH, r2, level } = x.slope;
+  const tone = level === "baixa" ? "dim" : pctH > 0 ? "up" : "dn";
+  return `<td class="num" data-sort="${(pctH * r2).toFixed(4)}"><b class="${tone}">${pctH > 0 ? "↗" : "↘"} ${signed(pctH, 2)}%/h</b><div class="muted small">conf. ${esc(level)} · R² ${num(r2, 2)}</div></td>`; // prettier-ignore
 }
 const strongStop = (x) => (x?.stop && x.level !== "sem" ? num(x.stop, x.stop < 10 ? 3 : 2) : "–");
-
-// Tendência pós-abertura (01/12/2026, assets/post-open-trend.js): preço contra a MÍNIMA dos 30 min iniciais do pregão.
-// Usa as mesmas barras de 5 min da tendência forte (win=trend), sem pedido extra.
-const PO_TIP =
-  'Tendência desde a mínima da abertura, em 4 janelas: referência = menor preço de 9h30 a 10h de NY (não o preço de abertura). Em cada janela, ▲ = acima dessa mínima E subindo nos últimos 10 min, 20 min, 30 min ou 1 h; ▼ = abaixo dela ou sem subir na janela. O % de cada janela é a variação do preço nela; "vs mínima" é a distância até a mínima da abertura. Lê a partir de 10h05 (perto das 10h as janelas maiores comparam com 9h55); fora do pregão mostra a última leitura com a data. Estudo (60 pregões, 147 ativos, set–dez/2026, docs/ESTUDO-TENDENCIA-POS-ABERTURA.md): nas 4 janelas o ▲ rende mais que o ▼, mas comprar no ▲ NÃO passou: em 60 min ficou abaixo da deriva do ativo depois de 0,10% de custo em todas as janelas; até o fechamento o melhor foi 20 min com a mínima preservada (+0,09 p.p., p 0,34, 1ª metade negativa). Diário de pregões novos em data/post-open-journal.json. Use como leitura, com stop e meta do dia. Modo sombra, não é recomendação.';
-const PO_WIN = Object.keys(POST_OPEN.windows);
-const PO_LABEL = { "10m": "10 min", "20m": "20 min", "30m": "30 min", "1h": "1 h" };
-function postOpenFor(syms) {
-  const out = {};
-  const today = nyClock(Date.now()).date;
-  for (let k = 0; k < syms.length; k += 40) {
-    const e = useBars(barsKey({ symbols: syms.slice(k, k + 40), win: "trend" }), { bg: true, onUpdate: () => hooks.render() }); // prettier-ignore
-    for (const [s, d] of Object.entries(e?.data?.series ?? {})) {
-      const rd = postOpenWindows(d);
-      out[s] = rd ? { ...rd, old: d.date !== today ? d.date : null } : { wait: true };
-    }
-  }
-  return out;
-}
-const poDate = (x) =>
-  x.old ? ` <span class="dim">${esc(x.old.slice(8, 10) + "/" + x.old.slice(5, 7))}</span>` : "";
-/** Célula de uma janela (k = "10m" …) ou da distância até a mínima (k = "ref"). */
-function postOpenCell(x, k) {
-  if (!x) return `<span class="dim">…</span>`;
-  if (x.wait) return k === "ref" ? `<span class="dim tt" title="Lê a partir de 10h05 de NY (precisa da mínima dos 30 min iniciais)">⏳ 10h05</span>` : `<span class="dim">–</span>`; // prettier-ignore
-  const dp = x.ref < 10 ? 4 : 2;
-  const fundo = x.held
-    ? "a mínima da abertura segurou"
-    : `furou a mínima da abertura (fundo ${num(x.low, dp)})`;
-  if (k === "ref") {
-    const why = `Mínima 9h30–10h: ${num(x.ref, dp)} · agora ${num(x.price, dp)} (${pctTxt(x.dist)}) · ${fundo}`;
-    return `<span class="${cls(x.dist)}" title="${esc(why)}">${pctTxt(x.dist)}</span>${poDate(x)}`;
-  }
-  const w = x.w[k];
-  const up = w.dir > 0;
-  const why = `${PO_LABEL[k]}: ${pctTxt(w.mom)} · ${up ? "acima da mínima da abertura e subindo" : x.dist <= 0 ? "abaixo da mínima da abertura" : "sem subir na janela"}`; // prettier-ignore
-  return `<b class="${up ? "pos" : "neg"}" title="${esc(why)}">${up ? "▲" : "▼"} ${pctTxt(w.mom)}</b>`;
-}
-
-// Tendência curta (30/11/2026, assets/trend-id.js): razão de variância de Lo-MacKinlay + t da inclinação nas
-// últimas 3 h (36 barras de 5 min) do pregão de hoje, a mesma base do estudo scripts/trend-study.mjs.
-const TR_TIP =
-  "Tendência curta (barras de 5 min, últimas 3 h do pregão de hoje): ↑/↓ tendência = inclinação firme (|t| ≥ 2) e retornos que se reforçam (razão de variância VR ≥ 1,1); reversão = VR ≤ 0,9 (movimentos que se desfazem); aleatório = nenhum dos dois. Estudo em 60 pregões da sua lista (docs/ESTUDO-TENDENCIA-CURTA.md): seguir a tendência nos 60 min seguintes ganhou +0,23 p.p. por operação sobre entradas ao acaso (líquido de 0,10%, p 0,003, vale nas duas metades), acerto 48% (ganha mais do que perde); apostar contra na reversão PERDEU. Modo sombra, não é recomendação.";
-const TR_TXT = { up: ["↑ tendência", "up"], dn: ["↓ tendência", "dn"], rev: ["reversão", "dim"], rnd: ["aleatório", "dim"] }; // prettier-ignore
-function trendFor(syms) {
-  const out = {};
-  for (let k = 0; k < syms.length; k += 40) {
-    const e = useBars(barsKey({ symbols: syms.slice(k, k + 40), win: "short" }), { bg: true, onUpdate: () => hooks.render() }); // prettier-ignore
-    for (const [s, b] of Object.entries(e?.data?.series ?? {})) {
-      const t = b.t ?? [];
-      const reg = t.map((x, i) => i).filter((i) => (b.s?.[i] ?? "reg") === "reg" && b.c[i] > 0);
-      if (!reg.length) continue;
-      const day = nyClock(t[reg.at(-1)] * 1000).date;
-      const c = reg.filter((i) => nyClock(t[i] * 1000).date === day).map((i) => b.c[i]);
-      const rd = trendRead(c);
-      out[s] = rd ? { ...rd, key: rd.regime === "tendência" ? (rd.dir > 0 ? "up" : "dn") : rd.regime === "reversão" ? "rev" : "rnd" } : { wait: TREND.n + 1 - c.length }; // prettier-ignore
-    }
-  }
-  return out;
-}
-function trendCell(x) {
-  if (!x) return `<span class="dim">…</span>`;
-  if (x.wait > 0) return `<span class="dim tt" title="Precisa de 3 h de pregão hoje; faltam estas horas">⏳ ${Math.ceil((x.wait * 5) / 60 * 10) / 10} h</span>`; // prettier-ignore
-  const [txt, tone] = TR_TXT[x.key];
-  return `<b class="${tone}">${esc(txt)}</b>`;
-}
 
 export function viewWatch() {
   const p = state.prefs;
@@ -309,9 +236,7 @@ export function viewWatch() {
   const { pending, err } = items.length ? tailsFor(items, wk) : { tails: [] };
   const ss = items.length ? sessionsFor(items) : { by: { pre: {}, reg: {}, post: {} }, iso: {} };
   const acc = accelFor(syms.filter((s) => !/\.SA$|^\^/.test(s)));
-  const tr0 = trendFor(syms.filter((s) => !/\.SA$|^\^/.test(s)));
   const trd = strongFor(syms.filter((s) => !/\.SA$|^\^/.test(s)));
-  const po = postOpenFor(syms.filter((s) => !/\.SA$|^\^/.test(s)));
   const unit = win.intra ? "h" : "pregão";
   // coluna única da sessão que está acontecendo agora (fora do horário: o último pós)
   const cur = currentSession(Date.now() / 1000, sessionInfo);
@@ -319,10 +244,6 @@ export function viewWatch() {
   const sessHead = `<th class="num" title="Velocidade no ${SESS_TIP[cur.id]}${cur.live ? ", até agora" : ", última sessão encerrada"}, contra o benchmark">${cur.live ? "● " : ""}${SESS_LABEL[cur.id]} ${isoBR(ss.iso[cur.id])}</th>`; // prettier-ignore
   // filtro único pelo sinal da aceleração (prefs.watchSig = lista de sinais marcados)
   const sigs = Array.isArray(p.watchSig) ? p.watchSig : [];
-  const onlyStrong = p.watchStrong === "true";
-  // janelas da coluna Tendência (prefs.watchPo = { "10m": "up"|"dn", ... }): qualquer combinação, ▲/▼ por janela
-  const poWant = p.watchPo && typeof p.watchPo === "object" ? p.watchPo : {};
-  const poOn = PO_WIN.some((k) => poWant[k]);
   // escada de alta (estrelas mínimas, janelas subindo) + ranking automático pelas estrelas
   const stk = items.length ? streaksFor(items) : {};
   const sf = normStreakFilter(p.watchStreak);
@@ -336,27 +257,16 @@ export function viewWatch() {
   const corLvl = (c) => (c && !c.held ? Number(c.label[0]) : null);
   const shown = items
     .filter((it) => !corMax || (corLvl(corr[it.sym]) != null && corLvl(corr[it.sym]) <= corMax))
-    .filter(
-      (it) =>
-        (!sigs.length || sigs.includes(acc[it.sym]?.sig)) &&
-        (!onlyStrong || trd[it.sym]?.level === "forte") &&
-        passPostOpen(po[it.sym], poWant),
-    ) // prettier-ignore
+    .filter((it) => !sigs.length || sigs.includes(acc[it.sym]?.sig)) // prettier-ignore
     .filter((it) => passStreak(stk[it.sym], sf))
     .map((it, i) => ({ it, i }))
     .sort((x, y) => streakRank(stk[x.it.sym], stk[y.it.sym]) || x.i - y.i)
     .map((x) => x.it);
-  const poChip = (k) => {
-    const v = poWant[k];
-    const lab = v === "up" ? "▲" : v === "dn" ? "▼" : "·";
-    return `<button class="wl-chip wl-po-chip${v ? ` ${v === "up" ? "pos" : "neg"}` : ""}" data-w-po="${k}" aria-pressed="${!!v}" title="${esc(PO_LABEL[k])}: toque para alternar entre qualquer (·), subindo (▲) e caindo (▼)">${esc(PO_LABEL[k])} ${lab}</button>`; // prettier-ignore
-  };
-  const poBar = `<span class="wl-fgrp"><span class="dim tt" title="Filtra pela coluna Tendência (mínima da abertura). Cada janela alterna entre qualquer (·), ▲ e ▼; as escolhidas valem juntas. Ex.: 30 min ▲ e 1 h ▲ = as duas mais longas subindo, as outras tanto faz.">Tendência</span>${PO_WIN.map(poChip).join("")}<button class="wl-chip" data-w-po="all-up" title="Todas as janelas subindo">Todas ▲</button><button class="wl-chip" data-w-po="all-dn" title="Todas as janelas caindo">Todas ▼</button></span>`; // prettier-ignore
   const chip = (id) => `<button class="wl-chip" data-w-sig="${id}" aria-pressed="${sigs.includes(id)}">${esc(ACC_TXT[id][0])}</button>`; // prettier-ignore
   const sChip = (key, label, on) => `<button class="wl-chip" data-w-s="${esc(key)}" aria-pressed="${on}">${esc(label)}</button>`; // prettier-ignore
   const streakBar = `<span class="wl-fgrp"><span class="dim tt" title="Estrelas = em quantas das 6 janelas (1 min, 5 min, 15 min, 30 min, 1 h, 2 h) o ativo está subindo">Estrelas mínimas</span>${STREAK_WINDOWS.map((w, i) => sChip(`min:${i + 1}`, `≥ ${i + 1}★`, sf.min === i + 1)).join("")}</span><span class="wl-fgrp"><span class="dim tt" title="Só quem está subindo em TODAS as janelas marcadas">Subindo em</span>${STREAK_WINDOWS.map((w) => sChip(`win:${w.id}`, w.label, sf.win.includes(w.id))).join("")}</span>`; // prettier-ignore
   const filterBar = items.length
-    ? `<div class="wl-filters" role="group" aria-label="Filtros da lista">${streakBar}<span class="wl-fgrp"><span class="dim">Tendência 1–2 h</span><button class="wl-chip" data-setpref="watchStrong" data-val="${onlyStrong ? "false" : "true"}" aria-pressed="${onlyStrong}" title="Mostrar só os ativos com tendência FORTE agora">Só FORTE</button></span>${poBar}<span class="wl-fgrp"><span class="dim">Aceleração</span>${["entrar", "segurar", "sair", "repique", "aguardar"].map(chip).join("")}</span><span class="wl-fgrp"><span class="dim tt" title="Correlação dos retornos diários (~120 pregões) do ativo com a sua carteira, em 5 níveis (quintis entre ~1.000 ativos; 1 = menos correlacionado). Filtro: só os que diversificam">Correlação c/ carteira</span>${[["2", "Até baixa (1–2)"], ["3", "Até média (1–3)"]].map(([v, l]) => `<button class="wl-chip" data-setpref="watchCorr" data-val="${corMax === Number(v) ? "" : v}" aria-pressed="${corMax === Number(v)}">${l}</button>`).join("")}</span>${sigs.length || onlyStrong || poOn || sOn || corMax ? `<span class="wl-fgrp"><b>${shown.length} de ${items.length}</b><button class="btn small ghost" data-w-sig="clear">Limpar</button></span>` : ""}</div>` // prettier-ignore
+    ? `<div class="wl-filters" role="group" aria-label="Filtros da lista">${streakBar}<span class="wl-fgrp"><span class="dim">Aceleração</span>${["entrar", "segurar", "sair", "repique", "aguardar"].map(chip).join("")}</span><span class="wl-fgrp"><span class="dim tt" title="Correlação dos retornos diários (~120 pregões) do ativo com a sua carteira, em 5 níveis (quintis entre ~1.000 ativos; 1 = menos correlacionado). Filtro: só os que diversificam">Correlação c/ carteira</span>${[["2", "Até baixa (1–2)"], ["3", "Até média (1–3)"]].map(([v, l]) => `<button class="wl-chip" data-setpref="watchCorr" data-val="${corMax === Number(v) ? "" : v}" aria-pressed="${corMax === Number(v)}">${l}</button>`).join("")}</span>${sigs.length || sOn || corMax ? `<span class="wl-fgrp"><b>${shown.length} de ${items.length}</b><button class="btn small ghost" data-w-sig="clear">Limpar</button></span>` : ""}</div>` // prettier-ignore
     : "";
 
   const tabs = lists
@@ -366,7 +276,6 @@ export function viewWatch() {
     ) // prettier-ignore
     .join("");
   const chCell = (x) => `<td class="num ${cls(x)}">${x == null ? "–" : pctTxt(x)}</td>`;
-  const usOnly = (sym) => !/\.SA$|^\^/.test(sym);
   // colunas: [id, cabeçalho, célula(ctx)]; ordem e visibilidade em prefs.watchCols (menu Colunas)
   const COLS = [
     ["price", `<th class="num">Preço</th>`, (c) => `<td class="num">${c.price > 0 ? num(c.price, c.price < 10 ? 4 : 2) : "–"}</td>`],
@@ -374,11 +283,9 @@ export function viewWatch() {
     ["stars", `<th title="Em quantas das 6 janelas (1 min a 2 h) o ativo está subindo; a lista vem ranqueada por aqui">Estrelas</th>`, (c) => `<td class="wl-stars s${c.st?.stars ?? 0}">${c.st ? starsTxt(c.st.stars) : "–"}</td>`],
     ...STREAK_WINDOWS.map((w) => [w.id, `<th class="num" title="Variação do preço nos últimos ${w.label} (agora ÷ ${w.label} antes)">${w.label}</th>`, (c) => chCell(c.st?.ch?.[w.id])]),
     ["res", `<th class="num" title="Resiliência: a menor variação entre as 6 janelas. Positiva = sobe em todas; quanto maior, mais firme a alta">Resiliência</th>`, (c) => chCell(c.st?.res)],
-    ...[...PO_WIN, "ref"].map((k) => [`po${k}`, `<th class="num" title="${esc(PO_TIP)}">${k === "ref" ? "vs mínima" : `Tend. ${PO_LABEL[k]}`}</th>`, (c) => `<td class="num wl-po">${usOnly(c.sym) ? postOpenCell(po[c.sym], k) : "–"}</td>`]),
     ["acc", `<th title="${esc(ACC_TIP)}">Aceleração</th>`, (c) => `<td class="wl-acc">${accCell(acc[c.sym])}</td>`],
-    ["strong", `<th title="${esc(ST_TIP)}">Tend. forte</th>`, (c) => `<td class="wl-trend">${strongCell(trd[c.sym])}</td>`],
+    ["slope", `<th class="num" title="${esc(SL_TIP)}">Inclinação</th>`, (c) => slopeCell(trd[c.sym])],
     ["stop", `<th class="num" title="Stop móvel da tendência: o mais próximo entre o VWAP do pregão e a borda da faixa de ruído. Sobe (alta) ou desce (queda) com o preço; fechou do outro lado, saia.">Stop móvel</th>`, (c) => `<td class="num">${strongStop(trd[c.sym])}</td>`],
-    ["trend3h", `<th title="${esc(TR_TIP)}">Tend. 3 h</th>`, (c) => `<td class="wl-trend">${trendCell(tr0[c.sym])}</td>`],
     ["sess", sessHead, (c) => `<td class="num wl-sess">${sessCell(ss.by[cur.id][c.sym])}</td>`],
     ["dec", `<th>Decisão do trader</th>`, (c) => `<td>${c.dec?.now ? `<span class="tag ${c.dec.now.tone}">${esc(c.dec.now.label)}</span>` : c.r ? `<span class="dim">sem decisão</span>` : `<span class="dim">${c.fail ? esc(c.fail).slice(0, 30) : "carregando…"}</span>`}</td>`],
     ["score", `<th class="num">Nota</th>`, (c) => `<td class="num">${Number.isFinite(c.r?.score) ? Math.round(c.r.score) : "–"}</td>`],
@@ -387,7 +294,7 @@ export function viewWatch() {
     ["sector", `<th>Setor / tipo</th>`, (c) => `<td class="muted">${esc((c.r?.sector ?? c.r?.type ?? "").slice(0, 22) || "–")}</td>`],
     ["bench", `<th>Contra</th>`, (c) => `<td class="muted">${esc(benchOf(c.sym) === "SPY" ? "S&P 500" : "Ibovespa")}</td>`],
   ]; // prettier-ignore
-  const COL_NAME = { price: "Preço", day: "Dia %", stars: "Estrelas", res: "Resiliência", acc: "Aceleração", strong: "Tendência forte", stop: "Stop móvel", trend3h: "Tendência 3 h", sess: "Sessão (pré/pregão/pós)", dec: "Decisão do trader", score: "Nota", conf: "Confiança", corr: "Correlação c/ carteira", sector: "Setor / tipo", bench: "Contra", ...Object.fromEntries(STREAK_WINDOWS.map((w) => [w.id, `Variação ${w.label}`])), ...Object.fromEntries(PO_WIN.map((k) => [`po${k}`, `Tendência ${PO_LABEL[k]}`])), poref: "vs mínima" }; // prettier-ignore
+  const COL_NAME = { price: "Preço", day: "Dia %", stars: "Estrelas", res: "Resiliência", acc: "Aceleração", slope: "Inclinação (% /h + confiança)", stop: "Stop móvel", sess: "Sessão (pré/pregão/pós)", dec: "Decisão do trader", score: "Nota", conf: "Confiança", corr: "Correlação c/ carteira", sector: "Setor / tipo", bench: "Contra", ...Object.fromEntries(STREAK_WINDOWS.map((w) => [w.id, `Variação ${w.label}`])) }; // prettier-ignore
   const lay = colLayout(
     COLS.map((c) => c[0]),
     p.watchCols,
@@ -443,7 +350,7 @@ export function viewWatch() {
         )
         .join(
           "",
-        )}</span>${status}<button class="btn small${colsOpen ? " on" : ""}" data-w-col="open" aria-expanded="${colsOpen}">Colunas</button></div>
+        )}</span>${status}<button class="btn small${colsOpen ? " on" : ""}" data-w-col="open" aria-expanded="${colsOpen}" title="Escolher quais colunas aparecem e em que ordem">⚙ Colunas (${lay.order.length - lay.hide.size} de ${lay.order.length})</button></div>
       ${colMenu}
       ${filterBar}
       ${
@@ -491,7 +398,7 @@ export function initWatch() {
     "click",
     (e) => {
       const t = e.target.closest(
-        "[data-w-act],[data-w-tab],[data-w-f],[data-w-sig],[data-w-po],[data-w-s],[data-w-col]",
+        "[data-w-act],[data-w-tab],[data-w-f],[data-w-sig],[data-w-s],[data-w-col]",
       );
       if (!t) return;
       const p = state.prefs;
@@ -502,25 +409,8 @@ export function initWatch() {
         p.watchSig =
           id === "clear" ? [] : cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id];
         if (id === "clear") {
-          p.watchStrong = "false";
-          p.watchPo = {};
           p.watchStreak = normStreakFilter(null);
           p.watchCorr = "";
-        }
-        savePrefs();
-        return hooks.render();
-      }
-      if (t.dataset.wPo) {
-        e.stopPropagation();
-        const k = t.dataset.wPo;
-        const cur = p.watchPo && typeof p.watchPo === "object" ? p.watchPo : {};
-        if (k === "all-up" || k === "all-dn") {
-          p.watchPo = Object.fromEntries(PO_WIN.map((w) => [w, k.slice(4)]));
-        } else {
-          const v = nextPoWant(cur[k]);
-          p.watchPo = { ...cur };
-          if (v) p.watchPo[k] = v;
-          else delete p.watchPo[k];
         }
         savePrefs();
         return hooks.render();
