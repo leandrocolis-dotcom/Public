@@ -3305,11 +3305,13 @@ html.drawer-open body {
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
 }
+/* × sempre inteiro e por cima: abaixo do puxador (que é sticky e pintava sobre o topo do ×) e acima dos cartões */
 .drawer-box > .x {
   position: sticky;
-  top: 0;
+  top: 14px;
+  z-index: 5;
   float: right;
-  margin: -4px -4px 4px 8px;
+  margin: 0 0 6px 8px;
   width: 40px;
   height: 40px;
   font-size: 1.5rem;
