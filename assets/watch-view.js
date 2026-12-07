@@ -16,7 +16,7 @@ import { mkt } from "./market.js";
 import { barsKey, useBars } from "./bars-hub.js";
 import { accelAt, accelSignal } from "./accel.js";
 import { strongTrend } from "./strong-trend.js";
-import { SLOPE_WINS, slopeOf } from "./slope.js";
+import { slopeOf } from "./slope.js";
 import { esc, num, signed } from "./format.js";
 import { hooks, savePrefs, state } from "./state.js";
 import { pushLists } from "./cloud-sync.js";
@@ -205,11 +205,7 @@ function strongFor(syms) {
     const e = useBars(barsKey({ symbols: syms.slice(k, k + 40), win: "trend" }), { bg: true, onUpdate: () => hooks.render() }); // prettier-ignore
     for (const [s, d] of Object.entries(e?.data?.series ?? {})) {
       const rd = strongTrend(d, { sig: d.sig, vcum: d.vcum }, d.pc);
-      out[s] = {
-        ...(rd ?? { wait: true, date: d.date }),
-        slope: slopeOf(d.t, d.c),
-        ...Object.fromEntries(SLOPE_WINS.map((h) => [`slope${h}`, slopeOf(d.t, d.c, h)])),
-      };
+      out[s] = { ...(rd ?? { wait: true, date: d.date }), slope: slopeOf(d.t, d.c) };
     }
   }
   return out;
@@ -289,7 +285,6 @@ export function viewWatch() {
     ["res", `<th class="num" title="Resiliência: a menor variação entre as 6 janelas. Positiva = sobe em todas; quanto maior, mais firme a alta">Resiliência</th>`, (c) => chCell(c.st?.res)],
     ["acc", `<th title="${esc(ACC_TIP)}">Aceleração</th>`, (c) => `<td class="wl-acc">${accCell(acc[c.sym])}</td>`],
     ["slope", `<th class="num" title="${esc(SL_TIP)}">Inclinação</th>`, (c) => slopeCell(trd[c.sym])],
-    ...SLOPE_WINS.map((h) => [`slope${h}`, `<th class="num" title="${esc(`Inclinação das últimas ${h} h do pregão de hoje (mesma conta da coluna Inclinação, só a janela muda).`)}">Incl. ${h} h</th>`, (c) => slopeCell(trd[c.sym], `slope${h}`)]),
     ["stop", `<th class="num" title="Stop móvel da tendência: o mais próximo entre o VWAP do pregão e a borda da faixa de ruído. Sobe (alta) ou desce (queda) com o preço; fechou do outro lado, saia.">Stop móvel</th>`, (c) => `<td class="num">${strongStop(trd[c.sym])}</td>`],
     ["sess", sessHead, (c) => `<td class="num wl-sess">${sessCell(ss.by[cur.id][c.sym])}</td>`],
     ["dec", `<th>Decisão do trader</th>`, (c) => `<td>${c.dec?.now ? `<span class="tag ${c.dec.now.tone}">${esc(c.dec.now.label)}</span>` : c.r ? `<span class="dim">sem decisão</span>` : `<span class="dim">${c.fail ? esc(c.fail).slice(0, 30) : "carregando…"}</span>`}</td>`],
@@ -299,7 +294,7 @@ export function viewWatch() {
     ["sector", `<th>Setor / tipo</th>`, (c) => `<td class="muted">${esc((c.r?.sector ?? c.r?.type ?? "").slice(0, 22) || "–")}</td>`],
     ["bench", `<th>Contra</th>`, (c) => `<td class="muted">${esc(benchOf(c.sym) === "SPY" ? "S&P 500" : "Ibovespa")}</td>`],
   ]; // prettier-ignore
-  const COL_NAME = { price: "Preço", day: "Dia %", stars: "Estrelas", res: "Resiliência", acc: "Aceleração", slope: "Inclinação (% /h + confiança)", ...Object.fromEntries(SLOPE_WINS.map((h) => [`slope${h}`, `Inclinação ${h} h`])), stop: "Stop móvel", sess: "Sessão (pré/pregão/pós)", dec: "Decisão do trader", score: "Nota", conf: "Confiança", corr: "Correlação c/ carteira", sector: "Setor / tipo", bench: "Contra", ...Object.fromEntries(STREAK_WINDOWS.map((w) => [w.id, `Variação ${w.label}`])) }; // prettier-ignore
+  const COL_NAME = { price: "Preço", day: "Dia %", stars: "Estrelas", res: "Resiliência", acc: "Aceleração", slope: "Inclinação (% /h + confiança)", stop: "Stop móvel", sess: "Sessão (pré/pregão/pós)", dec: "Decisão do trader", score: "Nota", conf: "Confiança", corr: "Correlação c/ carteira", sector: "Setor / tipo", bench: "Contra", ...Object.fromEntries(STREAK_WINDOWS.map((w) => [w.id, `Variação ${w.label}`])) }; // prettier-ignore
   const lay = colLayout(
     COLS.map((c) => c[0]),
     p.watchCols,
