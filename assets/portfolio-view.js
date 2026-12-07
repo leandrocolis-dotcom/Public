@@ -14,7 +14,6 @@ import { REGIME_TIP } from "./regime-rules.js";
 import { BIAS_LEVELS } from "./port-bias.js";
 import { brazilTable, btgParts } from "./btg.js";
 import { custodyButtons, custodyCard } from "./custody-view.js";
-import { TREND_PT } from "./speed-live.js";
 
 import { mountAbout } from "./analysis-context.js";
 import { it } from "./info-tips.js";
@@ -97,64 +96,6 @@ const copyBtn = (v, what, sym, d) =>
   `<button class="pf-copy" data-action="copy-num" data-copy="${esc(plainNum(v, d))}" title="Copiar ${what}" aria-label="Copiar ${what} de ${esc(sym)}">⧉</button>`;
 const copySymBtn = (sym) =>
   `<button class="pf-copy" data-action="copy-num" data-copy="${esc(sym)}" title="Copiar ticker" aria-label="Copiar ticker ${esc(sym)}">⧉</button>`;
-/** "⚡ +1,2%/h · 15 min +0,3% · acelerando" (ao vivo, inclui pré/pós). */
-function speedTxt(s) {
-  if (!s) return `<span class="muted small">⚡ aguardando barras</span>`;
-  const tone = s.rate > 0 ? "pos" : s.rate < 0 ? "neg" : "";
-  return `<span class="pb-speed ${tone} ${s.trend}" title="Ritmo dos últimos 15 min projetado para 1 hora · 15 min ${pct(s.v15, 2)}${s.v60 != null ? ` · 1 h ${pct(s.v60, 2)}` : ""} · ${TREND_PT[s.trend]}">⚡ ${pct(s.rate, 1)}/h</span>`; // prettier-ignore
-}
-const pickBtn = (sym, picks) =>
-  picks?.[sym] === "reduce"
-    ? `<button class="pb-bell on" data-trim-pick="${esc(sym)}" data-trim-set="reduce" title="Vigiando alta: toque para parar" aria-label="Parar de vigiar ${esc(sym)}">🔔</button>`
-    : `<button class="pb-bell" data-trim-pick="${esc(sym)}" data-trim-set="reduce" title="Avisar quando ganhar tração de alta (vender na força)" aria-label="Vigiar alta de ${esc(sym)}">🔕</button>`; // prettier-ignore
-
-/** Painel recolhível com estado salvo (prefs.pfOpen): só o título e o resumo até abrir. */
-function panel(id, title, summary, body, open) {
-  return `<section class="pf-panel${open ? " open" : ""}"><button class="pf-ph" data-pf-open="${id}" aria-expanded="${open}"><b>${title}</b><span class="pf-sum">${summary}</span><i aria-hidden="true">›</i></button>${open ? `<div class="pf-pb">${body}</div>` : ""}</section>`; // prettier-ignore
-}
-
-/** Quanto vender de cada posição para a agulha voltar à faixa do cenário, com a menor perda realizada. */
-function planPanel(b, open) {
-  const p = b.plan;
-  if (!p) return "";
-  if (!p.legs.length)
-    return panel("plan", `Plano de ajuste${hq("trimPlan")}`, "sem venda que ajude", `<p class="muted small">Todas as posições puxam para o mesmo lado: o ajuste pede comprar ativos ${p.dir > 0 ? "defensivos (beta baixo ou inverso)" : "de beta alto"}.</p>`, open); // prettier-ignore
-  const rows = p.legs
-    .map(
-      (l) =>
-        `<div class="pl-row"><div class="pl-a"><span class="tk">${esc(l.sym)}</span> ${speedTxt(b.speed?.[l.sym])}<small class="c2s">${qtyTxt(l.qty)} · ${share0(l.pctPos)} da posição</small></div><div class="pl-b num"><span${tickAttr(`${l.sym}:pb`, l.price)}>${num(l.price, 2)}</span><small class="${cls(l.pl)}"${tickAttr(`${l.sym}:pbpl`, l.pl)}>${usdSigned(l.pl)}</small></div>${pickBtn(l.sym, b.picks)}</div>`,
-    ) // prettier-ignore
-    .join("");
-  const body = `${rows}<div class="pl-tot"><span>${usd(p.totalUsd)}</span><b class="${cls(p.totalPL)}">${usdSigned(p.totalPL)}</b></div>
-    <p class="muted small">Agulha ${sgn(b.score)} → <b>${sgn(p.after)}</b> (alvo ${sgn(p.target)})${p.reached ? "" : " · só vendas não chegam ao cenário"}</p>`; // prettier-ignore
-  return panel("plan", `Plano de ajuste${hq("trimPlan")}`, `${p.legs.length} ${p.legs.length === 1 ? "venda" : "vendas"} · <span class="${cls(p.totalPL)}">${usdSigned(p.totalPL)}</span>`, body, open); // prettier-ignore
-}
-
-const SIDE_TXT = { reduce: "▼ reduzir", add: "▲ aumentar" };
-/** Posições marcadas para reduzir/aumentar e a tração de agora (o mesmo teste do aviso push). */
-function watchPanel(b, open) {
-  const list = b.watch ?? [];
-  if (!list.length) return "";
-  const marked = list.filter((w) => w.side);
-  const hot = marked.filter((w) => w.tr?.kind);
-  const chips = list
-    .map((w) => {
-      const tr = w.tr;
-      const info = w.side && tr?.day != null ? ` <span class="muted">${pct(tr.day, 1)}/${w.side === "add" ? "−" : "+"}${num(tr.thr * 100, 1)}%</span>` : ""; // prettier-ignore
-      const sp = w.side ? `<span class="pk-sp">${speedTxt(b.speed?.[w.sym])}</span>` : "";
-      return `<button class="pb-pick ${w.side ?? ""}${tr?.kind ? " hot" : ""}" data-trim-pick="${esc(w.sym)}" title="Toque: reduzir → aumentar → nada"><b>${esc(w.sym)}</b> ${w.side ? SIDE_TXT[w.side] : ""}${info}${tr?.kind ? ` <b class="pb-hot">tração</b>` : ""}${sp}</button>`; // prettier-ignore
-    })
-    .join("");
-  const sum = marked.length ? `${marked.length} ${marked.length === 1 ? "marcada" : "marcadas"}${hot.length ? ` · <b class="pb-hot">${hot.map((w) => esc(w.sym)).join(", ")} com tração</b>` : ` · ${marked.map((w) => esc(w.sym)).join(", ")}`}` : "nenhuma marcada"; // prettier-ignore
-  return panel(
-    "watch",
-    `Vigiar${hq("trimWatch")}`,
-    sum,
-    `<div class="pb-picks">${chips}</div>`,
-    open,
-  );
-}
-
 /** Cabeça do termômetro: mostrador pequeno, nota, aderência e quem mais puxa. */
 export function biasHead(b) {
   if (!b) return "";
@@ -314,12 +255,10 @@ export function viewPortfolio(ctx) {
     ? `<div class="pf-cols" role="group" aria-label="Colunas visíveis">${PF_COLS.map(([k, l]) => `<button class="pf-col" data-pf-col="${k}" aria-pressed="${!hide.has(k)}">${hide.has(k) ? "○" : "●"} ${l}</button>`).join("")}</div>`
     : ""; // prettier-ignore
   const b = ctx.bias;
-  const side = b ? `${b.ok ? planPanel(b, !!open.plan) : ""}${watchPanel(b, !!open.watch)}` : "";
   return `<div class="pf-top">${kpis}${biasHead(b)}</div>
     ${btg?.card ?? ""}
     ${custCard}
     ${alerts.length ? dismissible("card alert-box pf-alerts", alerts.map((a) => `<p>⚠ ${a}</p>`).join("")) : ""}
-    ${side ? `<div class="pf-side">${side}</div>` : ""}
     <div class="pf-grid solo">
       <div class="pf-main">
         <div class="pf-sec">

@@ -68,9 +68,6 @@ export const pushPrefs = () => ({
   ...pushKinds(state.prefs),
   news: state.prefs.newsAlerts ?? "all",
   weekendQuiet: state.prefs.weekendQuiet === true,
-  ...(state.prefs.trimPicks && Object.keys(state.prefs.trimPicks).length
-    ? { trimPicks: state.prefs.trimPicks }
-    : {}),
   ...(state.prefs.newsTags ? { newsTags: state.prefs.newsTags } : {}),
   pairCfg: pairCfg(state.prefs),
 });
