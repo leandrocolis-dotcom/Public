@@ -13609,7 +13609,7 @@ small.ib-warn {
 .fold-q > .fold-ctl {
   float: right;
   position: relative;
-  margin: -4px -4px 6px 8px;
+  margin: 0 0 6px 8px;
   display: flex;
   gap: 4px;
   z-index: 2;
@@ -13629,17 +13629,35 @@ small.ib-warn {
   color: var(--accent, inherit);
   border-color: currentColor;
 }
+/* o quadro sempre contém o botão (sem isso, quadro baixo deixava o "+" pendurado para fora da borda) */
+.fold-q {
+  display: flow-root;
+}
+/* recolhido: título e botão na mesma linha, centralizados, com altura do botão */
+.fold-q.fold-min {
+  display: flex !important;
+  align-items: center;
+  gap: 8px;
+  min-height: 52px;
+}
+.fold-q.fold-min > .fold-ctl {
+  float: none;
+  order: 2;
+  margin: 0 0 0 auto;
+  flex: none;
+}
+.fold-q.fold-min > .fold-hd {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0 !important;
+}
 .fold-q.fold-min > :not(.fold-ctl):not(.fold-hd) {
   display: none !important;
 }
-.fold-q.fold-min.fold-nohd {
-  min-height: 52px;
-  display: block;
-}
 .fold-q.fold-min.fold-nohd::before {
   content: attr(data-fold-name) " (recolhido)";
-  display: block;
-  padding: 10px 0 0 4px;
+  flex: 1 1 auto;
+  padding: 0 0 0 4px;
   color: var(--text-3, inherit);
 }
 .fold-q.fold-sum table:has(tfoot) > tbody {
