@@ -20,6 +20,7 @@ import { slopeOf } from "./slope.js";
 import { nyClock } from "./sessions.js";
 import { sideways } from "./sideways.js";
 import { NEEDLE, needleScore } from "./needle.js";
+import { surfCmp, surfRead } from "./surf-motor.js";
 import { barIndex } from "./strong-trend.js";
 import { esc, num, signed } from "./format.js";
 import { hooks, savePrefs, state } from "./state.js";
@@ -255,6 +256,36 @@ function sideCell(x) {
 }
 const strongStop = (x) => (x?.stop && x.level !== "sem" ? num(x.stop, x.stop < 10 ? 3 : 2) : "–");
 
+const SURF_SHOW = ["surf", "price", "day"];
+const SURF_TIP =
+  "Motor Surf (único sinal provado): tendência das últimas 3 h (36 barras de 5 min do pregão) com |t| ≥ 2 e razão de variância ≥ 1,1, saída em 60 min (estudo aprovado: +0,23 p.p./op. sobre o sorteio). Lê das 12:30 às 15:00 de NY. Contexto diário (MM50 + força vs SPY em 20 pregões) e stop (0,5 × movimento diário médio) em teste, modo sombra. Não é recomendação.";
+const SURF_TONE = {
+  PRONTO: "up",
+  ARMANDO: "amber",
+  EVITAR: "dim",
+  NEUTRO: "dim",
+  SEM_LEITURA: "dim",
+};
+const SURF_LBL = {
+  PRONTO: "PRONTO",
+  ARMANDO: "ARMANDO",
+  EVITAR: "EVITAR",
+  NEUTRO: "neutro",
+  SEM_LEITURA: "aguardando",
+};
+function surfCell(x) {
+  if (!x) return `<td><span class="dim">…</span></td>`;
+  const arrow = x.dir > 0 ? "▲ " : x.dir < 0 ? "▼ " : "";
+  const ctx = { ALTA: "diário a favor da alta", QUEDA: "diário de queda", NEUTRO: "diário neutro", INDEFINIDO: "diário sem dados" }[x.ctx]; // prettier-ignore
+  const nums = x.t != null ? `t ${num(x.t, 1)} · VR ${num(x.vr, 2)}` : "";
+  const stop =
+    x.stop != null && x.estado === "PRONTO"
+      ? ` · stop ref. ${num(x.stop, x.stop < 10 ? 3 : 2)}`
+      : "";
+  const why = `${x.motivo} · ${ctx} · sombra: ${x.sombra} (${x.motivoSombra}) · ${x.ver}`;
+  return `<td data-sort="${{ PRONTO: 4, ARMANDO: 3, NEUTRO: 2, SEM_LEITURA: 1, EVITAR: 0 }[x.estado]}" title="${esc(why)}"><b class="${SURF_TONE[x.estado]}">${arrow}${SURF_LBL[x.estado]}</b><div class="muted small">${esc(nums ? nums + stop : x.motivo)}</div></td>`; // prettier-ignore
+}
+
 export function viewWatch() {
   const p = state.prefs;
   const lists = watchLists(p);
@@ -301,6 +332,19 @@ export function viewWatch() {
     }),
   );
   const onlyTop = p.watchNeedle === "true";
+  // motor Surf (plano v2): tendência de 3 h aprovada + contexto diário em sombra + stop de referência
+  const todayNY = nyClock(Date.now()).date;
+  const priorCloses = (ser) => (ser?.close?.length ? ser.close.filter((_, i) => String(ser.dates?.[i] ?? "").slice(0, 10) < todayNY) : null); // prettier-ignore
+  const spyD = priorCloses(an.items.SPY?.series);
+  const surf = Object.fromEntries(
+    items.map((it) => {
+      const d = trd[it.sym]?.bars;
+      const q = quoteOf(it.sym);
+      const spreadBp = q?.b > 0 && q?.a > 0 ? ((q.a - q.b) / ((q.a + q.b) / 2)) * 1e4 : null;
+      const adv = d?.vcum?.[77] > 0 ? d.vcum[77] * d.c.at(-1) : null;
+      return [it.sym, surfRead({ c: d?.c ?? null, nyMin: d?.date === todayNY ? nyClock(Date.now()).min : null, adv, spreadBp, closesD: priorCloses(an.items[it.sym]?.series), spyD })]; // prettier-ignore
+    }),
+  );
   const shown = items
     .filter((it) => !onlyTop || needle[it.sym]?.agulha)
     .filter((it) => !hideFlat || trd[it.sym]?.side?.level !== "lateral")
@@ -310,6 +354,7 @@ export function viewWatch() {
     .map((it, i) => ({ it, i }))
     .sort(
       (x, y) =>
+        surfCmp(surf[x.it.sym], surf[y.it.sym]) ||
         (needle[y.it.sym]?.nota ?? -1) - (needle[x.it.sym]?.nota ?? -1) ||
         streakRank(stk[x.it.sym], stk[y.it.sym]) ||
         x.i - y.i,
@@ -331,6 +376,7 @@ export function viewWatch() {
   const chCell = (x) => `<td class="num ${cls(x)}">${x == null ? "–" : pctTxt(x)}</td>`;
   // colunas: [id, cabeçalho, célula(ctx)]; ordem e visibilidade em prefs.watchCols (menu Colunas)
   const COLS = [
+    ["surf", `<th title="${esc(SURF_TIP)}">Surf</th>`, (c) => surfCell(surf[c.sym])],
     ["price", `<th class="num">Preço</th>`, (c) => `<td class="num">${c.price > 0 ? num(c.price, c.price < 10 ? 4 : 2) : "–"}</td>`],
     ["day", `<th class="num">Dia %</th>`, (c) => `<td class="num ${cls(c.day)}">${pctTxt(c.day)}</td>`],
     ["needle", `<th class="num" title="${esc(NEEDLE_TIP)}">Nota 0–10</th>`, (c) => needleCell(needle[c.sym])],
@@ -349,10 +395,10 @@ export function viewWatch() {
     ["sector", `<th>Setor / tipo</th>`, (c) => `<td class="muted">${esc((c.r?.sector ?? c.r?.type ?? "").slice(0, 22) || "–")}</td>`],
     ["bench", `<th>Contra</th>`, (c) => `<td class="muted">${esc(benchOf(c.sym) === "SPY" ? "S&P 500" : "Ibovespa")}</td>`],
   ]; // prettier-ignore
-  const COL_NAME = { needle: "Nota 0–10 (agulha)", price: "Preço", day: "Dia %", stars: "Estrelas", res: "Resiliência", acc: "Aceleração", slope: "Inclinação (% /h + confiança)", side: "Lateral (andando de lado)", stop: "Stop móvel", sess: "Sessão (pré/pregão/pós)", dec: "Decisão do trader", score: "Nota", conf: "Confiança", corr: "Correlação c/ carteira", sector: "Setor / tipo", bench: "Contra", ...Object.fromEntries(STREAK_WINDOWS.map((w) => [w.id, `Variação ${w.label}`])) }; // prettier-ignore
+  const COL_NAME = { surf: "Surf (motor)", needle: "Nota 0–10 (agulha)", price: "Preço", day: "Dia %", stars: "Estrelas", res: "Resiliência", acc: "Aceleração", slope: "Inclinação (% /h + confiança)", side: "Lateral (andando de lado)", stop: "Stop móvel", sess: "Sessão (pré/pregão/pós)", dec: "Decisão do trader", score: "Nota", conf: "Confiança", corr: "Correlação c/ carteira", sector: "Setor / tipo", bench: "Contra", ...Object.fromEntries(STREAK_WINDOWS.map((w) => [w.id, `Variação ${w.label}`])) }; // prettier-ignore
   const lay = colLayout(
     COLS.map((c) => c[0]),
-    p.watchCols,
+    p.watchCols?.v === 2 ? p.watchCols : { order: p.watchCols?.order, hide: COLS.map((c) => c[0]).filter((id) => !SURF_SHOW.includes(id)) }, // prettier-ignore
   );
   const byId = Object.fromEntries(COLS.map((c) => [c[0], c]));
   const colMenu = colsOpen
@@ -496,6 +542,7 @@ export function initWatch() {
           p.watchCols = {
             order: k === "move" ? moveCol(lay.order, id, Number(dir)) : lay.order,
             hide: [...lay.hide],
+            v: 2,
           };
         }
         savePrefs();
