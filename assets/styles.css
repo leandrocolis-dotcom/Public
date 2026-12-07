@@ -13206,7 +13206,7 @@ html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-
 }
 @media (max-width: 760px), (pointer: coarse) {
   html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
-    :is(.gchip, .ld-n, .ld-t, .rchip, .tm-head, .pf-x) {
+    :is(.gchip, .ld-n, .ld-t, .rchip, .pf-x) {
     min-height: 40px;
   }
   html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
@@ -13599,10 +13599,11 @@ small.ib-warn {
 .fold-q {
   position: relative;
 }
+/* flutua à direita no fluxo (não absoluto): texto, tabelas e linhas flex desviam do botão em vez de ficar por baixo */
 .fold-q > .fold-ctl {
-  position: absolute;
-  top: 6px;
-  right: 6px;
+  float: right;
+  position: relative;
+  margin: -4px -4px 6px 8px;
   display: flex;
   gap: 4px;
   z-index: 2;
@@ -13622,9 +13623,6 @@ small.ib-warn {
   color: var(--accent, inherit);
   border-color: currentColor;
 }
-.fold-q > .fold-hd {
-  padding-right: 96px;
-}
 .fold-q.fold-min > :not(.fold-ctl):not(.fold-hd) {
   display: none !important;
 }
@@ -13635,7 +13633,7 @@ small.ib-warn {
 .fold-q.fold-min.fold-nohd::before {
   content: attr(data-fold-name) " (recolhido)";
   display: block;
-  padding: 14px 96px 0 4px;
+  padding: 10px 0 0 4px;
   color: var(--text-3, inherit);
 }
 .fold-q.fold-sum table:has(tfoot) > tbody {

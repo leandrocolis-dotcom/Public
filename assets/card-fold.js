@@ -32,7 +32,11 @@ export function foldCards(root, tab) {
   if (!root || groupOf(tab)?.id !== "wallet") return;
   const saved = state.prefs.walletFold ?? {};
   const cards = [...root.querySelectorAll(QUAD)].filter(
-    (c) => !c.matches("form") && !c.parentElement?.closest(QUAD) && !c.classList.contains("empty"),
+    // avisos fecháveis (.dismissible) já têm o ✕ no mesmo canto: não recebem –/Σ (ficavam um em cima do outro)
+    (c) =>
+      !c.matches("form, .dismissible") &&
+      !c.parentElement?.closest(QUAD) &&
+      !c.classList.contains("empty"),
   );
   cards.forEach((c, i) => {
     const hd = c.querySelector(HEAD);
