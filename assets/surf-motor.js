@@ -63,7 +63,8 @@ export function classify({ rd, liq, ctx, mode }) {
 /** Higiene de sessão e liquidez. */
 export function liquidity({ nyMin, adv, spreadBp, nBars }) {
   if (nyMin == null || nyMin < 9 * 60 + 30 || nyMin >= 16 * 60) return { ok: false, estado: "EVITAR", motivo: "fora do pregão regular" }; // prettier-ignore
-  if (nyMin < SURF.from || (nBars ?? 0) < TREND.n + 1) return { ok: false, estado: "SEM_LEITURA", motivo: "janela de 3 h só às 12:30 NY" }; // prettier-ignore
+  if (nyMin < SURF.from) return { ok: false, estado: "SEM_LEITURA", motivo: "janela de 3 h só às 12:30 NY" }; // prettier-ignore
+  if ((nBars ?? 0) < TREND.n + 1) return { ok: false, estado: "SEM_LEITURA", motivo: "sem barras de 5 min suficientes" }; // prettier-ignore
   if (nyMin > SURF.to) return { ok: false, estado: "EVITAR", motivo: "fim do dia (após 15:00)" };
   if (adv != null && adv < SURF.advMin)
     return { ok: false, estado: "EVITAR", motivo: "pouco giro (< US$ 20 mi)" };

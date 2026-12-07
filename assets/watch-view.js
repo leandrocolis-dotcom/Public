@@ -282,8 +282,11 @@ function surfCell(x) {
     x.stop != null && x.estado === "PRONTO"
       ? ` · stop ref. ${num(x.stop, x.stop < 10 ? 3 : 2)}`
       : "";
-  const why = `${x.motivo} · ${ctx} · sombra: ${x.sombra} (${x.motivoSombra}) · ${x.ver}`;
-  return `<td data-sort="${{ PRONTO: 4, ARMANDO: 3, NEUTRO: 2, SEM_LEITURA: 1, EVITAR: 0 }[x.estado]}" title="${esc(why)}"><b class="${SURF_TONE[x.estado]}">${arrow}${SURF_LBL[x.estado]}</b><div class="muted small">${esc(nums ? nums + stop : x.motivo)}</div></td>`; // prettier-ignore
+  const when = x.closed
+    ? `leitura das 15:00 de ${x.closed.slice(8, 10)}/${x.closed.slice(5, 7)} (pregão fechado) · `
+    : "";
+  const why = `${when}${x.motivo} · ${ctx} · sombra: ${x.sombra} (${x.motivoSombra}) · ${x.ver}`;
+  return `<td data-sort="${{ PRONTO: 4, ARMANDO: 3, NEUTRO: 2, SEM_LEITURA: 1, EVITAR: 0 }[x.estado]}" title="${esc(why)}"><b class="${x.closed ? "dim" : SURF_TONE[x.estado]}">${arrow}${SURF_LBL[x.estado]}</b><div class="muted small">${x.closed ? `fechou ${x.closed.slice(8, 10)}/${x.closed.slice(5, 7)} · ` : ""}${esc(nums ? nums + stop : x.motivo)}</div></td>`; // prettier-ignore
 }
 
 export function viewWatch() {
@@ -334,6 +337,7 @@ export function viewWatch() {
   const onlyTop = p.watchNeedle === "true";
   // motor Surf (plano v2): tendência de 3 h aprovada + contexto diário em sombra + stop de referência
   const todayNY = nyClock(Date.now()).date;
+  const closesFor = (ser, day) => (ser?.close?.length && day ? ser.close.filter((_, i) => String(ser.dates?.[i] ?? "").slice(0, 10) < day) : null); // prettier-ignore
   const priorCloses = (ser) => (ser?.close?.length ? ser.close.filter((_, i) => String(ser.dates?.[i] ?? "").slice(0, 10) < todayNY) : null); // prettier-ignore
   const spyD = priorCloses(an.items.SPY?.series);
   const surf = Object.fromEntries(
@@ -342,7 +346,13 @@ export function viewWatch() {
       const q = quoteOf(it.sym);
       const spreadBp = q?.b > 0 && q?.a > 0 ? ((q.a - q.b) / ((q.a + q.b) / 2)) * 1e4 : null;
       const adv = d?.vcum?.[77] > 0 ? d.vcum[77] * d.c.at(-1) : null;
-      return [it.sym, surfRead({ c: d?.c ?? null, nyMin: d?.date === todayNY ? nyClock(Date.now()).min : null, adv, spreadBp, closesD: priorCloses(an.items[it.sym]?.series), spyD })]; // prettier-ignore
+      const nowMin = nyClock(Date.now()).min;
+      const live = d?.date === todayNY && nowMin >= 9 * 60 + 30 && nowMin <= 15 * 60;
+      // fora do horário do motor: a última leitura do pregão (até 15:00 NY), marcada com a data
+      const cut = !d?.c?.length || live ? d?.c ?? null : d.c.filter((_, i) => nyClock(d.t[i] * 1000).min < 15 * 60); // prettier-ignore
+      const prior = d?.date === todayNY ? closesFor(an.items[it.sym]?.series, todayNY) : closesFor(an.items[it.sym]?.series, d?.date); // prettier-ignore
+      const x = surfRead({ c: cut, nyMin: live ? nowMin : 15 * 60, adv, spreadBp: live ? spreadBp : null, closesD: prior, spyD: d?.date === todayNY ? spyD : closesFor(an.items.SPY?.series, d?.date) }); // prettier-ignore
+      return [it.sym, !live && d?.c?.length ? { ...x, closed: d.date } : x];
     }),
   );
   const shown = items
