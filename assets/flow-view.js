@@ -397,7 +397,12 @@ function drawTreemap(ctx, rows) {
       size: byGroup[g.id].reduce((a, b) => a + b.size, 0),
     }));
   const GAP = 2;
-  const HEAD = 18;
+  // altura reservada ao título do grupo = altura real do .tm-head (temas Cofre: alvo de 28 px), senão o título cobre os nomes
+  const HEAD =
+    typeof document !== "undefined" &&
+    /^(cofre|marfim|onix|safira)$/.test(document.documentElement.dataset.theme ?? "")
+      ? 28
+      : 18;
   const zoomed = ctx.prefs.flowGroup !== "all";
   let html = "";
   const boxes = new Map();
