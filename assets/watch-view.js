@@ -6,6 +6,7 @@ import { rotationIntraday } from "./rot-intraday.js";
 import { latestSessionSpeeds } from "./speed-learn.js";
 import { quadrantOf } from "./flow-engine.js";
 import { an, ensureAnalysis } from "./analysis-data.js";
+import { corrOf, loadReturns } from "./correl.js";
 import { traderDecision } from "./decision.js";
 import { quantOf } from "./quant-view.js";
 import { sessionInfo } from "./ta-signals.js";
@@ -326,7 +327,15 @@ export function viewWatch() {
   const stk = items.length ? streaksFor(items) : {};
   const sf = normStreakFilter(p.watchStreak);
   const sOn = streakFilterOn(sf);
+  // correlação com a carteira (mesmo motor da coluna de Sinais: retornos diários de ~120 pregões)
+  loadReturns();
+  const corMax = Number(p.watchCorr) || 0; // 0 = qualquer; 2 = até Baixa; 3 = até Média
+  const corr = Object.fromEntries(
+    items.map((it) => [it.sym, corrOf(it.sym, an.items[it.sym]?.series)]),
+  );
+  const corLvl = (c) => (c && !c.held ? Number(c.label[0]) : null);
   const shown = items
+    .filter((it) => !corMax || (corLvl(corr[it.sym]) != null && corLvl(corr[it.sym]) <= corMax))
     .filter(
       (it) =>
         (!sigs.length || sigs.includes(acc[it.sym]?.sig)) &&
@@ -347,7 +356,7 @@ export function viewWatch() {
   const sChip = (key, label, on) => `<button class="wl-chip" data-w-s="${esc(key)}" aria-pressed="${on}">${esc(label)}</button>`; // prettier-ignore
   const streakBar = `<span class="wl-fgrp"><span class="dim tt" title="Estrelas = em quantas das 6 janelas (1 min, 5 min, 15 min, 30 min, 1 h, 2 h) o ativo está subindo">Estrelas mínimas</span>${STREAK_WINDOWS.map((w, i) => sChip(`min:${i + 1}`, `≥ ${i + 1}★`, sf.min === i + 1)).join("")}</span><span class="wl-fgrp"><span class="dim tt" title="Só quem está subindo em TODAS as janelas marcadas">Subindo em</span>${STREAK_WINDOWS.map((w) => sChip(`win:${w.id}`, w.label, sf.win.includes(w.id))).join("")}</span>`; // prettier-ignore
   const filterBar = items.length
-    ? `<div class="wl-filters" role="group" aria-label="Filtros da lista">${streakBar}<span class="wl-fgrp"><span class="dim">Tendência 1–2 h</span><button class="wl-chip" data-setpref="watchStrong" data-val="${onlyStrong ? "false" : "true"}" aria-pressed="${onlyStrong}" title="Mostrar só os ativos com tendência FORTE agora">Só FORTE</button></span>${poBar}<span class="wl-fgrp"><span class="dim">Aceleração</span>${["entrar", "segurar", "sair", "repique", "aguardar"].map(chip).join("")}</span>${sigs.length || onlyStrong || poOn || sOn ? `<span class="wl-fgrp"><b>${shown.length} de ${items.length}</b><button class="btn small ghost" data-w-sig="clear">Limpar</button></span>` : ""}</div>` // prettier-ignore
+    ? `<div class="wl-filters" role="group" aria-label="Filtros da lista">${streakBar}<span class="wl-fgrp"><span class="dim">Tendência 1–2 h</span><button class="wl-chip" data-setpref="watchStrong" data-val="${onlyStrong ? "false" : "true"}" aria-pressed="${onlyStrong}" title="Mostrar só os ativos com tendência FORTE agora">Só FORTE</button></span>${poBar}<span class="wl-fgrp"><span class="dim">Aceleração</span>${["entrar", "segurar", "sair", "repique", "aguardar"].map(chip).join("")}</span><span class="wl-fgrp"><span class="dim tt" title="Correlação dos retornos diários (~120 pregões) do ativo com a sua carteira, em 5 níveis (quintis entre ~1.000 ativos; 1 = menos correlacionado). Filtro: só os que diversificam">Correlação c/ carteira</span>${[["2", "Até baixa (1–2)"], ["3", "Até média (1–3)"]].map(([v, l]) => `<button class="wl-chip" data-setpref="watchCorr" data-val="${corMax === Number(v) ? "" : v}" aria-pressed="${corMax === Number(v)}">${l}</button>`).join("")}</span>${sigs.length || onlyStrong || poOn || sOn || corMax ? `<span class="wl-fgrp"><b>${shown.length} de ${items.length}</b><button class="btn small ghost" data-w-sig="clear">Limpar</button></span>` : ""}</div>` // prettier-ignore
     : "";
 
   const tabs = lists
@@ -374,10 +383,11 @@ export function viewWatch() {
     ["dec", `<th>Decisão do trader</th>`, (c) => `<td>${c.dec?.now ? `<span class="tag ${c.dec.now.tone}">${esc(c.dec.now.label)}</span>` : c.r ? `<span class="dim">sem decisão</span>` : `<span class="dim">${c.fail ? esc(c.fail).slice(0, 30) : "carregando…"}</span>`}</td>`],
     ["score", `<th class="num">Nota</th>`, (c) => `<td class="num">${Number.isFinite(c.r?.score) ? Math.round(c.r.score) : "–"}</td>`],
     ["conf", `<th>Confiança</th>`, (c) => `<td>${esc(c.dec?.final?.conf ?? c.r?.confidence ?? "–")}</td>`],
+    ["corr", `<th class="num" title="Correlação dos retornos diários (~120 pregões) com a sua carteira. Nível 1–5 = quintil entre ~1.000 ativos (1 = menos correlacionado). ↓ = abaixo da correlação média da carteira (diversifica); ↑ = acima (concentra)">Correl. carteira</th>`, (c) => { const x = corr[c.sym]; return `<td class="num" data-sort="${x ? x.rho.toFixed(3) : ""}">${x ? `<span class="tag ${x.tone}">${x.arrow ? `${x.arrow} ` : ""}${esc(x.label)}</span><div class="muted small">ρ ${num(x.rho, 2)}</div>` : `<span class="dim">–</span>`}</td>`; }],
     ["sector", `<th>Setor / tipo</th>`, (c) => `<td class="muted">${esc((c.r?.sector ?? c.r?.type ?? "").slice(0, 22) || "–")}</td>`],
     ["bench", `<th>Contra</th>`, (c) => `<td class="muted">${esc(benchOf(c.sym) === "SPY" ? "S&P 500" : "Ibovespa")}</td>`],
   ]; // prettier-ignore
-  const COL_NAME = { price: "Preço", day: "Dia %", stars: "Estrelas", res: "Resiliência", acc: "Aceleração", strong: "Tendência forte", stop: "Stop móvel", trend3h: "Tendência 3 h", sess: "Sessão (pré/pregão/pós)", dec: "Decisão do trader", score: "Nota", conf: "Confiança", sector: "Setor / tipo", bench: "Contra", ...Object.fromEntries(STREAK_WINDOWS.map((w) => [w.id, `Variação ${w.label}`])), ...Object.fromEntries(PO_WIN.map((k) => [`po${k}`, `Tendência ${PO_LABEL[k]}`])), poref: "vs mínima" }; // prettier-ignore
+  const COL_NAME = { price: "Preço", day: "Dia %", stars: "Estrelas", res: "Resiliência", acc: "Aceleração", strong: "Tendência forte", stop: "Stop móvel", trend3h: "Tendência 3 h", sess: "Sessão (pré/pregão/pós)", dec: "Decisão do trader", score: "Nota", conf: "Confiança", corr: "Correlação c/ carteira", sector: "Setor / tipo", bench: "Contra", ...Object.fromEntries(STREAK_WINDOWS.map((w) => [w.id, `Variação ${w.label}`])), ...Object.fromEntries(PO_WIN.map((k) => [`po${k}`, `Tendência ${PO_LABEL[k]}`])), poref: "vs mínima" }; // prettier-ignore
   const lay = colLayout(
     COLS.map((c) => c[0]),
     p.watchCols,
@@ -495,6 +505,7 @@ export function initWatch() {
           p.watchStrong = "false";
           p.watchPo = {};
           p.watchStreak = normStreakFilter(null);
+          p.watchCorr = "";
         }
         savePrefs();
         return hooks.render();

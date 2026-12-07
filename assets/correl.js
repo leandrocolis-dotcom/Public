@@ -108,12 +108,34 @@ function pf() {
   return (cor.pf = { series, w, avg: sw > 0 ? sr / sw : null, cuts: quintiles(all) });
 }
 
-/** Correlação do ativo com a carteira: { rho, avg, label, arrow, tone, held } ou null. */
-export function corrOf(sym) {
+/**
+ * Retornos diários de uma série de fechamentos { dates, close } alinhados às datas da matriz (ativo fora do
+ * returns.json, ex.: da Watchlist). Dia sem fechamento no próprio dia ou no pregão anterior da matriz = null.
+ */
+export function alignReturns(series, dates) {
+  if (!series?.dates?.length || !dates?.length) return null;
+  const m = new Map(series.dates.map((d, i) => [String(d).slice(0, 10), series.close[i]]));
+  let n = 0;
+  const out = dates.map((d, i) => {
+    const a = m.get(d);
+    const b = i ? m.get(dates[i - 1]) : null;
+    if (!(a > 0 && b > 0)) return null;
+    n++;
+    return a / b - 1;
+  });
+  return n >= 30 ? out : null;
+}
+
+/**
+ * Correlação do ativo com a carteira: { rho, avg, label, arrow, tone, held } ou null. `series` (opcional) =
+ * fechamentos diários do ativo, usados quando ele não está na matriz.
+ */
+export function corrOf(sym, series = null) {
   const P = pf();
   if (!P || P.avg == null) return null;
   if (cor.memo.has(sym)) return cor.memo.get(sym);
-  const r = cor.data.r[sym];
+  const r = cor.data.r[sym] ?? alignReturns(series, cor.data.dates);
+  if (!r && !series) return null; // série ainda não chegou: não memoriza o vazio
   const rho = r ? pearson(r, P.series) : null;
   const held = (P.w[sym] ?? 0) > 0;
   const out =
