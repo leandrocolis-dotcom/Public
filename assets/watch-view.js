@@ -17,6 +17,8 @@ import { barsKey, useBars } from "./bars-hub.js";
 import { accelAt, accelSignal } from "./accel.js";
 import { strongTrend } from "./strong-trend.js";
 import { slopeOf } from "./slope.js";
+import { sideways } from "./sideways.js";
+import { barIndex } from "./strong-trend.js";
 import { esc, num, signed } from "./format.js";
 import { hooks, savePrefs, state } from "./state.js";
 import { pushLists } from "./cloud-sync.js";
@@ -205,7 +207,13 @@ function strongFor(syms) {
     const e = useBars(barsKey({ symbols: syms.slice(k, k + 40), win: "trend" }), { bg: true, onUpdate: () => hooks.render() }); // prettier-ignore
     for (const [s, d] of Object.entries(e?.data?.series ?? {})) {
       const rd = strongTrend(d, { sig: d.sig, vcum: d.vcum }, d.pc);
-      out[s] = { ...(rd ?? { wait: true, date: d.date }), slope: slopeOf(d.t, d.c) };
+      out[s] = {
+        ...(rd ?? { wait: true, date: d.date }),
+        slope: slopeOf(d.t, d.c),
+        side: d.c?.length
+          ? sideways(d, d.sig?.[Math.min(77, Math.max(0, barIndex(d.t.at(-1))))])
+          : null,
+      };
     }
   }
   return out;
@@ -219,6 +227,17 @@ function slopeCell(x) {
   const { pctH, r2, level } = x.slope;
   const tone = level === "baixa" ? "dim" : pctH > 0 ? "up" : "dn";
   return `<td class="num" data-sort="${(pctH * r2).toFixed(4)}"><b class="${tone}">${pctH > 0 ? "↗" : "↘"} ${signed(pctH, 2)}%/h</b><div class="muted small">conf. ${esc(level)} · R² ${num(r2, 2)}</div></td>`; // prettier-ignore
+}
+const SIDE_TIP =
+  "Lateral (andando de lado hoje), nota 0–100 nas barras de 5 min do pregão: eficiência (quanto do caminho virou deslocamento) 35, faixa do dia apertada contra o normal daquele horário (14 pregões) 30, falta de direção (R² baixo da reta) 20, preço cruzando a própria média várias vezes por hora 15. ↔ LATERAL ≥ 65; meio de lado 45–64. Precisa de 1 h de pregão. Use o filtro 'Esconder laterais' para tirá-los da lista. Modo sombra.";
+function sideCell(x) {
+  const sd = x?.side;
+  if (!x || !sd) return `<td class="num"><span class="dim">…</span></td>`;
+  if (sd.wait)
+    return `<td class="num"><span class="dim tt" title="Precisa de 1 h de pregão hoje">⏳</span></td>`;
+  const why = `Eficiência ${num(sd.er, 2)} · faixa ${sd.comp == null ? "–" : num(sd.comp, 2) + "× o normal"} · R² ${num(sd.r2, 2)} · ${num(sd.xh, 1)} travessias da média/h`; // prettier-ignore
+  const txt = sd.level === "lateral" ? `<b class="amber">↔ LATERAL ${sd.score}</b>` : sd.level === "meio" ? `<span>meio de lado ${sd.score}</span>` : `<span class="dim">anda ${sd.score}</span>`; // prettier-ignore
+  return `<td class="num" data-sort="${sd.score}" title="${esc(why)}">${txt}</td>`;
 }
 const strongStop = (x) => (x?.stop && x.level !== "sem" ? num(x.stop, x.stop < 10 ? 3 : 2) : "–");
 
@@ -255,7 +274,9 @@ export function viewWatch() {
     items.map((it) => [it.sym, corrOf(it.sym, an.items[it.sym]?.series)]),
   );
   const corLvl = (c) => (c && !c.held ? Number(c.label[0]) : null);
+  const hideFlat = p.watchFlat === "true";
   const shown = items
+    .filter((it) => !hideFlat || trd[it.sym]?.side?.level !== "lateral")
     .filter((it) => !corMax || (corLvl(corr[it.sym]) != null && corLvl(corr[it.sym]) <= corMax))
     .filter((it) => !sigs.length || sigs.includes(acc[it.sym]?.sig)) // prettier-ignore
     .filter((it) => passStreak(stk[it.sym], sf))
@@ -266,7 +287,7 @@ export function viewWatch() {
   const sChip = (key, label, on) => `<button class="wl-chip" data-w-s="${esc(key)}" aria-pressed="${on}">${esc(label)}</button>`; // prettier-ignore
   const streakBar = `<span class="wl-fgrp"><span class="dim tt" title="Estrelas = em quantas das 9 janelas (1, 5, 15 e 30 min, 1, 2, 3, 4 e 5 h) o ativo está subindo">Estrelas mínimas</span>${STREAK_WINDOWS.map((w, i) => sChip(`min:${i + 1}`, `≥ ${i + 1}★`, sf.min === i + 1)).join("")}</span><span class="wl-fgrp"><span class="dim tt" title="Só quem está subindo em TODAS as janelas marcadas">Subindo em</span>${STREAK_WINDOWS.map((w) => sChip(`win:${w.id}`, w.label, sf.win.includes(w.id))).join("")}</span>`; // prettier-ignore
   const filterBar = items.length
-    ? `<div class="wl-filters" role="group" aria-label="Filtros da lista">${streakBar}<span class="wl-fgrp"><span class="dim">Aceleração</span>${["entrar", "segurar", "sair", "repique", "aguardar"].map(chip).join("")}</span><span class="wl-fgrp"><span class="dim tt" title="Correlação dos retornos diários (~120 pregões) do ativo com a sua carteira, em 5 níveis (quintis entre ~1.000 ativos; 1 = menos correlacionado). Filtro: só os que diversificam">Correlação c/ carteira</span>${[["2", "Até baixa (1–2)"], ["3", "Até média (1–3)"]].map(([v, l]) => `<button class="wl-chip" data-setpref="watchCorr" data-val="${corMax === Number(v) ? "" : v}" aria-pressed="${corMax === Number(v)}">${l}</button>`).join("")}</span>${sigs.length || sOn || corMax ? `<span class="wl-fgrp"><b>${shown.length} de ${items.length}</b><button class="btn small ghost" data-w-sig="clear">Limpar</button></span>` : ""}</div>` // prettier-ignore
+    ? `<div class="wl-filters" role="group" aria-label="Filtros da lista">${streakBar}<span class="wl-fgrp"><span class="dim">Aceleração</span>${["entrar", "segurar", "sair", "repique", "aguardar"].map(chip).join("")}</span><span class="wl-fgrp"><span class="dim tt" title="Correlação dos retornos diários (~120 pregões) do ativo com a sua carteira, em 5 níveis (quintis entre ~1.000 ativos; 1 = menos correlacionado). Filtro: só os que diversificam">Correlação c/ carteira</span>${[["2", "Até baixa (1–2)"], ["3", "Até média (1–3)"]].map(([v, l]) => `<button class="wl-chip" data-setpref="watchCorr" data-val="${corMax === Number(v) ? "" : v}" aria-pressed="${corMax === Number(v)}">${l}</button>`).join("")}</span><span class="wl-fgrp"><span class="dim tt" title="${esc(SIDE_TIP)}">Lateral</span><button class="wl-chip" data-setpref="watchFlat" data-val="${hideFlat ? "false" : "true"}" aria-pressed="${hideFlat}">Esconder laterais</button></span>${sigs.length || sOn || corMax || hideFlat ? `<span class="wl-fgrp"><b>${shown.length} de ${items.length}</b><button class="btn small ghost" data-w-sig="clear">Limpar</button></span>` : ""}</div>` // prettier-ignore
     : "";
 
   const tabs = lists
@@ -285,6 +306,7 @@ export function viewWatch() {
     ["res", `<th class="num" title="Resiliência: a menor variação entre as 9 janelas. Positiva = sobe em todas; quanto maior, mais firme a alta">Resiliência</th>`, (c) => chCell(c.st?.res)],
     ["acc", `<th title="${esc(ACC_TIP)}">Aceleração</th>`, (c) => `<td class="wl-acc">${accCell(acc[c.sym])}</td>`],
     ["slope", `<th class="num" title="${esc(SL_TIP)}">Inclinação</th>`, (c) => slopeCell(trd[c.sym])],
+    ["side", `<th class="num" title="${esc(SIDE_TIP)}">Lateral</th>`, (c) => sideCell(trd[c.sym])],
     ["stop", `<th class="num" title="Stop móvel da tendência: o mais próximo entre o VWAP do pregão e a borda da faixa de ruído. Sobe (alta) ou desce (queda) com o preço; fechou do outro lado, saia.">Stop móvel</th>`, (c) => `<td class="num">${strongStop(trd[c.sym])}</td>`],
     ["sess", sessHead, (c) => `<td class="num wl-sess">${sessCell(ss.by[cur.id][c.sym])}</td>`],
     ["dec", `<th>Decisão do trader</th>`, (c) => `<td>${c.dec?.now ? `<span class="tag ${c.dec.now.tone}">${esc(c.dec.now.label)}</span>` : c.r ? `<span class="dim">sem decisão</span>` : `<span class="dim">${c.fail ? esc(c.fail).slice(0, 30) : "carregando…"}</span>`}</td>`],
@@ -294,7 +316,7 @@ export function viewWatch() {
     ["sector", `<th>Setor / tipo</th>`, (c) => `<td class="muted">${esc((c.r?.sector ?? c.r?.type ?? "").slice(0, 22) || "–")}</td>`],
     ["bench", `<th>Contra</th>`, (c) => `<td class="muted">${esc(benchOf(c.sym) === "SPY" ? "S&P 500" : "Ibovespa")}</td>`],
   ]; // prettier-ignore
-  const COL_NAME = { price: "Preço", day: "Dia %", stars: "Estrelas", res: "Resiliência", acc: "Aceleração", slope: "Inclinação (% /h + confiança)", stop: "Stop móvel", sess: "Sessão (pré/pregão/pós)", dec: "Decisão do trader", score: "Nota", conf: "Confiança", corr: "Correlação c/ carteira", sector: "Setor / tipo", bench: "Contra", ...Object.fromEntries(STREAK_WINDOWS.map((w) => [w.id, `Variação ${w.label}`])) }; // prettier-ignore
+  const COL_NAME = { price: "Preço", day: "Dia %", stars: "Estrelas", res: "Resiliência", acc: "Aceleração", slope: "Inclinação (% /h + confiança)", side: "Lateral (andando de lado)", stop: "Stop móvel", sess: "Sessão (pré/pregão/pós)", dec: "Decisão do trader", score: "Nota", conf: "Confiança", corr: "Correlação c/ carteira", sector: "Setor / tipo", bench: "Contra", ...Object.fromEntries(STREAK_WINDOWS.map((w) => [w.id, `Variação ${w.label}`])) }; // prettier-ignore
   const lay = colLayout(
     COLS.map((c) => c[0]),
     p.watchCols,
@@ -411,6 +433,7 @@ export function initWatch() {
         if (id === "clear") {
           p.watchStreak = normStreakFilter(null);
           p.watchCorr = "";
+          p.watchFlat = "false";
         }
         savePrefs();
         return hooks.render();
