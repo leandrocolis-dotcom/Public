@@ -112,6 +112,7 @@ import { fetchSnapshot, touchDemand } from "./cloud.js";
 import { liveChanged, snapshotUsable } from "./live-feed.js";
 import { demandSyms, setTouch } from "./quote-hub.js";
 import { routineIssues, sealLabel } from "./status-issues.js";
+import { foldCards, initCardFold } from "./card-fold.js";
 
 // separador decimal escolhido em Configurações (padrão: ponto) antes do primeiro desenho
 setDecimalSep(state.prefs.numSep ?? ".");
@@ -362,6 +363,8 @@ function render(opts) {
   if (enter) window.scrollTo({ top: 0, behavior: "instant" });
   enhance(view, { tab: viewKey, enter });
   enhanceTables(view);
+  initCardFold();
+  foldCards(view, state.prefs.tab);
   watchDeskMore(view, render);
   flashTicks(view);
   afterRender();

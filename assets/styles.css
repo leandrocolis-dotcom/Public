@@ -13594,3 +13594,50 @@ small.ib-warn {
   font: inherit;
   text-decoration: underline dotted;
 }
+
+/* Quadros recolhíveis da Carteira (card-fold.js): –/+ recolhe até o título; Σ deixa só a linha de totais */
+.fold-q {
+  position: relative;
+}
+.fold-q > .fold-ctl {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: flex;
+  gap: 4px;
+  z-index: 2;
+}
+.fold-btn {
+  min-width: 40px;
+  min-height: 40px;
+  border-radius: 10px;
+  border: 1px solid var(--border, rgba(127, 127, 127, 0.3));
+  background: var(--card, var(--bg, #111));
+  color: var(--text-2, inherit);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.fold-btn[aria-pressed="true"] {
+  color: var(--accent, inherit);
+  border-color: currentColor;
+}
+.fold-q > .fold-hd {
+  padding-right: 96px;
+}
+.fold-q.fold-min > :not(.fold-ctl):not(.fold-hd) {
+  display: none !important;
+}
+.fold-q.fold-min.fold-nohd {
+  min-height: 52px;
+  display: block;
+}
+.fold-q.fold-min.fold-nohd::before {
+  content: attr(data-fold-name) " (recolhido)";
+  display: block;
+  padding: 14px 96px 0 4px;
+  color: var(--text-3, inherit);
+}
+.fold-q.fold-sum table:has(tfoot) > tbody {
+  display: none;
+}
