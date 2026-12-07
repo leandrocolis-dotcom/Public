@@ -6,7 +6,7 @@ import { drawerChart } from "./charts.js";
 import { bindPinch, carryZoom, sessionRun, yBounds } from "./chart-zoom.js";
 import { fetchJSON } from "./net.js";
 import { barsKey, getBars, peekBars } from "./bars-hub.js";
-import { pal } from "./theme.js";
+import { alpha, pal } from "./theme.js";
 import { savePrefs, state } from "./state.js";
 import { INDICATORS, TOOLS, addDrawing, bollinger, drawingsFor, indOn, rsi, shortLab, smaOf, taPlugin } from "./chart-ta.js"; // prettier-ignore
 import { mkt } from "./market.js";
@@ -376,7 +376,14 @@ function taFor(sym, mode, labels, close, ref, d) {
       state.prefs.apDraw = addDrawing(state.prefs.apDraw, sym, dr);
       savePrefs();
     },
-    colors: () => ({ ...pal(), touch: TOUCH, cross: pal().text3 }),
+    avg: () => {
+      const r = state.valuation?.rows?.find((x) => x.sym === sym);
+      return r?.avg > 0 && r.qty ? r.avg : null;
+    },
+    colors: () => {
+      const p = pal();
+      return { ...p, touch: TOUCH, cross: p.text3, cost: p.text2, buyVeil: alpha(p.buy, 0.09), sellVeil: alpha(p.sell, 0.09) }; // prettier-ignore
+    },
   };
   ta.plugin = taPlugin(ctx);
   ta.ctx = ctx;

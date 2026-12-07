@@ -206,6 +206,32 @@ export function taPlugin(ctx) {
       c.beginPath();
       c.rect(a.left, a.top, a.right - a.left, a.bottom - a.top);
       c.clip();
+      // linha de custo (preço médio da carteira): véu entre o custo e o preço, tracejado em platina
+      const avg = ctx.avg?.();
+      const avgIn = Number.isFinite(avg) && avg >= sy.min && avg <= sy.max;
+      if (avgIn) {
+        const ya = Y(avg);
+        for (let i = 0; i < ctx.close.length - 1; i++) {
+          const v0 = ctx.close[i];
+          const v1 = ctx.close[i + 1];
+          if (!Number.isFinite(v0) || !Number.isFinite(v1)) continue;
+          c.fillStyle = (v0 + v1) / 2 >= avg ? col.buyVeil : col.sellVeil;
+          c.beginPath();
+          c.moveTo(X(i), ya);
+          c.lineTo(X(i), Y(v0));
+          c.lineTo(X(i + 1), Y(v1));
+          c.lineTo(X(i + 1), ya);
+          c.fill();
+        }
+        c.strokeStyle = col.cost;
+        c.lineWidth = 1.4;
+        c.setLineDash([7, 5]);
+        c.beginPath();
+        c.moveTo(a.left, ya);
+        c.lineTo(a.right, ya);
+        c.stroke();
+        c.setLineDash([]);
+      }
       const hTags = [];
       for (const d of ctx.drawings()) {
         if (d.t === "h") {
@@ -241,6 +267,8 @@ export function taPlugin(ctx) {
       }
       for (const v of hTags)
         if (v >= sy.min && v <= sy.max) tag(c, ax, Y(v), fmt(v), col.sell, col.bg);
+      if (Number.isFinite(avg))
+        costChip(c, a, avg, last, avgIn ? Y(avg) : null, avg > sy.max, fmt, col, ax);
       if (ptr && tool !== "none") {
         const p = toData(chart, ptr.x, ptr.y);
         c.strokeStyle = col.cross;
@@ -274,6 +302,52 @@ export function taPlugin(ctx) {
       pend = null;
     },
   };
+}
+
+/** "PM 104.20 · +6,1%": etiqueta contornada na régua + chip à esquerda; fora da janela, seta na borda. */
+export function costLabel(avg, last, fmt) {
+  const ch = Number.isFinite(last) && avg > 0 ? last / avg - 1 : null;
+  return `PM ${fmt(avg)}${ch == null ? "" : ` · ${ch >= 0 ? "+" : "−"}${num(Math.abs(ch) * 100, 1)}%`}`;
+}
+function costChip(c, a, avg, last, y, above, fmt, col, ax) {
+  const text = costLabel(avg, last, fmt);
+  c.font = "500 11px ui-monospace, SFMono-Regular, Menlo, monospace";
+  const chip = (x, yy, label) => {
+    const w = c.measureText(label).width + 14;
+    c.fillStyle = col.surface;
+    c.strokeStyle = col.cost;
+    c.lineWidth = 1;
+    c.beginPath();
+    c.roundRect?.(x, yy - 10, w, 20, 5);
+    if (!c.roundRect) c.rect(x, yy - 10, w, 20);
+    c.fill();
+    c.stroke();
+    c.fillStyle = col.cost;
+    c.textAlign = "left";
+    c.textBaseline = "middle";
+    c.fillText(label, x + 7, yy + 0.5);
+  };
+  if (y != null) {
+    chip(a.left + 8, y, text);
+    // régua lateral: contornada (o último preço é preenchido; o custo sussurra)
+    c.font = "600 11px ui-monospace, SFMono-Regular, Menlo, monospace";
+    const tw = Math.max(c.measureText(`PM ${fmt(avg)}`).width + 12, ax.w);
+    const yy = Math.min(Math.max(y, ax.top + 9), ax.bottom - 9);
+    c.fillStyle = col.bg;
+    c.strokeStyle = col.cost;
+    c.beginPath();
+    c.roundRect?.(ax.x, yy - 9, tw, 18, 4);
+    if (!c.roundRect) c.rect(ax.x, yy - 9, tw, 18);
+    c.fill();
+    c.stroke();
+    c.fillStyle = col.cost;
+    c.fillText(`PM ${fmt(avg)}`, ax.x + 6, yy + 0.5);
+    return;
+  }
+  const label = `${above ? "▲" : "▼"} ${text}`;
+  c.font = "500 11px ui-monospace, SFMono-Regular, Menlo, monospace";
+  const lw = c.measureText(label).width + 14;
+  chip(a.right - lw - 8, above ? a.top + 14 : a.bottom - 14, label);
 }
 
 function lineTrend(c, a, x0, y0, x1, y1, color, preview = false) {
