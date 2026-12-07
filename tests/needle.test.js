@@ -27,10 +27,30 @@ describe("needle v2", () => {
     const day = mk((i) => 100 * 0.998 ** i);
     expect(needleScore({ day, spy: flatSpy, beta: 1, nyMin: 720, adv: 1e9 }).nota).toBeLessThan(3);
   });
+  it("queda leve fica acima da queda forte (lista ordenável num dia vermelho)", () => {
+    const leve = needleScore({
+      day: mk((i) => 100 * (1 - 0.0004 * i) * (1 + (i % 2 ? 0.002 : -0.002))),
+      spy: flatSpy,
+      beta: 1,
+      nyMin: 720,
+      adv: 1e9,
+    });
+    const forte = needleScore({
+      day: mk((i) => 100 * 0.997 ** i),
+      spy: flatSpy,
+      beta: 1,
+      nyMin: 720,
+      adv: 1e9,
+    });
+    expect(leve.nota).toBeGreaterThan(forte.nota);
+    expect(leve.nota).toBeGreaterThan(0);
+  });
   it("só acompanha o mercado (β 1) = força relativa baixa", () => {
     const spy = mk((i) => 500 * 1.002 ** i);
     const day = mk((i) => 100 * 1.002 ** i);
-    expect(needleScore({ day, spy, beta: 1, nyMin: 720, adv: 1e9 }).parts.RS).toBeLessThan(0.5);
+    expect(needleScore({ day, spy, beta: 1, nyMin: 720, adv: 1e9 }).parts.RS).toBeLessThanOrEqual(
+      0.55,
+    );
   });
   it("antes das 10h ou ilíquido não vira agulha", () => {
     const day = mk((i) => 100 * 1.002 ** i, 2000);

@@ -2,14 +2,14 @@
 // Pergunta: quem está SUBINDO com força própria e de forma eficiente AGORA (não desde a abertura)?
 // Base: barras de 5 min do pregão regular de hoje (win=trend; pré/pós fora), as do SPY no mesmo horário e o beta diário.
 //  T  momentum: t de Newey-West (Bartlett, 2 defasagens) da soma dos retornos de 5 min em 60 min (12 barras)
-//     e 120 min (24); T = 0,65·clamp(t60/3) + 0,35·clamp(t120/3). t já é retorno ÷ ruído do próprio ativo.  35
+//     e 120 min (24); T = 0,65·sim(t60/3) + 0,35·sim(t120/3), sim(x) = 0,5 + 0,5·clamp(x, −1, 1). t já é retorno ÷ ruído do próprio ativo.  35
 //  P  eficiência de Kaufman em 60 min (|deslocamento| ÷ caminho); 0 se o deslocamento for negativo;
-//     P = clamp((ER − 0,2)/0,5).                                                                         20
+//     P = sim(ER/0,6).                                                                         20
 //  RS força relativa: (retorno 60 min − β × SPY 60 min) ÷ ruído idiossincrático de 60 min;
-//     RS = clamp((Z + 1)/3). β diário de ~120 pregões, encolhido 1/3 rumo a 1.                            20
-//  V  VWAP: 0,6·clamp((preço/VWAP − 1)/ATR5 ÷ 0,5) + 0,4·clamp(subida da VWAP em 30 min ÷ ruído ÷ 0,5)    15
+//     RS = sim(Z/2). β diário de ~120 pregões, encolhido 1/3 rumo a 1.                            20
+//  V  VWAP: 0,6·sim(ext ATR) + 0,4·sim(VWAP 30 min ÷ ruído ÷ 0,5)    15
 //  VOL volume relativo = volume de hoje ÷ média acumulada até o mesmo horário (14 pregões);
-//     VOL = clamp(ln(RVOL)/ln 2).                                                                         10
+//     VOL = sim(ln RVOL/ln 2) no lado do momento.                                                                         10
 // Parte sem dado sai da conta (T e P são obrigatórios). 🎯 agulha = nota ≥ 7 E elegível: 10h–15h30 de NY,
 // giro médio ≥ US$ 20 mi/dia e não esticado (preço até 3 ATR5 acima da VWAP). Pesos e cortes = hipótese
 // registrada, sem estudo; não ajustar pelo resultado do diário. Puro; modo sombra, não é recomendação.
@@ -23,7 +23,8 @@ export const NEEDLE = {
   open: 600, // 10h00 NY (min)
   late: 930, // 15h30 NY
 };
-const cl = (x) => Math.min(1, Math.max(0, x));
+// Escala simétrica: 0,5 = neutro, 0 = muito contra, 1 = muito a favor (queda gradua 0–5, alta 5–10).
+const sy = (x) => 0.5 + 0.5 * Math.min(1, Math.max(-1, x));
 const sum = (a) => a.reduce((s, x) => s + x, 0);
 const rets = (c) => c.slice(1).map((x, i) => Math.log(x / c[i]));
 
@@ -58,9 +59,9 @@ export function needleScore({ day, spy = null, beta = null, nyMin = null, adv = 
   const r = rets(c);
   const t60 = nwT(r.slice(-12));
   const t120 = r.length >= 24 ? nwT(r.slice(-24)) : null;
-  const T = t60 == null ? null : t120 == null ? cl(t60 / NEEDLE.tCap) : 0.65 * cl(t60 / NEEDLE.tCap) + 0.35 * cl(t120 / NEEDLE.tCap); // prettier-ignore
+  const T = t60 == null ? null : t120 == null ? sy(t60 / NEEDLE.tCap) : 0.65 * sy(t60 / NEEDLE.tCap) + 0.35 * sy(t120 / NEEDLE.tCap); // prettier-ignore
   const er = erSigned(c.slice(-13));
-  const P = er <= 0 ? 0 : cl((er - 0.2) / 0.5);
+  const P = sy(er / 0.6);
 
   // força relativa contra o SPY nas mesmas barras (casadas pelo horário)
   let RS = null;
@@ -78,7 +79,7 @@ export function needleScore({ day, spy = null, beta = null, nyMin = null, adv = 
       const w = Math.min(12, res.length);
       if (sd > 0) {
         z = sum(res.slice(-w)) / (sd * Math.sqrt(w));
-        RS = cl((z + 1) / 3);
+        RS = sy(z / 2);
       }
     }
   }
@@ -101,7 +102,7 @@ export function needleScore({ day, spy = null, beta = null, nyMin = null, adv = 
       ext = (c[n - 1] / vw[n - 1] - 1) / atr;
       const k = Math.max(0, n - 7);
       const sl = sd5 > 0 ? Math.log(vw[n - 1] / vw[k]) / (sd5 * Math.sqrt(n - 1 - k || 1)) : 0;
-      V = 0.6 * cl(ext / 0.5) + 0.4 * cl(sl / 0.5);
+      V = 0.6 * sy(ext / 1) + 0.4 * sy(sl / 0.5);
     }
   }
 
@@ -112,7 +113,8 @@ export function needleScore({ day, spy = null, beta = null, nyMin = null, adv = 
   const ref = day.vcum?.[Math.min(77, k)];
   if (ref > 0 && day.v?.length) {
     rvol = sum(day.v) / ref;
-    VOL = cl(Math.log(rvol) / Math.LN2);
+    // Volume confirma o lado do momento: alto numa queda puxa a nota para baixo.
+    VOL = 0.5 + (sy(Math.log(rvol) / Math.LN2) - 0.5) * (T >= 0.5 ? 1 : -1);
   }
 
   const parts = { T, P, RS, V, VOL };
