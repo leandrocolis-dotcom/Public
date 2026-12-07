@@ -159,3 +159,25 @@ export function hedgeOf(sym, name = "") {
   const spy = r?.[sym] && r.SPY ? pearson(r[sym], r.SPY) : null;
   return (spy != null && spy <= -0.5) || HEDGE_NAME.test(name) ? { spy } : null;
 }
+
+/** β diário do ativo contra o SPY (~120 pregões de data/returns.json; fora da matriz, a série da api/analyze). */
+export function betaOf(sym, series = null) {
+  const d = cor.data;
+  if (!d?.r?.SPY) return null;
+  const a = d.r[sym] ?? alignReturns(series, d.dates);
+  const b = d.r.SPY;
+  if (!a) return null;
+  let sa = 0;
+  let sb = 0;
+  let n = 0;
+  for (let i = 0; i < a.length; i++)
+    if (a[i] != null && b[i] != null) ((sa += a[i]), (sb += b[i]), n++);
+  if (n < 30) return null;
+  const ma = sa / n;
+  const mb = sb / n;
+  let cv = 0;
+  let vb = 0;
+  for (let i = 0; i < a.length; i++)
+    if (a[i] != null && b[i] != null) ((cv += (a[i] - ma) * (b[i] - mb)), (vb += (b[i] - mb) ** 2));
+  return vb ? cv / vb : null;
+}

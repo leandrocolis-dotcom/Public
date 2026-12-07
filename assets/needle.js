@@ -1,30 +1,131 @@
-// Nota "agulha no palheiro" 0–10 (07/12/2026, pedido do usuário): achar quem está SUBINDO de forma firme hoje,
-// sem andar de lado. Junta as variáveis do motor da Watchlist, cada parte 0–1:
-//  I  inclinação do dia (%/h) × confiança da reta (R²); cheia com +0,5%/h e R² 1          (peso 30)
-//  E  estrelas: janelas de 1 min a 5 h subindo (0–9)                                       (peso 20)
-//  L  não lateral = 1 − nota Lateral ÷ 100                                                (peso 20)
-//  R  resiliência (menor variação das janelas): 0 em −1%, cheia em +1%                     (peso 15)
-//  A  aceleração U (−100 a +100): 0 em −50, cheia em +50                                    (peso 15)
-// Travas: inclinação ≤ 0 ou LATERAL → nota no máximo 3 (não é agulha). Parte que falta sai da conta.
-// Puro; modo sombra, sem estudo de vantagem.
-export const NEEDLE = { w: { I: 30, E: 20, L: 20, R: 15, A: 15 }, cap: 3, top: 7 };
+// Nota "agulha no palheiro" 0–10, v2 (07/12/2026): reescrita após auditoria externa (GPT) julgada pelo Claude.
+// Pergunta: quem está SUBINDO com força própria e de forma eficiente AGORA (não desde a abertura)?
+// Base: barras de 5 min do pregão regular de hoje (win=trend; pré/pós fora), as do SPY no mesmo horário e o beta diário.
+//  T  momentum: t de Newey-West (Bartlett, 2 defasagens) da soma dos retornos de 5 min em 60 min (12 barras)
+//     e 120 min (24); T = 0,65·clamp(t60/3) + 0,35·clamp(t120/3). t já é retorno ÷ ruído do próprio ativo.  35
+//  P  eficiência de Kaufman em 60 min (|deslocamento| ÷ caminho); 0 se o deslocamento for negativo;
+//     P = clamp((ER − 0,2)/0,5).                                                                         20
+//  RS força relativa: (retorno 60 min − β × SPY 60 min) ÷ ruído idiossincrático de 60 min;
+//     RS = clamp((Z + 1)/3). β diário de ~120 pregões, encolhido 1/3 rumo a 1.                            20
+//  V  VWAP: 0,6·clamp((preço/VWAP − 1)/ATR5 ÷ 0,5) + 0,4·clamp(subida da VWAP em 30 min ÷ ruído ÷ 0,5)    15
+//  VOL volume relativo = volume de hoje ÷ média acumulada até o mesmo horário (14 pregões);
+//     VOL = clamp(ln(RVOL)/ln 2).                                                                         10
+// Parte sem dado sai da conta (T e P são obrigatórios). 🎯 agulha = nota ≥ 7 E elegível: 10h–15h30 de NY,
+// giro médio ≥ US$ 20 mi/dia e não esticado (preço até 3 ATR5 acima da VWAP). Pesos e cortes = hipótese
+// registrada, sem estudo; não ajustar pelo resultado do diário. Puro; modo sombra, não é recomendação.
+export const NEEDLE = {
+  w: { T: 35, P: 20, RS: 20, V: 15, VOL: 10 },
+  top: 7,
+  tCap: 3,
+  lag: 2,
+  minAdv: 20e6,
+  maxExt: 3,
+  open: 600, // 10h00 NY (min)
+  late: 930, // 15h30 NY
+};
 const cl = (x) => Math.min(1, Math.max(0, x));
+const sum = (a) => a.reduce((s, x) => s + x, 0);
+const rets = (c) => c.slice(1).map((x, i) => Math.log(x / c[i]));
 
-export function needleScore({ slope, side, stars, starsMax = 9, res, U } = {}) {
-  const parts = {
-    I: slope && !slope.short ? cl(slope.pctH / 0.5) * slope.r2 : null,
-    E: stars == null ? null : cl(stars / starsMax),
-    L: side && !side.wait ? 1 - side.score / 100 : null,
-    R: res == null ? null : cl((res + 0.01) / 0.02),
-    A: U == null ? null : cl((U + 50) / 100),
-  };
+/** t de Newey-West da SOMA dos retornos (kernel de Bartlett). */
+export function nwT(r, lag = NEEDLE.lag) {
+  const n = r.length;
+  if (n < 4) return null;
+  const m = sum(r) / n;
+  const d = r.map((x) => x - m);
+  const g = (l) => sum(d.slice(l).map((x, i) => x * d[i])) / n;
+  let lrv = g(0);
+  for (let l = 1; l <= Math.min(lag, n - 1); l++) lrv += 2 * (1 - l / (lag + 1)) * g(l);
+  if (!(lrv > 0)) return null;
+  return sum(r) / Math.sqrt(n * lrv);
+}
+
+/** Eficiência de Kaufman com sinal (negativa = deslocamento para baixo). */
+export function erSigned(c) {
+  let path = 0;
+  for (let i = 1; i < c.length; i++) path += Math.abs(Math.log(c[i] / c[i - 1]));
+  return path ? Math.log(c.at(-1) / c[0]) / path : 0;
+}
+
+/**
+ * day = { t, h, l, c, v, vcum, n? } (5 min, pregão de hoje); spy = idem do SPY; beta = β diário; nyMin = minutos
+ * de NY da última barra; adv = giro médio em US$/dia. Devolve null sem ao menos 30 min de pregão.
+ */
+export function needleScore({ day, spy = null, beta = null, nyMin = null, adv = null } = {}) {
+  const c = day?.c ?? [];
+  const n = c.length;
+  if (n < 7) return null;
+  const r = rets(c);
+  const t60 = nwT(r.slice(-12));
+  const t120 = r.length >= 24 ? nwT(r.slice(-24)) : null;
+  const T = t60 == null ? null : t120 == null ? cl(t60 / NEEDLE.tCap) : 0.65 * cl(t60 / NEEDLE.tCap) + 0.35 * cl(t120 / NEEDLE.tCap); // prettier-ignore
+  const er = erSigned(c.slice(-13));
+  const P = er <= 0 ? 0 : cl((er - 0.2) / 0.5);
+
+  // força relativa contra o SPY nas mesmas barras (casadas pelo horário)
+  let RS = null;
+  let z = null;
+  if (spy?.c?.length && day.t) {
+    const at = new Map(spy.t.map((x, i) => [x, spy.c[i]]));
+    const pairs = day.t.map((x, i) => [c[i], at.get(x)]).filter(([, s]) => s > 0);
+    if (pairs.length >= 7) {
+      const b = beta == null ? 1 : (2 * beta + 1) / 3;
+      const ra = rets(pairs.map((p) => p[0]));
+      const rs = rets(pairs.map((p) => p[1]));
+      const res = ra.map((x, i) => x - b * rs[i]);
+      const m = sum(res) / res.length;
+      const sd = Math.sqrt(sum(res.map((x) => (x - m) ** 2)) / Math.max(1, res.length - 1));
+      const w = Math.min(12, res.length);
+      if (sd > 0) {
+        z = sum(res.slice(-w)) / (sd * Math.sqrt(w));
+        RS = cl((z + 1) / 3);
+      }
+    }
+  }
+
+  // VWAP: distância em ATR de 5 min e subida em 30 min
+  let V = null;
+  let ext = null;
+  if (day.v?.length === n && day.h && day.l) {
+    let pv = 0;
+    let vv = 0;
+    const vw = [];
+    for (let i = 0; i < n; i++) {
+      pv += ((day.h[i] + day.l[i] + c[i]) / 3) * (day.v[i] || 0);
+      vv += day.v[i] || 0;
+      vw.push(vv ? pv / vv : c[i]);
+    }
+    const atr = sum(day.h.map((h, i) => (h - day.l[i]) / c[i])) / n;
+    const sd5 = Math.sqrt(sum(r.map((x) => x * x)) / Math.max(1, r.length));
+    if (atr > 0 && vv > 0) {
+      ext = (c[n - 1] / vw[n - 1] - 1) / atr;
+      const k = Math.max(0, n - 7);
+      const sl = sd5 > 0 ? Math.log(vw[n - 1] / vw[k]) / (sd5 * Math.sqrt(n - 1 - k || 1)) : 0;
+      V = 0.6 * cl(ext / 0.5) + 0.4 * cl(sl / 0.5);
+    }
+  }
+
+  // volume relativo ao mesmo horário
+  let VOL = null;
+  let rvol = null;
+  const k = n - 1;
+  const ref = day.vcum?.[Math.min(77, k)];
+  if (ref > 0 && day.v?.length) {
+    rvol = sum(day.v) / ref;
+    VOL = cl(Math.log(rvol) / Math.LN2);
+  }
+
+  const parts = { T, P, RS, V, VOL };
+  if (T == null) return null;
   let s = 0;
-  let w = 0;
-  for (const [k, v] of Object.entries(parts))
-    if (v != null) ((s += v * NEEDLE.w[k]), (w += NEEDLE.w[k]));
-  if (w < 50) return null; // pouca informação para dar nota
-  let nota = (10 * s) / w;
-  const blocked = (slope && !slope.short && slope.pctH <= 0) || side?.level === "lateral";
-  if (blocked) nota = Math.min(nota, NEEDLE.cap);
-  return { nota: Math.round(nota * 10) / 10, parts, blocked };
+  let wsum = 0;
+  for (const [key, val] of Object.entries(parts))
+    if (val != null) ((s += val * NEEDLE.w[key]), (wsum += NEEDLE.w[key]));
+  const nota = Math.round((100 * s) / wsum) / 10;
+  const why = [];
+  if (nyMin != null && nyMin < NEEDLE.open) why.push("antes das 10h (provisória)");
+  if (nyMin != null && nyMin >= NEEDLE.late) why.push("depois das 15h30");
+  if (adv != null && adv < NEEDLE.minAdv) why.push("giro < US$ 20 mi/dia");
+  if (ext != null && ext > NEEDLE.maxExt) why.push(`esticado: ${ext.toFixed(1)} ATR acima da VWAP`);
+  return { nota, parts, t60, t120, er, z, ext, rvol, eligible: !why.length, why, agulha: nota >= NEEDLE.top && !why.length }; // prettier-ignore
 }

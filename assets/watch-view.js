@@ -6,7 +6,7 @@ import { rotationIntraday } from "./rot-intraday.js";
 import { latestSessionSpeeds } from "./speed-learn.js";
 import { quadrantOf } from "./flow-engine.js";
 import { an, ensureAnalysis } from "./analysis-data.js";
-import { corrOf, loadReturns } from "./correl.js";
+import { betaOf, corrOf, loadReturns } from "./correl.js";
 import { traderDecision } from "./decision.js";
 import { quantOf } from "./quant-view.js";
 import { sessionInfo } from "./ta-signals.js";
@@ -17,6 +17,7 @@ import { barsKey, useBars } from "./bars-hub.js";
 import { accelAt, accelSignal } from "./accel.js";
 import { strongTrend } from "./strong-trend.js";
 import { slopeOf } from "./slope.js";
+import { nyClock } from "./sessions.js";
 import { sideways } from "./sideways.js";
 import { NEEDLE, needleScore } from "./needle.js";
 import { barIndex } from "./strong-trend.js";
@@ -230,13 +231,15 @@ function slopeCell(x) {
   return `<td class="num" data-sort="${(pctH * r2).toFixed(4)}"><b class="${tone}">${pctH > 0 ? "↗" : "↘"} ${signed(pctH, 2)}%/h</b><div class="muted small">conf. ${esc(level)} · R² ${num(r2, 2)}</div></td>`; // prettier-ignore
 }
 const NEEDLE_TIP =
-  "Nota 0–10 (agulha no palheiro): quem está subindo firme hoje sem andar de lado. Soma: inclinação do dia × confiança da reta 30%, estrelas (janelas de 1 min a 5 h subindo) 20%, não lateral 20%, resiliência (menor variação das janelas) 15%, aceleração 15%. Inclinação negativa ou LATERAL = no máximo 3. A lista vem ranqueada por esta nota (empate: estrelas). Agulha = nota ≥ 7. Modo sombra, sem estudo de vantagem; não é recomendação.";
+  "Nota 0–10 v2 (agulha no palheiro): quem sobe com força PRÓPRIA e de forma eficiente AGORA (barras de 5 min do pregão regular). Momentum 35% (t de Newey-West em 60 e 120 min: retorno ÷ ruído do próprio ativo), eficiência de Kaufman 60 min 20%, força relativa contra o SPY ajustada pelo beta 20%, VWAP (acima e subindo) 15%, volume relativo ao mesmo horário 10%. 🎯 agulha = nota ≥ 7 e elegível: 10h–15h30 de NY, giro ≥ US$ 20 mi/dia e até 3 ATR acima da VWAP (não esticado). Lista ranqueada por esta nota. Hipótese sem estudo; modo sombra, não é recomendação.";
 function needleCell(n) {
   if (!n) return `<td class="num"><span class="dim">…</span></td>`;
-  const P = { I: "inclinação", E: "estrelas", L: "não lateral", R: "resiliência", A: "aceleração" };
-  const why = Object.entries(n.parts).filter(([, v]) => v != null).map(([k, v]) => `${P[k]} ${Math.round(v * 100)}%`).join(" · ") + (n.blocked ? " · travada em 3 (caindo ou lateral)" : ""); // prettier-ignore
-  const tone = n.nota >= NEEDLE.top ? "up" : n.nota <= NEEDLE.cap ? "dim" : "";
-  return `<td class="num" data-sort="${n.nota}" title="${esc(why)}"><b class="${tone}">${n.nota >= NEEDLE.top ? "🎯 " : ""}${num(n.nota, 1)}</b></td>`;
+  const P = { T: "momentum", P: "eficiência", RS: "força vs SPY", V: "VWAP", VOL: "volume" };
+  const parts = Object.entries(n.parts).filter(([, v]) => v != null).map(([k, v]) => `${P[k]} ${Math.round(v * 100)}%`).join(" · "); // prettier-ignore
+  const why = `${parts} · t60 ${n.t60 == null ? "–" : num(n.t60, 1)}${n.rvol ? ` · volume ${num(n.rvol, 1)}x` : ""}${n.why.length ? ` · fora: ${n.why.join("; ")}` : ""}`; // prettier-ignore
+  const tone = n.agulha ? "up" : n.nota < 3 ? "dim" : "";
+  const flag = n.nota >= NEEDLE.top && !n.agulha ? ` <span class="amber">⚠</span>` : "";
+  return `<td class="num" data-sort="${n.nota}" title="${esc(why)}"><b class="${tone}">${n.agulha ? "🎯 " : ""}${num(n.nota, 1)}</b>${flag}</td>`;
 }
 const SIDE_TIP =
   "Lateral (andando de lado hoje), nota 0–100 nas barras de 5 min do pregão: eficiência (quanto do caminho virou deslocamento) 35, faixa do dia apertada contra o normal daquele horário (14 pregões) 30, falta de direção (R² baixo da reta) 20, preço cruzando a própria média várias vezes por hora 15. ↔ LATERAL ≥ 65; meio de lado 45–64. Precisa de 1 h de pregão. Use o filtro 'Esconder laterais' para tirá-los da lista. Modo sombra.";
@@ -265,7 +268,7 @@ export function viewWatch() {
   const { pending, err } = items.length ? tailsFor(items, wk) : { tails: [] };
   const ss = items.length ? sessionsFor(items) : { by: { pre: {}, reg: {}, post: {} }, iso: {} };
   const acc = accelFor(syms.filter((s) => !/\.SA$|^\^/.test(s)));
-  const trd = strongFor(syms.filter((s) => !/\.SA$|^\^/.test(s)));
+  const trd = strongFor([...new Set([...syms.filter((s) => !/\.SA$|^\^/.test(s)), "SPY"])]);
   const unit = win.intra ? "h" : "pregão";
   // coluna única da sessão que está acontecendo agora (fora do horário: o último pós)
   const cur = currentSession(Date.now() / 1000, sessionInfo);
@@ -285,15 +288,20 @@ export function viewWatch() {
   );
   const corLvl = (c) => (c && !c.held ? Number(c.label[0]) : null);
   const hideFlat = p.watchFlat === "true";
+  const spyBars = trd.SPY?.bars ?? null;
   const needle = Object.fromEntries(
     items.map((it) => {
-      const x = trd[it.sym];
-      return [it.sym, needleScore({ slope: x?.slope, side: x?.side, stars: stk[it.sym]?.stars, starsMax: STREAK_WINDOWS.length, res: stk[it.sym]?.res, U: acc[it.sym]?.U })]; // prettier-ignore
+      const d = trd[it.sym]?.bars;
+      if (!d?.c?.length) return [it.sym, null];
+      const last = d.t.at(-1);
+      const nyMin = last ? nyClock(last * 1000).min : null;
+      const adv = d.vcum?.[77] > 0 ? d.vcum[77] * d.c.at(-1) : null;
+      return [it.sym, needleScore({ day: d, spy: it.sym === "SPY" ? null : spyBars, beta: betaOf(it.sym, an.items[it.sym]?.series), nyMin, adv })]; // prettier-ignore
     }),
   );
   const onlyTop = p.watchNeedle === "true";
   const shown = items
-    .filter((it) => !onlyTop || (needle[it.sym]?.nota ?? 0) >= NEEDLE.top)
+    .filter((it) => !onlyTop || needle[it.sym]?.agulha)
     .filter((it) => !hideFlat || trd[it.sym]?.side?.level !== "lateral")
     .filter((it) => !corMax || (corLvl(corr[it.sym]) != null && corLvl(corr[it.sym]) <= corMax))
     .filter((it) => !sigs.length || sigs.includes(acc[it.sym]?.sig)) // prettier-ignore
@@ -310,7 +318,7 @@ export function viewWatch() {
   const sChip = (key, label, on) => `<button class="wl-chip" data-w-s="${esc(key)}" aria-pressed="${on}">${esc(label)}</button>`; // prettier-ignore
   const streakBar = `<span class="wl-fgrp"><span class="dim tt" title="Estrelas = em quantas das 9 janelas (1, 5, 15 e 30 min, 1, 2, 3, 4 e 5 h) o ativo está subindo">Estrelas mínimas</span>${STREAK_WINDOWS.map((w, i) => sChip(`min:${i + 1}`, `≥ ${i + 1}★`, sf.min === i + 1)).join("")}</span><span class="wl-fgrp"><span class="dim tt" title="Só quem está subindo em TODAS as janelas marcadas">Subindo em</span>${STREAK_WINDOWS.map((w) => sChip(`win:${w.id}`, w.label, sf.win.includes(w.id))).join("")}</span>`; // prettier-ignore
   const filterBar = items.length
-    ? `<div class="wl-filters" role="group" aria-label="Filtros da lista">${streakBar}<span class="wl-fgrp"><span class="dim">Aceleração</span>${["entrar", "segurar", "sair", "repique", "aguardar"].map(chip).join("")}</span><span class="wl-fgrp"><span class="dim tt" title="Correlação dos retornos diários (~120 pregões) do ativo com a sua carteira, em 5 níveis (quintis entre ~1.000 ativos; 1 = menos correlacionado). Filtro: só os que diversificam">Correlação c/ carteira</span>${[["2", "Até baixa (1–2)"], ["3", "Até média (1–3)"]].map(([v, l]) => `<button class="wl-chip" data-setpref="watchCorr" data-val="${corMax === Number(v) ? "" : v}" aria-pressed="${corMax === Number(v)}">${l}</button>`).join("")}</span><span class="wl-fgrp"><span class="dim tt" title="${esc(NEEDLE_TIP)}">Nota</span><button class="wl-chip" data-setpref="watchNeedle" data-val="${onlyTop ? "false" : "true"}" aria-pressed="${onlyTop}">Só agulhas (≥ ${NEEDLE.top})</button></span><span class="wl-fgrp"><span class="dim tt" title="${esc(SIDE_TIP)}">Lateral</span><button class="wl-chip" data-setpref="watchFlat" data-val="${hideFlat ? "false" : "true"}" aria-pressed="${hideFlat}">Esconder laterais</button></span>${sigs.length || sOn || corMax || hideFlat || onlyTop ? `<span class="wl-fgrp"><b>${shown.length} de ${items.length}</b><button class="btn small ghost" data-w-sig="clear">Limpar</button></span>` : ""}</div>` // prettier-ignore
+    ? `<div class="wl-filters" role="group" aria-label="Filtros da lista">${streakBar}<span class="wl-fgrp"><span class="dim">Aceleração</span>${["entrar", "segurar", "sair", "repique", "aguardar"].map(chip).join("")}</span><span class="wl-fgrp"><span class="dim tt" title="Correlação dos retornos diários (~120 pregões) do ativo com a sua carteira, em 5 níveis (quintis entre ~1.000 ativos; 1 = menos correlacionado). Filtro: só os que diversificam">Correlação c/ carteira</span>${[["2", "Até baixa (1–2)"], ["3", "Até média (1–3)"]].map(([v, l]) => `<button class="wl-chip" data-setpref="watchCorr" data-val="${corMax === Number(v) ? "" : v}" aria-pressed="${corMax === Number(v)}">${l}</button>`).join("")}</span><span class="wl-fgrp"><span class="dim tt" title="${esc(NEEDLE_TIP)}">Nota</span><button class="wl-chip" data-setpref="watchNeedle" data-val="${onlyTop ? "false" : "true"}" aria-pressed="${onlyTop}">Só agulhas 🎯</button></span><span class="wl-fgrp"><span class="dim tt" title="${esc(SIDE_TIP)}">Lateral</span><button class="wl-chip" data-setpref="watchFlat" data-val="${hideFlat ? "false" : "true"}" aria-pressed="${hideFlat}">Esconder laterais</button></span>${sigs.length || sOn || corMax || hideFlat || onlyTop ? `<span class="wl-fgrp"><b>${shown.length} de ${items.length}</b><button class="btn small ghost" data-w-sig="clear">Limpar</button></span>` : ""}</div>` // prettier-ignore
     : "";
 
   const tabs = lists
