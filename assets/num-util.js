@@ -17,3 +17,6 @@ export const meanOrNull = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / x
 
 /** Limita x a [lo, hi] (padrão −1 a +1). */
 export const clamp = (x, lo = -1, hi = 1) => Math.max(lo, Math.min(hi, x));
+
+/** Classe de cor do número: "up" (alta), "down" (queda) ou "" (zero/sem número). */
+export const tone = (x) => (!fin(x) || Math.abs(x) < 1e-9 ? "" : x > 0 ? "up" : "down");

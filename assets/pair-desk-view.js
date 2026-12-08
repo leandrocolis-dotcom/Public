@@ -13,13 +13,12 @@ import { quoteOf } from "./asset-pop.js";
 import { zoneOf } from "./regime-zones.js";
 import { decSep, esc, num } from "./format.js";
 import { hooks, savePrefs, state } from "./state.js";
-import { fin, sgn } from "./num-util.js";
+import { fin, sgn, tone } from "./num-util.js";
 import { it } from "./info-tips.js";
 
 const usd = (x, d = 0) => (fin(x) ? `${x < 0 ? "−" : ""}US$ ${num(Math.abs(x), d)}` : "–");
 const sUsd = (x, d = 0) => (fin(x) ? `${sgn(x)}US$ ${num(Math.abs(x), d)}` : "–");
 const sPct = (x, d = 1) => (fin(x) ? `${sgn(x)}${num(Math.abs(x) * 100, d)}%` : "–");
-const tone = (x) => (!fin(x) || Math.abs(x) < 1e-9 ? "" : x > 0 ? "up" : "down");
 const px = (x) => (fin(x) ? num(x, x < 10 ? 3 : 2) : "–");
 const qtyTxt = (q) => num(q, q % 1 ? 2 : 0);
 const keyOf = ([a, b]) => `${a}-${b}`;

@@ -42,6 +42,9 @@ export async function extHandler(sp, res) {
       }
     }),
   );
-  res.setHeader("Cache-Control", Object.keys(out).length ? "public, s-maxage=60" : "no-store");
+  res.setHeader(
+    "Cache-Control",
+    Object.keys(out).length ? "public, s-maxage=60, stale-while-revalidate=60" : "no-store",
+  );
   res.status(Object.keys(out).length ? 200 : 502).json({ kind, fetched_at: new Date().toISOString(), tape: out, errors }); // prettier-ignore
 }

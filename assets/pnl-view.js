@@ -17,12 +17,11 @@ import { nyClock, sessionInfo } from "./sessions.js";
 import { osNotify } from "./signal-center.js";
 import { esc, num } from "./format.js";
 import { hooks, state } from "./state.js";
-import { fin, sgn } from "./num-util.js";
+import { fin, sgn, tone } from "./num-util.js";
 
 const usd = (x, d = 2) => (fin(x) ? `${x < 0 ? "−" : ""}US$ ${num(Math.abs(x), d)}` : "–");
 const sUsd = (x, d = 2) => (fin(x) ? `${sgn(x)}US$ ${num(Math.abs(x), d)}` : "–");
 const sPct = (x, d = 2) => (fin(x) ? `${sgn(x)}${num(Math.abs(x) * 100, d)}%` : "–");
-const tone = (x) => (!fin(x) || Math.abs(x) < 1e-9 ? "" : x > 0 ? "up" : "down");
 const brDate = (d) => d.split("-").reverse().join("/");
 const hhmm = (ms) => (ms ? nyClock(ms).min : null);
 const clock = (ms) => {

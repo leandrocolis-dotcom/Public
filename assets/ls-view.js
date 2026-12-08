@@ -21,7 +21,7 @@ import { decSep, esc, num } from "./format.js";
 import { hooks, savePrefs, state, store } from "./state.js";
 import { toast } from "./widgets.js";
 import * as cloud from "./cloud.js";
-import { fin } from "./num-util.js";
+import { fin, tone } from "./num-util.js";
 
 const KEY = "pendulo.ls.book";
 const PLAN = "pendulo.ls.plan";
@@ -33,7 +33,6 @@ const usdA = (x, d = 0) => (fin(x) ? `US$ ${num(x, d)}` : "–");
 const rTxt = (x) => (fin(x) ? `${sg(x)}${num(Math.abs(x), 2)}R` : "–");
 const xTxt = (x, d = 2) => (fin(x) ? `${sg(x)}${num(Math.abs(x), d)}x` : "–");
 const px = (x) => (fin(x) ? num(x, 2) : "–");
-const tone = (x) => (!fin(x) || Math.abs(x) < 1e-9 ? "" : x > 0 ? "up" : "down");
 /** Número digitado no separador do usuário. Separador trocado (50,25 no modo ponto) = inválido (NaN), nunca ×100. */
 export const parseNum = (s, sep = decSep()) => {
   const t = String(s ?? "")
