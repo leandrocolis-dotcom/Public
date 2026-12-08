@@ -6675,19 +6675,6 @@ text.hm-dl {
   background: var(--surface);
   color: var(--text, inherit);
 }
-.desk-th {
-  cursor: grab;
-  user-select: none;
-  touch-action: none;
-  white-space: nowrap;
-}
-.desk-th.dragging {
-  opacity: 0.5;
-  cursor: grabbing;
-}
-.desk-th.drop {
-  box-shadow: inset 3px 0 0 var(--buy, #4c8);
-}
 /* no celular o cabeçalho da tabela some (vira cartões): a ordem das colunas é arrastada nesta faixa */
 .desk-colbar {
   display: none;

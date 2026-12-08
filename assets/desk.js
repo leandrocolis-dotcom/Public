@@ -284,28 +284,6 @@ export const filterRows = (rows, f) =>
 
 // ───────────── tela ─────────────
 
-/** Linhas desenhadas de cada vez (montar 150 linhas custava ~33 ms no computador; no celular, 3–5×). */
-export const DESK_PAGE = 60;
-export const DESK_MORE = 90;
-
-let moreObs = null;
-/** Ao chegar perto do fim da tabela, desenha mais linhas sozinho (o botão "Mostrar mais" fica de reserva). */
-export function watchDeskMore(view, render) {
-  moreObs?.disconnect();
-  const btn = view.querySelector("[data-desk-more]");
-  if (!btn || typeof IntersectionObserver === "undefined") return;
-  moreObs = new IntersectionObserver(
-    (es) => {
-      if (!es.some((e) => e.isIntersecting)) return;
-      moreObs.disconnect();
-      state.deskPage = (state.deskPage ?? DESK_PAGE) + DESK_MORE;
-      render();
-    },
-    { rootMargin: "800px 0px" },
-  );
-  moreObs.observe(btn);
-}
-
 const TONE = (d) => (d >= 0.12 ? "buy" : d <= -0.12 ? "sell" : "wait");
 
 const KIND_TAG = { LEV: "wait", INV: "sell", ETF: "" };

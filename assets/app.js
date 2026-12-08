@@ -85,7 +85,6 @@ import {
 } from "./signal-center.js";
 import { watchLevels } from "./analysis-data.js";
 import { notifyShifts } from "./regime-watch.js";
-import { watchDeskMore } from "./desk.js";
 import { canMorph, morphHtml } from "./morph.js";
 import { VERIFY_EVERY, audit, auditMaybe, loadVerify, renderAuditPill } from "./checks-center.js";
 import { checkVersion } from "./site-update.js";
@@ -360,7 +359,6 @@ function render(opts) {
   enhanceTables(view);
   initCardFold();
   foldCards(view, state.prefs.tab);
-  watchDeskMore(view, render);
   flashTicks(view);
   afterRender();
 }

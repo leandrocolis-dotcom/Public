@@ -72,16 +72,7 @@ import { refreshCustody } from "./custody-sync.js";
 import { bellClick, computeSignals, openNotifCenter, osNotify } from "./signal-center.js";
 import { clearLog } from "./notif-log.js";
 import { showNote } from "./notif-center.js";
-import {
-  DESK_MORE,
-  DESK_PAGE,
-  colOrder,
-  deleteList,
-  loadDesk,
-  moveCol,
-  picked,
-  saveList,
-} from "./desk.js";
+import { saveList } from "./desk.js";
 import { runSim } from "./sim-view.js";
 import { loadVerify } from "./checks-center.js";
 import { hardRefresh, manualReload } from "./site-update.js";
@@ -755,112 +746,6 @@ export function initEvents(h) {
     render();
   }
 
-  // Aba Decisões: watchlists (trocar, criar, editar, excluir, atualizar)
-  document.addEventListener("click", (e) => {
-    const t = e.target.closest("[data-desk-list],[data-desk-new],[data-desk-edit],[data-desk-del],[data-desk-refresh],[data-desk-filter]"); // prettier-ignore
-    if (!t) return;
-    const d = t.dataset;
-    if (d.deskList !== undefined) {
-      state.prefs.deskList = d.deskList;
-      state.deskPage = null;
-      state.deskForm = state.deskEdit = false;
-      savePrefs();
-    } else if (t.hasAttribute("data-desk-new")) {
-      state.deskForm = !state.deskForm;
-      state.deskEdit = false;
-    } else if (t.hasAttribute("data-desk-edit")) {
-      state.deskEdit = !state.deskEdit;
-      state.deskForm = false;
-    } else if (d.deskDel) {
-      if (!confirm("Excluir esta watchlist?")) return;
-      deleteList(d.deskDel);
-      state.deskEdit = false;
-    } else if (d.deskFilter) {
-      state.deskFilter = state.deskFilter === d.deskFilter ? null : d.deskFilter;
-      state.deskPage = null;
-    } else if (t.hasAttribute("data-desk-refresh")) loadDesk(true);
-    render();
-  });
-  // Sinais de hoje: filtros por coluna e colunas arrastáveis (mouse e toque, via pointer events)
-  document.addEventListener("change", (e) => {
-    const t = e.target.closest("[data-desk-cf]");
-    if (!t) return;
-    const k = t.dataset.deskCf;
-    const f = { ...(state.prefs.deskF ?? {}) };
-    if (t.type === "checkbox") {
-      // seleção múltipla: marca/desmarca o valor e deixa o menu aberto para escolher outros
-      const cur = picked(f[k]).filter((v) => v !== t.value);
-      f[k] = t.checked ? [...cur, t.value] : cur;
-      state.deskMsOpen = k;
-    } else f[k] = t.value;
-    state.prefs.deskF = f;
-    state.deskPage = null;
-    savePrefs();
-    render();
-  });
-  document.addEventListener("click", (e) => {
-    const ms = e.target.closest("[data-desk-ms]");
-    // menu de seleção múltipla: lembra qual está aberto (sobrevive ao redesenho) e fecha os outros ao clicar fora
-    if (e.target.closest("summary") && ms) state.deskMsOpen = ms.open ? null : ms.dataset.deskMs;
-    else if (!ms && state.deskMsOpen) {
-      state.deskMsOpen = null;
-      document
-        .querySelectorAll("details[data-desk-ms][open]")
-        .forEach((d) => d.removeAttribute("open"));
-    }
-    const none = e.target.closest("[data-desk-ms-none]");
-    if (none) {
-      state.prefs.deskF = { ...(state.prefs.deskF ?? {}), [none.dataset.deskMsNone]: [] };
-      state.deskPage = null;
-    } else if (e.target.closest("[data-desk-cf-clear]")) state.prefs.deskF = {};
-    else if (e.target.closest("[data-desk-cols-reset]")) state.prefs.deskCols = [];
-    else return;
-    savePrefs();
-    render();
-  });
-  let dragCol = null;
-  document.addEventListener("pointerdown", (e) => {
-    const th = e.target.closest("[data-desk-col]");
-    if (!th || e.target.closest(".hq, button, a")) return;
-    dragCol = th.dataset.deskCol;
-    th.classList.add("dragging");
-  });
-  document.addEventListener("pointermove", (e) => {
-    if (!dragCol) return;
-    document.querySelectorAll(".desk-th.drop").forEach((x) => x.classList.remove("drop"));
-    document.elementFromPoint(e.clientX, e.clientY)?.closest("[data-desk-col]")?.classList.add("drop"); // prettier-ignore
-  });
-  document.addEventListener("pointerup", (e) => {
-    if (!dragCol) return;
-    const from = dragCol;
-    dragCol = null;
-    document.querySelectorAll(".desk-th.drop,.desk-th.dragging").forEach((x) => x.classList.remove("drop", "dragging")); // prettier-ignore
-    const to = document.elementFromPoint(e.clientX, e.clientY)?.closest("[data-desk-col]")?.dataset.deskCol; // prettier-ignore
-    if (!to || to === from) return;
-    state.prefs.deskCols = moveCol(colOrder(), from, to);
-    savePrefs();
-    render();
-  });
-  let qTimer = null;
-  document.addEventListener("input", (e) => {
-    const t = e.target.closest?.("[data-desk-q]");
-    if (!t) return;
-    clearTimeout(qTimer);
-    qTimer = setTimeout(() => {
-      state.prefs.deskF = { ...(state.prefs.deskF ?? {}), q: t.value };
-      state.deskPage = null;
-      savePrefs();
-      render();
-      const el = document.querySelector("[data-desk-q]");
-      el?.focus();
-      el?.setSelectionRange(el.value.length, el.value.length);
-    }, 250);
-  });
-  document.addEventListener("click", (e) => {
-    if (!e.target.closest("[data-desk-more]")) return;
-    state.deskPage = (state.deskPage ?? DESK_PAGE) + DESK_MORE;
-    render();
-  });
   // Lista 🏆: filtro por tipo de ativo
   document.addEventListener("click", (e) => {
     const t = e.target.closest("[data-champ-filter]");
