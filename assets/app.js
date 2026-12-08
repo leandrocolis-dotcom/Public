@@ -24,7 +24,6 @@ import { initUi, reloadUi, renderNav, subNavHtml } from "./ui.js";
 import { enhance, initSpotlight } from "./motion.js";
 import { FLOW_ASSETS } from "./flow-universe.js";
 import { STEPS, nextAuto, usSession } from "./refresh.js";
-import { overnightOpen, symOpen } from "./sessions.js";
 import { paintPendFloat } from "./pend-float.js";
 import { liveReversal, paintRevBanner } from "./reversal-view.js";
 import { betaProxies, effectiveMode, offQuotes } from "./offmarket.js";
@@ -48,8 +47,6 @@ import { toast } from "./widgets.js";
 import { openNewsPop } from "./news-view.js";
 import { dismissible } from "./dismiss.js";
 import { fetchJSON } from "./net.js";
-import { barsKey, refreshBars } from "./bars-hub.js";
-import { REGIME_SYMS } from "./regime-history.js";
 import { closeDrawer, destroyCharts, refreshCharts } from "./charts.js";
 import { startMarketRegimeWatch } from "./mkt-regime-watch.js";
 import { openRegimeHistory, refreshRegimeHistory } from "./regime-history-view.js";
@@ -102,15 +99,13 @@ import {
   feedHealthy,
   feedSession,
   mergeLive,
-  mergeQuotes,
-  quoteTime,
   refreshOnReturn,
-  staleHeld,
   startFeed,
 } from "./live-feed.js";
 import { fetchSnapshot, touchDemand } from "./cloud.js";
 import { liveChanged, snapshotUsable } from "./live-feed.js";
-import { absorb, demandSyms, setTouch } from "./quote-hub.js";
+import { demandSyms, setTouch } from "./quote-hub.js";
+import { makeLiveRefresh } from "./live-refresh.js";
 import { routineIssues, sealLabel } from "./status-issues.js";
 import { foldCards, initCardFold } from "./card-fold.js";
 
@@ -706,39 +701,6 @@ let lastFreshTick = 0;
 let lastTrailTick = 0;
 
 /** Relógio: contagem até a próxima atualização e reavaliação do selo a cada 30 s. */
-// Carteira aberta: posição com preço velho (mais de 60 s) e mercado dela negociando (pré, pregão ou pós) é
-// buscada direto, no máximo a cada 30 s. Cobre o que o canal ainda não traz na camada rápida (sem login, ativo
-// fora da presença) e o pré/pós ralo.
-let heldAt = 0;
-let heldBusy = false;
-const heldTried = new Map(); // ativo -> última tentativa (o que não negocia no pré/pós não é pedido de novo a cada 30 s)
-function refreshHeld(now = Date.now()) {
-  if (heldBusy || now - heldAt < 30_000 || !state.liveRaw || state.loading) return;
-  const syms = staleHeld(
-    heldSyms().filter((x) => symOpen(x, now) && now - (heldTried.get(x) ?? 0) > 120_000),
-    state.liveRaw.quotes,
-    now / 1000,
-  ).slice(0, 60);
-  if (!syms.length) return;
-  heldAt = now;
-  heldBusy = true;
-  for (const x of syms) heldTried.set(x, now);
-  fetchJSON(`api/quotes?only=1&extra=${encodeURIComponent(syms.join(","))}`)
-    .then((j) => {
-      absorb(j?.quotes);
-      const next = mergeQuotes(state.liveRaw, j?.quotes);
-      // trouxe preço novo: volta a valer o ritmo de 30 s; sem novidade, espera 2 min
-      for (const x of syms)
-        if (quoteTime(next.quotes[x]) > quoteTime(state.liveRaw.quotes[x])) heldTried.delete(x);
-      if (next === state.liveRaw) return;
-      state.liveRaw = next;
-      rebuild({ fromFeed: true });
-      const typing = document.activeElement?.closest?.("#view input, #view textarea, #view select");
-      if (!document.hidden && !typing) scheduleRender();
-    })
-    .catch(() => {})
-    .finally(() => (heldBusy = false));
-}
 
 function tick() {
   const cd = document.getElementById("countdown");
@@ -880,35 +842,7 @@ function applyFeed(data) {
 const feedWanted = () =>
   !document.hidden && state.prefs.autoReload !== 0 && feedSession(Date.now(), usSession) != null;
 
-/**
- * Sessão noturna (20:00–4:00 de NY, corretoras 24h): o canal de cotações não tem esse preço (o Yahoo só o
- * expõe por ativo, no gráfico); a carteira pede a cada minuto em api/quotes?night= e aplica por cima do pós.
- */
-let nightBusy = false;
-async function refreshNight() {
-  const held = (state.portfolio?.holdings ?? []).map((h) => h.sym).filter((x) => /^[A-Z]{1,5}(-[A-Z])?$/.test(x)); // prettier-ignore
-  if (!overnightOpen() || !held.length) {
-    if (state.night) {
-      state.night = null;
-      if (state.base) rebuild();
-    }
-    return;
-  }
-  if (nightBusy || document.hidden) return;
-  nightBusy = true;
-  try {
-    const r = await fetchJSON(`api/quotes?night=${encodeURIComponent(held.join(","))}`);
-    state.night = { at: Date.parse(r.fetched_at) || Date.now(), q: r.night ?? {} };
-    if (state.base) {
-      rebuild();
-      scheduleRender();
-    }
-  } catch {
-    // sem preço noturno: segue o pós da véspera
-  } finally {
-    nightBusy = false;
-  }
-}
+const { refreshHeld, refreshNight, refreshPendulum } = makeLiveRefresh({ rebuild, render, scheduleRender, toast }); // prettier-ignore
 setInterval(refreshNight, 60000);
 initIbkr(); // vigia das pré-ordens armadas da IBKR em qualquer aba (assets/ibkr-view.js)
 
@@ -944,39 +878,6 @@ function toggleReplay() {
 
 const { settingsCtx, dashCtx, taCtx, flowCtx, brFlowCtx, pfCtx } = makeContexts({ render });
 const VIEWS = makeViews({ settingsCtx, dashCtx, flowCtx, brFlowCtx, pfCtx });
-/**
- * Botão ⟳ do pêndulo (Início): atualiza SÓ o pêndulo, na hora. Busca as cotações das razões de risco e as barras
- * de 5 min furando o cache de 60 s da borda; o resto do app segue no ciclo normal.
- * `silent`: pedido pelo gesto na haste (pend-touch.js), sem aviso na tela; o aviso fica só para o ⟳.
- */
-async function refreshPendulum({ silent = false } = {}) {
-  if (state.pendBusy) return;
-  state.pendBusy = true;
-  render();
-  const r = Date.now();
-  const [qR, bR] = await Promise.allSettled([
-    fetchJSON(`api/quotes?only=1&extra=${encodeURIComponent(REGIME_SYMS.join(","))}&r=${r}`),
-    refreshBars(barsKey({ symbols: REGIME_SYMS, win: "short" })),
-  ]);
-  if (qR.status === "fulfilled") absorb(qR.value?.quotes);
-  if (qR.status === "fulfilled" && state.liveRaw) {
-    const next = mergeQuotes(state.liveRaw, qR.value?.quotes);
-    if (next !== state.liveRaw) {
-      state.liveRaw = next;
-      rebuild({ fromFeed: true });
-    }
-  }
-  state.pendBusy = false;
-  const fail = [qR.status === "rejected" && "cotações", bR.status === "rejected" && "barras de 5 min"].filter(Boolean); // prettier-ignore
-  if (fail.length < 2) state.pendAt = Date.now();
-  render();
-  if (silent) return;
-  if (fail.length === 2)
-    toast("Pêndulo: falha ao atualizar (cotações e barras). Tente de novo em instantes.", "bad"); // prettier-ignore
-  else if (fail.length)
-    toast(`Pêndulo atualizado às ${fmtTime(new Date())}, sem ${fail[0]}.`, "warn");
-  else toast(`Pêndulo atualizado às ${fmtTime(new Date())}.`, "ok", 2500);
-}
 hooks.refreshPendulum = refreshPendulum;
 hooks.render = scheduleRender;
 hooks.applyFeed = applyFeed; // medição do caminho do pacote (scripts/perf-probe.mjs --feed)
