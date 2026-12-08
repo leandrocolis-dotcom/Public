@@ -9,7 +9,7 @@
 // • Perto da fronteira: a nota andou ≥ TRACTION pontos em 60 min e está a ≤ NEAR pontos da próxima fronteira
 //   no sentido do movimento. Um aviso por fronteira e sentido a cada 3 h.
 // Leitura em modo sombra; material educacional, não é recomendação de investimento.
-import { PEND_ZONES } from "./regime-zones.js";
+import { zoneOf } from "./regime-zones.js";
 import { nyClock } from "./sessions.js";
 
 export const BOUNDS = [-60, -20, 20, 60];
@@ -19,7 +19,6 @@ export const MIN_SWING = 8;
 export const NEAR = 6;
 export const TRACTION = 10;
 
-const zoneOf = (s) => PEND_ZONES.find((z) => s < z.max || z.key === "rkx");
 const sgn = (x) => `${x > 0 ? "+" : x < 0 ? "−" : ""}${Math.abs(Math.round(x))}`;
 const BLOCK_PT = { eq: "Bolsas", cls: "Classes", vol: "VIX e vol" };
 

@@ -4,7 +4,7 @@
 // Regras conservadoras (piloto): o médio prazo negativo veta ampliar; o médio prazo forte só permite redução parcial.
 
 import { decSep } from "./format.js";
-const avg = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
+import { meanOrNull as avg } from "./num-util.js";
 const pc0 = (x) => `${Math.round(x * 100)}%`;
 const n2 = (x) => x.toFixed(2).replace(".", decSep());
 const pc1 = (x) => `${(Math.abs(x) * 100).toFixed(1).replace(".", decSep())}%`;

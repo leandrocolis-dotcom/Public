@@ -6,9 +6,8 @@ import { decSep } from "./format.js";
 import { backtestDaily, prepareDaily } from "./ta-signals.js";
 import { GRADE_TXT, edgeOf, regimeOf } from "./edge.js";
 import { etfClass, leverageOf } from "./etf-fund.js";
-import { clamp } from "./num-util.js";
+import { clamp, meanOrNull as avg } from "./num-util.js";
 
-const avg = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
 const pc = (x, d = 1) =>
   `${x >= 0 ? "+" : "−"}${Math.abs(x * 100)
     .toFixed(d)

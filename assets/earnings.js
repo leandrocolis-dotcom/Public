@@ -3,6 +3,7 @@
 // filtros e ordenação. Dados gravados em data/earnings.json por scripts/update-earnings.mjs.
 import { FLOW_ASSETS } from "./flow-universe.js";
 import { THEME_NAMES } from "./theme-names.js";
+import { meanOrNull as avg } from "./num-util.js";
 
 /** Big Techs que não aparecem nas linhas do grupo "IA: subtemas". */
 const EXTRA_THEMES = [{ id: "BIGTECH", label: "Big Tech", syms: ["AAPL", "MSFT", "GOOGL", "AMZN", "META", "NFLX", "TSLA"] }]; // prettier-ignore
@@ -117,8 +118,6 @@ export function priceAround(bars, date, time = "post", pre = 10) {
   const base = bars[i].c;
   return { run: base / bars[i - pre].c - 1, react: bars[i + 1].c / base - 1 };
 }
-
-const avg = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
 
 /** Crescimento do LPA esperado contra o mesmo trimestre do ano anterior; só com base positiva e não minúscula. */
 export const epsGrowth = (eps, lastEps) => (eps != null && lastEps != null && lastEps >= 0.05 ? (eps - lastEps) / lastEps : null); // prettier-ignore

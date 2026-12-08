@@ -4,7 +4,7 @@
 
 export const isNum = (x) => typeof x === "number" && Number.isFinite(x);
 const nulls = (n) => new Array(n).fill(null);
-export const clamp = (x, lo = -1, hi = 1) => Math.max(lo, Math.min(hi, x));
+export { clamp } from "./num-util.js";
 
 // ───────────────────────── médias ─────────────────────────
 

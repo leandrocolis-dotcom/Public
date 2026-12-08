@@ -3,7 +3,7 @@
 // anos, scripts/speed-study.mjs). Só exibe. Ver docs/ESTUDO-VELOCIDADE.md.
 import { STATUS, RULES } from "./learner.js";
 import { speedCodeLabel } from "./speed-learn.js";
-import { decSep, esc } from "./format.js";
+import { dateBR, decSep, esc } from "./format.js";
 import { it } from "./info-tips.js";
 
 const fR = (x) =>
@@ -19,7 +19,6 @@ const band = (st, pct = null) =>
     : `<span class="dim">–</span>`;
 const toneTag = (o) =>
   `<span class="tag ${o === "buy" ? "buy" : "sell"}">${o === "buy" ? "Compra" : "Short"}</span>`;
-const dateBR = (iso) => (iso ? iso.split("-").reverse().join("/") : "–");
 
 function studyHtml(st) {
   if (!st?.horizons) return "";

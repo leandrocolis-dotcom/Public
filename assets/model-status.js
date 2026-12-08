@@ -1,6 +1,6 @@
 // Estado do modelo em treino (data/model.json, gravado todo dia por scripts/train-model.mjs) e o aviso de
 // "modelo final" mostrado nas abas Simulador e Decisões.
-import { esc } from "./format.js";
+import { dateBR, esc } from "./format.js";
 import { fetchJSON } from "./net.js";
 import { hooks, state } from "./state.js";
 
@@ -29,8 +29,6 @@ export async function loadModel(force = false) {
   }
   if (["sim", "trig"].includes(state.prefs.tab)) hooks.render();
 }
-
-const dateBR = (iso) => (iso ? iso.split("-").reverse().join("/") : "–");
 
 /** Faixa no topo: modelo final atingido (ou degradação depois do final). Vazio enquanto treina. */
 export function finalBanner(m = learn.model) {

@@ -5,7 +5,7 @@ import { esc } from "./format.js";
 import { openDrawer } from "./charts.js";
 import { barsKey, getBars, peekBars } from "./bars-hub.js";
 import { regime } from "./dash.js";
-import { PEND_ZONES } from "./regime-zones.js";
+import { PEND_ZONES, zoneOf } from "./regime-zones.js";
 import { REG_WINDOWS, REGIME_SYMS, historySummary, regimeHistory } from "./regime-history.js";
 import { usSession } from "./sessions.js";
 import { savePrefs, state } from "./state.js";
@@ -15,7 +15,6 @@ const BLOCK_LINES = [
   ["cls", "Classes de ativos", "var(--wait)"],
   ["vol", "VIX e vol", "var(--text-3)"],
 ];
-const zoneOf = (s) => PEND_ZONES.find((z) => s < z.max || z.key === "rkx");
 const sgn = (x) => `${x > 0 ? "+" : x < 0 ? "−" : ""}${Math.abs(Math.round(x))}`;
 const toneOf = (s) => (s > 0 ? "up" : s < 0 ? "dn" : "mid");
 const TREND_ICO = {
