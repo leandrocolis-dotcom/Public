@@ -1,7 +1,7 @@
 // 👍 Meus trades: o usuário marca a oportunidade em que entrou; o app acompanha o ativo depois (como um backtest
 // ao vivo, fora da amostra) e critica o modelo: cada regra acertou nos trades reais o que prometia no histórico?
 // Fica neste aparelho e, com login, na nuvem (tabela pendulo_trades), onde o treino diário também lê os ativos.
-import { esc, num, pct } from "./format.js";
+import { esc } from "./format.js";
 import { fetchJSON } from "./net.js";
 import { hooks, state, store } from "./state.js";
 import { FLOW_ASSETS } from "./flow-universe.js";
@@ -226,67 +226,10 @@ export async function syncTrades() {
   return false;
 }
 
-// ───────── tela ─────────
-const p1 = (x) => (x === null || x === undefined ? "–" : pct(x, 1));
-const cls = (x) => (x === null || x === undefined ? "" : x >= 0 ? "pos" : "neg");
-
 /** Botão 👍 da linha de oportunidade. */
 export function thumbBtn(sg) {
   const on = isTaken(sg.sym, sg.code);
   return `<button type="button" class="thumb" data-trade="${esc(sg.sym)}" data-trade-code="${esc(sg.code)}" aria-pressed="${on}" title="${on ? "Você marcou que fez este trade (toque para desmarcar)" : "Fiz este trade: o app acompanha e avalia o modelo"}">👍${on ? " Fiz" : ""}</button>`;
-}
-
-function verdictTag(x) {
-  if (!x.ev) return `<span class="tag neutral">aguardando dados</span>`;
-  if (x.ev.hit === null)
-    return `<span class="tag neutral">${x.ev.sessions}/${VERDICT_H} pregões</span>`;
-  return x.ev.hit ? `<span class="tag buy">acertou</span>` : `<span class="tag sell">errou</span>`;
-}
-
-export function tradesCardHtml() {
-  const rows = tradeRows();
-  if (!rows.length)
-    return `<section class="card trades-card"><h2>👍 Meus trades</h2><p class="muted">Toque em <b>👍</b> numa oportunidade quando fizer o trade. O app acompanha o ativo nos pregões seguintes, como um backtest ao vivo, e mostra aqui se cada regra entregou o que promete no histórico.</p></section>`;
-  const c = critique(rows);
-  const head = c.all
-    ? `<div class="kv">
-        <div><span>Avaliados (${VERDICT_H} pregões)</span><b>${c.all.n}</b></div>
-        <div><span>Acerto</span><b>${pct(c.all.hits / c.all.n, 0).replace("+", "")}</b></div>
-        <div><span>Média em ${VERDICT_H} pregões</span><b class="${cls(c.all.avgR)}">${p1(c.all.avgR)}</b></div>
-        <div><span>Bateram o S&P</span><b>${c.all.beat} de ${c.all.n}</b></div>
-        <div><span>Em andamento</span><b>${c.open}</b></div></div>`
-    : `<p class="muted">${c.open} trade(s) em andamento. O veredito sai depois de ${VERDICT_H} pregões (a mesma janela do histórico das regras).</p>`;
-  const rules = c.rules.length
-    ? `<h3>O modelo cumpriu o que prometeu?</h3><ul class="trades-crit">${c.rules
-        .map(
-          (g) =>
-            `<li><b>${esc(g.title)}</b>: acertou ${g.hits} de ${g.n} (${pct(g.hitRate, 0).replace("+", "")})${g.exp !== null ? ` contra ${pct(g.exp, 0).replace("+", "")} no histórico` : ""}, média ${p1(g.avgR)} em ${VERDICT_H} pregões. <span class="${g.verdict.startsWith("entregou") ? "pos" : g.verdict.startsWith("sem") ? "muted" : "neg"}">${esc(g.verdict)}</span>${g.small ? ' <span class="muted small">(amostra pequena: menos de 10 trades)</span>' : ""}.</li>`,
-        )
-        .join("")}</ul>`
-    : "";
-  const flags = c.flags.length
-    ? `<h3>As marcas do modelo ajudaram?</h3><ul class="trades-crit">${c.flags
-        .map(
-          (f) =>
-            `<li>Trades com <b>${esc(f.yes)}</b> renderam ${p1(f.ra)} (${f.na}) contra ${p1(f.rb)} (${f.nb}) nos ${esc(f.no)}: ${f.helps ? "essa marca separou trades melhores" : "essa marca não ajudou nos seus trades"}.</li>`,
-        )
-        .join("")}</ul>`
-    : "";
-  const list = rows
-    .slice(0, 40)
-    .map((x) => {
-      const a = x.ev?.at ?? {};
-      return `<tr data-sym="${esc(x.t.sym)}"><td><b>${esc(x.t.sym)}</b><div class="muted small">${esc(x.t.title)}</div></td>
-        <td class="nowrap">${x.t.day.split("-").reverse().join("/")}<div class="muted small">${num(x.t.price, 2)}</div></td>
-        ${HORIZONS.map((h) => `<td class="num ${cls(a[h]?.r)}">${p1(a[h]?.r)}</td>`).join("")}
-        <td class="num ${cls(x.ev?.now)}">${p1(x.ev?.now)}</td><td class="num neg">${x.ev ? p1(x.ev.mdd) : "–"}</td>
-        <td>${verdictTag(x)}</td><td><button type="button" class="btn ghost" data-trade-del="${esc(x.t.id)}" title="Remover este trade">✕</button></td></tr>`;
-    })
-    .join("");
-  return `<section class="card trades-card"><h2>👍 Meus trades <span class="muted small">(${rows.length})</span></h2>
-    ${head}${rules}${flags}
-    <div class="tw" style="box-shadow:none;margin-top:10px"><table><thead><tr><th>Ativo / regra</th><th>Entrada</th>${HORIZONS.map((h) => `<th class="num">${h}d</th>`).join("")}<th class="num">Hoje</th><th class="num">Pior queda</th><th>Veredito</th><th></th></tr></thead><tbody>${list}</tbody></table></div>
-    <p class="note">Retorno desde o preço do momento do 👍 até o fechamento de 1, 5, 10 e 21 pregões depois (sem custos nem impostos). Veredito em ${VERDICT_H} pregões, a mesma régua do histórico de cada regra: entrada acerta se subiu. "Bateram o S&P" compara com o SPY no mesmo período. Os ativos marcados entram no treino diário do modelo (modo sombra). Material educacional; não é recomendação de investimento.</p></section>`;
 }
 
 // 👍 e ✕ na fase de captura: não abrem o ativo da linha de baixo

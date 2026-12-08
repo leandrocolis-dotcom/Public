@@ -110,7 +110,7 @@ import {
 } from "./live-feed.js";
 import { fetchSnapshot, touchDemand } from "./cloud.js";
 import { liveChanged, snapshotUsable } from "./live-feed.js";
-import { demandSyms, setTouch } from "./quote-hub.js";
+import { absorb, demandSyms, setTouch } from "./quote-hub.js";
 import { routineIssues, sealLabel } from "./status-issues.js";
 import { foldCards, initCardFold } from "./card-fold.js";
 
@@ -725,6 +725,7 @@ function refreshHeld(now = Date.now()) {
   for (const x of syms) heldTried.set(x, now);
   fetchJSON(`api/quotes?only=1&extra=${encodeURIComponent(syms.join(","))}`)
     .then((j) => {
+      absorb(j?.quotes);
       const next = mergeQuotes(state.liveRaw, j?.quotes);
       // trouxe preço novo: volta a valer o ritmo de 30 s; sem novidade, espera 2 min
       for (const x of syms)
@@ -957,6 +958,7 @@ async function refreshPendulum({ silent = false } = {}) {
     fetchJSON(`api/quotes?only=1&extra=${encodeURIComponent(REGIME_SYMS.join(","))}&r=${r}`),
     refreshBars(barsKey({ symbols: REGIME_SYMS, win: "short" })),
   ]);
+  if (qR.status === "fulfilled") absorb(qR.value?.quotes);
   if (qR.status === "fulfilled" && state.liveRaw) {
     const next = mergeQuotes(state.liveRaw, qR.value?.quotes);
     if (next !== state.liveRaw) {

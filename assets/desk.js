@@ -16,7 +16,6 @@ import { lenses } from "./opps-dash.js";
 import { taxOf } from "./taxonomy.js";
 import { shiftOf } from "./regime-watch.js";
 import { corrOf, hedgeOf } from "./correl.js";
-import { quantOf } from "./quant-view.js";
 import { loadScan, mkt, scanSyms } from "./market.js";
 import { hooks, savePrefs, state } from "./state.js";
 import { SECTOR_BY_ID, SECTORS, sectorKind } from "./sectors.js";
@@ -267,29 +266,6 @@ export function cachedRow(sym, ctx) {
   return row;
 }
 
-const SROWS = new Map();
-function scanRow(sym, ctx) {
-  const k = `${ctx.row.d}|${ctx.row.sc}|${rowKey(ctx)}`;
-  const hit = SROWS.get(sym);
-  if (hit?.k === k) return hit.row;
-  const row = deskRowScan(sym, ctx);
-  SROWS.set(sym, { k, row });
-  return row;
-}
-
-export function deskRows() {
-  const l = activeList();
-  const holds = Object.fromEntries((state.valuation?.rows ?? []).map((r) => [r.sym, r]));
-  const market = { regime: state.snap?.regime, spy: state.prices?.series?.SPY, quantOf };
-  return sortRows(
-    l.syms.map((s) => {
-      const quote = state.live?.quotes?.[s] ?? desk.quotes[s] ?? mkt.quotes[s];
-      if (!an.items[s] && mkt.scanBy[s]) return scanRow(s, { row: mkt.scanBy[s], quote, hold: holds[s] }); // prettier-ignore
-      return cachedRow(s, { r: an.items[s], quote, hold: holds[s], market });
-    }),
-  );
-}
-
 /** Tom da ação de agora (decisão × zona do preço); sem ela, o da decisão. */
 const nowTone = (r) => r.dec?.now?.tone ?? r.dec?.final?.step.tone;
 
@@ -439,23 +415,6 @@ export function applyColFilters(rows, f = {}, L = null) {
   );
   // com uma lente, a ordem é a da lente (maior momentum, melhor nota, maior alta…)
   return lens ? out.sort((a, b) => lens.rank.get(a.sym) - lens.rank.get(b.sym)) : out;
-}
-
-/** Linhas que servem de base para um filtro dependente (subtema: só os temas escolhidos). */
-function depBase(rows, c, f) {
-  const dep = new Set(picked(f[c.dep]));
-  return rows.filter((r) => !r.missing && dep.has(COL_FILTERS[c.dep].val(r)));
-}
-
-/** Tira do subtema os valores que não pertencem mais aos temas escolhidos. */
-export function pruneDeps(rows, f) {
-  const out = { ...f };
-  for (const [k, c] of Object.entries(COL_FILTERS)) {
-    if (!c.dep || !picked(out[k]).length) continue;
-    const ok = new Set(depBase(rows, c, out).map(c.val));
-    out[k] = picked(out[k]).filter((v) => ok.has(v));
-  }
-  return out;
 }
 
 function kindTag(sector, sym) {

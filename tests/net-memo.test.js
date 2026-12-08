@@ -21,3 +21,13 @@ describe("fetchJSON reaproveita resposta recente", () => {
     expect(f).toHaveBeenCalledTimes(2);
   });
 });
+
+import { absorb, hubQuote, hub } from "../assets/quote-hub.js";
+describe("absorb", () => {
+  it("guarda só cotação com preço", () => {
+    absorb({ AAA: { p: 10 }, BBB: { p: 0 } }, 5);
+    expect(hubQuote("AAA").p).toBe(10);
+    expect(hubQuote("BBB")).toBeNull();
+    expect(hub.at.AAA).toBe(5);
+  });
+});

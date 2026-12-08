@@ -7,7 +7,6 @@ import { techPillar, momPillar } from "./integrated.js";
 import { traderDecision } from "./decision.js";
 import { levelAlert, noPosAlert } from "./level-alerts.js";
 import { signalsFor } from "./signals.js";
-import { nyDate } from "./live.js";
 import { store } from "./state.js";
 
 /** Prazo de avaliação (pregões): o mesmo em que as regras e os níveis foram validados. */
@@ -214,16 +213,6 @@ export function evalDiary(t, bars, stats) {
 
 export const DIARY_KEY = "pendulo.sim.diary";
 export const loadDiary = () => store.get(DIARY_KEY, []);
-
-/** Grava no diário (neste aparelho) os gatilhos que a aba Sinais de hoje está mostrando agora. */
-export function recordDiary(rows, now = Date.now()) {
-  const date = nyDate(now / 1000);
-  const trig = rows.flatMap((r) => rowTriggers(r, date));
-  if (!trig.length) return 0;
-  const { list, added } = addToDiary(loadDiary(), trig);
-  if (added) store.set(DIARY_KEY, list);
-  return added;
-}
 
 // ───────────── placar ─────────────
 

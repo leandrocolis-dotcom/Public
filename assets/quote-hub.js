@@ -39,6 +39,16 @@ export function needFetch(syms, { now, ttl = TTL, force = false, at = {}, inflig
     .filter((s) => !live(s) && !inflight.has(s) && (force || !(now - (at[s] ?? 0) < ttl)));
 } // prettier-ignore
 
+/** Guarda na central cotações buscadas fora dela (carteira, ⟳ do pêndulo): outra tela não busca de novo. */
+export function absorb(quotes, now = Date.now()) {
+  for (const [s, q] of Object.entries(quotes ?? {}))
+    if (q?.p > 0) {
+      hub.quotes[s] = q;
+      hub.at[s] = now;
+      delete hub.err[s];
+    }
+}
+
 /** Cotação da central (buscada por alguma tela), ou null. */
 export const hubQuote = (sym) => hub.quotes[sym] ?? null;
 

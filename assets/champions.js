@@ -77,12 +77,6 @@ export function champCounts(d = champ.data) {
   return Object.fromEntries(CHAMP_FILTERS.map(([k]) => [k, champListSyms(k, d).length]));
 }
 
-/** Botões de tipo dentro da lista 🏆. */
-export function champFilterHtml(cur = "all", d = champ.data) {
-  const n = champCounts(d);
-  return `<div class="seg desk-lists" role="tablist" aria-label="Tipo de ativo">${CHAMP_FILTERS.map(([k, l]) => `<button class="${k === cur ? "on" : ""}" data-champ-filter="${k}" aria-pressed="${k === cur}">${l} <span class="muted small">${n[k]}</span></button>`).join("")}</div>`; // prettier-ignore
-}
-
 /** Marca da linha: tipo (ETF/LEV/INV) e 🏆 se o modelo escolheu. */
 export function champTag(sym, d = champ.data) {
   const k = KIND_OF[sym]?.kind;

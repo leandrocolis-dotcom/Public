@@ -3,9 +3,8 @@ import { ASSETS } from "./universe.js";
 import { loadMacro, macro, macroTilt } from "./macro.js";
 import { nyDate } from "./live.js";
 import * as S from "./ta-signals.js";
-import { applyEdge, edgeOf, momentumRank, regimeOf } from "./edge.js";
+import { edgeOf, momentumRank, regimeOf } from "./edge.js";
 import { leverageOf } from "./etf-fund.js";
-import { barsKey, getBars, peekBars } from "./bars-hub.js";
 
 const BARS_KEEP = 520;
 
@@ -34,45 +33,6 @@ export function splitSessions(j) {
     return out;
   };
   return { reg: { ...j, bars: pick("reg") }, ext: pick("ext") };
-}
-
-/**
- * Barras de 5 min do ativo pela central de barras (mesma URL e cache do painel do ativo; revalida na virada da
- * barra; erro tenta de novo em 1 min). Devolve a promessa em andamento se já houver uma busca (quem espera recebe
- * dados novos).
- */
-export function ensureIntraday(ctx, sym, force = false) {
-  const e = (ta.intra[sym] ??= {});
-  if (e.loading) return e.promise;
-  const key = barsKey({ symbol: sym, prepost: true });
-  const h = peekBars(key);
-  if (!force && e.at && h && Date.now() < h.exp && (h.data === e.raw || h.err))
-    return Promise.resolve();
-  e.loading = true;
-  e.promise = (async () => {
-    try {
-      // com pré/pós: a análise (VWAP, abertura, níveis) segue só com o pregão regular (e.data);
-      // o gráfico desenha também o horário estendido (e.ext), como no Investing
-      const j = await getBars(key, { force });
-      if (!j?.bars) throw new Error(j?.error ?? "sem barras intraday");
-      if (j !== e.raw) {
-        e.raw = j; // resposta já vista: não refaz a separação (nem repete o erro) até a central renovar
-        const sp = splitSessions(j);
-        if (!sp.reg.bars.t.length) throw new Error("sem barras do pregão regular");
-        e.data = sp.reg;
-        e.ext = sp.ext;
-      }
-      e.err = null;
-    } catch (err) {
-      e.err = err.message;
-    } finally {
-      e.loading = false;
-      e.at = Date.now();
-    }
-    if (ctx.prefs.tab === "entry" && ctx.prefs.taSel && ASSETS[ctx.prefs.taSel]?.yahoo === sym)
-      rerender(ctx);
-  })();
-  return e.promise;
 }
 
 export function rerender(ctx) {
@@ -192,26 +152,6 @@ export function daily(ctx, code, ia = null) {
 /** Pregão de hoje (5 min) só vale enquanto recente; mais velho que isso, a leitura usa só o quadro diário. */
 export const INTRA_MAX_AGE = 10 * 60_000;
 
-/**
- * Resposta ÚNICA de um ativo: lista (radar), detalhe e vigiados usam esta mesma função, com os mesmos insumos,
- * para nunca mostrarem status diferentes. { d (diário), ia (hoje ou null), call (resposta final) } ou null.
- */
-export function assetCall(ctx, code, now = Date.now()) {
-  const sym = ASSETS[code]?.yahoo;
-  const e = sym ? ta.intra[sym] : null;
-  const fresh = e?.data && e.at && now - e.at < INTRA_MAX_AGE ? e.data : null;
-  const preIa = fresh ? S.analyzeIntraday(fresh.bars) : null;
-  const d = daily(ctx, code, preIa);
-  if (!d?.a) return null;
-  const ia = fresh ? S.analyzeIntraday(fresh.bars, { now: now / 1000 }) : null;
-  const call = S.finalCall(d.a, ia);
-  const edge = edgeFor(ctx, code, d, callDir(call));
-  return { d, ia, call: applyEdge(call, edge), edge };
-}
-
-/** Direção que a resposta final recomenda (1 comprar, -1 vender/reduzir, 0 aguardar). */
-const callDir = (call) => (call.tone === "buy" ? 1 : call.tone === "sell" ? -1 : 0);
-
 /** Histórico do sinal: muda só quando entra um pregão novo (a cotação ao vivo não refaz o teste). */
 export function backtestFor(d) {
   const k = `${d.bars.dates.at(-1)}|${d.bars.closeOnly}|${d.bars.c.length}|${d.key.split("|")[0]}`;
@@ -256,38 +196,3 @@ export function edgeFor(ctx, code, d, dir) {
 
 export const WATCH_MAX = 5;
 ta.watch = {};
-
-const LOG_KEY = "pendulo.talog";
-
-function readLog() {
-  try {
-    const j = JSON.parse(localStorage.getItem(LOG_KEY) ?? "null");
-    return j?.date === S.nyParts(Date.now() / 1000).date
-      ? j
-      : { date: S.nyParts(Date.now() / 1000).date, items: {} };
-  } catch {
-    return { date: S.nyParts(Date.now() / 1000).date, items: {} };
-  }
-}
-
-/** Anota quando a resposta do ativo muda durante o pregão (ex.: "Aguardar" virou "Comprar"). */
-export function logChange(code, call, ia) {
-  if (!ia?.live) return readLog().items[code] ?? [];
-  const log = readLog();
-  const list = (log.items[code] ??= []);
-  if (list.at(-1)?.key !== call.key) {
-    list.push({
-      key: call.key,
-      at: S.brtClock(Date.now() / 1000),
-      headline: call.headline,
-      price: ia.price,
-    });
-    if (list.length > 20) list.shift();
-    try {
-      localStorage.setItem(LOG_KEY, JSON.stringify(log));
-    } catch {
-      /* sem armazenamento: o aviso só não persiste */
-    }
-  }
-  return list;
-}
