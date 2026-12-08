@@ -16,12 +16,24 @@ const release = () => {
   else running--;
 };
 
+// Resposta recente reaproveitada: duas telas que pedem a MESMA URL em poucos segundos (ex.: Carteira e Início no
+// mesmo render, painel do ativo reaberto) usam a mesma resposta em vez de ir de novo à Vercel/Yahoo. Curto (8 s) para
+// não segurar nenhum ciclo de atualização (o mais rápido é 15 s); `fresh: true` ignora.
+export const MEMO_MS = 8_000;
+const memo = new Map();
+/** Esquece as respostas guardadas (testes; troca de usuário). */
+export const clearMemo = () => memo.clear();
+
 export function fetchJSON(url, opts = {}) {
   const hit = inflight.get(url);
   if (hit) return hit;
+  const m = memo.get(url);
+  if (m && !opts.fresh && Date.now() - m.at < MEMO_MS) return Promise.resolve(m.body);
+  if (memo.size > 200) memo.clear();
   // só as cargas em massa de fundo (bg: universo, listas grandes) entram na fila; o que o usuário abriu passa direto
   const p =
     (opts.bg ? slot().then(() => fetchJSONRaw(url, opts)).finally(release) : fetchJSONRaw(url, opts)) // prettier-ignore
+      .then((body) => (memo.set(url, { at: Date.now(), body }), body))
       .finally(() => inflight.delete(url));
   inflight.set(url, p);
   return p;

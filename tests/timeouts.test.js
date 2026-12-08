@@ -1,7 +1,7 @@
 import { createServer } from "node:http";
 import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 import { httpFetch, deadlineIn, timeLeft } from "../api/_http.js";
-import { fetchJSON } from "../assets/net.js";
+import { fetchJSON, clearMemo } from "../assets/net.js";
 
 let srv;
 let base;
@@ -47,6 +47,7 @@ describe("fetchJSON: nova tentativa em 502/503/504", () => {
     vi.unstubAllGlobals();
   });
   it("504 repetido vira erro legível; 404 não repete", async () => {
+    clearMemo();
     const resp = (status) => ({ ok: false, status, json: async () => null });
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(resp(504)));
     await expect(fetchJSON("api/x", { wait: 1 })).rejects.toThrow("504");

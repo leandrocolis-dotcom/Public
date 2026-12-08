@@ -107,7 +107,7 @@ export async function fetchQuotes(
     // um bloco por vez: em rajada, o Yahoo responde 429 e parte da lista fica sem preço
     for (const lot of stableLots(need, need, LOT)) {
       try {
-        const j = await fetchJSON(`api/quotes?only=1&extra=${encodeURIComponent(lot.join(","))}${bidAsk ? "&ba=1" : ""}`, { bg }); // prettier-ignore
+        const j = await fetchJSON(`api/quotes?only=1&extra=${encodeURIComponent(lot.join(","))}${bidAsk ? "&ba=1" : ""}`, { bg, fresh: force }); // prettier-ignore
         const got = j?.quotes ?? {};
         const t = Date.now();
         for (const s of lot) {

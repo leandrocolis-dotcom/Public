@@ -86,7 +86,7 @@ function prune(now) {
 
 function load(key, e, bg, url = key) {
   e.loading = true;
-  e.promise = fetchJSON(url, bg ? { bg: true } : {})
+  e.promise = fetchJSON(url, { bg, fresh: true }) // a central tem a própria validade
     .then(
       (d) => {
         const now = Date.now();
