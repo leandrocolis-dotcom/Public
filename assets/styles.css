@@ -6675,19 +6675,6 @@ text.hm-dl {
   background: var(--surface);
   color: var(--text, inherit);
 }
-/* no celular o cabeçalho da tabela some (vira cartões): a ordem das colunas é arrastada nesta faixa */
-.desk-colbar {
-  display: none;
-  gap: 6px;
-  flex-wrap: wrap;
-  margin: 0 0 8px;
-}
-@media (max-width: 700px) {
-  .desk-colbar {
-    display: flex;
-  }
-}
-
 /* filtros de Sinais de hoje: lente em destaque, controles do mesmo tamanho */
 .desk-fbar {
   padding: 10px 12px;
