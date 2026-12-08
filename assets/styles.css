@@ -13679,27 +13679,26 @@ small.ib-warn {
 }
 .ap-fs-offer {
   position: absolute;
-  left: 8px;
-  top: 8px;
+  left: 6px;
+  top: 6px;
   z-index: 3;
-  min-height: 40px;
-  padding: 0 16px;
-  border-radius: 20px;
-  border: 1px solid #8c9bff;
-  background: rgb(18 22 29 / 0.92);
-  color: var(--text);
-  font-size: 0.9rem;
-  opacity: 0;
-  transform: translateY(-4px);
-  pointer-events: none;
-  transition:
-    opacity 0.18s ease,
-    transform 0.18s ease;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: rgb(18 22 29 / 0.72);
+  color: var(--text-2);
+  font-size: 1.15rem;
+  line-height: 1;
 }
-.ap-fs-offer.on {
-  opacity: 1;
-  transform: none;
-  pointer-events: auto;
+.ap-fs-offer:hover,
+.ap-fs-offer:focus-visible {
+  color: var(--text);
+  border-color: #8c9bff;
+}
+.ap-full .ap-fs-offer {
+  display: none;
 }
 html.ap-full-on,
 html.ap-full-on body {

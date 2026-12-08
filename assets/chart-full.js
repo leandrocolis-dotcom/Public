@@ -1,5 +1,5 @@
 // Gráfico do ativo em tela cheia ("Borda Viva", docs/design/GRAFICO-CHEIO.md).
-// Um toque (sem arrasto, 1 dedo) no gráfico acende o convite "⤢ Tela cheia" por 3 s; aceitar põe o
+// Botão ⤢ sempre à vista no canto do gráfico; tocar põe o
 // bloco dos gráficos (.ap-charts) fixo sobre a tela inteira, em pé ou deitado. × / Esc / voltar fecham.
 
 /** Toque curto e parado? (puro) */
@@ -73,44 +73,20 @@ export function exitFull(fromPop = false) {
   requestAnimationFrame(() => resizeCharts(box));
 }
 
-/** Liga o convite de tela cheia ao canvas principal (uma vez por canvas). */
+/** Botão ⤢ fixo no canto do gráfico (só o ícone), sempre à vista; toque = tela cheia. */
 export function bindChartFull(canvas) {
-  if (!canvas || canvas.dataset.full) return;
-  canvas.dataset.full = "1";
-  const box = canvas.closest(".ap-charts");
-  const main = canvas.closest(".ap-main");
-  if (!box || !main) return;
-  let down = null;
-  let fingers = 0;
-  let timer = 0;
-  canvas.addEventListener("pointerdown", (e) => {
-    fingers++;
-    down = fingers === 1 ? { x: e.clientX, y: e.clientY, t: e.timeStamp } : null;
+  const box = canvas?.closest(".ap-charts");
+  const main = canvas?.closest(".ap-main");
+  if (!box || !main || main.querySelector(".ap-fs-offer")) return;
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = "ap-fs-offer";
+  b.textContent = "⤢";
+  b.title = "Tela cheia";
+  b.setAttribute("aria-label", "Abrir o gráfico em tela cheia");
+  b.addEventListener("click", (ev) => {
+    ev.stopPropagation();
+    enterFull(box);
   });
-  const lift = () => (fingers = Math.max(0, fingers - 1));
-  canvas.addEventListener("pointercancel", () => {
-    lift();
-    down = null;
-  });
-  canvas.addEventListener("pointerup", (e) => {
-    lift();
-    if (openBox || !isTap(down, { x: e.clientX, y: e.clientY, t: e.timeStamp })) return;
-    down = null;
-    let b = main.querySelector(".ap-fs-offer");
-    if (!b) {
-      b = document.createElement("button");
-      b.type = "button";
-      b.className = "ap-fs-offer";
-      b.textContent = "⤢ Tela cheia";
-      b.addEventListener("click", (ev) => {
-        ev.stopPropagation();
-        b.classList.remove("on");
-        enterFull(box);
-      });
-      main.append(b);
-    }
-    b.classList.add("on");
-    clearTimeout(timer);
-    timer = setTimeout(() => b.classList.remove("on"), 3000);
-  });
+  main.append(b);
 }

@@ -28,6 +28,6 @@ pixels.
 
 - Celular (≤ 640 px): `.ap-charts` encosta na borda direita da janela (margem negativa igual ao
   respiro da janela); eixo de preço com 50 px (era 64) e fonte 10.
-- Toque único no gráfico (sem arrasto, 1 dedo) acende `.ap-fs-offer` por 3 s.
+- Botão `.ap-fs-offer` (só o ícone ⤢, 40 px) sempre à vista no canto superior esquerdo do gráfico.
 - Tela cheia = `.ap-charts.ap-full` (fixo, 100% da tela, áreas seguras respeitadas), × de 44 px,
   Esc/voltar fecham; o Chart.js mede de novo ao girar.
