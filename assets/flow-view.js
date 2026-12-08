@@ -18,10 +18,11 @@ import { apChip, assetPanelHtml, mountAssetPanel } from "./asset-pop.js";
 import { pal } from "./theme.js";
 import { barsKey, useBars } from "./bars-hub.js";
 import { drawLeaders, drawNames } from "./leaders-view.js";
-import { ROT_DEFAULT, ROT_WINDOWS, intradaySymbols, rotWindow, rotationIntraday, segIntensity, playTimeline, frameTail, resampleTail, TRAIL, fitAxis, followAxis, ROT_SPEEDS, rotSpeed, playStep, playStart, speedBoard, SPEED_LEVELS } from "./rot-intraday.js"; // prettier-ignore
+import { ROT_DEFAULT, ROT_WINDOWS, intradaySymbols, rotWindow, rotationIntraday, segIntensity, playTimeline, frameTail, resampleTail, TRAIL, fitAxis, followAxis, ROT_SPEEDS, rotSpeed, playStep, playStart, speedBoard } from "./rot-intraday.js"; // prettier-ignore
 
 export const REPLAY_DAYS = 20;
 import { it } from "./info-tips.js";
+import { ease, speedTableHtml, tweenRange, tweenTail } from "./rot-speed-view.js";
 import {
   Z_CLIP,
   drawTreemap,
@@ -348,8 +349,6 @@ export const rotPlaying = () => rotAnim.playing;
 let rotCur = null; // gráfico atual: { chart, apply, timeline }
 let rotPrev = null; // último desenho com dados: { gid, wk, tails, sc } (ponto de partida da transição)
 let rotTween = 0;
-const lerp = (a, b, e) => a + (b - a) * e;
-const ease = (p) => (p < 0.5 ? 2 * p * p : 1 - (-2 * p + 2) ** 2 / 2);
 const alphaHex = (a) => Math.round(Math.max(0, Math.min(1, a)) * 255).toString(16).padStart(2, "0"); // prettier-ignore
 
 function playLoop(now) {
@@ -779,8 +778,8 @@ export function drawRotation(ctx) {
       if (tok !== scaleTok || !chart.ctx) return;
       const e = ms ? ease(Math.min(1, (now - t0) / ms)) : 1;
       const sx = chart.options.scales;
-      [sx.x.min, sx.x.max] = [lerp(from.x[0], to.x[0], e), lerp(from.x[1], to.x[1], e)];
-      [sx.y.min, sx.y.max] = [lerp(from.y[0], to.y[0], e), lerp(from.y[1], to.y[1], e)];
+      [sx.x.min, sx.x.max] = tweenRange(from.x, to.x, e);
+      [sx.y.min, sx.y.max] = tweenRange(from.y, to.y, e);
       chart.update("none");
       if (e < 1) requestAnimationFrame(step);
     };
@@ -821,31 +820,13 @@ export function drawRotation(ctx) {
     const key = `${f == null ? "now" : Math.floor(f)}|${[...rotSel].join(",")}`;
     if (key === speedKey) return;
     speedKey = key;
-    const unit = win.intra ? "h" : "pregão";
     const board = Object.values(speedNow).sort((a, b) => b.rel - a.rel);
     if (!board.length) {
       box.innerHTML = `<p class="dim">Sem pontos suficientes para medir a velocidade.</p>`;
       return;
     }
     const qOf = Object.fromEntries(data.map((d, i) => [d.sym, quadNow[i]]));
-    const dd = 2;
-    const max = Math.max(3, ...board.map((r) => r.rel));
-    box.innerHTML = `<table class="rspd-t"><thead><tr><th>Ativo</th><th>Intensidade <span class="dim">(× ritmo típico)</span></th><th class="num">Força /${unit}</th><th class="num">Momento /${unit}</th></tr></thead><tbody>${board
-      .map((r) => {
-        const col = quadColor(qOf[r.sym]);
-        return `<tr class="click${rotSel.has(r.sym) ? " sel" : ""}" data-rspd="${esc(r.sym)}" title="${esc(`${r.label}: ${qOf[r.sym]} · ${r.level.label}`)}">
-          <td><span class="rspd-dot" style="--q:${col}"></span>${esc(r.label)}</td>
-          <td><span class="rspd-bar"><span class="rspd-fill lv-${r.level.id}" style="width:${Math.min(100, (r.rel / max) * 100).toFixed(1)}%;--q:${col}"></span></span> <b>${num(r.rel, 1)}x</b> <span class="rspd-lv lv-${r.level.id}">${r.level.label}</span></td>
-          <td class="num ${r.vx >= 0 ? "pos" : "neg"}">${signed(r.vx, dd)}</td>
-          <td class="num ${r.vy >= 0 ? "pos" : "neg"}">${signed(r.vy, dd)}</td></tr>`;
-      })
-      .join("")}</tbody></table>
-      <p class="note">Velocidade medida no próprio gráfico, nos 2 últimos trechos: <b>força /${unit}</b> = pontos de força relativa ganhos ou perdidos por ${win.intra ? "hora" : "pregão"} (1 ponto ≈ 1% de desempenho contra o benchmark, suavizado; ▲ ganhando, ▼ perdendo); <b>momento /${unit}</b> = aceleração (▲) ou freio (▼). <b>Intensidade</b> = distância percorrida no gráfico ÷ ritmo típico do grupo nesta janela (mediana de todos os trechos): ${SPEED_LEVELS.slice()
-        .reverse()
-        .map((l) => `${l.label} ${l.min ? `≥ ${num(l.min, 1)}x` : "< 0,5x"}`)
-        .join(
-          " · ",
-        )}. Não é preço por minuto: preço em dólares não se compara entre ativos; força relativa sim (ações, moedas e juros na mesma régua). Toque numa linha para focar.</p>`;
+    box.innerHTML = speedTableHtml(board, { intra: win.intra, qOf, sel: rotSel, color: quadColor });
     box.onclick = (e) => {
       const tr = e.target.closest("[data-rspd]");
       if (tr) toggle(tr.dataset.rspd);
@@ -865,24 +846,10 @@ export function drawRotation(ctx) {
     const step = (now) => {
       if (token !== rotTween || !chart.ctx) return;
       const e = ease(Math.min(1, (now - t0) / 700));
-      to.forEach((tl, i) => {
-        chart.data.datasets[i].data = from[i].length
-          ? tl.map((p, k) => ({
-              ...p,
-              x: lerp(from[i][k].x, p.x, e),
-              y: lerp(from[i][k].y, p.y, e),
-            }))
-          : tl;
-      });
+      to.forEach((tl, i) => (chart.data.datasets[i].data = tweenTail(from[i], tl, e)));
       const sx = chart.options.scales;
-      [sx.x.min, sx.x.max] = [
-        lerp(tweenFrom.sc.x[0], sc.x[0], e),
-        lerp(tweenFrom.sc.x[1], sc.x[1], e),
-      ];
-      [sx.y.min, sx.y.max] = [
-        lerp(tweenFrom.sc.y[0], sc.y[0], e),
-        lerp(tweenFrom.sc.y[1], sc.y[1], e),
-      ];
+      [sx.x.min, sx.x.max] = tweenRange(tweenFrom.sc.x, sc.x, e);
+      [sx.y.min, sx.y.max] = tweenRange(tweenFrom.sc.y, sc.y, e);
       style(chart);
       chart.update("none");
       if (e < 1) requestAnimationFrame(step);
