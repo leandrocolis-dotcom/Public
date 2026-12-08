@@ -696,6 +696,18 @@ small.ib-warn {
 .ap-full .ap-fs-offer {
   display: none;
 }
+/* tela cheia: ancestrais sem transform/rolagem para o gráfico cobrir a TELA (assets/chart-full.js) */
+.ap-full-host {
+  transform: none !important;
+  animation: none !important;
+  filter: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  contain: none !important;
+  will-change: auto !important;
+  overflow: hidden !important;
+  overscroll-behavior: none !important;
+}
 html.ap-full-on,
 html.ap-full-on body {
   overflow: hidden;
@@ -704,6 +716,9 @@ html.ap-full-on body {
 .ap-charts.ap-full {
   position: fixed;
   inset: 0;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
   z-index: 2000;
   margin: 0 !important;
   display: flex;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isTap } from "../assets/chart-full.js";
+import { isTap, hostChain } from "../assets/chart-full.js";
 
 describe("isTap", () => {
   it("toque curto e parado conta", () => {
@@ -9,5 +9,16 @@ describe("isTap", () => {
     expect(isTap({ x: 10, y: 10, t: 0 }, { x: 40, y: 10, t: 100 })).toBe(false);
     expect(isTap({ x: 10, y: 10, t: 0 }, { x: 10, y: 10, t: 900 })).toBe(false);
     expect(isTap(null, { x: 0, y: 0, t: 0 })).toBe(false);
+  });
+});
+
+describe("hostChain", () => {
+  it("lista os ancestrais do gráfico até o body (a janela do ativo inclusive), sem o body", () => {
+    const body = { tagName: "BODY", parentElement: null };
+    const drawerBox = { tagName: "DIV", parentElement: body };
+    const plot = { tagName: "DIV", parentElement: drawerBox };
+    const box = { tagName: "DIV", parentElement: plot };
+    expect(hostChain(box)).toEqual([plot, drawerBox]);
+    expect(hostChain(null)).toEqual([]);
   });
 });

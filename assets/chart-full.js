@@ -10,6 +10,26 @@ export function isTap(down, up, maxMs = 350, maxMove = 10) {
 
 let openBox = null;
 
+/** Ancestrais do gráfico (até o body), marcados com .ap-full-host enquanto a tela cheia está aberta:
+ * sem transform/filtro/rolagem, o `position: fixed` passa a valer para a TELA (a janela do ativo usa
+ * transform para centralizar e arrastar, o que prendia o gráfico dentro dela e deixava o fundo rolar). */
+export function hostChain(box) {
+  const out = [];
+  for (
+    let el = box?.parentElement;
+    el && el.tagName !== "BODY" && el.tagName !== "HTML";
+    el = el.parentElement
+  ) {
+    out.push(el);
+  }
+  return out;
+}
+
+/** Em tela cheia nada rola por trás: só o gráfico recebe o gesto. */
+function onTouchMove(e) {
+  if (openBox && e.cancelable) e.preventDefault();
+}
+
 function resizeCharts(box) {
   for (const c of box.querySelectorAll("canvas")) {
     const ch = globalThis.Chart?.getChart?.(c);
@@ -38,6 +58,8 @@ export function enterFull(box) {
   openBox = box;
   box.classList.add("ap-full");
   document.documentElement.classList.add("ap-full-on");
+  for (const el of hostChain(box)) el.classList.add("ap-full-host");
+  document.addEventListener("touchmove", onTouchMove, { passive: false, capture: true });
   let x = box.querySelector(".ap-fs-x");
   if (!x) {
     x = document.createElement("button");
@@ -65,6 +87,8 @@ export function exitFull(fromPop = false) {
   openBox = null;
   box.classList.remove("ap-full");
   document.documentElement.classList.remove("ap-full-on");
+  for (const el of document.querySelectorAll(".ap-full-host")) el.classList.remove("ap-full-host");
+  document.removeEventListener("touchmove", onTouchMove, { capture: true });
   box.querySelector(".ap-fs-x")?.remove();
   document.removeEventListener("keydown", onKey, true);
   removeEventListener("resize", onTurn);
