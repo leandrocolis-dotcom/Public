@@ -123,6 +123,7 @@ jobs:
         run: |
           node scripts/pend-accuracy-study.mjs
           node scripts/pend-backtest-study.mjs
+          node scripts/session-study.mjs
       - name: Diário da tendência curta da Watchlist
         if: steps.gate.outputs.run == 'true'
         continue-on-error: true
