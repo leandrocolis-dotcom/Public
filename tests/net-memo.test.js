@@ -31,3 +31,12 @@ describe("absorb", () => {
     expect(hub.at.AAA).toBe(5);
   });
 });
+
+import { pctS, usdS } from "../assets/format.js";
+describe("pctS/usdS", () => {
+  it("sinal real e traço sem número", () => {
+    expect(pctS(-0.0123, 1)).toMatch(/^−1[.,]2%$/);
+    expect(usdS(1500, 0)).toMatch(/^\+US\$ 1[.,]?500$/);
+    expect(pctS(NaN, 1)).toBe("–");
+  });
+});

@@ -15,13 +15,13 @@ import { withManual } from "./btg.js";
 import { curveCard, initCurve, trackCurve } from "./pnl-curve-view.js";
 import { nyClock, sessionInfo } from "./sessions.js";
 import { osNotify } from "./signal-center.js";
-import { esc, num } from "./format.js";
+import { esc, num, pctS, usdS } from "./format.js";
 import { hooks, state } from "./state.js";
-import { fin, sgn, tone } from "./num-util.js";
+import { fin, tone } from "./num-util.js";
 
 const usd = (x, d = 2) => (fin(x) ? `${x < 0 ? "−" : ""}US$ ${num(Math.abs(x), d)}` : "–");
-const sUsd = (x, d = 2) => (fin(x) ? `${sgn(x)}US$ ${num(Math.abs(x), d)}` : "–");
-const sPct = (x, d = 2) => (fin(x) ? `${sgn(x)}${num(Math.abs(x) * 100, d)}%` : "–");
+const sUsd = (x, d = 2) => usdS(x, d);
+const sPct = (x, d = 2) => pctS(x, d);
 const brDate = (d) => d.split("-").reverse().join("/");
 const hhmm = (ms) => (ms ? nyClock(ms).min : null);
 const clock = (ms) => {

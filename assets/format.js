@@ -1,3 +1,4 @@
+import { fin, sgn as sign } from "./num-util.js";
 // Formatação compartilhada (números, datas, escape de HTML). Textos e datas em pt-BR; o separador decimal
 // dos números segue a preferência do usuário: ponto (1,234.56, padrão) ou vírgula (1.234,56).
 let SEP = ".";
@@ -62,3 +63,8 @@ export function ago(d) {
 export const fmtTime = (d) => TIME_BR.format(d);
 
 /** Contexto da aba "Quando entrar" (análise gráfica); recriado a cada uso para refletir o estado atual. */
+
+/** US$ com sinal (+/−) fora do número: "+US$ 1,234" (carteira, P&L, duplas). */
+export const usdS = (x, d) => (fin(x) ? `${sign(x)}US$ ${num(Math.abs(x), d)}` : "–");
+/** Fração como % com sinal (+/−): 0.0123 → "+1.2%". */
+export const pctS = (x, d) => (fin(x) ? `${sign(x)}${num(Math.abs(x) * 100, d)}%` : "–");

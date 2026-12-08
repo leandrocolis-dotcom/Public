@@ -11,14 +11,14 @@ import { DEFAULT_FEE, MAX_PAIRS, detectPairs, legFrom } from "./pairs.js";
 import { btgButton, withManual } from "./btg.js";
 import { quoteOf } from "./asset-pop.js";
 import { zoneOf } from "./regime-zones.js";
-import { decSep, esc, num } from "./format.js";
+import { decSep, esc, num, pctS, usdS } from "./format.js";
 import { hooks, savePrefs, state } from "./state.js";
 import { fin, sgn, tone } from "./num-util.js";
 import { it } from "./info-tips.js";
 
 const usd = (x, d = 0) => (fin(x) ? `${x < 0 ? "−" : ""}US$ ${num(Math.abs(x), d)}` : "–");
-const sUsd = (x, d = 0) => (fin(x) ? `${sgn(x)}US$ ${num(Math.abs(x), d)}` : "–");
-const sPct = (x, d = 1) => (fin(x) ? `${sgn(x)}${num(Math.abs(x) * 100, d)}%` : "–");
+const sUsd = (x, d = 0) => usdS(x, d);
+const sPct = (x, d = 1) => pctS(x, d);
 const px = (x) => (fin(x) ? num(x, x < 10 ? 3 : 2) : "–");
 const qtyTxt = (q) => num(q, q % 1 ? 2 : 0);
 const keyOf = ([a, b]) => `${a}-${b}`;

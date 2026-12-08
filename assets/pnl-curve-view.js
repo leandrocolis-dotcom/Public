@@ -4,11 +4,11 @@
 import { CURVE_KEY, WINDOWS, advance, bookOf, series, thin, windowOf } from "./pnl-curve.js";
 import { withManual } from "./btg.js";
 import { nyClock } from "./sessions.js";
-import { esc, num } from "./format.js";
+import { esc, num, usdS } from "./format.js";
 import { hooks, savePrefs, state } from "./state.js";
 import { fin, sgn } from "./num-util.js";
 
-const sUsd = (x, d = 2) => (fin(x) ? `${sgn(x)}US$ ${num(Math.abs(x), d)}` : "–");
+const sUsd = (x, d = 2) => usdS(x, d);
 const usd = (x, d = 0) => (fin(x) ? `US$ ${num(x, d)}` : "–");
 const hm = (ms) => {
   const m = nyClock(ms).min;

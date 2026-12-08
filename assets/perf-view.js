@@ -14,11 +14,11 @@ import {
 import { withManual } from "./btg.js";
 import { quoteOf } from "./asset-pop.js";
 import { fetchJSON } from "./net.js";
-import { esc, num } from "./format.js";
+import { esc, num, pctS } from "./format.js";
 import { hooks, savePrefs, state } from "./state.js";
 import { fin, sgn, tone } from "./num-util.js";
 
-const sPct = (x, d = 1) => (fin(x) ? `${sgn(x)}${num(Math.abs(x) * 100, d)}%` : "–");
+const sPct = (x, d = 1) => pctS(x, d);
 const tip = (s) => `title="${esc(s)}"`;
 const brDate = (d) => (d ? d.split("-").reverse().join("/") : "–");
 const BENCH = "QQQ";
