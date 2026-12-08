@@ -331,7 +331,9 @@ function costChip(c, a, avg, last, y, above, fmt, col, ax) {
     chip(a.left + 8, y, text);
     // régua lateral: contornada (o último preço é preenchido; o custo sussurra)
     c.font = "600 11px ui-monospace, SFMono-Regular, Menlo, monospace";
-    const tw = Math.max(c.measureText(`PM ${fmt(avg)}`).width + 12, ax.w);
+    // régua estreita (celular): sem o "PM" para não passar da borda; o chip à esquerda já diz que é o custo
+    const lab = c.measureText(`PM ${fmt(avg)}`).width + 12 <= ax.w ? `PM ${fmt(avg)}` : fmt(avg);
+    const tw = Math.max(c.measureText(lab).width + 12, ax.w);
     const yy = Math.min(Math.max(y, ax.top + 9), ax.bottom - 9);
     c.fillStyle = col.bg;
     c.strokeStyle = col.cost;
@@ -341,7 +343,7 @@ function costChip(c, a, avg, last, y, above, fmt, col, ax) {
     c.fill();
     c.stroke();
     c.fillStyle = col.cost;
-    c.fillText(`PM ${fmt(avg)}`, ax.x + 6, yy + 0.5);
+    c.fillText(lab, ax.x + 6, yy + 0.5);
     return;
   }
   const label = `${above ? "▲" : "▼"} ${text}`;

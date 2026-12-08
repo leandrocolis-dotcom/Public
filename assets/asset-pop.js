@@ -8,6 +8,7 @@ import { fetchJSON } from "./net.js";
 import { barsKey, getBars, peekBars } from "./bars-hub.js";
 import { alpha, pal } from "./theme.js";
 import { savePrefs, state } from "./state.js";
+import { bindChartFull } from "./chart-full.js";
 import { INDICATORS, TOOLS, addDrawing, bollinger, drawingsFor, indOn, rsi, shortLab, smaOf, taPlugin } from "./chart-ta.js"; // prettier-ignore
 import { mkt } from "./market.js";
 import { fetchQuotes, hubQuote } from "./quote-hub.js";
@@ -410,7 +411,7 @@ function paintRsi(labels, close, from = 0) {
       plugins: { legend: { display: false }, tooltip: { filter: (it) => it.datasetIndex === 0 } },
       scales: {
         x: { display: false },
-        y: { position: "right", min: 0, max: 100, afterFit: (ax) => (ax.width = 64), afterBuildTicks: (ax) => (ax.ticks = [{ value: 30 }, { value: 70 }]) }, // prettier-ignore
+        y: { position: "right", min: 0, max: 100, afterFit: (ax) => (ax.width = axisW()), afterBuildTicks: (ax) => (ax.ticks = [{ value: 30 }, { value: 70 }]) }, // prettier-ignore
       },
     },
   });
@@ -428,7 +429,11 @@ const xTicks = {
 // a dica de valores some enquanto uma ferramenta de desenho está ativa (não cobre o que se desenha)
 const tipOpt = () => ({ enabled: ta.tool === "cross" });
 
-const yRight = { position: "right", afterFit: (ax) => (ax.width = 64), ticks: { maxTicksLimit: 7 } }; // prettier-ignore
+// régua de preço: 64 px no computador; no celular 50 px e fonte 10, para o gráfico ir até a borda (GRAFICO-CHEIO.md)
+const narrow = () =>
+  globalThis.innerWidth > 0 && globalThis.innerWidth <= 640 && !document.querySelector(".ap-full");
+const axisW = () => (narrow() ? 50 : 64);
+const yRight = { position: "right", afterFit: (ax) => (ax.width = axisW()), ticks: { maxTicksLimit: 7, font: () => (narrow() ? { size: 10 } : undefined) } }; // prettier-ignore
 
 // zoom do gráfico (pinça/Ctrl+roda) e sessão escolhida: { win, min, max, n, sess }; troca de janela zera
 let zoom = null;
@@ -515,6 +520,7 @@ function pinch() {
     () => globalThis.Chart?.getChart?.(el),
     (z) => applyZoom({ ...z, sess: null }),
   );
+  bindChartFull(el);
 }
 
 function drawIntra(sym, j, win) {
