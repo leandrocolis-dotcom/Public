@@ -2666,3 +2666,67 @@ html[data-nav="bottom"] main {
     font-size: 30px;
   }
 }
+
+/* Deslizar para trocar de aba (assets/tab-swipe.js): nome da vizinha na borda e entrada pelo lado oposto. */
+.tab-peek {
+  position: fixed;
+  top: 45%;
+  z-index: 60;
+  padding: 8px 14px;
+  border: 1px solid var(--line-2);
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition:
+    color 120ms,
+    border-color 120ms;
+}
+.tab-peek[data-side="right"] {
+  right: 10px;
+  transform: translateX(calc((1 - var(--peek-p, 0)) * (100% + 10px)));
+}
+.tab-peek[data-side="left"] {
+  left: 10px;
+  transform: translateX(calc((var(--peek-p, 0) - 1) * (100% + 10px)));
+}
+.tab-peek[data-ready] {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+html[data-swiping] #view {
+  will-change: transform;
+}
+html[data-swiping] body {
+  overflow-x: hidden;
+}
+@keyframes swipe-in-right {
+  from {
+    opacity: 0.4;
+    transform: translate3d(36%, 0, 0);
+  }
+}
+@keyframes swipe-in-left {
+  from {
+    opacity: 0.4;
+    transform: translate3d(-36%, 0, 0);
+  }
+}
+html:root body #view[data-swipe-in="right"] {
+  animation: swipe-in-right 260ms cubic-bezier(0.2, 0.8, 0.2, 1) both !important;
+}
+html:root body #view[data-swipe-in="left"] {
+  animation: swipe-in-left 260ms cubic-bezier(0.2, 0.8, 0.2, 1) both !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  html:root body #view[data-swipe-in] {
+    animation: none !important;
+  }
+  .tab-peek {
+    display: none;
+  }
+}

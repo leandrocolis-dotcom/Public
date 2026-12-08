@@ -62,6 +62,7 @@ import {
 } from "./feeds.js";
 import { initHeadlines } from "./dash-extra.js";
 import { holdRender, initDashLayout, initRail, initTabDrag } from "./dash-layout.js";
+import { initTabSwipe, swipeStrip } from "./tab-swipe.js";
 import { initAnalysis } from "./analysis-view.js";
 import { initSearch } from "./search-view.js";
 import { initHelp } from "./help.js";
@@ -1011,6 +1012,17 @@ initDashLayout(() => render());
 initTabDrag((key, ids) => {
   state.prefs.tabOrder = { ...state.prefs.tabOrder, [key]: ids };
   savePrefs();
+});
+// deslizar o dedo para o lado troca de aba (faixa contínua das sub-abas, como no VetorX)
+initTabSwipe({
+  strip: () => swipeStrip(GROUPS, TABS, state.prefs.tab, state.prefs),
+  current: () => state.prefs.tab,
+  go: (tab) => {
+    if (state.playing) toggleReplay();
+    state.prefs.tab = tab;
+    savePrefs();
+    render();
+  },
 });
 initRail();
 watchCloud(() => {
