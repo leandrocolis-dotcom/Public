@@ -51,7 +51,7 @@ async function main() {
   const dry = process.argv.includes("--dry");
   const outDir = arg("out", "dist");
   const htmlPath = `${ROOT}${arg("html", "index.html")}`;
-  const { build, transform } = await import("esbuild");
+  const { build } = await import("esbuild");
 
   rmSync(`${ROOT}${outDir}`, { recursive: true, force: true });
   mkdirSync(`${ROOT}${outDir}`, { recursive: true });
@@ -74,8 +74,9 @@ async function main() {
   // CSS: minificado; url("../fonts/…") continua valendo (dist/ está na mesma altura de assets/)
   const css = {};
   for (const f of ["themes.css", "styles.css"]) {
-    const src = readFileSync(`${ROOT}assets/${f}`, "utf8");
-    const min = (await transform(src, { loader: "css", minify: true })).code;
+    // bundle: junta os @import (styles.css é dividido por área) na ordem; fontes ficam como estão
+    const out = await build({ entryPoints: [`${ROOT}assets/${f}`], bundle: true, minify: true, write: false, external: ["*.woff2"], logLevel: "silent" }); // prettier-ignore
+    const min = out.outputFiles[0].text;
     const dst = `${outDir}/${hashedName(f, min)}`;
     writeFileSync(`${ROOT}${dst}`, min);
     css[`assets/${f}`] = dst;

@@ -1,0 +1,740 @@
+/* ───────── Identidade "Cofre Aberto" (temas cofre, marfim, onix; docs/design/COFRE-ABERTO.md) ─────────
+   Contorno = função: primário cheio, secundário só contorno, fantasma sem contorno; raio único; grade de 8 px;
+   foco com anel duplo; sem brilho de fundo. Cores e significado vêm de themes.css. */
+html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"]) {
+  --r-sm: 8px;
+  --r: 10px;
+  --r-lg: 14px;
+  --gap: 16px;
+}
+html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
+  body::before {
+  display: none;
+}
+html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
+  .card {
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+}
+html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
+  .card
+  h3 {
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--text-2);
+}
+html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
+  .btn {
+  min-height: 40px;
+  border: 1.5px solid var(--line-2);
+  border-radius: var(--r);
+  background: transparent;
+  font-weight: 600;
+}
+html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
+  .btn:hover {
+  border-color: var(--text-2);
+  background: var(--surface-2);
+}
+html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
+  .btn.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
+  .btn.ghost {
+  border-color: transparent;
+}
+html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
+  .btn.ghost:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  background: transparent;
+}
+html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
+  .btn.small {
+  min-height: 32px;
+}
+html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
+  .seg {
+  border: 1px solid var(--line-2);
+  border-radius: var(--r);
+  background: transparent;
+}
+html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
+  .seg
+  button {
+  min-height: 32px;
+  border-radius: 7px;
+}
+html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
+  :focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 5px var(--accent-soft);
+  border-radius: var(--r);
+}
+/* Movimento que orienta: nova tela sobe 12 px em 220 ms; troca de tema funde em 300 ms.
+   Vale mesmo com as animações decorativas desligadas; "reduzir movimento" do sistema corta tudo. */
+@keyframes cf-enter {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
+  #view.enter {
+  animation: cf-enter 220ms var(--ease-out) both !important;
+}
+html.theme-fade *:not(#_),
+html.theme-fade {
+  transition:
+    background-color 300ms var(--ease),
+    color 300ms var(--ease),
+    border-color 300ms var(--ease) !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  html #view.enter {
+    animation: none !important;
+  }
+  html.theme-fade *:not(#_),
+  html.theme-fade {
+    transition: none !important;
+  }
+}
+/* Hierarquia em três alturas (Cofre Aberto): o fato (grande, fino, tabular), o rótulo (versalete pequeno)
+   e a nota (pequena). Vale para os números de topo da Início, da Carteira e dos painéis .kpi. */
+html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
+  :is(.hm-kc .hm-k, .pf-k .lab, .kpi .lab) {
+  font-size: max(11px, 0.68rem);
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
+  :is(.hm-kc .hm-kv, .pf-k > b, .kpi .val) {
+  font-family: var(--ui);
+  font-weight: 500;
+  font-size: clamp(1.25rem, 1.05rem + 0.6vw, 1.6rem);
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+}
+html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
+  :is(.hm-kc .hm-ks, .pf-k > small, .kpi .sub) {
+  font-size: 0.76rem;
+  color: var(--text-2);
+}
+/* alvos de toque (Cofre Aberto): botões compactos da Início chegam a 40 px; links de texto ganham área sem
+   mudar o desenho */
+html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
+  :is(.hm-hist-btn, .audit-pill, .hm-fr) {
+  min-height: 40px;
+}
+html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
+  :is(.home-link, .linkish) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+}
+/* Tabelas (Cofre Aberto): cabeçalho como rótulo de versalete sobre fundo neutro, linhas de 44 px com fio fino,
+   números tabulares alinhados à direita, linha sob o ponteiro com o contorno da cor de ação à esquerda. */
+html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
+  th {
+  background: var(--surface);
+  color: var(--text-3);
+  border-bottom: 1px solid var(--line-2);
+  padding: 10px 12px;
+}
+html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
+  td {
+  height: 44px;
+  padding: 8px 12px;
+}
+html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
+  :is(td.num, th.num) {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
+  tbody
+  tr:hover
+  > td {
+  background: var(--surface-2);
+}
+html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
+  tbody
+  tr:hover
+  > td:first-child {
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+/* Escala tipográfica da Início (Cofre Aberto): a tela tinha 27 tamanhos de letra; aqui ficam 5 degraus —
+   12 (rótulo/nota), 13 (corpo), 15 (ênfase), 21,6 (sinal) e 30 (manchete/nota do pêndulo). */
+html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
+  #view
+  .hm
+  :is(
+    summary,
+    button:not(.btn),
+    .hm-pzone,
+    .hm-dv,
+    .rv-body,
+    .hm-q,
+    .home-num,
+    .hm-nx,
+    b:not(.hm-kv)
+  ) {
+  font-size: 13px;
+}
+html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
+  #view
+  .hm
+  :is(.hm-sub, .hm-sub-cta, .hm-fgs, h2) {
+  font-size: 15px;
+}
+html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
+  #view
+  .hm
+  .hm-pscore {
+  font-size: 30px;
+}
+/* No celular, o atalho "Ir para" repete a barra de navegação de baixo: sai nos temas Cofre */
+@media (max-width: 760px) {
+  html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
+    #view
+    .hm
+    [data-dp="shortcuts"] {
+    display: none;
+  }
+}
+.hm-hero-d > summary.hm-dsum {
+  cursor: pointer;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  color: var(--text-2);
+  border-top: 1px solid var(--line);
+  list-style-position: inside;
+}
+.hm-hero-d > summary.hm-dsum small {
+  color: var(--text-3);
+  font-weight: 400;
+}
+@media (max-width: 760px) {
+  html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
+    #view
+    .hm
+    .hm-chips {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
+    #view
+    .hm
+    .hm-chips
+    > * {
+    flex: 0 0 auto;
+  }
+  html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
+    #view
+    .hm
+    :is(.hm-pfeed, .rvs.quiet) {
+    display: none;
+  }
+}
+/* Cofre Aberto: alvos do Fluxo (chips ≥ 28 px no mouse, ≥ 40 px no dedo) */
+html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
+  :is(.gchip, .ld-n, .ld-t, .rchip) {
+  min-height: 28px;
+}
+@media (max-width: 760px), (pointer: coarse) {
+  html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
+    :is(.gchip, .ld-n, .ld-t, .rchip, .pf-x) {
+    min-height: 40px;
+  }
+  html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
+    .pf-x {
+    min-width: 40px;
+  }
+}
+/* Cofre Aberto: alvos mínimos no resto do app (≥ 24 px no mouse, ≥ 40 px no dedo) */
+html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
+  :is(.pf-x, .tm-head, .ntag-btn, td .linklike, li > .link) {
+  min-height: 28px;
+}
+html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
+  .pf-x {
+  min-width: 28px;
+}
+html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
+  td
+  .linklike {
+  display: inline-flex;
+  align-items: center;
+}
+@media (max-width: 760px), (pointer: coarse) {
+  html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
+    :is(.ntag-btn, td .linklike) {
+    min-height: 40px;
+  }
+}
+/* Cofre Aberto: Início enxuta no celular, só o essencial de cada bloco (a lista inteira fica na aba) */
+@media (max-width: 760px) {
+  html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
+    #view
+    .hm {
+    & .hm-tline > .hm-ev:nth-of-type(n + 6),
+    & .hm-news > li:nth-child(n + 4),
+    & .hm-frs > .hm-fr:nth-child(n + 6) {
+      display: none;
+    }
+  }
+}
+/* Cofre Aberto: grade de dados com rolagem própria (cabeçalho fixo), como numa plataforma de mesa.
+   Tabela longa não empurra o resto da tela para baixo. */
+html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
+  #view
+  :is(.table-wrap, .tw) {
+  max-height: min(72vh, 880px);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
+  #view
+  .cal-rel-list {
+  max-height: min(60vh, 640px);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+/* Cofre Aberto: barra de filtros de Sinais compacta (filtros lado a lado, não um por linha) */
+/* Cofre Aberto: Início no computador em duas colunas, como mesa de operação:
+   pêndulo à esquerda; carteira, pêndulo da carteira e agenda à direita. */
+@media (min-width: 1200px) {
+  html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
+    #view
+    .hm {
+    grid-auto-flow: row dense;
+  }
+  html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
+    #view
+    .hm
+    > [data-dp="hero"] {
+    grid-column: 1 / span 7;
+    grid-row: span 3;
+  }
+  html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
+    #view
+    .hm
+    > :is([data-dp="kpi"], [data-dp="ppend"], [data-dp="agenda"]) {
+    grid-column: 8 / -1;
+  }
+}
+@media (min-width: 1200px) {
+  html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
+    #view
+    .hm
+    > [data-dp="flow"] {
+    grid-column: 1 / -1;
+  }
+}
+/* Cofre Aberto: Notícias como fita de terminal (feed com rolagem própria, a barra de comando fica à vista) */
+html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
+  #view
+  .news-sec
+  > .bb-list {
+  max-height: min(70vh, 860px);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+/* Configurações: abas de seção no tamanho do dedo */
+html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
+  #view
+  .set-tab {
+  min-height: 40px;
+}
+/* Cofre Aberto: Simulador. Métricas em grade regular no celular (2 colunas, mesma altura). */
+@media (max-width: 700px) {
+  html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
+    .desk-ms.sim-ms {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: 1fr;
+  }
+}
+/* Cofre Aberto: Notícias no computador em duas colunas, destaques à esquerda e fita por horário à direita */
+@media (min-width: 1200px) {
+  html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
+    #view
+    .bb {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    column-gap: var(--gap, 16px);
+    align-items: start;
+  }
+  html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
+    #view
+    .bb
+    > * {
+    grid-column: 1 / -1;
+  }
+  html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
+    #view
+    .bb
+    > .bb-sec:not(.news-sec) {
+    grid-column: 1;
+  }
+  html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
+    #view
+    .bb
+    > .news-sec {
+    grid-column: 2;
+    grid-row: span 4;
+  }
+}
+/* Início em duas colunas: o cartão do pêndulo (7/12) empilha por dentro (texto → pêndulo → detalhes),
+   senão o pêndulo é cortado à direita e "Detalhes do regime" fica espremido */
+@media (min-width: 1200px) {
+  html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
+    #view
+    .hm
+    > .hm-hero {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "t" "g" "d";
+  }
+  html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
+    #view
+    .hm
+    > .hm-hero
+    > .hm-hero-d {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* Início ≥ 1200 px: coluna direita empilhada sem vãos (a grade esticava as linhas pela altura do pêndulo) */
+@media (min-width: 1200px) {
+  html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
+    #view
+    .hm {
+    display: flow-root;
+  }
+  html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
+    #view
+    .hm
+    > * {
+    margin-bottom: var(--gap, 16px);
+  }
+  html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
+    #view
+    .hm
+    > [data-dp="hero"] {
+    float: left;
+    width: calc(58.333% - var(--gap, 16px) / 2);
+  }
+  html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
+    #view
+    .hm
+    > :is(
+      [data-dp="kpi"],
+      [data-dp="steps"],
+      [data-dp="ppend"],
+      [data-dp="agenda"],
+      [data-dp="news"]
+    ) {
+    float: right;
+    clear: right;
+    width: calc(41.667% - var(--gap, 16px) / 2);
+  }
+  html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
+    #view
+    .hm
+    > :not(
+      [data-dp="hero"],
+      [data-dp="kpi"],
+      [data-dp="steps"],
+      [data-dp="ppend"],
+      [data-dp="agenda"],
+      [data-dp="news"]
+    ) {
+    clear: both;
+  }
+}
+@media (max-width: 760px) {
+  html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
+    .hm-pwin {
+    display: flex;
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+    flex-wrap: nowrap;
+  }
+  html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
+    .hm-pwin
+    > button {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 40px;
+    padding-inline: 0;
+  }
+}
+html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
+  .scr-controls
+  input[type="number"] {
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  min-height: 36px;
+  width: 72px;
+  padding: 0 10px;
+}
+
+/* Carteira › IBKR (assets/ibkr-view.js) */
+.ib-view {
+  display: grid;
+  gap: 12px;
+}
+.ib-banner {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--surface-2, rgba(127, 127, 127, 0.08));
+  font-size: 0.9em;
+}
+.ib-kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 8px;
+  margin: 8px 0;
+}
+.ib-kpis div {
+  display: grid;
+  gap: 2px;
+}
+.ib-t td,
+.ib-t th {
+  white-space: nowrap;
+}
+.ib-t tr.ib-sel td {
+  background: var(--surface-2, rgba(127, 127, 127, 0.08));
+}
+.ib-t tr.ib-bad td {
+  opacity: 0.6;
+}
+.ib-t tr.ib-warn td,
+p.ib-warn,
+small.ib-warn {
+  color: var(--warn, #c8902e);
+  font-size: 0.85em;
+  white-space: normal;
+}
+.ib-pick,
+.ib-pos,
+.ib-presets,
+.ib-act {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin: 8px 0;
+}
+.ib-n {
+  width: 7em;
+}
+.ib-n.ib-s {
+  width: 4em;
+}
+.ib-tk {
+  width: 7em;
+  text-transform: uppercase;
+}
+.ib-ed select,
+.ib-ed input {
+  min-height: 40px;
+}
+.ib-chip {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.8em;
+  border: 1px solid currentColor;
+}
+.ib-chip.warn {
+  color: var(--warn, #c8902e);
+}
+.ib-chip.info {
+  color: var(--accent, #7f8cff);
+}
+.ib-chip.ok {
+  color: var(--pos, #3fae6a);
+}
+.ib-chip.bad {
+  color: var(--neg, #d9534f);
+}
+.ib-chip.mut {
+  color: var(--text-3, #888);
+}
+.ib-sum {
+  font-size: 0.9em;
+  margin: 6px 0;
+}
+.ib-note {
+  font-size: 0.82em;
+}
+.ib-mcp {
+  margin: 8px 0 0;
+  padding-left: 18px;
+}
+.linkish {
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline dotted;
+}
+
+/* Quadros recolhíveis da Carteira (card-fold.js): –/+ recolhe até o título; Σ deixa só a linha de totais */
+.fold-q {
+  position: relative;
+}
+/* flutua à direita no fluxo (não absoluto): texto, tabelas e linhas flex desviam do botão em vez de ficar por baixo */
+.fold-q > .fold-ctl {
+  float: right;
+  position: relative;
+  margin: 0 0 6px 8px;
+  display: flex;
+  gap: 4px;
+  z-index: 2;
+}
+.fold-btn {
+  min-width: 40px;
+  min-height: 40px;
+  border-radius: 10px;
+  border: 1px solid var(--border, rgba(127, 127, 127, 0.3));
+  background: var(--card, var(--bg, #111));
+  color: var(--text-2, inherit);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.fold-btn[aria-pressed="true"] {
+  color: var(--accent, inherit);
+  border-color: currentColor;
+}
+/* o quadro sempre contém o botão (sem isso, quadro baixo deixava o "+" pendurado para fora da borda) */
+.fold-q {
+  display: flow-root;
+}
+/* recolhido: título e botão na mesma linha, centralizados, com altura do botão */
+.fold-q.fold-min {
+  display: flex !important;
+  align-items: center;
+  gap: 8px;
+  min-height: 52px;
+}
+.fold-q.fold-min > .fold-ctl {
+  float: none;
+  order: 2;
+  margin: 0 0 0 auto;
+  flex: none;
+}
+.fold-q.fold-min > .fold-hd {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0 !important;
+}
+.fold-q.fold-min > :not(.fold-ctl):not(.fold-hd) {
+  display: none !important;
+}
+.fold-q.fold-min.fold-nohd::before {
+  content: attr(data-fold-name) " (recolhido)";
+  flex: 1 1 auto;
+  padding: 0 0 0 4px;
+  color: var(--text-3, inherit);
+}
+.fold-q.fold-sum table:has(tfoot) > tbody {
+  display: none;
+}
+
+/* "Borda Viva" (docs/design/GRAFICO-CHEIO.md): no celular o gráfico do ativo vai até a borda da janela */
+@media (max-width: 640px) {
+  /* respiro do cartão (18) + da janela (12): a curva e a régua chegam ao vidro; à esquerda só 10 px */
+  .drawer-box .ap-charts {
+    margin-right: -30px;
+    margin-left: -10px;
+  }
+}
+.ap-main {
+  position: relative;
+}
+.ap-fs-offer {
+  position: absolute;
+  left: 6px;
+  top: 6px;
+  z-index: 3;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: rgb(18 22 29 / 0.72);
+  color: var(--text-2);
+  font-size: 1.15rem;
+  line-height: 1;
+}
+.ap-fs-offer:hover,
+.ap-fs-offer:focus-visible {
+  color: var(--text);
+  border-color: #8c9bff;
+}
+.ap-full .ap-fs-offer {
+  display: none;
+}
+html.ap-full-on,
+html.ap-full-on body {
+  overflow: hidden;
+}
+.ap-charts.ap-full {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  margin: 0 !important;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  padding: calc(8px + env(safe-area-inset-top)) calc(6px + env(safe-area-inset-right))
+    calc(8px + env(safe-area-inset-bottom)) calc(8px + env(safe-area-inset-left));
+}
+.ap-charts.ap-full .ap-main {
+  flex: 1 1 auto;
+  height: auto;
+  min-height: 0;
+}
+.ap-charts.ap-full .ap-main canvas {
+  touch-action: none;
+}
+.ap-charts.ap-full .ap-rsi {
+  flex: 0 0 18%;
+  height: auto;
+}
+.ap-fs-x {
+  position: absolute;
+  top: calc(10px + env(safe-area-inset-top));
+  right: calc(70px + env(safe-area-inset-right));
+  z-index: 4;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: var(--surface-3);
+  color: var(--text);
+  font-size: 1.5rem;
+  line-height: 1;
+  box-shadow: 0 2px 10px rgb(0 0 0 / 0.35);
+}
