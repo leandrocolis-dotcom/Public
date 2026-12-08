@@ -55,7 +55,12 @@ function ownsSideways(start) {
   return false;
 }
 
+/** Gráfico em tela cheia (`html.ap-full-on`, assets/chart-full.js): o gesto fica só no gráfico até fechar. */
+export const chartFullOpen = (doc = globalThis.document) =>
+  Boolean(doc?.documentElement?.classList?.contains("ap-full-on"));
+
 const modalOpen = () =>
+  chartFullOpen() ||
   Boolean(document.querySelector('[aria-modal="true"]:not([hidden]), dialog[open]')) ||
   (document.getElementById("drawer") && !document.getElementById("drawer").hidden);
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { swipeStrip, swipeNeighbor, swipeCommits } from "../assets/tab-swipe.js";
+import { swipeStrip, swipeNeighbor, swipeCommits, chartFullOpen } from "../assets/tab-swipe.js";
 import { GROUPS } from "../assets/state.js";
 
 describe("deslizar para trocar de aba (só seções)", () => {
@@ -28,5 +28,16 @@ describe("deslizar para trocar de aba (só seções)", () => {
     expect(swipeCommits({ dx: -60, velocity: -0.8, elapsed: 200, width: 400 })).toBe(true);
     expect(swipeCommits({ dx: -60, velocity: 0.8, elapsed: 200, width: 400 })).toBe(false);
     expect(swipeCommits({ dx: -60, velocity: -0.2, elapsed: 200, width: 400 })).toBe(false);
+  });
+});
+
+describe("gráfico em tela cheia trava o deslize de abas", () => {
+  const doc = (on) => ({
+    documentElement: { classList: { contains: (c) => on && c === "ap-full-on" } },
+  });
+  it("com html.ap-full-on o gesto não começa; ao fechar volta", () => {
+    expect(chartFullOpen(doc(true))).toBe(true);
+    expect(chartFullOpen(doc(false))).toBe(false);
+    expect(chartFullOpen(undefined)).toBe(false);
   });
 });

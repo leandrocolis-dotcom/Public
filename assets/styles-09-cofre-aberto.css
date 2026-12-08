@@ -699,6 +699,7 @@ small.ib-warn {
 html.ap-full-on,
 html.ap-full-on body {
   overflow: hidden;
+  overscroll-behavior: none;
 }
 .ap-charts.ap-full {
   position: fixed;
@@ -708,6 +709,8 @@ html.ap-full-on body {
   display: flex;
   flex-direction: column;
   background: var(--bg);
+  touch-action: none;
+  overscroll-behavior: none;
   padding: calc(8px + env(safe-area-inset-top)) calc(6px + env(safe-area-inset-right))
     calc(8px + env(safe-area-inset-bottom)) calc(8px + env(safe-area-inset-left));
 }
