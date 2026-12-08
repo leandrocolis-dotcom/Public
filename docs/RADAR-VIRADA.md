@@ -39,6 +39,24 @@ pós-mercado** é decisiva. O app precisa mostrar, com matemática sobre os dado
 
 Avisos: um por estágio e perna (extremo arredondado a 45 min) por dia de NY (`rev:w|c|f:<dia>:<up|dn>:<bloco>`).
 
+## ⚡ Virada rápida (08/12/2026)
+
+Pedido do usuário: "o pêndulo está avisando bastante atrasado a virada de regime". Medido no diário de
+assertividade: a nota não atrasa (mesmo passo de 5 min que o SPY), o atraso estava nos gatilhos. A troca de faixa
+(🧭) chega ~90 min depois do extremo do SPY e o radar ⚠/‼ chega 55–65 min depois; avisar num horário sorteado dá
+40–60 min. Novo estágio **⚡ virada rápida** (`assets/fast-turn.js`, puro): zigue-zague na nota CRUA (sem médias),
+perna ≥ max(15, 4σ), volta ≥ max(5, 2σ), σ robusto das últimas 36 leituras; a trilha termina no preço ao vivo,
+então o aviso sai no minuto em que a volta passa do limite. Vale 30 min; se a nota passa do extremo de novo,
+desfaz e some.
+
+- Aparece primeiro na faixa do pêndulo, na faixa do topo (⚡, âmbar), no detalhe e no push 🔄 (mesma preferência
+  "Virada do regime", chave `rev:q:<dia>:<sentido>:<extremo em 15 min>`).
+- Estudo `scripts/fast-turn-study.mjs` → `docs/ESTUDO-VIRADA-RAPIDA.md` (refeito a cada fechamento). Teste fora da
+  amostra: **20 min** depois da virada do SPY contra 60 min do radar ⚠ e 90 min da troca de faixa; sobra 29,5% do
+  movimento (radar 20%). **Reprovada como previsão**: o SPY seguiu o sentido novo em 30 min em 41% (sorteio 38%),
+  como os gatilhos antigos. HV2 (recuo em perna grande = continuação) passou no treino (64%) e caiu no teste (51%):
+  reprovada. Leitura: o ⚡ diz "virou agora", serve para ajustar stop/proteção cedo, não para entrar.
+
 ## Limites honestos
 
 - **Sem estudo fora da amostra.** As barras de 5 min só cobrem 2 pregões (não há 10 anos de intraday na base),

@@ -123,6 +123,7 @@ jobs:
         run: |
           node scripts/pend-accuracy-study.mjs
           node scripts/pend-backtest-study.mjs
+          node scripts/fast-turn-study.mjs
           node scripts/session-study.mjs
       - name: Diário da tendência curta da Watchlist
         if: steps.gate.outputs.run == 'true'
@@ -164,7 +165,7 @@ jobs:
       - name: Publicar (um commit, com nova tentativa se o push colidir)
         if: always() && steps.gate.outputs.run == 'true'
         run: |
-          git add data docs/ESTUDO-SESSOES.md docs/ESTUDO-ASSERTIVIDADE-PENDULO.md docs/ESTUDO-PESOS-PENDULO.md
+          git add data docs/ESTUDO-SESSOES.md docs/ESTUDO-ASSERTIVIDADE-PENDULO.md docs/ESTUDO-PESOS-PENDULO.md docs/ESTUDO-VIRADA-RAPIDA.md
           if git diff --cached --quiet; then echo "Nada novo."; exit 0; fi
           git config user.name "pendulo-bot"
           git config user.email "pendulo-bot@users.noreply.github.com"

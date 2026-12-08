@@ -5,7 +5,7 @@ import { decSep, esc } from "./format.js";
 import { hooks, store } from "./state.js";
 import { barsKey, useBars } from "./bars-hub.js";
 import { REGIME_SYMS } from "./regime-history.js";
-import { REV, hm, regimeReversal, reversalText } from "./regime-reversal.js";
+import { REV, fastText, hm, regimeReversal, reversalText } from "./regime-reversal.js";
 import { reversalLine, reversalRisk } from "./reversal-risk.js";
 import { nextHour } from "./pend-forecast.js";
 import { tapeRead } from "./ext-tape.js";
@@ -57,11 +57,15 @@ export function revSpark(r, w = 300, h = 56) {
 const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : "");
 
 /** Chave da perna (o mesmo radar não volta a abrir a faixa depois de fechada). */
-const legKey = (r) => `${r.stage}:${r.dir}:${Math.floor((r.stage === "failed" ? r.failed.tExt : r.tExt) / 2700)}`; // prettier-ignore
+const fastOnly = (r) => r && r.stage !== "watch" && r.stage !== "confirmed" && fastText(r.quick);
+const legKey = (r) => fastOnly(r) ? `q:${r.quick.dir}:${Math.floor(r.quick.tExt / 900)}` : `${r.stage}:${r.dir}:${Math.floor((r.stage === "failed" ? r.failed.tExt : r.tExt) / 2700)}`; // prettier-ignore
 const DISMISS = "pendulo.revDismiss";
 
 /** HTML da faixa de alerta (puro): só tendência e confirmada. */
 export function revBannerHtml(r) {
+  const fx = fastOnly(r);
+  if (fx)
+    return `<span class="rvb-ic" aria-hidden="true">⚡</span><span class="rvb-tx"><b>${esc(fx.badge)}</b> · ${esc(cap(r.session))} · voltou ${Math.max(0, r.quick.back)} pts<small>${esc(fx.act)}</small></span><button type="button" class="rvb-x" aria-label="Fechar o alerta">×</button>`; // prettier-ignore
   if (!r || (r.stage !== "watch" && r.stage !== "confirmed")) return "";
   const tx = reversalText(r);
   const conf = r.stage === "confirmed";
@@ -131,13 +135,18 @@ export function revOverlay(r, shown) {
 /** Faixa do radar embaixo da nota do pêndulo (puro): estágio, força e o que fazer. */
 export function revStripHtml(r) {
   if (!r) return "";
+  const fx = fastText(r.quick);
+  const quick = fx
+    ? `<a class="rvs warn quick" href="#hm-rv" title="${esc(fx.body)}"><b>${esc(fx.badge)}</b><small>${esc(fx.act)} · extremo ${hm(r.quick.tExt)}</small></a>`
+    : "";
+  if (quick && (r.stage === "none" || r.stage === "failed")) return quick;
   const tx = reversalText(r);
   const tone = toneOf(r);
   const pct = Math.max(0, Math.min(100, r.strength));
   const meter = `<i class="rvs-m" aria-hidden="true"><i class="${tone}" style="width:${pct}%"></i><b style="left:${REV.WATCH}%"></b><b style="left:${REV.CONF}%"></b></i>`; // prettier-ignore
   if (r.stage === "none")
     return `<a class="rvs quiet" href="#hm-rv" title="Radar de virada (força ${r.strength}/100): avisa ⚠ quando o pêndulo começa a voltar de um movimento e ‼ quando a volta se confirma."><span>Radar de virada: sem sinal</span>${meter}</a>`; // prettier-ignore
-  return `<a class="rvs ${tone} ${r.stage}" href="#hm-rv"><b>${esc(tx.badge)}</b>${meter}<em>${r.strength}/100</em><small>${esc(tx.act)}${r.stage === "failed" ? "" : ` · desde ${hm(r.since ?? r.t)}`}</small></a>`; // prettier-ignore
+  return `${quick}<a class="rvs ${tone} ${r.stage}" href="#hm-rv"><b>${esc(tx.badge)}</b>${meter}<em>${r.strength}/100</em><small>${esc(tx.act)}${r.stage === "failed" ? "" : ` · desde ${hm(r.since ?? r.t)}`}</small></a>`; // prettier-ignore
 }
 
 /** Bloco do radar no detalhe do pêndulo (puro): linha das últimas 3 h e critérios. */
@@ -151,7 +160,8 @@ export function revDetailHtml(r) {
     ) // prettier-ignore
     .join("");
   return `<div class="hm-dg rv-dg" id="hm-rv"><span class="hm-dgh">Radar de virada · ${esc(cap(r.session))} · força ${r.strength}/100</span>
-    ${r.stage === "none" ? `<p class="rv-body muted">Nenhuma volta em formação nas últimas 3 h.</p>` : `<p class="rv-body">${esc(tx.body)}</p>`}
+    ${fastText(r.quick) ? `<p class="rv-body"><b>${esc(fastText(r.quick).badge)}.</b> ${esc(fastText(r.quick).body)}</p>` : ""}
+    ${r.stage === "none" ? (fastText(r.quick) ? "" : `<p class="rv-body muted">Nenhuma volta em formação nas últimas 3 h.</p>`) : `<p class="rv-body">${esc(tx.body)}</p>`}
     ${r.stage === "none" && /fechad/i.test(r.session ?? "") ? "" : revSpark(r)}
     <details class="rv-why"${r.stage === "none" ? "" : " open"}><summary>Critérios (ruído: ${r.sigma.toFixed(1).replace(".", decSep())} ponto por 5 min) ${it("⚠ tendência: devolveu ≥ 25% da perna com velocidade · ‼ confirmada: ≥ 50%, médias 15/60 min cruzadas, blocos e SPY juntos. Modo sombra, sem estudo fora da amostra; não é recomendação.")}</summary><ul class="rv-checks">${checks}</ul></details>
   </div>`;

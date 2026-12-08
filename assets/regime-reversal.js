@@ -31,6 +31,7 @@ import { decSep } from "./format.js";
 import { lastLE, priceAt, regimeAt, usRefDate, withLiveBars } from "./regime-history.js";
 import { nyClock, usSession, futuresOpen } from "./sessions.js";
 import { zoneOf } from "./regime-zones.js";
+import { fastTurnNow } from "./fast-turn.js";
 
 export const REV = {
   STEP: 300,
@@ -326,7 +327,9 @@ export function regimeReversal({
   const ser = quotes ? withLiveBars(series, quotes) : series;
   const pts = reversalTrail({ daily, series: ser, nowSec, o });
   const tr = reversalTrack(pts, o);
-  return tr ? { ...tr, pts, session: sessionWord(nowSec * 1000) } : null;
+  // virada rápida (assets/fast-turn.js): zigue-zague na nota crua, sai ~20 min depois da virada do SPY, contra
+  // 55–90 min do radar e da troca de faixa (docs/ESTUDO-VIRADA-RAPIDA.md)
+  return tr ? { ...tr, pts, quick: fastTurnNow(pts), session: sessionWord(nowSec * 1000) } : null;
 }
 
 const sgn = (x) => `${x > 0 ? "+" : x < 0 ? "−" : ""}${Math.abs(Math.round(x))}`;
@@ -381,18 +384,46 @@ export function reversalText(r) {
   return { tone: "mid", badge: "Sem virada à vista", title: "", body: "", act: "" };
 }
 
+/** Textos da virada rápida (⚡): o pêndulo voltou do extremo agora; null sem virada fresca ou se já desfez. */
+export function fastText(f, session = "") {
+  if (!f || f.back < 0) return null;
+  const up = f.dir > 0;
+  const px = f.pxRet == null ? "" : ` SPY ${f.pxRet >= 0 ? "+" : "−"}${Math.abs(f.pxRet * 100).toFixed(2).replace(".", decSep())}% desde ${hm(f.tExt)}.`; // prettier-ignore
+  return {
+    badge: `⚡ Virou agora ${up ? "para cima" : "para baixo"}`,
+    title: `⚡ Virada rápida ${up ? "para cima (rumo ao risco)" : "para baixo (rumo à defesa)"}${session ? ` · ${session}` : ""}`,
+    body: `O pêndulo ${up ? "caiu" : "subiu"} de ${sgn(f.pivScore)} a ${sgn(f.extScore)} até ${hm(f.tExt)} e já voltou ${Math.max(0, f.back)} pontos (nota ${sgn(f.score)}).${px} Aviso rápido, sem confirmação: sai ~20 min depois da virada do mercado, mas em cerca de metade das vezes o movimento anterior retoma. Use para ajustar stops e proteções, não como entrada.`, // prettier-ignore
+    act: "Ajustar stops e proteções agora; ainda sem confirmação.",
+  };
+}
+
 /**
  * Avisos do radar { key, title, body, tag, url, kind }. Um por estágio e perna (extremo arredondado a 45 min),
  * por dia de NY. O título vem sem o marcador de tema (quem envia põe "🔄 VIRADA DO REGIME").
  */
 export function reversalAlerts(r, { nowSec = Date.now() / 1000 } = {}) {
-  if (!r || r.stage === "none") return [];
+  if (!r) return [];
   const day = nyClock(nowSec * 1000).date;
+  const fx = fastText(r.quick, r.session);
+  const fast = fx
+    ? [
+        {
+          kind: "rev-fast",
+          key: `rev:q:${day}:${r.quick.dir > 0 ? "up" : "dn"}:${Math.floor(r.quick.tExt / 900)}`,
+          title: fx.title,
+          body: fx.body,
+          tag: `rev-q-${day}`,
+          url: "./?tab=home",
+        },
+      ]
+    : [];
+  if (r.stage === "none") return fast;
   const tx = reversalText(r);
   const leg = r.stage === "failed" ? r.failed : r;
   const id = `${day}:${leg.dir > 0 ? "up" : "dn"}:${Math.floor(leg.tExt / 2700)}`;
   const kind = r.stage === "confirmed" ? "c" : r.stage === "watch" ? "w" : "f";
   return [
+    ...fast,
     {
       kind: `rev-${r.stage}`,
       key: `rev:${kind}:${id}`,
