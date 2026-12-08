@@ -18,11 +18,14 @@ import { apChip, assetPanelHtml, mountAssetPanel } from "./asset-pop.js";
 import { pal } from "./theme.js";
 import { barsKey, useBars } from "./bars-hub.js";
 import { drawLeaders, drawNames } from "./leaders-view.js";
-import { ROT_DEFAULT, ROT_WINDOWS, intradaySymbols, rotWindow, rotationIntraday, segIntensity, playTimeline, frameTail, resampleTail, TRAIL, fitAxis, followAxis, ROT_SPEEDS, rotSpeed, playStep, playStart, speedBoard } from "./rot-intraday.js"; // prettier-ignore
+import { ROT_DEFAULT, ROT_WINDOWS, intradaySymbols, rotWindow, rotationIntraday, segIntensity, playTimeline, frameTail, resampleTail, TRAIL, fitAxis, followAxis, ROT_SPEEDS, rotSpeed, speedBoard } from "./rot-intraday.js"; // prettier-ignore
 
 export const REPLAY_DAYS = 20;
 import { it } from "./info-tips.js";
 import { rotQuadPlugin } from "./rot-chart.js";
+import { bindPlayer, playerTime, rotAnim, setRotCur } from "./rot-player.js";
+
+export { rotPlaying } from "./rot-player.js";
 import { ease, speedTableHtml, tweenRange, tweenTail } from "./rot-speed-view.js";
 import {
   Z_CLIP,
@@ -342,31 +345,9 @@ export const quadColor = (q) => {
   ];
 };
 
-// animação: play (quadro f na linha do tempo; null = completo) e transição entre janelas
-const rotAnim = { key: null, f: null, playing: false, last: 0, raf: 0 };
-/** ▶ Play da rotação em curso (o redesenho por cotação nova espera o play terminar). */
-export const rotPlaying = () => rotAnim.playing;
-let rotCur = null; // gráfico atual: { chart, apply, timeline }
 let rotPrev = null; // último desenho com dados: { gid, wk, tails, sc } (ponto de partida da transição)
 let rotTween = 0;
 const alphaHex = (a) => Math.round(Math.max(0, Math.min(1, a)) * 255).toString(16).padStart(2, "0"); // prettier-ignore
-
-function playLoop(now) {
-  rotAnim.raf = 0;
-  if (!rotAnim.playing || !rotCur) return;
-  if (!rotCur.chart.ctx || !document.getElementById("rotChart")) {
-    rotAnim.playing = false; // saiu da aba: o gráfico já não existe
-    return;
-  }
-  const L = rotCur.timeline.length;
-  // velocidade do player (−1x volta no tempo; 0,5x, 1x, 2x para frente)
-  const st = playStep(rotAnim.f, L, (now - rotAnim.last) / 1000, rotAnim.speed ?? 1);
-  rotAnim.last = now;
-  rotAnim.f = st.f;
-  rotAnim.playing = st.playing;
-  rotCur.apply(rotAnim.f);
-  if (rotAnim.playing) rotAnim.raf = requestAnimationFrame(playLoop);
-}
 
 let rotSel = new Set(); // ativos em foco na rotação
 let rotFocusNext = null; // tema a focar no próximo desenho (candidato a liderança tocado)
@@ -630,12 +611,7 @@ export function drawRotation(ctx) {
       btn.disabled = L < 2;
     }
     if (scrub) scrub.value = String(f == null || L < 2 ? 1000 : Math.round((f / (L - 1)) * 1000));
-    if (time)
-      time.textContent = !L
-        ? ""
-        : f == null
-          ? `Agora · ${keys.get(timeline.at(-1)) ?? ""}`
-          : `${keys.get(timeline[Math.min(L - 1, Math.round(f))]) ?? ""} · ${Math.round(f) + 1}/${L}`;
+    if (time) time.textContent = playerTime(f, timeline, keys);
   };
   // troca de escala (play começa/termina, cauda completa): os eixos deslizam até a nova escala
   let scaleTok = 0;
@@ -705,7 +681,7 @@ export function drawRotation(ctx) {
       if (tr) toggle(tr.dataset.rspd);
     };
   }
-  rotCur = { chart, apply, timeline };
+  setRotCur({ chart, apply, timeline });
   const token = ++rotTween;
   const tweenFrom =
     rotAnim.f == null && rotPrev && rotPrev.gid === g.id && rotPrev.wk !== wk && data.length && !reducedMotion() // prettier-ignore
@@ -731,32 +707,7 @@ export function drawRotation(ctx) {
     syncPlay(null);
   } else apply(rotAnim.f);
   if (data.length) rotPrev = { gid: g.id, wk, sc, tails: Object.fromEntries(data.map((d, i) => [d.sym, visOf(i, rotAnim.f)])) }; // prettier-ignore
-  if (btn)
-    btn.onclick = () => {
-      if (rotAnim.playing) {
-        rotAnim.playing = false;
-        syncPlay(rotAnim.f);
-        return;
-      }
-      if (L < 2) return;
-      rotAnim.f = playStart(rotAnim.f, L, rotAnim.speed ?? 1);
-      rotAnim.playing = true;
-      rotAnim.last = performance.now();
-      rotCur.apply(rotAnim.f);
-      if (!rotAnim.raf) rotAnim.raf = requestAnimationFrame(playLoop);
-    };
-  if (scrub)
-    scrub.oninput = () => {
-      rotAnim.playing = false;
-      const v = Number(scrub.value);
-      rotAnim.f = v >= 1000 || L < 2 ? null : (v / 1000) * (L - 1);
-      rotCur.apply(rotAnim.f);
-    };
-  // tocando e o gráfico foi refeito (cotação nova): o mesmo laço segue no gráfico novo
-  if (rotAnim.playing && !rotAnim.raf) {
-    rotAnim.last = performance.now();
-    rotAnim.raf = requestAnimationFrame(playLoop);
-  }
+  bindPlayer({ btn, scrub, L, syncPlay });
   el.onmouseleave = () => {
     if (rotHover == null) return;
     rotHover = null;
