@@ -1,11 +1,10 @@
 // Deslizar o dedo para o lado troca de aba (portado do VetorX, src/components/tab-swipe.tsx, 08/12/2026).
-// As abas formam uma faixa contínua: as sub-abas de cada seção na ordem escolhida pelo usuário, seção após
-// seção (Início → Mercados Offshore → Onshore → Carteira → Gatilhos). A tela segue o dedo, o nome da vizinha
-// aparece na borda e, ao soltar além de 28% da largura (ou com um gesto rápido), a aba nova entra pelo lado
-// oposto. Só no toque; não dispara de campos, controles, tabelas/gráficos com rolagem ou arrasto próprio
-// (touch-action none/pan-y, como o pêndulo da Início), janela do ativo aberta, das bordas da tela (gesto de
-// voltar do sistema) nem de [data-no-swipe].
-import { orderTabs } from "./ui.js";
+// Só entre as SEÇÕES do dock (Início → Mercados → Carteira → Gatilhos); sub-abas só pelo toque no botão
+// (pedido do usuário, 08/12/2026). Cada seção abre na última sub-aba visitada, como o botão do dock. A tela
+// segue o dedo, o nome da vizinha aparece na borda e, ao soltar além de 28% da largura (ou com um gesto
+// rápido), a seção nova entra pelo lado oposto. Só no toque; não dispara de campos, controles,
+// tabelas/gráficos com rolagem ou arrasto próprio (touch-action none/pan-y, como o pêndulo da Início), janela
+// do ativo aberta, das bordas da tela (gesto de voltar do sistema) nem de [data-no-swipe].
 import { visibleTabs } from "./state.js";
 
 export const EDGE_GUARD = 18;
@@ -13,22 +12,19 @@ export const LOCK_PX = 10;
 export const COMMIT_RATIO = 0.28;
 export const COMMIT_VELOCITY = 0.45; // px/ms
 
-/** Faixa contínua das abas: [{ id, label }] na ordem da navegação, respeitando a ordem salva de cada seção. */
-export function swipeStrip(groups, tabs, current, prefs = {}) {
-  const name = Object.fromEntries(tabs.map(([id, label]) => [id, label]));
-  const out = [];
-  for (const g of groups) {
-    const parts = g.segs ? g.segs.map((m) => [m.tabs, `${g.id}:${m.id}`]) : [[g.tabs, g.id]];
-    for (const [list, key] of parts)
-      for (const id of orderTabs(visibleTabs(list, current), prefs.tabOrder?.[key]))
-        out.push({ id, label: name[id] ?? id });
-  }
-  return out;
+/** Faixa das seções: [{ id: sub-aba que abre, label, tabs }], com o mesmo destino do botão do dock. */
+export function swipeStrip(groups, current, prefs = {}) {
+  return groups.map((g) => {
+    const vis = visibleTabs(g.tabs);
+    const last = prefs.groupLast?.[g.id];
+    const id = g.tabs.includes(current) ? current : vis.includes(last) ? last : vis[0];
+    return { id, label: g.label, tabs: g.tabs };
+  });
 }
 
-/** Vizinha no sentido do arrasto: dedo para a esquerda (dx < 0) = próxima; para a direita = anterior. */
+/** Seção vizinha no sentido do arrasto: dedo para a esquerda (dx < 0) = próxima; para a direita = anterior. */
 export function swipeNeighbor(strip, current, dx) {
-  const i = strip.findIndex((t) => t.id === current);
+  const i = strip.findIndex((t) => t.tabs.includes(current));
   if (i < 0 || !dx) return null;
   const dir = dx < 0 ? "next" : "prev";
   const t = strip[i + (dir === "next" ? 1 : -1)];
@@ -118,7 +114,7 @@ export function initTabSwipe({ strip, current, go }) {
     view = document.getElementById("view");
     if (!view || !view.contains(target)) return;
     list = strip();
-    if (!list.some((x) => x.id === current())) return;
+    if (!list.some((x) => x.tabs.includes(current()))) return;
     startX = lastX = t.clientX;
     startY = t.clientY;
     startT = lastT = e.timeStamp;

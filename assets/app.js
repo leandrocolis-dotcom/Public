@@ -1013,9 +1013,9 @@ initTabDrag((key, ids) => {
   state.prefs.tabOrder = { ...state.prefs.tabOrder, [key]: ids };
   savePrefs();
 });
-// deslizar o dedo para o lado troca de aba (faixa contínua das sub-abas, como no VetorX)
+// deslizar o dedo para o lado troca de seção do dock (sub-abas só pelo toque), como no VetorX
 initTabSwipe({
-  strip: () => swipeStrip(GROUPS, TABS, state.prefs.tab, state.prefs),
+  strip: () => swipeStrip(GROUPS, state.prefs.tab, state.prefs),
   current: () => state.prefs.tab,
   go: (tab) => {
     if (state.playing) toggleReplay();

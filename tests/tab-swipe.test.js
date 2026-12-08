@@ -1,25 +1,26 @@
 import { describe, expect, it } from "vitest";
 import { swipeStrip, swipeNeighbor, swipeCommits } from "../assets/tab-swipe.js";
-import { GROUPS, TABS } from "../assets/state.js";
+import { GROUPS } from "../assets/state.js";
 
-describe("deslizar para trocar de aba", () => {
-  it("faixa contínua segue as seções e a ordem salva", () => {
-    const s = swipeStrip(GROUPS, TABS, "home", { tabOrder: { wallet: ["watch", "portfolio"] } });
-    const ids = s.map((t) => t.id);
-    expect(ids[0]).toBe("home");
-    const w = ids.indexOf("watch");
-    expect(ids[w + 1]).toBe("portfolio");
-    expect(ids).not.toContain("rates"); // Arquivo fora da faixa
-    expect(s.every((t) => t.label)).toBe(true);
+describe("deslizar para trocar de aba (só seções)", () => {
+  it("faixa = uma entrada por seção do dock, com o destino do botão", () => {
+    const s = swipeStrip(GROUPS, "watch", { groupLast: { opps: "sim" } });
+    expect(s.map((t) => t.label)).toEqual(GROUPS.map((g) => g.label));
+    expect(s.find((t) => t.tabs.includes("watch")).id).toBe("watch"); // seção aberta fica na sub-aba atual
+    expect(s.find((t) => t.tabs.includes("sim")).id).toBe("sim"); // outra seção abre na última visitada
   });
-  it("aba do Arquivo aberta entra na faixa", () => {
-    expect(swipeStrip(GROUPS, TABS, "rates").map((t) => t.id)).toContain("rates");
+  it("sub-aba vizinha não entra: de uma sub-aba da Carteira vai direto à seção ao lado", () => {
+    const s = swipeStrip(GROUPS, "watch");
+    const wallet = GROUPS.findIndex((g) => g.id === "wallet");
+    const next = swipeNeighbor(s, "watch", -50);
+    expect(next.label).toBe(GROUPS[wallet + 1].label);
+    expect(swipeNeighbor(s, "watch", 50).label).toBe(GROUPS[wallet - 1].label);
+    expect(next.tabs).not.toContain("pnl");
   });
-  it("vizinha: dedo para a esquerda = próxima; fim da faixa = nada", () => {
-    const s = swipeStrip(GROUPS, TABS, "home");
-    expect(swipeNeighbor(s, "home", -50)).toMatchObject({ id: s[1].id, dir: "next" });
+  it("fim da faixa e Configurações = nada", () => {
+    const s = swipeStrip(GROUPS, "home");
     expect(swipeNeighbor(s, "home", 50)).toBeNull();
-    expect(swipeNeighbor(s, s.at(-1).id, -50)).toBeNull();
+    expect(swipeNeighbor(s, s.at(-1).tabs[0], -50)).toBeNull();
     expect(swipeNeighbor(s, "settings", -50)).toBeNull();
   });
   it("solta: troca além de 28% ou gesto rápido no mesmo sentido", () => {
