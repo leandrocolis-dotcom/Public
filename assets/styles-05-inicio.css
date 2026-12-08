@@ -1,0 +1,1544 @@
+/* ───────────── Início ───────────── */
+
+.home-h {
+  margin: 26px 0 10px;
+  font-size: 1.05rem;
+}
+.home-steps-h {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+.home-steps h2 {
+  margin: 0;
+}
+.home-bar {
+  height: 6px;
+  border-radius: 99px;
+  background: var(--surface-2);
+  margin: 10px 0 6px;
+  overflow: hidden;
+}
+.home-bar i {
+  display: block;
+  height: 100%;
+  background: var(--buy);
+  border-radius: inherit;
+}
+.home-step-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.home-step-list li {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.home-step-list li:first-child {
+  border-top: 0;
+}
+.home-step-list li > div {
+  flex: 1;
+  min-width: 0;
+}
+.home-step-list p {
+  margin: 2px 0 0;
+}
+.home-step-list li.done {
+  opacity: 0.6;
+}
+.home-num {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  font-size: 0.85rem;
+  background: var(--surface-2);
+  border: 1px solid var(--line-2);
+}
+.done .home-num {
+  background: var(--buy);
+  border-color: var(--buy);
+  color: var(--bg);
+}
+.home-grid2 {
+  display: grid;
+  gap: 12px;
+}
+
+.home-grid2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-top: 10px;
+}
+
+.home-sec h3 {
+  margin: 0;
+}
+
+.home-sec ul,
+.archive-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.home-sec li,
+.archive-list li {
+  display: flex;
+  flex-direction: column;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+.home-link {
+  align-self: flex-start;
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  font-weight: 600;
+  color: var(--accent);
+  cursor: pointer;
+}
+.home-link:hover {
+  text-decoration: underline;
+}
+
+@media (max-width: 860px) {
+  .home-grid2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .home-step-list li {
+    flex-wrap: wrap;
+  }
+  .home-step-list li > div {
+    flex-basis: calc(100% - 40px);
+  }
+  .home-step-list li .btn {
+    margin-left: 40px;
+  }
+}
+
+/* ───────────── Início v3: Measured Equilibrium (docs/design/measured-equilibrium-philosophy.md) ───────────── */
+@font-face {
+  font-family: "Instrument Serif";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("../fonts/instrument-serif-400.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Instrument Serif";
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url("../fonts/instrument-serif-400i.woff2") format("woff2");
+}
+.hm {
+  --serif: "Instrument Serif", "Iowan Old Style", Georgia, serif;
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: var(--gap);
+  align-items: start;
+}
+/* blocos da Início: arrastáveis pela alça; largura pela vizinhança (homeSpans) */
+.hm > * {
+  grid-column: 1 / -1;
+}
+.hm > [data-dp] {
+  position: relative;
+}
+.hm > [data-sp="7"] {
+  grid-column: span 7;
+}
+.hm > [data-sp="5"] {
+  grid-column: span 5;
+}
+.hm > [data-sp="4"],
+.hm > [data-sp="4e"] {
+  grid-column: span 4;
+}
+.hm-grip {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  z-index: 2;
+  width: 56px;
+  height: 16px;
+  margin-left: -28px;
+  cursor: grab;
+  touch-action: none;
+}
+.hm-grip::before {
+  content: "";
+  position: absolute;
+  top: 6px;
+  left: 12px;
+  right: 12px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--text-3);
+  opacity: 0.45;
+  transition: opacity 0.15s;
+}
+.hm > [data-dp]:hover > .hm-grip::before,
+.hm-grip:hover::before {
+  opacity: 1;
+}
+@media (max-width: 1080px) {
+  .hm > [data-sp="4"] {
+    grid-column: span 6;
+  }
+  .hm > [data-sp="4e"] {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 860px) {
+  .hm > [data-sp] {
+    grid-column: 1 / -1;
+  }
+}
+.hm .up {
+  color: var(--buy);
+}
+.hm .dn {
+  color: var(--sell);
+}
+.hm .mid {
+  color: var(--wait);
+}
+.hm-eyebrow,
+.hm-k {
+  display: block;
+  color: var(--text-3);
+  font-size: max(12px, 0.68rem);
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.hm-hint {
+  color: var(--text-3);
+  font-size: max(12px, 0.74rem);
+}
+.hm-ch {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 10px;
+}
+.hm-ch h3 {
+  margin: 2px 0 0;
+  font-size: 1.02rem;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+}
+.hm-card {
+  display: grid;
+  gap: 14px;
+  align-content: start;
+  margin: 0;
+  transition: border-color 0.2s var(--ease);
+}
+.hm-card:hover {
+  border-color: var(--line-2);
+}
+
+/* ── hero: a frase do dia + o pêndulo ── */
+.hm-hero {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(220px, 1fr);
+  align-items: center;
+  gap: 24px;
+  overflow: hidden;
+  padding: clamp(18px, 3vw, 32px);
+  background:
+    radial-gradient(120% 140% at 100% 0%, var(--accent-soft) 0%, transparent 55%),
+    radial-gradient(
+      90% 120% at 0% 100%,
+      color-mix(in srgb, var(--glow-b) 10%, transparent) 0%,
+      transparent 60%
+    ),
+    var(--surface);
+}
+.hm-hero::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(var(--line) 1px, transparent 1px);
+  background-size: 18px 18px;
+  mask-image: linear-gradient(90deg, transparent 30%, #000 100%);
+  opacity: 0.55;
+  pointer-events: none;
+}
+.hm-hero > * {
+  position: relative;
+  z-index: 1;
+}
+/* desktop: texto e detalhe do pêndulo à esquerda, pêndulo à direita (sem vão em volta do texto) */
+.hm-hero:has(> .hm-hero-d) {
+  grid-template-areas: "t t" "d g";
+  row-gap: 14px;
+}
+.hm-hero > .hm-hero-t {
+  grid-area: t;
+  align-self: end;
+}
+.hm-hero:has(> .hm-hero-d) > .hm-hero-g {
+  grid-area: g;
+}
+.hm-hero-d {
+  grid-area: d;
+  align-self: start;
+  display: grid;
+  grid-template-columns: minmax(200px, 280px) minmax(0, 1fr);
+  grid-auto-flow: dense;
+  align-items: start;
+  gap: 3px 22px;
+  font-size: 0.8rem;
+  line-height: 1.35;
+  color: var(--text-2);
+}
+.hm-hero-d > .hm-dg,
+.hm-hero-d > .hm-dcol {
+  grid-column: 1;
+  grid-row: 1 / span 8;
+}
+.hm-dcol {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+/* grupos do detalhe ficam todos dentro da .hm-dcol (coluna 1); o radar vai para a coluna do texto.
+   Antes cada .hm-dg ocupava as mesmas linhas da coluna 1 e os grupos se sobrepunham no desktop */
+.hm-hero-d > .hm-dg.rv-dg {
+  grid-column: 2;
+  grid-row: auto;
+}
+.hm-hero-d > :not(.hm-dg):not(.hm-dcol) {
+  grid-column: 2;
+  justify-self: start;
+}
+@media (max-width: 860px) {
+  .hm-hero-d {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .hm-hero-d > * {
+    grid-column: 1 !important;
+    grid-row: auto !important;
+  }
+}
+.hm-hero-d .up {
+  color: var(--buy);
+}
+.hm-hero-d .dn {
+  color: var(--sell);
+}
+.hm-date {
+  margin: 0 0 10px;
+  color: var(--text-3);
+  font-size: 0.78rem;
+  letter-spacing: 0.04em;
+}
+.hm-date::first-letter {
+  text-transform: uppercase;
+}
+.hm-head {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: clamp(1.9rem, 4.2vw, 3.1rem);
+  font-weight: 400;
+  line-height: 1.04;
+  letter-spacing: -0.015em;
+}
+.hm-head em {
+  font-style: italic;
+}
+.hm-dots i {
+  animation: hm-blink 1.2s infinite;
+  font-style: normal;
+}
+.hm-dots i:nth-child(2) {
+  animation-delay: 0.2s;
+}
+.hm-dots i:nth-child(3) {
+  animation-delay: 0.4s;
+}
+@keyframes hm-blink {
+  50% {
+    opacity: 0.2;
+  }
+}
+.hm-sub {
+  margin: 12px 0 0;
+  max-width: 52ch;
+  color: var(--text-2);
+  font-size: 1rem;
+  line-height: 1.5;
+}
+.hm-sub b {
+  font-family: var(--mono);
+  font-weight: 500;
+}
+.hm-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 18px;
+}
+.hm-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: color-mix(in srgb, var(--surface) 70%, transparent);
+  color: var(--text-2);
+  font: inherit;
+  font-size: 0.78rem;
+}
+button.hm-chip {
+  cursor: pointer;
+}
+button.hm-chip:hover {
+  border-color: var(--line-2);
+  color: var(--text);
+}
+.hm-chip b {
+  color: var(--text);
+  font-weight: 600;
+}
+.hm-chip em {
+  color: var(--text-3);
+  font-style: normal;
+}
+.hm-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--text-3);
+}
+.hm-dot.open {
+  background: var(--buy);
+  animation: hm-beat 2.4s ease-in-out infinite;
+}
+.hm-dot.pre,
+.hm-dot.post {
+  background: var(--wait);
+}
+@keyframes hm-beat {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--buy) 55%, transparent);
+  }
+  60% {
+    box-shadow: 0 0 0 6px transparent;
+  }
+}
+
+/* o pêndulo */
+.hm-hero-g {
+  display: grid;
+  place-items: center;
+}
+.hm-pend-svg {
+  width: 100%;
+  max-width: 320px;
+  overflow: visible;
+}
+.hm-arc {
+  fill: none;
+  stroke-width: 3;
+  stroke-linecap: round;
+  opacity: 0.35;
+  transition:
+    opacity 0.6s ease,
+    stroke-width 0.6s ease;
+}
+.hm-arc.up {
+  stroke: var(--buy);
+}
+.hm-arc.dn {
+  stroke: var(--sell);
+}
+.hm-arc.mid {
+  stroke: var(--wait);
+}
+.hm-arc.x {
+  stroke-width: 4.5;
+}
+/* faixa onde o mercado está agora */
+.hm-arc.on {
+  opacity: 1;
+  stroke-width: 5.5;
+}
+.hm-pbar {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 2px;
+  width: min(300px, 100%);
+  margin: 4px 0 3px;
+}
+.hm-pbar span {
+  padding: 3px 0 2px;
+  border-top: 3px solid currentColor;
+  font-size: 0.62rem;
+  line-height: 1.15;
+  color: var(--text-3);
+  opacity: 0.75;
+}
+.hm-pbar span.up {
+  border-color: color-mix(in srgb, var(--buy) 45%, transparent);
+}
+.hm-pbar span.dn {
+  border-color: color-mix(in srgb, var(--sell) 45%, transparent);
+}
+.hm-pbar span.mid {
+  border-color: color-mix(in srgb, var(--wait) 45%, transparent);
+}
+.hm-pbar span.on {
+  opacity: 1;
+  font-weight: 700;
+}
+.hm-pbar span.on.up {
+  color: var(--buy);
+  border-color: var(--buy);
+}
+.hm-pbar span.on.dn {
+  color: var(--sell);
+  border-color: var(--sell);
+}
+.hm-pbar span.on.mid {
+  color: var(--wait);
+  border-color: var(--wait);
+}
+/* marcador: onde está a nota na régua de −100 a +100 */
+.hm-pbar i {
+  position: absolute;
+  top: -4px;
+  width: 3px;
+  height: 11px;
+  margin-left: -1.5px;
+  border-radius: 2px;
+  background: var(--text);
+  box-shadow: 0 0 0 2px var(--surface);
+  transition: left 1s ease;
+}
+.hm-pread {
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  margin-top: 2px;
+  text-align: center;
+  line-height: 1.3;
+}
+.hm-pread.idle {
+  color: var(--text-3);
+  font-size: 0.8rem;
+}
+.hm-pscore {
+  font-size: 1.5rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+.hm-pzone {
+  font-size: 0.82rem;
+  color: var(--text-2);
+}
+.hm-pmove {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--text-3);
+}
+.hm-pmove.up {
+  color: var(--buy);
+}
+.hm-pmove.dn {
+  color: var(--sell);
+}
+.hm-pmoves {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+.hm-pmoves > small {
+  color: var(--text-3);
+  font-weight: 500;
+}
+.hm-pmv {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.hm-pmv small {
+  color: var(--text-3);
+  font-weight: 500;
+}
+.hm-pmv.up {
+  color: var(--buy);
+}
+.hm-pmv.dn {
+  color: var(--sell);
+}
+/* Velocidade do humor (moodSpeed): ritmo, estado e concordância dos 5 horizontes */
+.hm-pspeed {
+  font-size: 0.78rem;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.hm-pspeed > small {
+  color: var(--text-3);
+}
+.hm-pspeed.up b {
+  color: var(--buy);
+}
+.hm-pspeed.dn b {
+  color: var(--sell);
+}
+.hm-pspeed.st-virando {
+  color: var(--wait);
+}
+.hm-pspeed.cf-baixa {
+  opacity: 0.75;
+}
+.hm-pout {
+  font-size: 0.72rem;
+  color: var(--wait);
+}
+.hm-pwarn {
+  font-size: 0.72rem;
+  color: var(--sell);
+}
+.hm-pses {
+  font-size: 0.72rem;
+  font-style: normal;
+  color: var(--text-3);
+}
+.hm-pread .up {
+  color: var(--buy);
+}
+.hm-pread .dn {
+  color: var(--sell);
+}
+.hm-pread .mid {
+  color: var(--wait);
+}
+.hm-ticks line {
+  stroke: var(--line-2);
+  stroke-width: 1;
+}
+.hm-ticks line.mj {
+  stroke: var(--text-3);
+  stroke-width: 1.5;
+}
+.hm-pend {
+  transform-box: view-box;
+  transform-origin: 120px 14px;
+  transform: rotate(var(--a));
+  color: var(--wait);
+  /* regime mudou com a tela aberta: a agulha vai ao novo ponto com um leve passar do ponto */
+  transition:
+    transform 1.4s cubic-bezier(0.3, 1.35, 0.5, 1),
+    color 0.6s ease;
+}
+/* pêndulo da carteira: alvo pelo cenário (agulha fantasma, tracejada) */
+.hm-ghost {
+  transform-box: view-box;
+  transform-origin: 120px 14px;
+  transform: rotate(var(--a));
+  transition: transform 1.4s cubic-bezier(0.3, 1.35, 0.5, 1);
+  color: var(--text-3);
+}
+.hm-ghost line {
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-dasharray: 4 4;
+}
+.hm-ghost circle {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+.hm-ppend-b {
+  display: grid;
+  grid-template-columns: minmax(180px, 280px) 1fr;
+  gap: 16px;
+  align-items: center;
+}
+@media (max-width: 640px) {
+  .hm-ppend-b {
+    grid-template-columns: 1fr;
+  }
+}
+.hm-pleg {
+  text-align: center;
+  display: flex;
+  gap: 6px;
+  justify-content: center;
+  align-items: center;
+}
+.hm-pleg i {
+  display: inline-block;
+  width: 14px;
+  height: 0;
+  border-top: 3px solid var(--wait);
+}
+/* o tracinho "carteira" tem a cor da haste (que segue a faixa: verde em alta, vermelho em queda, âmbar no meio) */
+.hm-pleg i.hm-lg-n.up {
+  border-top-color: var(--buy);
+}
+.hm-pleg i.hm-lg-n.dn {
+  border-top-color: var(--sell);
+}
+.hm-pleg i.hm-lg-g {
+  border-top: 2px dashed var(--text-3);
+  margin-left: 8px;
+}
+.hm-pend.up {
+  color: var(--buy);
+}
+.hm-pend.dn {
+  color: var(--sell);
+}
+.hm-hero-g.idle .hm-pend {
+  color: var(--text-3);
+  animation: hm-idle 3.6s ease-in-out infinite;
+}
+@keyframes hm-idle {
+  0%,
+  100% {
+    transform: rotate(-9deg);
+  }
+  50% {
+    transform: rotate(9deg);
+  }
+}
+.hm-rod {
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  opacity: 0.85;
+}
+.hm-bob {
+  filter: drop-shadow(0 0 10px currentColor);
+}
+.hm-halo {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1;
+  opacity: 0.25;
+}
+.hm-pivot {
+  fill: var(--surface);
+  stroke: var(--text-2);
+  stroke-width: 1.5;
+}
+
+/* ── faixa de números ── */
+.hm-kband {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  margin: 0;
+  padding: 0;
+}
+.hm-kc {
+  display: grid;
+  gap: 4px;
+  padding: 18px var(--pad);
+}
+.hm-kc + .hm-kc {
+  border-left: 1px solid var(--line);
+}
+.hm-kv {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-family: var(--mono);
+  font-size: clamp(1.15rem, 2.2vw, 1.55rem);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+.hm-ks {
+  color: var(--text-3);
+  font-family: var(--mono);
+  font-size: 0.78rem;
+}
+.hm-empty-band {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px;
+  padding: var(--pad);
+}
+.hm-empty-band p {
+  margin: 4px 0 0;
+}
+
+/* ── agir + carteira ── */
+
+.hm-donut-w {
+  display: grid;
+  grid-template-columns: 132px minmax(0, 1fr);
+  align-items: center;
+  gap: 18px;
+}
+.hm-donut {
+  width: 132px;
+  height: 132px;
+}
+.hm-donut circle {
+  fill: none;
+  stroke-width: 13;
+}
+.hm-dtrack {
+  stroke: var(--surface-3);
+}
+text.hm-dn {
+  fill: var(--text);
+  font-family: var(--mono);
+  font-size: 22px;
+  font-weight: 500;
+}
+text.hm-dl {
+  fill: var(--text-3);
+  font-family: var(--ui);
+  font-size: 7px;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+}
+.hm-dleg {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.84rem;
+}
+.hm-dleg li {
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+}
+.hm-dleg i {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+.hm-dleg b {
+  font-family: var(--mono);
+  font-weight: 500;
+  color: var(--text-2);
+}
+.hm-movers {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.hm-movers .hm-k {
+  margin-bottom: 4px;
+}
+.hm-mv {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 8px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.hm-mv:hover {
+  background: var(--surface-2);
+}
+.hm-mv span,
+.hm-mv em {
+  font-family: var(--mono);
+}
+.hm-mv em {
+  grid-column: 1 / -1;
+  color: var(--text-3);
+  font-size: max(12px, 0.74rem);
+  font-style: normal;
+}
+
+/* ── pulso ── */
+.hm-pulse-w {
+  display: grid;
+  gap: 10px;
+}
+.hm-pulse {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  gap: 8px;
+}
+.hm-tile {
+  display: grid;
+  gap: 2px;
+  padding: 12px 12px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    transform 0.18s var(--ease),
+    border-color 0.18s var(--ease);
+}
+.hm-tile:hover {
+  transform: translateY(-2px);
+  border-color: var(--line-2);
+}
+.hm-tl {
+  color: var(--text-3);
+  font-size: max(12px, 0.72rem);
+  font-weight: 500;
+}
+.hm-tile b {
+  font-family: var(--mono);
+  font-size: 1.05rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.hm-tc {
+  color: var(--text-2);
+  font-family: var(--mono);
+  font-size: 0.78rem;
+}
+.hm-spark {
+  width: 100%;
+  height: 28px;
+  margin-top: 6px;
+  overflow: visible;
+  color: var(--text-3);
+}
+.hm-spark.up {
+  color: var(--buy);
+}
+.hm-spark.dn {
+  color: var(--sell);
+}
+.hm-spark path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+  stroke-dasharray: 1;
+}
+
+/* ── contexto: fluxo, agenda, manchetes ── */
+.hm-tone {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: -4px 0 0;
+  font-family: var(--serif);
+  font-size: 1.35rem;
+  font-style: italic;
+}
+.hm-tone i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.hm-frs {
+  display: grid;
+  gap: 2px;
+}
+.hm-fr {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) 38px;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 4px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.82rem;
+  text-align: left;
+  cursor: pointer;
+}
+.hm-fr:hover {
+  background: var(--surface-2);
+}
+.hm-fl {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hm-ftrack {
+  position: relative;
+  height: 8px;
+  border-radius: 99px;
+  background: var(--surface-3);
+}
+.hm-ftrack::after {
+  content: "";
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  left: 50%;
+  width: 1px;
+  background: var(--line-2);
+}
+.hm-fbar {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 99px;
+  background: currentColor;
+}
+.hm-fr b {
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  font-weight: 500;
+  text-align: right;
+}
+
+.hm-tline {
+  position: relative;
+  display: grid;
+  margin: 0;
+  padding: 0 0 0 16px;
+  list-style: none;
+}
+.hm-tline::before {
+  content: "";
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  left: 3px;
+  width: 1px;
+  background: var(--line-2);
+}
+.hm-ev {
+  position: relative;
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr);
+  gap: 10px;
+  padding: 8px 0;
+}
+.hm-ev::before {
+  content: "";
+  position: absolute;
+  top: 13px;
+  left: -16px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--text-3);
+  box-shadow: 0 0 0 3px var(--surface);
+}
+.hm-ev.high::before {
+  background: var(--sell);
+}
+.hm-ev.medium::before {
+  background: var(--wait);
+}
+.hm-ev.earn::before {
+  background: var(--info);
+}
+.hm-ev.past {
+  opacity: 0.5;
+}
+.hm-when b {
+  display: block;
+  font-family: var(--mono);
+  font-size: 0.86rem;
+  font-weight: 500;
+}
+.hm-when em,
+.hm-evt em {
+  color: var(--text-3);
+  font-size: max(12px, 0.72rem);
+  font-style: normal;
+}
+.hm-evt {
+  display: grid;
+  min-width: 0;
+}
+.hm-evt b {
+  font-size: 0.86rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.hm-nowmark {
+  position: relative;
+  margin: 2px 0;
+  color: var(--accent);
+  font-size: max(12px, 0.68rem);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.hm-nowmark::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: -18px;
+  width: 11px;
+  height: 11px;
+  margin-top: -5.5px;
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+  background: var(--surface);
+}
+.hm-nowmark span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.hm-nowmark span::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, var(--accent), transparent);
+}
+
+.hm-news {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.hm-news button {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  gap: 3px 10px;
+  width: 100%;
+  padding: 9px 2px;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.hm-news li:first-child button {
+  border-top: 0;
+  padding-top: 0;
+}
+.hm-news button:hover .hm-nx {
+  color: var(--accent);
+}
+.hm-nt {
+  color: var(--text-3);
+  font-family: var(--mono);
+  font-size: max(12px, 0.74rem);
+  padding-top: 2px;
+}
+.hm-nx {
+  font-size: 0.88rem;
+  line-height: 1.38;
+  transition: color 0.15s var(--ease);
+}
+.hm-ns {
+  grid-column: 2;
+  color: var(--text-3);
+  font-size: max(12px, 0.72rem);
+}
+.hm-hit {
+  margin-left: 4px;
+  padding: 0 6px;
+  border-radius: 99px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: max(12px, 0.68rem);
+  font-weight: 600;
+}
+
+/* ── navegar ── */
+.hm-shortcuts {
+  display: grid;
+  gap: 10px;
+}
+.hm-scs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.hm-sc {
+  display: grid;
+  gap: 4px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    transform 0.18s var(--ease),
+    border-color 0.18s var(--ease);
+}
+.hm-sc:hover {
+  transform: translateY(-2px);
+  border-color: var(--accent);
+}
+.hm-ico {
+  color: var(--accent);
+  font-size: 1.35rem;
+  line-height: 1;
+}
+.hm-sc em {
+  color: var(--text-2);
+  font-size: 0.78rem;
+  font-style: normal;
+}
+.hm-quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.hm-q {
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  background: var(--surface-2);
+  color: var(--text-2);
+  font: inherit;
+  font-size: 0.84rem;
+  cursor: pointer;
+}
+.hm-q:hover {
+  border-color: var(--line-2);
+  color: var(--text);
+}
+.hm-more summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.hm-more .home-grid2 {
+  margin-top: 12px;
+}
+.hm-legend {
+  display: grid;
+  gap: 8px;
+  margin: 14px 0 0;
+}
+.hm-legend > div {
+  display: grid;
+  grid-template-columns: 90px minmax(0, 1fr);
+  gap: 10px;
+}
+.hm-legend dd {
+  margin: 0;
+  color: var(--text-2);
+}
+
+/* ── coreografia de chegada (só ao entrar na aba: #view.enter) ── */
+@keyframes hm-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+@keyframes hm-swing {
+  0% {
+    transform: rotate(calc(var(--a) + 42deg));
+  }
+  24% {
+    transform: rotate(calc(var(--a) - 24deg));
+  }
+  46% {
+    transform: rotate(calc(var(--a) + 12deg));
+  }
+  66% {
+    transform: rotate(calc(var(--a) - 5deg));
+  }
+  84% {
+    transform: rotate(calc(var(--a) + 1.6deg));
+  }
+  100% {
+    transform: rotate(var(--a));
+  }
+}
+@keyframes hm-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+@keyframes hm-grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes hm-sweep {
+  from {
+    transform: rotate(-90deg) scale(0.92);
+    opacity: 0;
+  }
+}
+#view.enter .hm .hm-anim {
+  animation: hm-rise 0.6s var(--ease-out) both;
+  animation-delay: calc(var(--i, 0) * 55ms);
+}
+/* Repouso Perturbado (docs/design/TOQUE.md): a mão pega o peso; o JS (pend-touch.js) dirige o ângulo quadro a
+   quadro, então a animação de entrada e a transição saem do caminho. Periwinkle enquanto a mão segura. */
+.hm-hero .hm-pend-svg {
+  cursor: grab;
+  /* arrasto lateral do dedo é do pêndulo; rolar a página na vertical continua livre */
+  touch-action: pan-y;
+}
+#view .hm .hm-pend.hm-touch {
+  animation: none;
+  transition: color 0.35s ease;
+}
+#view .hm .hm-pend.hm-hand {
+  color: var(--accent);
+}
+#view.enter .hm .hm-pend.hm-anim {
+  animation: hm-swing 2.4s cubic-bezier(0.3, 0, 0.4, 1) 0.25s both;
+}
+#view.enter .hm .hm-spark path.hm-anim {
+  animation: hm-draw 1.1s var(--ease-out) 0.45s both;
+}
+#view.enter .hm .hm-fbar.hm-anim {
+  animation: hm-grow 0.9s var(--ease-out) 0.55s both;
+}
+#view.enter .hm .hm-dsegs.hm-anim {
+  transform-box: view-box;
+  transform-origin: 60px 60px;
+  animation: hm-sweep 1s var(--ease-out) 0.3s both;
+}
+.hm-dsegs {
+  transform-box: view-box;
+  transform-origin: 60px 60px;
+}
+
+/* ── responsivo ── */
+@media (max-width: 860px) {
+  .hm-hero {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+  .hm-hero-g {
+    margin: 10px 0 -4px;
+  }
+  .hm-hero:has(> .hm-hero-d) {
+    grid-template-areas: "t" "g" "d";
+  }
+  .hm-pend-svg {
+    max-width: 230px;
+  }
+  .hm-hero::after {
+    mask-image: linear-gradient(180deg, #000 0%, transparent 45%);
+  }
+  .hm-kband {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .hm-kc:nth-child(5) {
+    grid-column: 1 / -1;
+    border-left: 0;
+  }
+  .hm-kc:nth-child(3) {
+    border-left: 0;
+  }
+  .hm-kc:nth-child(n + 3) {
+    border-top: 1px solid var(--line);
+  }
+  .hm-scs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .hm-pulse {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 480px) {
+  .hm-pulse {
+    gap: 6px;
+  }
+  .hm-tile {
+    padding: 9px 9px 7px;
+  }
+  .hm-tile b {
+    font-size: 0.9rem;
+  }
+  .hm-donut-w {
+    grid-template-columns: 104px minmax(0, 1fr);
+    gap: 12px;
+  }
+  .hm-donut {
+    width: 104px;
+    height: 104px;
+  }
+  .hm-movers {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .hm-empty-band {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Balões "?" (assets/help.js): explicação de termos técnicos com o dado atual */
+.hq {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  margin-left: 4px;
+  padding: 0;
+  border: 1px solid var(--line-2);
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--text-2);
+  font: 700 max(12px, 10px)/1 var(--mono);
+  vertical-align: middle;
+  cursor: help;
+  flex: none;
+}
+.hq:hover,
+.hq[aria-expanded="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.hq:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.hq-pop {
+  position: fixed;
+  z-index: 1000;
+  padding: 10px 12px;
+  border: 1px solid var(--line-2);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 35%);
+  font-size: 0.85rem;
+  line-height: 1.45;
+  text-transform: none;
+  letter-spacing: normal;
+  font-weight: 400;
+}
+.hq-pop p {
+  margin: 6px 0 0;
+}
+.hq-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.hq-x {
+  border: 0;
+  background: none;
+  color: var(--text-2);
+  font-size: 1.1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+/* "i" de explicação (assets/info-tips.js): o texto explicativo sai da tela e fica no balão */
+.it {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  margin-left: 6px;
+  border: 1px solid var(--line-2);
+  border-radius: 50%;
+  color: var(--text-2);
+  font:
+    italic 700 11px/1 Georgia,
+    "Times New Roman",
+    serif;
+  text-transform: none;
+  letter-spacing: 0;
+  vertical-align: middle;
+  cursor: help;
+  user-select: none;
+  flex: none;
+  opacity: 0.75;
+  transition:
+    opacity 0.15s,
+    color 0.15s,
+    border-color 0.15s;
+}
+.it:hover,
+.it[aria-expanded="true"] {
+  opacity: 1;
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.it:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+/* nome do ativo no "i" ao lado do ticker: área de toque de 40 px sem ocupar espaço */
+.nm-it {
+  position: relative;
+  margin-left: 5px;
+}
+.nm-it::after {
+  content: "";
+  position: absolute;
+  inset: -12px;
+}
+.it-inline {
+  display: inline-grid;
+  margin: 6px 0 0;
+}
+.it-pop p:first-child {
+  margin-top: 0;
+}
+.it-pop b {
+  color: var(--text);
+}
+@media (pointer: coarse) {
+  .it {
+    position: relative;
+  }
+  .it::after {
+    content: "";
+    position: absolute;
+    inset: -11px;
+  }
+}
+
+/* Notícias e impacto (assets/news-impact.js) */
+.ni-list {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.ni-row {
+  display: grid;
+  grid-template-columns: 44px 1fr;
+  gap: 8px;
+  align-items: start;
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+}
+.ni-score {
+  justify-content: center;
+  font-family: var(--mono);
+  font-weight: 700;
+}
