@@ -1956,29 +1956,6 @@ details > summary {
 .sig-edge .no {
   color: var(--sell);
 }
-.regime-card {
-  border-left: 4px solid var(--buy);
-}
-.regime-card.bear {
-  border-left-color: var(--sell);
-}
-.rot-rank {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 6px 0;
-}
-.rot-rank span {
-  padding: 4px 10px;
-  border-radius: 99px;
-  border: 1px solid var(--line-2);
-  font-size: 0.8rem;
-  cursor: pointer;
-}
-.rot-rank span.on {
-  border-color: var(--buy);
-  background: var(--buy-soft);
-}
 .ta-edge {
   margin: 10px 0 4px;
   padding: 10px 12px;
@@ -4120,13 +4097,6 @@ body {
 }
 
 /* ───────────── Aba Decisões (watchlists) ───────────── */
-.desk-lists {
-  flex-wrap: wrap;
-  margin: 4px 0 10px;
-}
-.desk-lists button {
-  min-height: 40px;
-}
 .desk-head {
   display: flex;
   align-items: center;
@@ -4210,31 +4180,6 @@ button.desk-m {
 .desk-tbl .tag {
   margin: 1px 2px 1px 0;
   display: inline-block;
-}
-.desk-form {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.desk-form[hidden] {
-  display: none;
-}
-.desk-form input,
-.desk-form textarea {
-  width: 100%;
-  box-sizing: border-box;
-  font: inherit;
-  padding: 8px;
-  border-radius: 8px;
-  border: 1px solid var(--line);
-  background: var(--bg);
-  color: var(--text);
-}
-.desk-form-row {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  flex-wrap: wrap;
 }
 @media (max-width: 700px) {
   .desk-ms {
@@ -4327,23 +4272,6 @@ button.desk-m {
 }
 
 /* Aba Decisões: seletor do rótulo da taxonomia (lista 🏷️ Setores) */
-.desk-sec {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-weight: 600;
-  margin: 8px 0 4px;
-  max-width: 480px;
-}
-.desk-sec select {
-  font: inherit;
-  font-weight: 400;
-  padding: 8px;
-  border-radius: 8px;
-  border: 1px solid var(--line);
-  background: var(--bg-2, transparent);
-  color: var(--text);
-}
 
 /* Composição do fundo: colunas não se sobrepõem; nome longo corta com "…" (nome inteiro no title) */
 .fund-comp {
@@ -5207,11 +5135,6 @@ button.desk-m {
 }
 .hm-card:hover {
   border-color: var(--line-2);
-}
-.hm-foot {
-  margin: 0;
-  color: var(--text-3);
-  font-size: max(12px, 0.74rem);
 }
 
 /* ── hero: a frase do dia + o pêndulo ── */
@@ -6515,13 +6438,6 @@ text.hm-dl {
   margin-bottom: 14px;
   border-bottom: 1px solid var(--line);
 }
-.ap-chart-h {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
 .ap-live {
   font-size: 0.78rem;
   color: var(--text-3);
@@ -6652,55 +6568,7 @@ text.hm-dl {
 }
 
 /* Sinais de hoje: filtros por coluna e colunas arrastáveis */
-.desk-fbar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 12px;
-  align-items: end;
-  margin: 8px 0;
-}
-.desk-f {
-  display: flex;
-  flex-direction: column;
-  font-size: 0.75rem;
-  color: var(--muted, #888);
-  gap: 2px;
-}
-.desk-f select {
-  font: inherit;
-  font-size: 0.85rem;
-  padding: 4px 6px;
-  border-radius: 6px;
-  border: 1px solid var(--line);
-  background: var(--surface);
-  color: var(--text, inherit);
-}
 /* filtros de Sinais de hoje: lente em destaque, controles do mesmo tamanho */
-.desk-fbar {
-  padding: 10px 12px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--surface);
-}
-.desk-f {
-  min-width: 140px;
-}
-.desk-f input[type="search"] {
-  font: inherit;
-  font-size: 0.85rem;
-  padding: 4px 8px;
-  border-radius: 6px;
-  border: 1px solid var(--line);
-  background: var(--surface);
-  color: var(--text, inherit);
-}
-.desk-f-lens {
-  min-width: 260px;
-  flex: 1 1 260px;
-}
-.desk-f-lens select {
-  font-weight: 600;
-}
 
 /* Janela do ativo: dois balões (assets/fold.js) */
 .ap-info,
@@ -6808,47 +6676,7 @@ text.hm-dl {
   color: var(--buy);
   font-weight: 600;
 }
-.trades-card {
-  margin-top: 12px;
-}
-.trades-crit {
-  margin: 4px 0 0;
-  padding-left: 18px;
-}
-.trades-crit li {
-  margin: 4px 0;
-}
 /* Vigia de regime da carteira: ativo que piorou vem em laranja, no topo (Sinais de hoje e Carteira) */
-.regime-alert {
-  border: 1px solid #f59e0b;
-  background: color-mix(in srgb, #f59e0b 12%, var(--card, transparent));
-}
-.regime-alert h2 {
-  color: #f59e0b;
-}
-.rs-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 8px;
-}
-.rs-chip {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-  padding: 6px 10px;
-  border-radius: 10px;
-  border: 1px solid #f59e0b;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.rs-chip small {
-  opacity: 0.8;
-}
 tr.regime-shift > td {
   background: color-mix(in srgb, #f59e0b 14%, transparent);
 }
@@ -6887,49 +6715,6 @@ tr.regime-shift > td:first-child {
 }
 .desk-ms.on > summary {
   border-color: var(--accent, #60a5fa);
-}
-.desk-ms-pop {
-  position: absolute;
-  z-index: 30;
-  top: calc(100% + 4px);
-  left: 0;
-  min-width: 220px;
-  max-width: min(320px, 90vw);
-  max-height: 320px;
-  overflow: auto;
-  padding: 6px;
-  border-radius: 8px;
-  border: 1px solid var(--line);
-  background: var(--surface);
-  box-shadow: 0 8px 24px rgb(0 0 0 / 0.35);
-}
-.desk-ms-pop label {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 6px;
-  font-size: 0.85rem;
-  color: var(--text, inherit);
-  cursor: pointer;
-  border-radius: 6px;
-}
-.desk-ms-pop label:hover {
-  background: var(--surface-2, rgb(127 127 127 / 0.12));
-}
-.desk-ms-pop label .muted {
-  margin-left: auto;
-}
-.desk-ms-none {
-  width: 100%;
-  margin-bottom: 4px;
-  font: inherit;
-  font-size: 0.8rem;
-  padding: 4px;
-  border-radius: 6px;
-  border: 1px dashed var(--line);
-  background: transparent;
-  color: var(--text-2, inherit);
-  cursor: pointer;
 }
 
 /* "!" de alerta (ex.: inverso que reduz a correlação por proteção, não por diversificação) */
@@ -8258,52 +8043,6 @@ html.rail-hidden .rail {
   font-variant-numeric: tabular-nums;
 }
 
-.pb-picks {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.pb-pick {
-  padding: 4px 10px;
-  border-radius: 99px;
-  border: 1px solid var(--surface-3);
-  background: var(--surface-2);
-  color: var(--text);
-  font-size: 12px;
-  cursor: pointer;
-  font-variant-numeric: tabular-nums;
-}
-.pb-pick.reduce {
-  border-color: var(--sell);
-}
-.pb-pick.add {
-  border-color: var(--buy);
-}
-.pb-pick.hot {
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--wait) 60%, transparent);
-}
-.pb-hot {
-  color: var(--wait);
-}
-.pb-speed {
-  font-size: 12px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-.pb-speed.pos {
-  color: var(--buy);
-}
-.pb-speed.neg {
-  color: var(--sell);
-}
-.pb-speed.acel::after {
-  content: " ▲";
-  font-size: 9px;
-}
-.pb-speed.vira::after {
-  content: " ↺";
-}
-
 /* quadro Regime: título de cada módulo (Bolsas, Classes, VIX e vol), de cada grupo dentro dele e marca de fora do padrão */
 .dp tr.rg-blk td {
   padding-top: 10px;
@@ -8608,13 +8347,6 @@ html.rail-hidden .rail {
   grid-area: main;
   min-width: 0;
 }
-.pf-side {
-  grid-area: side;
-  display: grid;
-  gap: 10px;
-  position: sticky;
-  top: 70px;
-}
 .pf-panel {
   background: var(--surface);
   border: 1px solid var(--line);
@@ -8638,17 +8370,6 @@ html.rail-hidden .rail {
 .pf-ph b {
   white-space: nowrap;
 }
-.pf-sum {
-  flex: 1;
-  min-width: 0;
-  text-align: right;
-  font-family: var(--mono);
-  font-size: max(11px, 0.7rem);
-  color: var(--text-2);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
 .pf-ph i {
   font-style: normal;
   color: var(--text-2);
@@ -8656,67 +8377,6 @@ html.rail-hidden .rail {
 }
 .pf-panel.open .pf-ph i {
   transform: rotate(90deg);
-}
-.pf-pb {
-  padding: 0 14px 12px;
-  border-top: 1px solid var(--line);
-}
-.pf-pb p {
-  margin: 8px 0 0;
-}
-.pl-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 0;
-  border-bottom: 1px solid var(--line);
-}
-.pl-a .c2s {
-  display: block;
-  font-size: max(11px, 0.7rem);
-  color: var(--text-2);
-}
-.pl-a {
-  min-width: 0;
-}
-.pl-b {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  font-family: var(--mono);
-  font-size: 0.8rem;
-}
-.pl-b small {
-  font-size: max(11px, 0.7rem);
-}
-.pl-tot {
-  display: flex;
-  justify-content: space-between;
-  padding-top: 8px;
-  font-family: var(--mono);
-  font-size: 0.8rem;
-}
-.pb-bell {
-  width: 32px;
-  height: 32px;
-  border-radius: 99px;
-  border: 1px solid var(--line);
-  background: var(--surface-2);
-  cursor: pointer;
-  font-size: 14px;
-  opacity: 0.55;
-}
-.pb-bell.on {
-  opacity: 1;
-  border-color: var(--wait);
-}
-.pf-pb .pb-picks {
-  padding-top: 10px;
-}
-.pk-sp {
-  display: block;
-  margin-top: 2px;
 }
 .pf-bar {
   display: flex;
@@ -8800,9 +8460,6 @@ html.rail-hidden .rail {
   .pf-grid {
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas: "side" "main";
-  }
-  .pf-side {
-    position: static;
   }
 }
 @media (max-width: 700px) {
@@ -8969,13 +8626,6 @@ html[data-nav="bottom"] main {
     top: calc(54px + env(safe-area-inset-top));
   }
 }
-.pb-speed.freia::after {
-  content: " ▼";
-  font-size: 9px;
-}
-.pl-a .pb-speed {
-  margin-left: 6px;
-}
 .pf-t .c-sig {
   display: flex;
   flex-wrap: wrap;
@@ -8997,14 +8647,6 @@ html[data-nav="bottom"] main {
 
 /* Posições: plano/vigia numa faixa acima da tabela (a tabela fica com a largura toda), sinais em ícones,
    colunas escolhidas pelo usuário (prefs.pfHide -> .hide-<coluna>) */
-.pf-side {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-  gap: 10px;
-  position: static;
-  margin-bottom: 12px;
-  align-items: start;
-}
 .pf-tw2 {
   overflow: visible;
 }
@@ -9565,10 +9207,6 @@ html[data-nav="bottom"] main {
 }
 .rv-checks li.half i {
   color: var(--wait);
-}
-.rv-foot {
-  color: var(--text-3);
-  font-size: 0.7rem;
 }
 .rvb {
   position: fixed;
@@ -10215,10 +9853,6 @@ html[data-nav="bottom"] main {
 }
 .cu-bad {
   color: var(--sell);
-}
-.pf-btg-live {
-  color: var(--accent);
-  font-weight: 600;
 }
 /* topo da Carteira com BTG: patrimônio → régua Brasil × exterior → dois cartões → "Exterior hoje"
    (docs/design/CARTEIRA-TOPO.md). Sem reticências: textos curtos o bastante para 360 px. */
@@ -13079,37 +12713,6 @@ html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-
   #view
   .hm
   :is(
-    small,
-    .small,
-    .muted,
-    .dn,
-    .up,
-    .mid,
-    .it,
-    .hm-dn,
-    .hm-dsub,
-    .hm-pses,
-    .hm-pout,
-    .hm-fgl,
-    .hm-fgr,
-    .hm-pat,
-    .hm-fgc,
-    .hm-dgh,
-    .rv-foot,
-    .hm-date,
-    .hm-chip,
-    .hm-chip em,
-    .hm-eyebrow,
-    .hm-hint,
-    .hm-tl,
-    h3
-  ) {
-  font-size: 12px;
-}
-html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
-  #view
-  .hm
-  :is(
     summary,
     button:not(.btn),
     .hm-pzone,
@@ -13246,29 +12849,6 @@ html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-
   overscroll-behavior: contain;
 }
 /* Cofre Aberto: barra de filtros de Sinais compacta (filtros lado a lado, não um por linha) */
-html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
-  .desk-fbar {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
-  gap: 10px 12px;
-  align-items: end;
-}
-html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
-  .desk-fbar
-  > .desk-f {
-  min-width: 0;
-  width: auto;
-}
-html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
-  .desk-fbar
-  > .desk-f-lens {
-  grid-column: span 2;
-}
-html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
-  .desk-fbar
-  > .muted {
-  grid-column: 1 / -1;
-}
 /* Cofre Aberto: Início no computador em duas colunas, como mesa de operação:
    pêndulo à esquerda; carteira, pêndulo da carteira e agenda à direita. */
 @media (min-width: 1200px) {
@@ -13417,29 +12997,6 @@ html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-
     ) {
     clear: both;
   }
-}
-html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
-  .desk-fbar
-  > .desk-f
-  :is(select, input, .desk-ms, .desk-ms > summary) {
-  width: 100%;
-  max-width: none;
-}
-html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
-  .desk-fbar
-  > .desk-f
-  .desk-ms
-  > summary {
-  display: block;
-  grid-column: 1 / -1;
-  box-sizing: border-box;
-}
-html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
-  .desk-fbar
-  > .desk-f
-  > .desk-ms {
-  display: block;
-  margin: 0;
 }
 @media (max-width: 760px) {
   html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
