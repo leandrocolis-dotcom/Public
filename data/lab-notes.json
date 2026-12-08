@@ -23,7 +23,7 @@
    "id": "H3",
    "title": "Troca de faixa do pêndulo só vale depois de se manter 30 min",
    "st": "up",
-   "now": "59 trocas confirmadas no pregão; o SPY andou 0.20σ a favor na hora seguinte",
+   "now": "61 trocas confirmadas no pregão; o SPY andou 0.20σ a favor na hora seguinte",
    "guide": "Não reaja ao aviso de troca na hora: espere ele se manter 30 min."
   },
   {
@@ -44,7 +44,7 @@
    "id": "H6",
    "title": "No pós-mercado o pêndulo é menos confiável",
    "st": "up",
-   "now": "nota × SPY: 0.57 no pós contra 0.83 no pregão",
+   "now": "nota × SPY: 0.56 no pós contra 0.83 no pregão",
    "guide": "No pós, dê menos peso ao pêndulo: ele descola mais do preço."
   }
  ],

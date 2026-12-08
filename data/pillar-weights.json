@@ -1,5 +1,5 @@
 {
- "updated_at": "2026-12-08T07:56:03.765Z",
+ "updated_at": "2026-12-08T11:52:24.450Z",
  "method": "Fama-MacBeth: regressão cruzada diária do retorno futuro em excesso (log) nos z-scores dos pilares; peso = coeficiente médio dos pilares com |t| ≥ 1,5 (t sem sobreposição), normalizado pela soma dos módulos.",
  "tests": 1764,
  "assets": 986,
