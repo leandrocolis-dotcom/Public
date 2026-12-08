@@ -4,33 +4,33 @@ Gerado em 2026-12-08 por `scripts/session-study.mjs` a partir de `data/pend-accu
 
 ## 1. Onde o SPY anda
 
-| Sessão                  | Média (σ) | Média do tamanho (σ) | Desvio (σ) | Parte da variância |
-| ----------------------- | --------- | -------------------- | ---------- | ------------------ |
-| Pós (16h–20h)           | 0.01      | 0.29                 | 0.39       | 7%                 |
-| Noite (20h–4h, futuros) | -0.01     | 0.27                 | 0.35       | 5%                 |
-| Pré (4h–9h30)           | 0.08      | 0.39                 | 0.72       | 23%                |
-| Pregão (9h30–16h)       | -0.21     | 0.76                 | 1.22       | 65%                |
+| Sessão | Média (σ) | Média do tamanho (σ) | Desvio (σ) | Parte da variância |
+|---|---|---|---|---|
+| Pós (16h–20h) | 0.01 | 0.29 | 0.39 | 7% |
+| Noite (20h–4h, futuros) | -0.01 | 0.27 | 0.35 | 5% |
+| Pré (4h–9h30) | 0.08 | 0.39 | 0.72 | 23% |
+| Pregão (9h30–16h) | -0.21 | 0.76 | 1.22 | 65% |
 
 ## 2. O fora do pregão anuncia o pregão?
 
-| Relação                                        | Correlação | Mesmo sinal | n   | p (sinal) |
-| ---------------------------------------------- | ---------- | ----------- | --- | --------- |
-| Fechamento→abertura (pós+noite+pré) × pregão   | 0.01       | 53%         | 47  | 0.662     |
-| Só o pré × pregão                              | 0.00       | 51%         | 47  | 0.884     |
-| Pregão de ontem × fechamento→abertura seguinte | -0.33      | 41%         | 46  | 0.238     |
-| Pós × noite+pré seguintes                      | 0.32       | —           | —   | —         |
-| 1ª hora (9h30–10h30) × resto do pregão         | 0.39       | 49%         | 47  | 0.884     |
+| Relação | Correlação | Mesmo sinal | n | p (sinal) |
+|---|---|---|---|---|
+| Fechamento→abertura (pós+noite+pré) × pregão | 0.01 | 53% | 47 | 0.662 |
+| Só o pré × pregão | 0.00 | 51% | 47 | 0.884 |
+| Pregão de ontem × fechamento→abertura seguinte | -0.33 | 41% | 46 | 0.238 |
+| Pós × noite+pré seguintes | 0.32 | — | — | — |
+| 1ª hora (9h30–10h30) × resto do pregão | 0.39 | 49% | 47 | 0.884 |
 
 ## 3. Quanto o pêndulo captura
 
 **Ao mesmo tempo** (a nota acompanha o SPY em cada sessão; correlação nota × z por ponto de 5 min):
 
-| Sessão                  | Correlação | Pontos |
-| ----------------------- | ---------- | ------ |
-| Pós (16h–20h)           | 0.57       | 2256   |
-| Noite (20h–4h, futuros) | 0.76       | 4752   |
-| Pré (4h–9h30)           | 0.80       | 3102   |
-| Pregão (9h30–16h)       | 0.83       | 3666   |
+| Sessão | Correlação | Pontos |
+|---|---|---|
+| Pós (16h–20h) | 0.57 | 2256 |
+| Noite (20h–4h, futuros) | 0.76 | 4752 |
+| Pré (4h–9h30) | 0.80 | 3102 |
+| Pregão (9h30–16h) | 0.83 | 3666 |
 
 Nota na abertura × fechamento→abertura: correlação 0.78 (a nota já incorpora a noite).
 
@@ -48,88 +48,88 @@ Pregão ~ fechamento→abertura + nota às 9h30 (a nota agrega além do próprio
 
 **Pela nota do pêndulo na abertura:**
 
-| Cenário                         | Dias | Fech.→abertura (σ) | Pregão (σ) | Pregão em alta |
-| ------------------------------- | ---- | ------------------ | ---------- | -------------- |
-| Nota de abertura ≥ +20 (risco)  | 16   | 0.85               | 0.18       | 75%            |
-| Nota entre −20 e +20 (neutro)   | 15   | 0.06               | -0.68      | 40%            |
-| Nota de abertura ≤ −20 (defesa) | 16   | -0.82              | -0.15      | 44%            |
+| Cenário | Dias | Fech.→abertura (σ) | Pregão (σ) | Pregão em alta |
+|---|---|---|---|---|
+| Nota de abertura ≥ +20 (risco) | 16 | 0.85 | 0.18 | 75% |
+| Nota entre −20 e +20 (neutro) | 15 | 0.06 | -0.68 | 40% |
+| Nota de abertura ≤ −20 (defesa) | 16 | -0.82 | -0.15 | 44% |
 
 | Faixa na abertura | Dias | Fech.→abertura (σ) | Pregão (σ) | Pregão em alta | Pregão contra a abertura |
-| ----------------- | ---- | ------------------ | ---------- | -------------- | ------------------------ |
-| Defesa            | 15   | -0.85              | -0.11      | 47%            | 47%                      |
-| Neutro            | 16   | 0.04               | -0.69      | 38%            | 69%                      |
-| Risco             | 16   | 0.85               | 0.18       | 75%            | 25%                      |
+|---|---|---|---|---|---|
+| Defesa | 15 | -0.85 | -0.11 | 47% | 47% |
+| Neutro | 16 | 0.04 | -0.69 | 38% | 69% |
+| Risco | 16 | 0.85 | 0.18 | 75% | 25% |
 
 **Pela tendência diária do SPY (MM50 e MM200, no fechamento de D):**
 
-| Tendência | Dias | Pós   | Noite | Pré  | Pregão | Nota 9h30 × pregão | Fech.→abertura × pregão |
-| --------- | ---- | ----- | ----- | ---- | ------ | ------------------ | ----------------------- |
-| alta      | 17   | -0.10 | 0.02  | 0.01 | -0.08  | 0.03               | 0.12                    |
-| misto     | 22   | 0.01  | -0.03 | 0.14 | -0.23  | 0.36               | 0.43                    |
-| baixa     | 8    | 0.23  | 0.00  | 0.08 | -0.40  | -0.01              | -0.22                   |
+| Tendência | Dias | Pós | Noite | Pré | Pregão | Nota 9h30 × pregão | Fech.→abertura × pregão |
+|---|---|---|---|---|---|---|---|
+| alta | 17 | -0.10 | 0.02 | 0.01 | -0.08 | 0.03 | 0.12 |
+| misto | 22 | 0.01 | -0.03 | 0.14 | -0.23 | 0.36 | 0.43 |
+| baixa | 8 | 0.23 | 0.00 | 0.08 | -0.40 | -0.01 | -0.22 |
 
 ## 5. Quando o regime muda
 
 Troca de faixa da nota (5 faixas) e o SPY depois, no sentido da troca (σ; positivo = o mercado seguiu a troca). Confirmada = a faixa nova se mantém 30 min.
 
-| Sessão da troca         | Trocas | Por ciclo | Confirmadas | +30 min | +60 min | +60 min (confirmadas) | Até o fechamento | Seguiu até o fechamento |
-| ----------------------- | ------ | --------- | ----------- | ------- | ------- | --------------------- | ---------------- | ----------------------- |
-| Pós (16h–20h)           | 26     | 0.6       | 38%         | 0.01    | -0.02   | 0.01                  | 0.15             | 54%                     |
-| Noite (20h–4h, futuros) | 137    | 2.9       | 36%         | 0.00    | 0.04    | 0.16                  | 0.05             | 54%                     |
-| Pré (4h–9h30)           | 80     | 1.7       | 51%         | 0.00    | -0.01   | 0.01                  | 0.01             | 48%                     |
-| Pregão (9h30–16h)       | 166    | 3.5       | 36%         | -0.03   | -0.02   | 0.20                  | 0.02             | 48%                     |
+| Sessão da troca | Trocas | Por ciclo | Confirmadas | +30 min | +60 min | +60 min (confirmadas) | Até o fechamento | Seguiu até o fechamento |
+|---|---|---|---|---|---|---|---|---|
+| Pós (16h–20h) | 26 | 0.6 | 38% | 0.01 | -0.02 | 0.01 | 0.15 | 54% |
+| Noite (20h–4h, futuros) | 137 | 2.9 | 36% | 0.00 | 0.04 | 0.16 | 0.05 | 54% |
+| Pré (4h–9h30) | 80 | 1.7 | 51% | 0.00 | -0.01 | 0.01 | 0.01 | 48% |
+| Pregão (9h30–16h) | 166 | 3.5 | 36% | -0.03 | -0.02 | 0.20 | 0.02 | 48% |
 
 **Virada de lado entre fechamento e abertura** (nota no fechamento de D em um lado do neutro ±20 e na abertura de D+1 no outro lado): 21 casos; o pregão seguiu o lado novo em 57%.
 
-| Pregão     | Virou para | Fech.→abertura (σ) | Pregão (σ) | Seguiu |
-| ---------- | ---------- | ------------------ | ---------- | ------ |
-| 2026-10-02 | risco      | 1.07               | -0.16      | não    |
-| 2026-10-07 | defesa     | -0.56              | 0.26       | não    |
-| 2026-10-09 | risco      | 0.41               | 0.31       | sim    |
-| 2026-10-16 | risco      | 0.09               | -1.46      | não    |
-| 2026-10-19 | risco      | 0.67               | -0.14      | não    |
-| 2026-10-20 | defesa     | -0.16              | 0.57       | não    |
-| 2026-10-21 | risco      | 0.19               | 0.47       | sim    |
-| 2026-10-22 | defesa     | -0.94              | -0.53      | sim    |
-| 2026-10-27 | risco      | 0.35               | 0.36       | sim    |
-| 2026-10-30 | defesa     | -1.52              | -0.70      | sim    |
-| 2026-11-02 | risco      | 0.61               | -1.20      | não    |
-| 2026-11-04 | risco      | 1.41               | 0.64       | sim    |
-| 2026-11-09 | risco      | 1.29               | 1.47       | sim    |
-| 2026-11-11 | risco      | 1.05               | 0.48       | sim    |
-| 2026-11-12 | defesa     | -0.68              | 0.28       | não    |
-| 2026-11-16 | defesa     | -1.02              | -1.19      | sim    |
-| 2026-11-23 | risco      | 4.64               | 0.61       | sim    |
-| 2026-11-24 | defesa     | -1.18              | 0.67       | não    |
-| 2026-11-30 | risco      | 0.53               | 0.02       | sim    |
-| 2026-12-03 | defesa     | -0.74              | 0.76       | não    |
-| 2026-12-04 | defesa     | -0.49              | -1.08      | sim    |
+| Pregão | Virou para | Fech.→abertura (σ) | Pregão (σ) | Seguiu |
+|---|---|---|---|---|
+| 2026-10-02 | risco | 1.07 | -0.16 | não |
+| 2026-10-07 | defesa | -0.56 | 0.26 | não |
+| 2026-10-09 | risco | 0.41 | 0.31 | sim |
+| 2026-10-16 | risco | 0.09 | -1.46 | não |
+| 2026-10-19 | risco | 0.67 | -0.14 | não |
+| 2026-10-20 | defesa | -0.16 | 0.57 | não |
+| 2026-10-21 | risco | 0.19 | 0.47 | sim |
+| 2026-10-22 | defesa | -0.94 | -0.53 | sim |
+| 2026-10-27 | risco | 0.35 | 0.36 | sim |
+| 2026-10-30 | defesa | -1.52 | -0.70 | sim |
+| 2026-11-02 | risco | 0.61 | -1.20 | não |
+| 2026-11-04 | risco | 1.41 | 0.64 | sim |
+| 2026-11-09 | risco | 1.29 | 1.47 | sim |
+| 2026-11-11 | risco | 1.05 | 0.48 | sim |
+| 2026-11-12 | defesa | -0.68 | 0.28 | não |
+| 2026-11-16 | defesa | -1.02 | -1.19 | sim |
+| 2026-11-23 | risco | 4.64 | 0.61 | sim |
+| 2026-11-24 | defesa | -1.18 | 0.67 | não |
+| 2026-11-30 | risco | 0.53 | 0.02 | sim |
+| 2026-12-03 | defesa | -0.74 | 0.76 | não |
+| 2026-12-04 | defesa | -0.49 | -1.08 | sim |
 
 ## 6. Semanas e dias da semana
 
 Soma no período: fechamento→abertura 1.39 σ × pregão -9.68 σ. Nota média da semana (no fechamento) × SPY da mesma semana: 0.71; × semana seguinte: -0.72 (11 semanas).
 
 | Semana (seg.) | Pregões | Fech.→abertura (σ) | Pregão (σ) | Nota média no fechamento |
-| ------------- | ------- | ------------------ | ---------- | ------------------------ |
-| 2026-09-28    | 3       | 1.82               | -0.97      | 11                       |
-| 2026-10-05    | 5       | 0.25               | 1.16       | 10                       |
-| 2026-10-12    | 5       | -1.04              | -1.43      | -20                      |
-| 2026-10-19    | 5       | -0.88              | 0.37       | 2                        |
-| 2026-10-26    | 5       | -1.18              | 0.52       | 11                       |
-| 2026-11-02    | 5       | 1.93               | -5.15      | -5                       |
-| 2026-11-09    | 5       | 1.24               | 1.78       | 23                       |
-| 2026-11-16    | 5       | -0.38              | -9.61      | -44                      |
-| 2026-11-23    | 3       | 0.66               | 3.78       | 1                        |
-| 2026-11-30    | 5       | -0.49              | 0.36       | 9                        |
-| 2026-12-07    | 1       | -0.53              | -0.48      | -44                      |
+|---|---|---|---|---|
+| 2026-09-28 | 3 | 1.82 | -0.97 | 11 |
+| 2026-10-05 | 5 | 0.25 | 1.16 | 10 |
+| 2026-10-12 | 5 | -1.04 | -1.43 | -20 |
+| 2026-10-19 | 5 | -0.88 | 0.37 | 2 |
+| 2026-10-26 | 5 | -1.18 | 0.52 | 11 |
+| 2026-11-02 | 5 | 1.93 | -5.15 | -5 |
+| 2026-11-09 | 5 | 1.24 | 1.78 | 23 |
+| 2026-11-16 | 5 | -0.38 | -9.61 | -44 |
+| 2026-11-23 | 3 | 0.66 | 3.78 | 1 |
+| 2026-11-30 | 5 | -0.49 | 0.36 | 9 |
+| 2026-12-07 | 1 | -0.53 | -0.48 | -44 |
 
-| Dia | n   | Fech.→abertura (σ) | Pregão (σ) | Tamanho fech.→abertura | Tamanho pregão |
-| --- | --- | ------------------ | ---------- | ---------------------- | -------------- |
-| seg | 10  | 0.69               | 0.00       | 1.00                   | 0.63           |
-| ter | 9   | -0.10              | 0.20       | 0.42                   | 0.39           |
-| qua | 10  | -0.05              | 0.25       | 0.74                   | 0.67           |
-| qui | 9   | -0.33              | -0.77      | 0.73                   | 1.29           |
-| sex | 9   | -0.13              | -0.79      | 0.60                   | 0.86           |
+| Dia | n | Fech.→abertura (σ) | Pregão (σ) | Tamanho fech.→abertura | Tamanho pregão |
+|---|---|---|---|---|---|
+| seg | 10 | 0.69 | 0.00 | 1.00 | 0.63 |
+| ter | 9 | -0.10 | 0.20 | 0.42 | 0.39 |
+| qua | 10 | -0.05 | 0.25 | 0.74 | 0.67 |
+| qui | 9 | -0.33 | -0.77 | 0.73 | 1.29 |
+| sex | 9 | -0.13 | -0.79 | 0.60 | 0.86 |
 
 ## Leitura
 

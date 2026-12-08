@@ -28,6 +28,7 @@ export const TABS = [
   ["trig", "Agora"],
   ["screener", "Scanner"],
   ["sim", "Placar"],
+  ["notes", "Notas"],
   ["checks", "Verificação"],
   ["archive", "Arquivo"],
   ["settings", "Configurações"],
@@ -56,7 +57,7 @@ export const GROUPS = [
   { id: "home", label: "Início", q: "O que olhar hoje?", tabs: ["home"] },
   { id: "market", label: "Mercados", q: "Como estão os mercados agora? Offshore (EUA e mundo) e Onshore (Brasil), com as mesmas seis telas.", tabs: MARKETS.flatMap((m) => m.tabs), segs: MARKETS },
   { id: "wallet", label: "Carteira", q: "Como estão os meus investimentos?", tabs: ["portfolio", "watch", "pnl", "pairdesk", "pfperf", "journal", "risk", "rebal", "phist", "rfix", "ibkr"] },
-  { id: "opps", label: "Gatilhos", q: "Tem gatilho com evidência agora? Só o que passou no teste fora da amostra.", tabs: ["trig", "screener", "sim", "archive"] },
+  { id: "opps", label: "Gatilhos", q: "Tem gatilho com evidência agora? Só o que passou no teste fora da amostra.", tabs: ["trig", "screener", "sim", "notes", "archive"] },
 ]; // prettier-ignore
 
 /** Abas removidas em 21/11/2026 (Oportunidades e Laboratório viraram Gatilhos): links e prefs antigos caem aqui. */
@@ -118,6 +119,8 @@ export const TAB_INFO = {
   screener:
     "Scanner de volatilidade do mercado inteiro: amplitude (ATR%), gap, volume fora do normal, esticado contra a MM20 e movimentos fortes de hoje.",
   sim: "Placar fora da amostra de cada gatilho (diário ao vivo) e o teste das regras no passado.",
+  notes:
+    "Notas do laboratório: o que o estudo das sessões já indica, em linguagem direta, atualizado a cada fechamento.",
   checks: "Confere se as cotações e cálculos estão corretos e atualizados.",
   archive:
     "Telas congeladas (sem trabalho novo desde 18/11/2026): fora das sub-abas, mas abrem daqui, pela busca e pelos links.",

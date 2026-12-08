@@ -6,6 +6,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { decorate, unpackJournal } from "./pend-accuracy-study.mjs";
 import { zoneIdx } from "../assets/pend-accuracy.js";
+import { updateNotes } from "../assets/lab-notes.js";
 
 const ROOT = new URL("../", import.meta.url);
 const ZONES = ["Defesa forte", "Defesa", "Neutro", "Risco", "Risco forte"];
@@ -321,7 +322,7 @@ export function analyze(cycles, ctx) {
     ["Nota de abertura ≤ −20 (defesa)", (c) => c.s.open <= -20],
   ].map(([label, fn]) => {
     const v = cycles.filter(fn);
-    return { label, n: v.length, ext: mean(v.map((c) => c.ext)), intra: mean(v.map((c) => c.intra)), up: v.length ? v.filter((c) => c.intra > 0).length / v.length : null }; // prettier-ignore
+    return { label, n: v.length, ext: mean(v.map((c) => c.ext)), intra: mean(v.map((c) => c.intra)), up: v.length ? v.filter((c) => c.intra > 0).length / v.length : null, rev: v.length ? v.filter((c) => c.ext && c.intra && Math.sign(c.ext) !== Math.sign(c.intra)).length / v.length : null }; // prettier-ignore
   });
 
   // 4) trocas de faixa
@@ -521,7 +522,13 @@ async function main() {
   const sig = `${(sd(cl.slice(1).map((v, i) => v / cl[i] - 1)) * 100).toFixed(2).replace(".", ",")}%`;
   await writeFile(new URL("data/session-study.json", ROOT), JSON.stringify({ at: new Date().toISOString(), ...a, flips: a.flips }, null, 1)); // prettier-ignore
   await writeFile(new URL("docs/ESTUDO-SESSOES.md", ROOT), reportMd(a, { at: new Date().toISOString().slice(0, 10), sigPct: sig, takeaways })); // prettier-ignore
-  console.log(`ciclos ${a.n} (${a.from} a ${a.to}) → docs/ESTUDO-SESSOES.md`);
+  const notesUrl = new URL("data/lab-notes.json", ROOT);
+  const prevNotes = JSON.parse(await readFile(notesUrl, "utf8").catch(() => "null"));
+  const board = updateNotes(prevNotes, a, new Date().toISOString().slice(0, 10));
+  await writeFile(notesUrl, JSON.stringify(board, null, 1));
+  console.log(
+    `ciclos ${a.n} (${a.from} a ${a.to}) → docs/ESTUDO-SESSOES.md + data/lab-notes.json (${board.notes.length} notas)`,
+  );
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) main();

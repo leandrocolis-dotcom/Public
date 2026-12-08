@@ -3,6 +3,7 @@ import { viewWatch } from "./watch-view.js";
 import { viewRates } from "./rates-view.js";
 import { marketAssets, marketProgress, watchMarket } from "./market.js";
 import { esc } from "./format.js";
+import { viewLabNotes } from "./lab-notes-view.js";
 import { withManual } from "./btg.js";
 import { viewPortfolio } from "./portfolio-view.js";
 import { viewTriggers } from "./triggers-view.js";
@@ -179,6 +180,7 @@ export function viewArchive() {
 export function makeViews({ settingsCtx, dashCtx, flowCtx, brFlowCtx, pfCtx }) {
   const views = {
     archive: viewArchive,
+    notes: viewLabNotes,
     home: () =>
       viewHome({
         hasPortfolio: !!state.portfolio?.holdings?.length,

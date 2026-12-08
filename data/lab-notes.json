@@ -1,0 +1,123 @@
+{
+ "v": 1,
+ "updated": "2026-12-08",
+ "n": 47,
+ "from": "2026-09-30",
+ "to": "2026-12-07",
+ "hyps": [
+  {
+   "id": "H1",
+   "title": "Nota do pêndulo às 9h30 com convicção indica o lado do pregão",
+   "st": "up",
+   "now": "acertou o lado em 66% de 32 dias com nota ≥ +20 ou ≤ −20",
+   "guide": "Dá para dar um leve viés a favor da nota de abertura, com posição menor. Ainda não é regra."
+  },
+  {
+   "id": "H2",
+   "title": "Abertura neutra (nota entre −20 e +20) é o dia mais traiçoeiro",
+   "st": "up",
+   "now": "virou contra a abertura em 73% de 15 aberturas neutras; pregão médio -0.68σ",
+   "guide": "Com abertura neutra, prefira posição menor: é o cenário em que o dia mais vira."
+  },
+  {
+   "id": "H3",
+   "title": "Troca de faixa do pêndulo só vale depois de se manter 30 min",
+   "st": "up",
+   "now": "59 trocas confirmadas no pregão; o SPY andou 0.20σ a favor na hora seguinte",
+   "guide": "Não reaja ao aviso de troca na hora: espere ele se manter 30 min."
+  },
+  {
+   "id": "H4",
+   "title": "Depois de um pregão forte, o mercado devolve até a abertura seguinte",
+   "st": "up",
+   "now": "correlação pregão → fechamento-abertura seguinte -0.33 em 46 noites",
+   "guide": "Depois de um pregão muito forte, segurar alavancado à noite tem viés contra: considere realizar parte."
+  },
+  {
+   "id": "H5",
+   "title": "Pré-mercado não indica o pregão",
+   "st": "up",
+   "now": "correlação fechamento→abertura × pregão 0.01; mesmo sentido em 53% de 47 dias",
+   "guide": "Não confie no pré para a direção do dia: até agora foi cara ou coroa."
+  },
+  {
+   "id": "H6",
+   "title": "No pós-mercado o pêndulo é menos confiável",
+   "st": "up",
+   "now": "nota × SPY: 0.57 no pós contra 0.83 no pregão",
+   "guide": "No pós, dê menos peso ao pêndulo: ele descola mais do preço."
+  }
+ ],
+ "notes": [
+  {
+   "d": "2026-12-08",
+   "k": "seed-1",
+   "t": "Resumo da prévia (47 pregões)",
+   "x": "O pêndulo funciona como termômetro (diz bem o que está acontecendo) e pouco como bússola (prevê pouco). Os sinais úteis são fracos e de uma fase só de mercado: nada vira regra antes de ~100 pregões (revisar fim de fev/2027).",
+   "kind": "nota"
+  },
+  {
+   "d": "2026-12-08",
+   "k": "seed-2",
+   "t": "Onde o mercado anda",
+   "x": "Cerca de 65% do movimento acontece no pregão regular. A queda de novembro veio com a bolsa aberta, não à noite.",
+   "kind": "nota"
+  },
+  {
+   "d": "2026-12-08",
+   "k": "seed-3",
+   "t": "Como ler o pêndulo à noite",
+   "x": "O SPY quase não negocia à noite; o movimento dos futuros aparece às 4h, no pré. Leia noite + pré juntos.",
+   "kind": "nota"
+  },
+  {
+   "d": "2026-12-08",
+   "k": "seed-4",
+   "t": "Semanas",
+   "x": "Semanas de nota média muito negativa vieram seguidas de repique (10 semanas só: pista, não conclusão). Segunda tem o maior salto da abertura; quinta e sexta, os pregões mais fracos.",
+   "kind": "nota"
+  },
+  {
+   "d": "2026-12-08",
+   "k": "H1-reg",
+   "kind": "registro",
+   "t": "H1 registrada: Nota do pêndulo às 9h30 com convicção indica o lado do pregão",
+   "x": "Se confirmando (acertou o lado em 66% de 32 dias com nota ≥ +20 ou ≤ −20). Dá para dar um leve viés a favor da nota de abertura, com posição menor. Ainda não é regra."
+  },
+  {
+   "d": "2026-12-08",
+   "k": "H2-reg",
+   "kind": "registro",
+   "t": "H2 registrada: Abertura neutra (nota entre −20 e +20) é o dia mais traiçoeiro",
+   "x": "Se confirmando (virou contra a abertura em 73% de 15 aberturas neutras; pregão médio -0.68σ). Com abertura neutra, prefira posição menor: é o cenário em que o dia mais vira."
+  },
+  {
+   "d": "2026-12-08",
+   "k": "H3-reg",
+   "kind": "registro",
+   "t": "H3 registrada: Troca de faixa do pêndulo só vale depois de se manter 30 min",
+   "x": "Se confirmando (59 trocas confirmadas no pregão; o SPY andou 0.20σ a favor na hora seguinte). Não reaja ao aviso de troca na hora: espere ele se manter 30 min."
+  },
+  {
+   "d": "2026-12-08",
+   "k": "H4-reg",
+   "kind": "registro",
+   "t": "H4 registrada: Depois de um pregão forte, o mercado devolve até a abertura seguinte",
+   "x": "Se confirmando (correlação pregão → fechamento-abertura seguinte -0.33 em 46 noites). Depois de um pregão muito forte, segurar alavancado à noite tem viés contra: considere realizar parte."
+  },
+  {
+   "d": "2026-12-08",
+   "k": "H5-reg",
+   "kind": "registro",
+   "t": "H5 registrada: Pré-mercado não indica o pregão",
+   "x": "Se confirmando (correlação fechamento→abertura × pregão 0.01; mesmo sentido em 53% de 47 dias). Não confie no pré para a direção do dia: até agora foi cara ou coroa."
+  },
+  {
+   "d": "2026-12-08",
+   "k": "H6-reg",
+   "kind": "registro",
+   "t": "H6 registrada: No pós-mercado o pêndulo é menos confiável",
+   "x": "Se confirmando (nota × SPY: 0.57 no pós contra 0.83 no pregão). No pós, dê menos peso ao pêndulo: ele descola mais do preço."
+  }
+ ]
+}
