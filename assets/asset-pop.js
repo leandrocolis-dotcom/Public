@@ -14,10 +14,10 @@ import { mkt } from "./market.js";
 import { fetchQuotes, hubQuote } from "./quote-hub.js";
 import { meanOrNull as mean } from "./num-util.js";
 
-// 1min: o dia em barras de 1 min (janela padrão ao abrir, day trade); 1D e 5D: barras de 5 min (intraday), com o
+// 1min: o dia em barras de 1 min (day trade); 1D (janela padrão ao abrir, pedido do usuário em 09/12/2026) e 5D: barras de 5 min (intraday), com o
 // último preço ao vivo; o resto: fechamentos diários
 export const INTRA = { "1min": 1, "1D": 1, "5D": 5 };
-export const DEFAULT_WIN = "1min";
+export const DEFAULT_WIN = "1D";
 export const WINDOWS = [["1min", 1], ["1D", 1], ["5D", 5], ["1M", 21], ["3M", 63], ["6M", 126], ["1A", 252], ["2A", 504], ["5A", 1260]]; // prettier-ignore
 let current = null; // painel aberto agora (ignora respostas de um painel já fechado)
 let bound = false;
