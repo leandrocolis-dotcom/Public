@@ -504,3 +504,54 @@
 .al-book-t .btn.small {
   min-height: 40px;
 }
+
+/* escada de stops: um quadro por posição, lado a lado */
+.al-book > h3 {
+  margin: 0 0 4px;
+}
+.al-lad-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr));
+  gap: 12px;
+  margin: 8px 0 16px;
+}
+.al-lad {
+  margin: 0;
+}
+.al-lad-h {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin-bottom: 6px;
+}
+.al-lad-h h4 {
+  margin: 0;
+  font-size: 1.1em;
+}
+.al-lad-h b {
+  margin-left: auto;
+}
+.al-lad-sell {
+  margin: 4px 0 8px;
+  font-size: 0.9em;
+}
+.al-lad-t th[scope],
+.al-lad-t tbody th {
+  text-align: left;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.al-lad-t td {
+  white-space: nowrap;
+}
+.al-lad-t td small {
+  white-space: normal;
+}
+.al-lad-t .al-add {
+  border-top: 2px solid var(--line, rgba(127, 127, 127, 0.3));
+}
+.al-lad-t .btn.small {
+  min-height: 40px;
+  margin-top: 4px;
+}

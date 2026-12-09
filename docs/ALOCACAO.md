@@ -37,9 +37,17 @@ Estados da recomendação: gerada → aprovada (1º passo tocado) → informada 
 
 `localStorage["pendulo.alloc"]` sincronizado campo a campo (`FIELDS` em `assets/settings-sync.js`): `cfg.params`, `peakEq`, `regime`, `ign` (ignorados do dia), `a.<SYM>` (referência, máxima, níveis, stop informado, recomendação, histórico); `told` fica no aparelho.
 
-## Stops para digitar no BTG (topo da tela, 09/12/2026)
+## Escada de stops por posição (topo da tela, 09/12/2026)
 
-Primeiro bloco da Alocação: uma linha por posição com a venda stop GTC que o motor quer no livro (`stopTarget`): stop de catástrofe com quantidade inteira, ou o stop novo do protocolo quando há venda/volta pendente; venda total = "Vender tudo" (sem stop). Colunas: ativo, qtd e disparo (⧉ copiar), distância ao preço, resultado se disparar (com custos do BTG) e situação contra o stop informado (`stopStatus`: ✓ no lugar / Trocar = cancelar o antigo e digitar / Digitar). "Digitei" registra o stop (`stop-set`).
+Pedido do usuário: um quadro por posição, lado a lado, com tudo o que deve estar no livro do BTG.
+
+- **3 degraus de venda stop** (20%, 30% e 50% da posição, inteiros, o último com o resto) em máxima − 1,5 / 2,5 / 3,5 ATR (mesmo teto proporcional do motor). A máxima sobe → a escada sobe junto, na mesma distância relativa; nunca desce (`st.ld`).
+- **Arma só no lucro**: um degrau vai para o BTG quando o disparo dele ≥ preço médio + custos de saída (tabela do BTG). Até lá a quantidade dele fica no **hard stop** e o quadro mostra "arma quando a máxima passar de US$ X". Sem preço médio: tudo no hard stop.
+- **Hard stop** = stop de catástrofe do motor (máxima − 5 ATR), só da quantidade não armada. Soma das ordens = posição (o BTG rejeita vender mais do que tem). Com os 3 degraus armados, o hard stop fica sem quantidade.
+- Situação por linha: ✓ no lugar / Subir (cancelar e digitar de novo; só pede quando sobe ≥ 0,5 ATR) / Digitar / Conferir no BTG (o preço passou do stop informado) / Cancelar no BTG (ordem que não vale mais). Degrau já abaixo do preço = vender a tranche limitada (stop dispararia na hora).
+- **Comprar mais**: compra limitada em máxima − 1 ATR (ou o preço de agora, se já recuou mais), só sem estágio ativo, fechamento acima da MM50, índice do lado certo da MM200, regime ≥ 0,5. Quantidade = menor entre folga de exposição, risco até o hard stop ≤ 4% do patrimônio e caixa; abaixo do lote mínimo de custo não compra. Mostra o preço médio novo.
+- Se o motor manda vender (estágio/emergência), o quadro avisa no topo e a escada vale para o que sobrar.
+- Parâmetros em Ajustes (`lk1`, `lk2`, `lk3`, `lf1`, `lf2`, `addK`). Sem estudo próprio: hipótese de proteção, não regra testada.
 
 ## Tela (fase 1, 09/12/2026)
 

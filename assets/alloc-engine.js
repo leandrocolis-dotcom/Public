@@ -6,6 +6,7 @@
 import { exitCost, fixedShare, minLot } from "./broker-costs.js";
 import { pairBeta } from "./risk.js";
 import { fin } from "./num-util.js";
+import { addOf, ladderOf } from "./alloc-ladder.js";
 
 export const ALLOC_VERSION = "aloc-v1";
 
@@ -28,6 +29,12 @@ export const ALLOC_DEFAULTS = Object.freeze({
   stopStep: 0.5, // só pede para subir o stop se subir ≥ 0,5 ATR (cada ajuste = cancelar + digitar de novo)
   emergMin: 15, // minutos abaixo de S3 para virar emergência
   recompose: false, // F4: só ligar se o estudo aprovar
+  lk1: 1.5, // escada de stops: degrau 1 = máxima − 1,5 ATR (vende lf1 da posição)
+  lk2: 2.5, // degrau 2 = máxima − 2,5 ATR (vende lf2)
+  lk3: 3.5, // degrau 3 = máxima − 3,5 ATR (vende o resto: fecha a posição)
+  lf1: 0.2,
+  lf2: 0.3,
+  addK: 1, // comprar mais: limitada 1 ATR abaixo da máxima (recuo), só com tendência sã e folga
   catMax: 0.5, // teto da distância do stop de catástrofe: no máx. 50% abaixo da máxima (S1/S3 na proporção k/kcat)
 });
 
@@ -353,6 +360,9 @@ export function runAlloc(input) {
     ev.weight = weights[p.sym];
     ev.paused = !!st.lastActDate && tradingDaysSince(p.daily, st.lastActDate) < P.pauseDays;
     ev.st = st;
+    ev.avg = fin(p.avg) ? p.avg : null;
+    ev.ladder = ladderOf(ev, ev.avg, P);
+    ev.add = addOf(ev, { exp, equity, cash: input.cash, P, avg: ev.avg });
     return ev;
   });
 
@@ -464,7 +474,8 @@ export function runAlloc(input) {
     if (r.noData || r.qty <= 0 || acts.some((a) => a.sym === r.sym)) continue;
     const st = r.st;
     const want = round2(r.lv.cat);
-    const wantQ = Math.floor(r.qty + 1e-9);
+    // com a escada, o hard stop cobre só o que não está nos degraus armados (soma = posição)
+    const wantQ = r.ladder ? r.ladder.hard.qty : Math.floor(r.qty + 1e-9);
     if (wantQ <= 0) continue;
     if (!st.stop || ["executado", "cancelado"].includes(st.stop.state))
       acts.push({ sym: r.sym, kind: "colocarstop", rank: RANK.colocarstop, side: "stop", title: "Colocar stop de catástrofe", price: want, qty: wantQ, why: `Ordem stop GTC de ${wantQ} ações em US$ ${want.toFixed(2)} (máxima − ${P.kcat} ATR). Protege a posição 24 h, inclusive de madrugada.` }); // prettier-ignore
@@ -580,6 +591,7 @@ export function advance(st, ev, now) {
     peak: Math.max(st.peak ?? ev.peak, ev.peak),
     lv: { ...(st.lv ?? {}), ...ev.lv },
   };
+  if (ev.ladder) s.ld = Object.fromEntries(ev.ladder.steps.map((x) => [x.n, Math.max(st.ld?.[x.n] ?? -Infinity, x.price)])); // prettier-ignore
   s.belowS3Since = ev.price < ev.lv.s3 ? (st.belowS3Since ?? now) : null;
   if (s.stop?.ok && ev.price > s.stop.price) s.stop = { ...s.stop, ok: false }; // voltou acima: vigia de novo
   if (s.stop?.state === "ativo" && !s.stop.ok && ev.price <= s.stop.price)
@@ -593,6 +605,16 @@ export function userAction(st, act, data = {}, now = Date.now(), date = null) {
   switch (act) {
     case "stop-set": // usuário informa o stop que está no BTG
       return pushLog({ ...st, stop: { price: +data.price, qty: +data.qty, at: now, state: "ativo" } }, `Stop informado: ${data.qty} ações em US$ ${(+data.price).toFixed(2)}.`, now); // prettier-ignore
+    case "ladder-set": // usuário digitou o degrau n da escada no BTG
+      return pushLog({ ...st, lad: { ...(st.lad ?? {}), [data.n]: { price: +data.price, qty: +data.qty, at: now, state: "ativo" } } }, `Degrau ${data.n} informado: ${data.qty} ações em US$ ${(+data.price).toFixed(2)}.`, now); // prettier-ignore
+    case "ladder-clear": {
+      // cancelou no BTG ou executou: tira o degrau do livro
+      const lad = { ...(st.lad ?? {}) };
+      delete lad[data.n];
+      return pushLog({ ...st, lad }, `Degrau ${data.n} retirado do livro.`, now);
+    }
+    case "stop-clear":
+      return st.stop ? pushLog({ ...st, stop: null }, "Hard stop retirado do livro.", now) : st;
     case "stop-cancel":
       return st.stop ? pushLog({ ...st, stop: { ...st.stop, state: "cancelado", at: now } }, "Stop cancelado no BTG.", now) : st; // prettier-ignore
     case "stop-hit": // conferiu: o stop executou
