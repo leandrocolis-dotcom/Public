@@ -3471,7 +3471,7 @@
    "currency": "USD"
   },
   "SMN": {
-   "last": "2026-12-07",
+   "last": "2026-12-08",
    "n": 507,
    "currency": "USD"
   },
@@ -4991,8 +4991,8 @@
    "currency": "USD"
   },
   "XLYX": {
-   "last": "2026-12-07",
-   "n": 130,
+   "last": "2026-12-08",
+   "n": 131,
    "currency": "USD"
   },
   "AMDL": {
@@ -5056,7 +5056,7 @@
    "currency": "USD"
   }
  },
- "updated_at": "2026-12-08T21:24:00.521Z",
+ "updated_at": "2026-12-09T05:57:34.831Z",
  "n": 1011,
  "errors": [
   "AIL: histórico curto",

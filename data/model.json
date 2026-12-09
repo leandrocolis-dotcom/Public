@@ -1543,8 +1543,8 @@
  "preview": {
   "dec:buy-part:buy": {
    "n": 146,
-   "raw": 1318,
-   "score": 0.4695
+   "raw": 1333,
+   "score": 0.4708
   },
   "level:res:buy": {
    "n": 183,
@@ -1568,13 +1568,13 @@
   },
   "dec:wait:wait": {
    "n": 143,
-   "raw": 1419,
-   "score": 0.7909
+   "raw": 1450,
+   "score": 0.7986
   },
   "level:res:wait": {
    "n": 243,
    "raw": 2239,
-   "score": 0.7776
+   "score": 0.7777
   },
   "sig:pullback10:buy": {
    "n": 211,
@@ -1593,13 +1593,13 @@
   },
   "dec:sell:sell": {
    "n": 112,
-   "raw": 1074,
-   "score": 0.4984
+   "raw": 976,
+   "score": 0.5061
   },
   "dec:reduce:sell": {
    "n": 140,
-   "raw": 1329,
-   "score": 0.4547
+   "raw": 1381,
+   "score": 0.4494
   },
   "sig:stretched:sell": {
    "n": 76,
@@ -1724,10 +1724,10 @@
  },
  "weightMethod": "correlação",
  "universe": {
-  "n": 147,
+  "n": 148,
   "held": 3,
   "lists": 162,
   "note": null
  },
- "updatedAt": "2026-12-08T21:24:23.973Z"
+ "updatedAt": "2026-12-09T05:57:54.788Z"
 }
