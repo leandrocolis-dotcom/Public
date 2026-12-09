@@ -19,7 +19,7 @@
 // Uso: node scripts/alloc-long-study.mjs [--fetch]  (--fetch baixa NDX, TQQQ e IRX do Yahoo para data/long/)
 // Saída: data/alloc-long-study.json e docs/ESTUDO-ALOCACAO-LONGO.md. Material educacional.
 import fs from "node:fs";
-import { parseHistCsv } from "../assets/ls-input.js";
+import { parseHistCsv } from "../assets/hist-csv.js";
 import { evalPosition, freshAsset, freshCat, params, reentryOk, regimeOf, stageOrder } from "../assets/alloc-engine.js"; // prettier-ignore
 import { exitCost } from "../assets/broker-costs.js";
 

@@ -16,16 +16,11 @@ export const TABS = [
   ["brcal", "Agenda"],
   ["brflow", "Fluxo"],
   ["portfolio", "Posições"],
-  ["journal", "Diário"],
-  ["risk", "Risco"],
-  ["rebal", "Rebalancear"],
   ["phist", "Histórico"],
   ["pfperf", "Performance"],
   ["alloc", "Alocação"],
   ["pnl", "P&L"],
   ["rfix", "Renda fixa BR"],
-  ["pairdesk", "Long & Short"],
-  ["ibkr", "IBKR"],
   ["trig", "Agora"],
   ["screener", "Scanner"],
   ["sim", "Placar"],
@@ -57,7 +52,7 @@ export const isOnshore = (tab) => marketOf(tab)?.id === "on";
 export const GROUPS = [
   { id: "home", label: "Início", q: "O que olhar hoje?", tabs: ["home"] },
   { id: "market", label: "Mercados", q: "Como estão os mercados agora? Offshore (EUA e mundo) e Onshore (Brasil), com as mesmas seis telas.", tabs: MARKETS.flatMap((m) => m.tabs), segs: MARKETS },
-  { id: "wallet", label: "Carteira", q: "Como estão os meus investimentos?", tabs: ["alloc", "portfolio", "watch", "pnl", "pairdesk", "pfperf", "journal", "risk", "rebal", "phist", "rfix", "ibkr"] },
+  { id: "wallet", label: "Carteira", q: "Como estão os meus investimentos?", tabs: ["alloc", "portfolio", "watch", "pnl", "pfperf", "phist", "rfix"] },
   { id: "opps", label: "Gatilhos", q: "Tem gatilho com evidência agora? Só o que passou no teste fora da amostra.", tabs: ["trig", "screener", "sim", "notes", "archive"] },
 ]; // prettier-ignore
 
@@ -69,9 +64,13 @@ export const TAB_ALIAS = {
   value: "trig",
   mesa: "trig",
   lab: "sim",
-  // 30/11/2026: as duas telas de long & short viraram uma só (Duplas). O motor antigo (assets/ls-*.js) segue no
-  // repositório com os testes, fora do menu.
-  longshort: "pairdesk",
+  // 09/12/2026 (pedido do usuário): Long & Short, IBKR, Rebalancear, Risco e Diário apagados; Alocação = estratégia única
+  longshort: "alloc",
+  pairdesk: "alloc",
+  ibkr: "alloc",
+  rebal: "alloc",
+  risk: "alloc",
+  journal: "alloc",
   // 02/12/2026: a Watchlist saiu de Mercados (Offshore e Onshore) e foi para a Carteira, uma tela só.
   brwatch: "watch",
 };
@@ -103,22 +102,15 @@ export const TAB_INFO = {
   brflow:
     "Onshore · para onde o dinheiro está indo na B3: Fluxo agora por fase do pregão, mapa de calor, rotação dos setores contra o Ibovespa e volume fora do normal (inferido por preço e volume).",
   portfolio: "Suas posições, resultado e sinais de cada ativo. Comece importando a carteira.",
-  journal:
-    "Suas operações reais (entrada, tamanho pelo risco, stop, motivo, saída) e o placar: as suas decisões ganham do SPY?",
-  risk: "Quanto a carteira pode cair, concentração e correlação entre as posições.",
-  rebal: "Quanto comprar ou vender de cada ativo para voltar aos pesos-alvo.",
   trig: "Só os gatilhos que passaram no teste: proteção das posições alavancadas, repique depois de queda muito rápida, filtro de alavancagem e o que NÃO fazer, cada um com o placar ao vivo.",
   phist:
     "Posição histórica: escolha a data e veja posições, valor de mercado e rentabilidade da carteira naquele dia (uma foto do BTG por dia).",
-  pairdesk:
-    "Long & Short das duplas de ETFs alavancados: resultado e trava da carteira, e por dupla postura-alvo, venda parcial e travas em degraus, com as ordens prontas, preço ao vivo e máxima do dia.",
   alloc:
     "Estratégia única da carteira do exterior: exposição-alvo, 3 estágios de redução e stop de catástrofe GTC, com o que digitar no BTG e em que ordem. O app não envia ordens.",
   pnl: "Meta de lucro do dia em % de toda a conta do exterior (posições + caixa), aviso de PARE ao bater a meta ou o limite de perda e o placar de longo prazo do capital.",
   pfperf:
     "Rentabilidade do exterior por janela (dia, semana, mês, ano, início): curva, queda máxima, volatilidade, Sharpe e mês a mês. BTG oficial + carteira de cada dia.",
   rfix: "Compara CDB, LCI, LCA, Tesouro, CRI/CRA, debêntures, fundo DI e poupança no mesmo valor e prazo: bruto, impostos e líquido.",
-  ibkr: "Conta da Interactive Brokers e escada de pré-ordens (venda/compra por queda ou alta em %, US$ ou preço) enviadas em lote para aprovação no app da IBKR.",
   screener:
     "Scanner de volatilidade do mercado inteiro: amplitude (ATR%), gap, volume fora do normal, esticado contra a MM20 e movimentos fortes de hoje.",
   sim: "Placar fora da amostra de cada gatilho (diário ao vivo) e o teste das regras no passado.",
@@ -135,9 +127,7 @@ export const TAB_INFO = {
  * sub-abas, mas continuam na seção de origem (título, ?tab=, comandos e avisos seguem valendo). A Visão geral do
  * Onshore fica à vista: é o monitor do IBOV pedido pelo usuário.
  */
-// 09/12/2026 (pedido do usuário): Carteira › Alocação é a estratégia única; Long & Short, IBKR, Rebalancear, Risco
-// e Diário saíram da Carteira e ficam no Arquivo (código preservado; abrem por Laboratório › Arquivo, busca e ?tab=).
-export const ARCHIVE = ["rates", "brmacro", "brrates", "brnews", "brcal", "brflow", "pairdesk", "ibkr", "rebal", "risk", "journal"]; // prettier-ignore
+export const ARCHIVE = ["rates", "brmacro", "brrates", "brnews", "brcal", "brflow"];
 /** Abas visíveis numa lista de sub-abas: sem as do Arquivo, salvo a que está aberta. */
 export const visibleTabs = (list, current = null) =>
   list.filter((id) => !ARCHIVE.includes(id) || id === current);

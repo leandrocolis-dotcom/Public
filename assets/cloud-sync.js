@@ -4,7 +4,6 @@ import { toast } from "./widgets.js";
 import { fmtTime } from "./format.js";
 import * as cloud from "./cloud.js";
 import { syncTrades } from "./trades.js";
-import { syncJournal } from "./journal-view.js";
 import {
   STAMPS_KEY,
   applyRemote,
@@ -145,7 +144,6 @@ export async function syncCloud({ force = false } = {}) {
     Object.assign(state.cloud, { error: null, syncedAt: hhmm() });
     pushLists();
     if (await syncTrades()) changed = true;
-    if (await syncJournal()) changed = true;
     await syncSettings(); // edições: redesenha pelo initSettingsSync, sem o aviso de carteira
     const broker = await cloud.pullBroker().catch(() => state.broker ?? null);
     if (broker?.syncedAt !== state.broker?.syncedAt) {

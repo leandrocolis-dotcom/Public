@@ -7,8 +7,6 @@ import {
   portfolioRisk,
   riskNotes,
 } from "../assets/risk.js";
-import { viewRisk } from "../assets/risk-view.js";
-import { structureCost } from "../assets/structure-cost.js";
 
 // série determinística (sem aleatório): seno + tendência
 const series = (n, f, amp, drift = 0) => {
@@ -86,21 +84,5 @@ describe("risco da carteira", () => {
     );
     expect(r2.effBets).toBeGreaterThan(1.05);
     expect(r2.spyExposure).toBeNull(); // sem valor total
-  });
-  it("tela: sem carteira e com dados", () => {
-    expect(viewRisk({ risk: null, hasPortfolio: false })).toMatch(/Importe a carteira/);
-    const html = viewRisk({
-      risk: portfolioRisk([{ sym: "AAA", weight: 1 }], H),
-      hasPortfolio: true,
-    });
-    expect(html).toMatch(/VaR 95%/);
-    expect(html).toMatch(/Apostas independentes/);
-    const withS = viewRisk({
-      risk: portfolioRisk([{ sym: "AAA", weight: 1 }], H),
-      structure: structureCost([{ sym: "SPY", value: 200000, dy: 0.012 }]),
-      hasPortfolio: true,
-    });
-    expect(withS).toMatch(/Custo de estrutura/);
-    expect(withS).toMatch(/UCITS/);
   });
 });

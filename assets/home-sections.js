@@ -163,8 +163,7 @@ export function shortcutsHtml() {
     .join("");
   const quick = [
     ["watch", "Watchlist"],
-    ["journal", "Diário"],
-    ["risk", "Risco"],
+    ["alloc", "Alocação"],
     ["screener", "Scanner"],
     ["macro", "Macro"],
     ["local", "Brasil"],

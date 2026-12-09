@@ -7,7 +7,6 @@ import { viewLabNotes } from "./lab-notes-view.js";
 import { withManual } from "./btg.js";
 import { viewPortfolio } from "./portfolio-view.js";
 import { viewTriggers } from "./triggers-view.js";
-import { viewPairDesk } from "./pair-desk-view.js";
 import { parsePtax, ptaxUrl, spClock, usdBrl } from "./fx-rate.js";
 import { fetchJSON } from "./net.js";
 import { viewSettings } from "./settings-view.js";
@@ -15,12 +14,11 @@ import { viewDash } from "./dash.js";
 import { viewMacro } from "./macro-view.js";
 import { viewLocal } from "./local-view.js";
 import { viewBrCalendar, viewBrFlow, viewBrMacro } from "./br-views.js";
-import { regimeMove, viewHome } from "./home-view.js";
+import { viewHome } from "./home-view.js";
 import { sessionFraction } from "./flow-engine.js";
 import { viewNews } from "./news-view.js";
 import { viewCalendar } from "./calendar-view.js";
 import { loadEarnings } from "./feeds.js";
-import { viewRisk } from "./risk-view.js";
 import { viewScreener } from "./screener-view.js";
 import { portfolioRisk } from "./risk.js";
 import { portfolioBias } from "./port-bias.js";
@@ -31,39 +29,15 @@ import { barsKey, useBars } from "./bars-hub.js";
 import { quoteOf } from "./asset-pop.js";
 import { regime } from "./dash.js";
 import { usSession } from "./sessions.js";
-import { viewJournal } from "./journal-view.js";
 import { viewFixedIncome } from "./fixed-income-view.js";
-import { structureCost } from "./structure-cost.js";
-import { an, ensureAnalysis } from "./analysis-data.js";
 import { viewFlow } from "./flow-view.js";
 import { viewSim } from "./sim-view.js";
 import { ARCHIVE, TABS, TAB_INFO, hooks, marketOf, state } from "./state.js";
 import { viewChecks } from "./checks-center.js";
-import { viewRebalance } from "./rebalance.js";
 import { viewPortfolioHistory } from "./pf-history.js";
 import { viewPerformance } from "./perf-view.js";
 import { viewPnl } from "./pnl-view.js";
 import { viewAlloc } from "./alloc-view.js";
-import { viewIbkr } from "./ibkr-view.js";
-
-let structLoading = false;
-/** Custo de estrutura (não residente): dividend yield de cada posição pela análise (busca em segundo plano). */
-function structureNow() {
-  const rows = state.valuation?.rows ?? [];
-  if (!rows.length) return null;
-  const syms = rows.map((r) => r.sym);
-  const miss = syms.filter((s) => !an.at[s]);
-  if (miss.length && !structLoading) {
-    structLoading = true;
-    ensureAnalysis(miss, { parallel: 2 })
-      .catch(() => {})
-      .finally(() => {
-        structLoading = false;
-        if (state.prefs.tab === "risk") hooks.render();
-      });
-  }
-  return { ...structureCost(rows.map((r) => ({ sym: r.sym, value: r.value, dy: an.items[r.sym]?.fund?.dy ?? null }))), loading: structLoading }; // prettier-ignore
-}
 
 let riskMemo = { key: "", val: null };
 function riskNow() {
@@ -249,7 +223,6 @@ export function makeViews({ settingsCtx, dashCtx, flowCtx, brFlowCtx, pfCtx }) {
         hide: state.prefs.pfHide,
         sigOpen: state.pfSigOpen,
       }),
-    rebal: viewRebalance,
     trig: viewTriggers,
     phist: () =>
       viewPortfolioHistory({
@@ -263,9 +236,6 @@ export function makeViews({ settingsCtx, dashCtx, flowCtx, brFlowCtx, pfCtx }) {
     pfperf: viewPerformance,
     alloc: viewAlloc,
     pnl: viewPnl,
-    pairdesk: () =>
-      viewPairDesk({ score: marketScore(), move: regimeMove(state.flow, state.live?.quotes) }),
-    ibkr: viewIbkr,
     sim: viewSim,
     news: () =>
       viewNews({
@@ -282,13 +252,6 @@ export function makeViews({ settingsCtx, dashCtx, flowCtx, brFlowCtx, pfCtx }) {
         assets: marketAssets(),
         f: state.prefs.scr ?? {},
         progress: (watchMarket(), marketProgress()),
-      }),
-    journal: viewJournal,
-    risk: () =>
-      viewRisk({
-        risk: riskNow(),
-        structure: structureNow(),
-        hasPortfolio: !!state.portfolio?.holdings?.length,
       }),
     calendar: () =>
       viewCalendar({

@@ -290,23 +290,6 @@ html.drawer-open body {
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
-@media (max-width: 860px) {
-  /* Carteira: números em 2 colunas compactas */
-  .grid.g4 {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 6px;
-  }
-  .grid.g4 .kpi {
-    padding: 10px 12px;
-  }
-  .grid.g4 .kpi .val {
-    font-size: 1.05rem;
-  }
-  .grid.g4 .kpi .sub {
-    font-size: max(12px, 0.68rem);
-  }
-  /* posições: ativo, preço (+ horário e pré/pós), dia % e total % ; o resto fica no detalhe */
-}
 
 /* ───────────── News ───────────── */
 
@@ -448,18 +431,6 @@ html.drawer-open body {
 .rb details.card {
   margin-top: 12px;
 }
-.rb-top {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 12px;
-}
-.rb-top label {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-weight: 600;
-}
 .rb-in,
 .rb textarea {
   font: inherit;
@@ -473,55 +444,6 @@ html.drawer-open body {
 .rb textarea {
   width: 100%;
   margin: 6px 0;
-}
-.rb-total {
-  width: 220px;
-  max-width: 100%;
-}
-.rb-sym {
-  width: 110px;
-  text-transform: uppercase;
-}
-.rb-w {
-  width: 80px;
-  text-align: right;
-}
-.rb-acts,
-.rb-add {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 8px 0;
-}
-.rb-add input {
-  flex: 1;
-  min-width: 180px;
-}
-.rb-kpis {
-  margin-bottom: 12px;
-}
-.rb-model .rb-top label {
-  font-weight: 500;
-}
-.rb-p {
-  width: 130px;
-}
-.rb-msel {
-  min-width: 240px;
-  max-width: 100%;
-}
-.rb-lines {
-  margin: 6px 0 0;
-  padding-left: 18px;
-}
-.rb-lines li {
-  margin: 2px 0;
-}
-.rb-apply {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
 }
 .cloud-form {
   margin-top: 8px;
@@ -1180,22 +1102,6 @@ button.desk-m {
 }
 
 /* "?" ao lado do método de rebalanceamento: abre o popup de explicação */
-.rb-info {
-  align-self: flex-end;
-  width: 32px;
-  height: 32px;
-  flex: none;
-  border-radius: 50%;
-  border: 1px solid var(--line, currentColor);
-  background: transparent;
-  color: var(--text);
-  font-weight: 700;
-  cursor: pointer;
-}
-.rb-info:hover,
-.rb-info:focus-visible {
-  border-color: var(--accent, currentColor);
-}
 
 /* celular estreito: o título da aba quebra em até 2 linhas em vez de virar "Simul…" */
 @media (max-width: 420px) {

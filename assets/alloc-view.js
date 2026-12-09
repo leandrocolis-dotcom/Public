@@ -21,7 +21,7 @@ import { withManual } from "./btg.js";
 import { leverOf } from "./exposure.js";
 import { esc, num, plainNum } from "./format.js";
 import { it, nameTip } from "./info-tips.js";
-import { parseHistCsv } from "./ls-input.js";
+import { parseHistCsv } from "./hist-csv.js";
 import { fin } from "./num-util.js";
 import { nyClock, usSession } from "./sessions.js";
 import { osNotify } from "./signal-center.js";

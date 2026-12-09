@@ -5,7 +5,7 @@
 // executa no dia em que a mínima toca, ao menor entre abertura e stop (gap); sem recompra (F4 desligada).
 import fs from "node:fs";
 import { ETF_CATALOG } from "../assets/ls-etfs.js";
-import { parseHistCsv } from "../assets/ls-input.js";
+import { parseHistCsv } from "../assets/hist-csv.js";
 import {
   evalPosition,
   freshAsset,

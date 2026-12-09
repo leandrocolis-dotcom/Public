@@ -3,7 +3,6 @@ import { initWatch } from "./watch-view.js";
 import { initPnl, trackPnl } from "./pnl-view.js";
 import { initAlloc, trackAlloc } from "./alloc-view.js";
 import { speedNow } from "./home-view.js";
-import { initJournal } from "./journal-view.js";
 import { initFixedIncome } from "./fixed-income-view.js";
 import { initPendTouch } from "./pend-touch.js";
 import { watchTables } from "./table-scroll.js";
@@ -68,7 +67,6 @@ import { initSearch } from "./search-view.js";
 import { initHelp } from "./help.js";
 import { initInfoTips } from "./info-tips.js";
 import { initScreener } from "./screener-view.js";
-import { initRebalance } from "./rebalance.js";
 import { openHolding } from "./portfolio-view.js";
 import { openFlowAsset } from "./flow-view.js";
 import { readLog } from "./notif-log.js";
@@ -844,7 +842,6 @@ const feedWanted = () =>
 
 const { refreshHeld, refreshNight, refreshPendulum } = makeLiveRefresh({ rebuild, render, scheduleRender, toast }); // prettier-ignore
 setInterval(refreshNight, 60000);
-// vigia da IBKR desligada em 09/12/2026 (IBKR não é usada; aba no Arquivo). Para religar: initIbkr() de assets/ibkr-view.js
 
 function setAutoReload() {
   clearInterval(state.timer);
@@ -984,14 +981,12 @@ initAnalysis();
 initWatch();
 initPnl();
 initAlloc();
-initJournal();
 initFixedIncome();
 initPendTouch();
 initSearch();
 initHelp();
 initInfoTips();
 initScreener({ state, savePrefs, render });
-initRebalance();
 initTableTools();
 watchTables();
 initPwa();

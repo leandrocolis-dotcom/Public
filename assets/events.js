@@ -1,7 +1,5 @@
 import { fetchQuotes } from "./quote-hub.js";
 import { ratesChange, ratesClick } from "./rates-view.js";
-import { pairsChange, pairsClick } from "./pairs-view.js";
-import { deskChange } from "./pair-desk-view.js";
 import { perfClick } from "./perf-view.js";
 import { notifOn, setNotif } from "./notif-prefs.js";
 import { assetNewsPopHtml, newsByAsset, outliersPopHtml } from "./asset-news.js";
@@ -100,9 +98,6 @@ export function initEvents(h) {
   document.addEventListener("click", (e) => ratesClick(e));
   document.addEventListener("change", (e) => ratesChange(e));
   // Gatilhos › Pares long × short: base, alvos, custo e escolha dos pares
-  document.addEventListener("click", (e) => pairsClick(e));
-  document.addEventListener("change", (e) => pairsChange(e));
-  document.addEventListener("change", (e) => deskChange(e)); // Carteira › Duplas L/S
   document.addEventListener("click", (e) => perfClick(e)); // Carteira › Performance (janela)
   // Carteira › BTG Trader: CSV da custódia substitui as posições (mesmo caminho da importação do Investing)
   document.addEventListener("change", (e) => {
