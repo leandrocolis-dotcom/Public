@@ -294,3 +294,26 @@ describe("ETF muito volátil", () => {
     expect(ev.lv.s3).toBeGreaterThan(ev.lv.cat);
   });
 });
+
+describe("regra de volta (F4)", () => {
+  it("volta só com tendência recomposta, fora da pausa e dentro do que foi reduzido", () => {
+    const d = daily(80, 60, 1); // fecha bem acima da MM50
+    const base = freshAsset(800, 50, NOW - 864e5 * 60, "2026-07-01");
+    const st = { ...base, reduced: 400, lastActDate: "2026-07-05" };
+    const p = pos({ daily: d, price: 60, qty: 400, st, h60: Array.from({ length: 30 }, (_, i) => 50 + i) }); // prettier-ignore
+    const res = runAlloc({ positions: [p], equity: 400 * 60 + 30000, cash: 30000, history: {}, regimeCloses: Array.from({ length: 260 }, (_, i) => 300 + i), now: NOW, regular: true, levers: { TQQQ: 3 }, params: { recompose: true, Emax: 3 } }); // prettier-ignore
+    const buy = res.actions.find((a) => a.kind === "recompor");
+    expect(buy).toBeTruthy();
+    expect(buy.qty).toBeLessThanOrEqual(400);
+    expect(buy.restopQty).toBe(400 + buy.qty);
+    expect(buy.stopPrice).toBeLessThan(60);
+  });
+  it("compra conciliada pela foto recomeça os níveis do preço de agora", () => {
+    const st = { ...freshAsset(400, 50, NOW, "2026-07-01"), reduced: 400, lv: { s1: 80, s3: 70, cat: 65 }, pend: { kind: "buy", qty: 100, status: "informada", at: NOW } }; // prettier-ignore
+    const s = reconcile(st, 500, NOW, "2026-12-09", 61);
+    expect(s.pend.status).toBe("reconciliada");
+    expect(s.reduced).toBe(300);
+    expect(s.lv).toEqual({});
+    expect(s.peak).toBe(61);
+  });
+});

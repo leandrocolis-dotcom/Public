@@ -135,7 +135,9 @@ export const TAB_INFO = {
  * sub-abas, mas continuam na seção de origem (título, ?tab=, comandos e avisos seguem valendo). A Visão geral do
  * Onshore fica à vista: é o monitor do IBOV pedido pelo usuário.
  */
-export const ARCHIVE = ["rates", "brmacro", "brrates", "brnews", "brcal", "brflow"];
+// 09/12/2026 (pedido do usuário): Carteira › Alocação é a estratégia única; Long & Short, IBKR, Rebalancear, Risco
+// e Diário saíram da Carteira e ficam no Arquivo (código preservado; abrem por Laboratório › Arquivo, busca e ?tab=).
+export const ARCHIVE = ["rates", "brmacro", "brrates", "brnews", "brcal", "brflow", "pairdesk", "ibkr", "rebal", "risk", "journal"]; // prettier-ignore
 /** Abas visíveis numa lista de sub-abas: sem as do Arquivo, salvo a que está aberta. */
 export const visibleTabs = (list, current = null) =>
   list.filter((id) => !ARCHIVE.includes(id) || id === current);
