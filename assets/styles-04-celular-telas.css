@@ -1730,3 +1730,326 @@ button.desk-m {
   box-shadow: inset 0 0 0 1px var(--line-2);
   color: var(--text);
 }
+
+/* Portado do etf-portfolio em 09/12/2026: o bloco da Janela Suspensa e das fichas do ativo se perdeu na integração dos repositórios
+ * (no computador a janela voltava a ser painel lateral). No computador a janela é larga (paisagem), até 1240 px. */
+/* ═════════════ Janela Suspensa (02/12/2026): detalhe em janela central e móvel, não mais painel lateral ═════════════ */
+.drawer-bg {
+  background: rgb(3 5 10 / 0.62);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+}
+.drawer-box {
+  --dx: 0px;
+  --dy: 0px;
+  left: 50%;
+  right: auto;
+  top: 50%;
+  bottom: auto;
+  width: min(1240px, calc(100vw - 48px));
+  max-height: min(92vh, 1100px);
+  max-height: min(92dvh, 1100px);
+  transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy)));
+  border: 1px solid var(--line-2);
+  border-radius: 20px;
+  padding: 10px 22px 26px;
+  box-shadow:
+    0 40px 90px -30px rgb(0 0 0 / 0.75),
+    0 0 0 1px rgb(255 255 255 / 0.02) inset;
+  animation: janela-in 0.3s var(--ease-out);
+}
+@keyframes janela-in {
+  from {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy) + 14px)) scale(0.97);
+  }
+}
+.drawer-box.dragging {
+  user-select: none;
+  cursor: grabbing;
+  box-shadow: 0 50px 110px -30px rgb(0 0 0 / 0.85);
+}
+.drawer-grip {
+  position: sticky;
+  top: -10px;
+  z-index: 3;
+  height: 22px;
+  margin: -10px -22px 0;
+  cursor: grab;
+  touch-action: none;
+  background: var(--bg);
+}
+.drawer-grip::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 9px;
+  width: 44px;
+  height: 4px;
+  margin-left: -22px;
+  border-radius: 2px;
+  background: var(--text-3);
+  opacity: 0.55;
+}
+.drawer-grip:hover::before {
+  opacity: 0.9;
+}
+@media (hover: hover) {
+  #drawerBody > h2,
+  .drawer-box .ap-head {
+    cursor: grab;
+  }
+}
+@media (max-width: 860px) {
+  .drawer-box {
+    width: calc(100vw - 12px);
+    max-height: calc(100dvh - 12px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    border: 1px solid var(--line-2);
+    border-radius: 16px;
+    padding: 10px 12px calc(20px + env(safe-area-inset-bottom));
+  }
+  .drawer-grip {
+    margin: -10px -12px 0;
+    height: 26px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .drawer-box {
+    animation: none;
+  }
+}
+
+/* janela do ativo: topo, fichas com balão, indicadores, trilho de ferramentas e régua lateral */
+.ap-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.ap-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+  align-items: stretch;
+}
+.ap-chip {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 1px;
+  min-height: 40px;
+  padding: 5px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  font-size: 0.72rem;
+  color: var(--text-3);
+  line-height: 1.2;
+}
+.ap-chip b {
+  font-family: var(--mono);
+  font-size: 0.92rem;
+  font-weight: 500;
+  color: var(--text);
+  white-space: nowrap;
+}
+.ap-chip.tipc {
+  cursor: help;
+}
+.ap-chip.tipc:hover,
+.ap-chip.tipc[aria-expanded="true"] {
+  border-color: var(--line-2);
+  background: var(--surface-2);
+}
+.ap-chip.liq-hi b {
+  color: var(--buy);
+}
+.ap-chip.liq-md b {
+  color: var(--wait);
+}
+.ap-chip.liq-lo b {
+  color: var(--sell);
+}
+.ap-an {
+  align-self: center;
+  margin-left: auto;
+}
+.ap-range.tipc {
+  cursor: help;
+}
+.ap-ranges {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 14px 22px;
+  align-items: end;
+}
+.ap-ranges .ap-chips {
+  margin-top: 0;
+}
+.ap-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 14px;
+  margin-top: 10px;
+}
+.ap-bar .ap-legend {
+  margin-top: 0;
+}
+.ap-inds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.ap-ind {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 11px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: none;
+  color: var(--text-3);
+  font: inherit;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+.ap-ind[aria-pressed="true"] {
+  background: var(--surface);
+  color: var(--text);
+}
+.ap-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 1.5px solid currentColor;
+}
+.ap-dot.ma20 {
+  color: #8c9bff;
+}
+.ap-dot.ma50 {
+  color: var(--info);
+}
+.ap-dot.ma200 {
+  color: var(--wait);
+}
+.ap-dot.bb,
+.ap-dot.rsi {
+  color: var(--text-2);
+}
+.ap-ind[aria-pressed="true"] .ap-dot {
+  background: currentColor;
+}
+.ap-plot {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+.ap-tools {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.ap-tool {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: none;
+  color: var(--text-2);
+  cursor: pointer;
+}
+.ap-tool svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+.ap-tool:hover {
+  color: var(--text);
+  background: var(--surface);
+}
+.ap-tool[aria-pressed="true"] {
+  color: #8c9bff;
+  border-color: #8c9bff;
+  background: rgb(140 155 255 / 0.12);
+}
+.ap-tool[data-ap-clear] {
+  margin-top: auto;
+}
+.ap-charts {
+  flex: 1;
+  min-width: 0;
+}
+.ap-main {
+  height: 360px;
+}
+.ap-rsi {
+  height: 96px;
+  margin-top: 4px;
+  border-top: 1px solid var(--line);
+}
+.ap-plot[data-tool]:not([data-tool="cross"]) canvas {
+  cursor: crosshair;
+}
+@media (max-width: 640px) {
+  .ap-plot {
+    flex-direction: column;
+  }
+  .ap-tools {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+  .ap-tool[data-ap-clear] {
+    margin: 0 0 0 auto;
+  }
+  .ap-main {
+    height: 300px;
+  }
+  .ap-an {
+    margin-left: 0;
+  }
+}
+
+/* gráfico do ativo: pinça só dentro do gráfico (a página não amplia); um dedo segue rolando na vertical */
+.ap-main canvas {
+  touch-action: pan-y;
+}
+.ap-sess {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 6px 0 2px;
+}
+.ap-sess[hidden] {
+  display: none;
+}
+.ap-sess button {
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--text-2);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+.ap-sess button[aria-pressed="true"] {
+  border-color: var(--text-2);
+  color: var(--text);
+  font-weight: 600;
+}
+/* painel do ativo: a tela não amplia com pinça (o zoom fica só no gráfico) */
+.drawer:has(#apChart),
+.drawer:has(#apChart) .drawer-bg,
+.drawer:has(#apChart) .drawer-box {
+  touch-action: pan-x pan-y;
+}
