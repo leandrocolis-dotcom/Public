@@ -9,21 +9,21 @@
    "id": "H1",
    "title": "Nota do pêndulo às 9h30 com convicção indica o lado do pregão",
    "st": "up",
-   "now": "acertou o lado em 68% de 31 dias com nota ≥ +20 ou ≤ −20",
+   "now": "acertou o lado em 66% de 32 dias com nota ≥ +20 ou ≤ −20",
    "guide": "Dá para dar um leve viés a favor da nota de abertura, com posição menor. Ainda não é regra."
   },
   {
    "id": "H2",
    "title": "Abertura neutra (nota entre −20 e +20) é o dia mais traiçoeiro",
    "st": "up",
-   "now": "virou contra a abertura em 71% de 17 aberturas neutras; pregão médio -0.55σ",
+   "now": "virou contra a abertura em 69% de 16 aberturas neutras; pregão médio -0.63σ",
    "guide": "Com abertura neutra, prefira posição menor: é o cenário em que o dia mais vira."
   },
   {
    "id": "H3",
    "title": "Troca de faixa do pêndulo só vale depois de se manter 30 min",
    "st": "up",
-   "now": "64 trocas confirmadas no pregão; o SPY andou 0.20σ a favor na hora seguinte",
+   "now": "62 trocas confirmadas no pregão; o SPY andou 0.20σ a favor na hora seguinte",
    "guide": "Não reaja ao aviso de troca na hora: espere ele se manter 30 min."
   },
   {
@@ -44,7 +44,7 @@
    "id": "H6",
    "title": "No pós-mercado o pêndulo é menos confiável",
    "st": "up",
-   "now": "nota × SPY: 0.56 no pós contra 0.83 no pregão",
+   "now": "nota × SPY: 0.57 no pós contra 0.83 no pregão",
    "guide": "No pós, dê menos peso ao pêndulo: ele descola mais do preço."
   }
  ],

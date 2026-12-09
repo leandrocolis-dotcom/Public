@@ -27,7 +27,7 @@ Gerado em 2026-12-09 por `scripts/session-study.mjs` a partir de `data/pend-accu
 
 | Sessão | Correlação | Pontos |
 |---|---|---|
-| Pós (16h–20h) | 0.56 | 2304 |
+| Pós (16h–20h) | 0.57 | 2304 |
 | Noite (20h–4h, futuros) | 0.75 | 4848 |
 | Pré (4h–9h30) | 0.80 | 3168 |
 | Pregão (9h30–16h) | 0.83 | 3744 |
@@ -38,11 +38,11 @@ Nota na abertura × fechamento→abertura: correlação 0.78 (a nota já incorpo
 
 | Leitura → o que vem | Correlação | t | Acerto de sinal (|nota| ≥ 20) | n |
 |---|---|---|---|---|
-| Nota às 9h30 → pregão | 0.16 | 1.11 | 68% | 31 |
+| Nota às 9h30 → pregão | 0.16 | 1.09 | 66% | 32 |
 | Nota às 10h30 → 10h30–16h | 0.13 | 0.88 | 55% | 29 |
 | Nota no fechamento → fechamento→abertura seguinte | -0.17 | -1.18 | 41% | 29 |
 
-Pregão ~ fechamento→abertura + nota às 9h30 (a nota agrega além do próprio SPY?): coef. do SPY -0.348 (t -1.28), coef. da nota 0.0170 por ponto (t 1.70), R² 0.06, n 48.
+Pregão ~ fechamento→abertura + nota às 9h30 (a nota agrega além do próprio SPY?): coef. do SPY -0.343 (t -1.26), coef. da nota 0.0167 por ponto (t 1.67), R² 0.06, n 48.
 
 ## 4. Por cenário
 
@@ -51,13 +51,13 @@ Pregão ~ fechamento→abertura + nota às 9h30 (a nota agrega além do próprio
 | Cenário | Dias | Fech.→abertura (σ) | Pregão (σ) | Pregão em alta |
 |---|---|---|---|---|
 | Nota de abertura ≥ +20 (risco) | 16 | 0.85 | 0.18 | 75% |
-| Nota entre −20 e +20 (neutro) | 17 | 0.03 | -0.55 | 47% |
-| Nota de abertura ≤ −20 (defesa) | 15 | -0.83 | -0.21 | 40% |
+| Nota entre −20 e +20 (neutro) | 16 | 0.08 | -0.63 | 44% |
+| Nota de abertura ≤ −20 (defesa) | 16 | -0.82 | -0.15 | 44% |
 
 | Faixa na abertura | Dias | Fech.→abertura (σ) | Pregão (σ) | Pregão em alta | Pregão contra a abertura |
 |---|---|---|---|---|---|
-| Defesa | 14 | -0.86 | -0.17 | 43% | 43% |
-| Neutro | 18 | 0.01 | -0.56 | 44% | 67% |
+| Defesa | 15 | -0.85 | -0.11 | 47% | 47% |
+| Neutro | 17 | 0.05 | -0.64 | 41% | 65% |
 | Risco | 16 | 0.85 | 0.18 | 75% | 25% |
 
 **Pela tendência diária do SPY (MM50 e MM200, no fechamento de D):**
@@ -74,12 +74,12 @@ Troca de faixa da nota (5 faixas) e o SPY depois, no sentido da troca (σ; posit
 
 | Sessão da troca | Trocas | Por ciclo | Confirmadas | +30 min | +60 min | +60 min (confirmadas) | Até o fechamento | Seguiu até o fechamento |
 |---|---|---|---|---|---|---|---|---|
-| Pós (16h–20h) | 26 | 0.5 | 38% | 0.01 | -0.02 | 0.01 | 0.15 | 54% |
+| Pós (16h–20h) | 24 | 0.5 | 38% | 0.01 | -0.01 | 0.02 | 0.16 | 54% |
 | Noite (20h–4h, futuros) | 136 | 2.8 | 38% | 0.00 | 0.05 | 0.18 | 0.06 | 54% |
 | Pré (4h–9h30) | 81 | 1.7 | 52% | 0.00 | -0.01 | 0.02 | 0.01 | 47% |
-| Pregão (9h30–16h) | 177 | 3.7 | 36% | -0.03 | -0.02 | 0.20 | 0.02 | 47% |
+| Pregão (9h30–16h) | 179 | 3.7 | 35% | -0.03 | -0.02 | 0.20 | 0.01 | 47% |
 
-**Virada de lado entre fechamento e abertura** (nota no fechamento de D em um lado do neutro ±20 e na abertura de D+1 no outro lado): 20 casos; o pregão seguiu o lado novo em 60%.
+**Virada de lado entre fechamento e abertura** (nota no fechamento de D em um lado do neutro ±20 e na abertura de D+1 no outro lado): 21 casos; o pregão seguiu o lado novo em 57%.
 
 | Pregão | Virou para | Fech.→abertura (σ) | Pregão (σ) | Seguiu |
 |---|---|---|---|---|
@@ -102,6 +102,7 @@ Troca de faixa da nota (5 faixas) e o SPY depois, no sentido da troca (σ; posit
 | 2026-11-23 | risco | 4.64 | 0.61 | sim |
 | 2026-11-24 | defesa | -1.18 | 0.67 | não |
 | 2026-11-30 | risco | 0.53 | 0.02 | sim |
+| 2026-12-03 | defesa | -0.74 | 0.76 | não |
 | 2026-12-04 | defesa | -0.49 | -1.08 | sim |
 
 ## 6. Semanas e dias da semana
@@ -119,7 +120,7 @@ Soma no período: fechamento→abertura 1.71 σ × pregão -9.54 σ. Nota média
 | 2026-11-09 | 5 | 1.24 | 1.78 | 23 |
 | 2026-11-16 | 5 | -0.38 | -9.61 | -44 |
 | 2026-11-23 | 3 | 0.66 | 3.78 | 1 |
-| 2026-11-30 | 5 | -0.49 | 0.36 | 9 |
+| 2026-11-30 | 5 | -0.49 | 0.36 | 8 |
 | 2026-12-07 | 2 | -0.20 | -0.34 | -6 |
 
 | Dia | n | Fech.→abertura (σ) | Pregão (σ) | Tamanho fech.→abertura | Tamanho pregão |
