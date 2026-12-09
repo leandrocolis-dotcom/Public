@@ -481,3 +481,26 @@
   gap: 6px;
   font-size: 0.9rem;
 }
+
+/* Stops para digitar no BTG (topo da Alocação) */
+.al-book h3 {
+  margin: 0 0 4px;
+}
+.al-book-sub {
+  margin: 0 0 8px;
+  color: var(--text-2);
+  font-size: 0.86em;
+}
+.al-book-t td {
+  vertical-align: middle;
+  white-space: nowrap;
+}
+.al-book-t td b {
+  font-size: 1.05em;
+}
+.al-book-t small {
+  font-size: 0.78em;
+}
+.al-book-t .btn.small {
+  min-height: 40px;
+}

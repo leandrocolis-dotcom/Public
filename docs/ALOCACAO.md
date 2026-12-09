@@ -37,6 +37,10 @@ Estados da recomendação: gerada → aprovada (1º passo tocado) → informada 
 
 `localStorage["pendulo.alloc"]` sincronizado campo a campo (`FIELDS` em `assets/settings-sync.js`): `cfg.params`, `peakEq`, `regime`, `ign` (ignorados do dia), `a.<SYM>` (referência, máxima, níveis, stop informado, recomendação, histórico); `told` fica no aparelho.
 
+## Stops para digitar no BTG (topo da tela, 09/12/2026)
+
+Primeiro bloco da Alocação: uma linha por posição com a venda stop GTC que o motor quer no livro (`stopTarget`): stop de catástrofe com quantidade inteira, ou o stop novo do protocolo quando há venda/volta pendente; venda total = "Vender tudo" (sem stop). Colunas: ativo, qtd e disparo (⧉ copiar), distância ao preço, resultado se disparar (com custos do BTG) e situação contra o stop informado (`stopStatus`: ✓ no lugar / Trocar = cancelar o antigo e digitar / Digitar). "Digitei" registra o stop (`stop-set`).
+
 ## Tela (fase 1, 09/12/2026)
 
 - Barra de exposição (E atual × alvo E* e banda), régua de níveis por ativo (stop, S3, S1, preço, máxima), coluna "Risco" (contribuição ao risco da carteira), caixa de ordem pronta para copiar no BTG (`orderLines`: tipo, quantidade, preço, validade; fora do pregão só inteira e limitada) e bloco "Como usar".

@@ -68,6 +68,11 @@ export const TIP = {
     "Meta de volatilidade anual da carteira. Acima dela, o alvo de exposição cai na proporção (meta ÷ vol atual).",
   ddCrit:
     "Queda crítica: a partir dela todas as posições viram emergência (zerar), sem filtro de custo.",
+  book: 'Tabela para digitar no BTG: uma venda stop por posição, com a quantidade e o preço de disparo que o motor definiu (stop de catástrofe, ou o stop novo depois de uma venda pendente). Como ler: "✓ no lugar" = o stop informado já é este; "Trocar" = cancele o stop antigo (o BTG não altera ordem) e digite este; "Digitar" = não há stop informado. O que fazer: copie quantidade e preço (⧉), digite no BTG como venda stop GTC e toque em Digitei.',
+  bookDist:
+    "Quanto o preço precisa cair, a partir de agora, para o stop disparar. Como ler: −25% = só dispara numa queda de 25%. O que fazer: nada; o stop fica longe de propósito (catástrofe), e sobe sozinho quando o preço faz máxima nova.",
+  bookLoss:
+    "Resultado se o stop executar exatamente no disparo, contra o preço de agora, já com corretagem e taxas do BTG. Como ler: −US$ 1.200 = o quanto se devolve do valor atual. Em gap de abertura executa pior. O que fazer: se o número tira o seu sono, a posição está grande demais.",
   rc: "Contribuição ao risco: quanto da oscilação total da carteira vem deste ativo (somam 100%). Como ler: um ativo com 20% do patrimônio e 60% do risco é quem manda na carteira. O que fazer: quando a volatilidade é que limita o alvo, os cortes começam pelo maior número desta coluna.",
   verificar:
     "O preço passou do seu stop: a ordem pode ter executado (total ou parcial). Abra o BTG e veja a custódia ANTES de qualquer outra venda, porque vender o que já foi vendido é rejeitado.",
@@ -425,6 +430,64 @@ const dots = (r) => {
 const dist = (price, lvl) => (fin(lvl) && price > 0 ? pc(lvl / price - 1) : "–");
 const STOP_TXT = { ativo: ["ativo", "ok"], cruzou: ["cruzou: conferir", "dn"], cancelado: ["cancelado", "dn"], executado: ["executado", "dim"] }; // prettier-ignore
 
+// ───────── Stops para digitar no BTG (topo da tela, pedido do usuário 09/12/2026) ─────────
+/** Stop que o motor quer no livro para o ativo: o da ação pendente (venda/volta/ajuste) ou o de catástrofe. */
+export function stopTarget(r, actions = []) {
+  if (r.noData || !(r.qty > 0) || !fin(r.lv?.cat)) return null;
+  const mine = actions.filter((a) => a.sym === r.sym);
+  const sell = mine.find((a) => a.side === "sell" || a.side === "buy");
+  if (sell) {
+    if (!(sell.restopQty > 0)) return { qty: 0, price: null, why: sell.kind === "emergencia" ? "emergência: vender tudo" : "vender tudo" }; // prettier-ignore
+    return { qty: sell.restopQty, price: sell.stopPrice, why: `depois de ${sell.side === "buy" ? "comprar" : "vender"} ${num(sell.qty, 0)}` }; // prettier-ignore
+  }
+  const st = mine.find((a) => a.side === "stop" && fin(a.price) && a.qty > 0);
+  if (st) return { qty: st.qty, price: st.price, why: "" };
+  return { qty: Math.floor(r.qty), price: r.lv.cat, why: "" };
+}
+/** Situação do stop informado × o alvo: "ok" (igual), "trocar" (cancelar e digitar de novo) ou "digitar" (não há). */
+export function stopStatus(cur, t) {
+  if (!t || !(t.qty > 0)) return t ? "vender" : "sem";
+  if (!cur || !["ativo", "cruzou"].includes(cur.state)) return "digitar";
+  const samePx = Math.abs(cur.price - t.price) <= Math.max(0.01, t.price * 0.002);
+  return cur.qty === t.qty && samePx ? "ok" : "trocar";
+}
+const BOOK_TXT = { ok: ["✓ no lugar", "up"], trocar: ["Trocar", "wait"], digitar: ["Digitar", "wait"], vender: ["Vender tudo", "down"] }; // prettier-ignore
+export function bookHtml(o) {
+  const rows = o.rows.filter((r) => r.qty > 0);
+  if (!rows.length) return "";
+  let todo = 0;
+  const body = rows
+    .map((r) => {
+      const t = stopTarget(r, o.actions);
+      if (!t) return `<tr><td class="al-tk">${esc(r.sym)}</td><td colspan="6" class="dim">carregando o histórico…</td></tr>`; // prettier-ignore
+      const stt = stopStatus(r.st.stop, t);
+      if (stt !== "ok") todo++;
+      const [txt, tone] = BOOK_TXT[stt] ?? ["–", "dim"];
+      const cur = r.st.stop && ["ativo", "cruzou"].includes(r.st.stop.state) ? r.st.stop : null;
+      const hint = stt === "trocar" && cur ? `<small class="dim">cancele ${num(cur.qty, 0)} × ${usd(cur.price)}</small>` : t.why ? `<small class="dim">${esc(t.why)}</small>` : ""; // prettier-ignore
+      if (!(t.qty > 0))
+        return `<tr><td class="al-tk">${esc(r.sym)}</td><td colspan="4" class="dim">sem stop: a ordem é vender (ver abaixo)</td><td class="${tone}">${txt}</td><td></td></tr>`; // prettier-ignore
+      const loss = stopScenarios(t.qty, t.price, r.price)?.atStop;
+      const px = Number(t.price.toFixed(2));
+      const btn = stt === "ok" ? "" : `<button class="btn small" data-alloc="book" data-asym="${esc(r.sym)}" data-qty="${t.qty}" data-px="${px}" title="Registrar que este stop foi digitado no BTG">Digitei</button>`; // prettier-ignore
+      return `<tr>
+        <td class="al-tk">${esc(r.sym)}<button class="al-copy" data-action="copy-num" data-copy="${esc(r.sym)}" title="Copiar ticker" aria-label="Copiar ticker ${esc(r.sym)}">⧉</button></td>
+        <td class="mono">${num(t.qty, 0)}${copy(t.qty, `quantidade de ${r.sym}`, 0)}</td>
+        <td class="mono"><b>${usd(px)}</b>${copy(px, `disparo de ${r.sym}`, 2)}</td>
+        <td class="mono">${dist(r.price, px)}</td>
+        <td class="mono ${fin(loss) && loss < 0 ? "down" : ""}">${fin(loss) ? usd(loss) : "–"}</td>
+        <td class="${tone}">${txt}${hint ? `<br>${hint}` : ""}</td>
+        <td>${btn}</td>
+      </tr>`; // prettier-ignore
+    })
+    .join("");
+  return `<div class="card al-book"><h3>Stops para digitar no BTG${it(TIP.book)}</h3>
+    <p class="al-book-sub">Venda stop · validade GTC (até cancelar) · quantidade inteira. ${todo ? `<b>${todo} para ajustar.</b>` : "<b>Todos no lugar.</b>"}</p>
+    <div class="tbl-wrap"><table class="al-table al-book-t">
+    <thead><tr><th>Ativo</th><th>Qtd</th><th>Disparo</th><th>Distância${it(TIP.bookDist)}</th><th>Se disparar${it(TIP.bookLoss)}</th><th>Situação</th><th></th></tr></thead>
+    <tbody>${body}</tbody></table></div></div>`; // prettier-ignore
+}
+
 function tableHtml(o) {
   const body = o.rows
     .map((r) => {
@@ -537,6 +600,7 @@ export function viewAlloc() {
   const calm = !cards.length && !pendCards.length;
   const dateOf = state.broker?.summary?.offshore?.positionsAsOf ?? state.broker?.asOf;
   return `<section class="al">
+    ${bookHtml(o)}
     ${momentHtml(now)}
     ${heroHtml(o)}
     ${pendCards.length ? `<h3 class="al-h">Em andamento</h3>${pendCards.join("")}` : ""}
@@ -588,6 +652,12 @@ export function initAlloc() {
       saveAlloc(s);
       hooks.render();
       return;
+    }
+    if (kind === "book") {
+      const price = Number(b.dataset.px);
+      const qty = Number(b.dataset.qty);
+      if (!(price > 0) || !(qty > 0)) return;
+      return mutate(sym, (st) => userAction(st, "stop-set", { price, qty }, now, date));
     }
     if (["stop-hit", "stop-ok", "stop-cancel", "drop"].includes(kind))
       return mutate(sym, (st) => userAction(st, kind, {}, now, date));
