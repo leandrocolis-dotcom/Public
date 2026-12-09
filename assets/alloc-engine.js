@@ -35,6 +35,7 @@ export const ALLOC_DEFAULTS = Object.freeze({
   lf1: 0.2,
   lf2: 0.3,
   addK: 1, // comprar mais: limitada 1 ATR abaixo da máxima (recuo), só com tendência sã e folga
+  lossMax: 0.15, // perda máxima do principal (qtd × preço médio) por posição; hard stop = o mais alto entre isto e a catástrofe
   catMax: 0.5, // teto da distância do stop de catástrofe: no máx. 50% abaixo da máxima (S1/S3 na proporção k/kcat)
 });
 
@@ -264,6 +265,15 @@ export function evalPosition(p, P, ctx) {
   // emergência: preço abaixo do stop sem stop ativo informado, ou abaixo de S3 há ≥ emergMin minutos
   const below15 = st.belowS3Since && ctx.now - st.belowS3Since >= P.emergMin * 60_000;
   const noStop = !st.stop || st.stop.state === "cancelado";
+  // limite de perda do principal (por posição ou da carteira); depois de um resgate, o principal passa a ser o preço
+  // do resgate. Hard stop = o mais alto entre a catástrofe e esse limite.
+  const L = fin(st.lossMax) && st.lossMax > 0 ? st.lossMax : P.lossMax;
+  const base = fin(st.rescue?.base) ? st.rescue.base : p.avg;
+  const q0 = Math.floor(qty + 1e-9);
+  const pStop = fin(base) && base > 0 && L > 0 && q0 > 0 ? base * (1 - L) + exitCost(q0, base * (1 - L)).total / q0 : null; // prettier-ignore
+  const rescueAt = price * (1 - L) + (q0 > 0 ? exitCost(q0, price * (1 - L)).total / q0 : 0);
+  out.loss = { L, own: fin(st.lossMax) && st.lossMax > 0, base, stop: pStop, rescued: !!st.rescue, breached: fin(pStop) && price <= pStop, rescueAt: Math.max(lv.cat, rescueAt) }; // prettier-ignore
+  out.hard = Math.max(lv.cat, pStop ?? -Infinity);
   out.emergency = (price <= lv.cat && noStop) || !!below15 || ctx.ddCrit;
   out.emergencyWhy = price <= lv.cat && noStop ? "preço abaixo do nível de catástrofe sem stop na corretora" : below15 ? `preço abaixo de S3 há mais de ${P.emergMin} min` : ctx.ddCrit ? "queda da carteira acima do limite crítico" : null; // prettier-ignore
   out.crossed = !!(st.stop && st.stop.state === "ativo" && !st.stop.ok && price <= st.stop.price);
@@ -318,7 +328,7 @@ export const savedByMerging = (q1, q2, price) =>
     : 0;
 
 // ── política completa ─────────────────────────────────────────────────────────────────────────────────────
-const RANK = { verificar: 1, emergencia: 2, semprotecao: 3, s3: 4, s2: 5, s1: 6, exposicao: 7, colocarstop: 8, ajustarstop: 9, recompor: 10 }; // prettier-ignore
+const RANK = { verificar: 1, emergencia: 2, limite: 2.5, semprotecao: 3, s3: 4, s2: 5, s1: 6, exposicao: 7, colocarstop: 8, ajustarstop: 9, recompor: 10 }; // prettier-ignore
 
 /**
  * input: { positions: [p], equity, cash, history, regimeCloses, regimePrev, peakEquity, now, date,
@@ -379,10 +389,20 @@ export function runAlloc(input) {
       continue;
     }
     if (st.stop?.state === "cancelado" && r.qty > 0) {
-      acts.push({ sym: r.sym, kind: "semprotecao", rank: RANK.semprotecao, title: "SEM PROTEÇÃO: digite o stop de novo", price: round2(r.lv.cat), qty: sessionQty(r.qty, false), why: "Você cancelou o stop e ainda não informou o novo. Se o preço desabar, nada sai sozinho." }); // prettier-ignore
+      acts.push({ sym: r.sym, kind: "semprotecao", rank: RANK.semprotecao, title: "SEM PROTEÇÃO: digite o stop de novo", price: round2(r.loss.breached ? r.loss.rescueAt : r.hard), qty: sessionQty(r.qty, false), why: "Você cancelou o stop e ainda não informou o novo. Se o preço desabar, nada sai sozinho." }); // prettier-ignore
       continue;
     }
     if (pendOpen) continue; // recomendação em curso: não duplica
+    if (r.loss?.breached && !r.emergency) {
+      // limite de perda do principal atingido: zerar OU stop de resgate (o usuário escolhe)
+      const a = sellAct(r, "limite", sessionQty(r.qty, regular), P, regular);
+      const rq = Math.floor(r.qty + 1e-9);
+      a.title = "Limite de perda atingido";
+      a.why = `O preço (${r.price.toFixed(2)}) passou do seu limite de perda de ${(r.loss.L * 100).toFixed(0)}% do principal (stop em ${r.loss.stop.toFixed(2)}${r.loss.rescued ? ", contando do resgate" : ""}). Escolha: zerar agora, ou colocar um stop de resgate ${(r.loss.L * 100).toFixed(0)}% abaixo de agora (US$ ${r.loss.rescueAt.toFixed(2)}), aceitando que o principal passa a ser o preço de hoje.`; // prettier-ignore
+      a.rescue = { price: round2(r.loss.rescueAt), qty: rq, base: round2(r.price) };
+      acts.push(a);
+      continue;
+    }
     let stage = r.stage;
     let kind = stage ? `s${stage}` : null;
     if (r.emergency) kind = "emergencia";
@@ -473,7 +493,8 @@ export function runAlloc(input) {
   for (const r of rows) {
     if (r.noData || r.qty <= 0 || acts.some((a) => a.sym === r.sym)) continue;
     const st = r.st;
-    const want = round2(r.lv.cat);
+    const want = round2(r.hard);
+    if (want >= r.price) continue; // stop acima do preço seria executado na hora: o limite/emergência cuida
     // com a escada, o hard stop cobre só o que não está nos degraus armados (soma = posição)
     const wantQ = r.ladder ? r.ladder.hard.qty : Math.floor(r.qty + 1e-9);
     if (wantQ <= 0) continue;
@@ -504,7 +525,7 @@ function sellAct(r, kind, q, P, regular) {
     );
   steps.push(`Venda ${q} ações${regular ? "" : " (fora do pregão: só quantidade inteira)"}`);
   if (!total && left > 0)
-    steps.push(`Digite um stop novo de ${left} ações em US$ ${round2(r.lv.cat).toFixed(2)} (GTC)`);
+    steps.push(`Digite um stop novo de ${left} ações em US$ ${round2(r.hard).toFixed(2)} (GTC)`);
   const frac = !regular && total ? r.qty - Math.floor(r.qty + 1e-9) : 0;
   return {
     sym: r.sym,
@@ -531,7 +552,7 @@ function sellAct(r, kind, q, P, regular) {
             : r.why,
     steps,
     restopQty: !total && left > 0 ? left : 0,
-    stopPrice: round2(r.lv.cat),
+    stopPrice: round2(r.hard),
     fracLeft: frac > 1e-6 ? frac : 0,
     stage: kind.startsWith("s") ? Number(kind[1]) : null,
     emergency: kind === "emergencia",
@@ -591,6 +612,8 @@ export function advance(st, ev, now) {
     peak: Math.max(st.peak ?? ev.peak, ev.peak),
     lv: { ...(st.lv ?? {}), ...ev.lv },
   };
+  s.hard = fin(ev.hard) ? round2(ev.hard) : null; // hard stop de agora (o push com o app fechado usa)
+  s.pstop = fin(ev.loss?.stop) ? round2(ev.loss.stop) : null;
   if (ev.ladder) s.ld = Object.fromEntries(ev.ladder.steps.map((x) => [x.n, Math.max(st.ld?.[x.n] ?? -Infinity, x.price)])); // prettier-ignore
   s.belowS3Since = ev.price < ev.lv.s3 ? (st.belowS3Since ?? now) : null;
   if (s.stop?.ok && ev.price > s.stop.price) s.stop = { ...s.stop, ok: false }; // voltou acima: vigia de novo
@@ -613,6 +636,10 @@ export function userAction(st, act, data = {}, now = Date.now(), date = null) {
       delete lad[data.n];
       return pushLog({ ...st, lad }, `Degrau ${data.n} retirado do livro.`, now);
     }
+    case "rescue": // escolheu o stop de resgate: o principal passa a ser o preço de agora
+      return pushLog({ ...st, rescue: { base: +data.base, at: now }, stop: { price: +data.price, qty: +data.qty, at: now, state: "ativo" } }, `Stop de resgate: ${data.qty} ações em US$ ${(+data.price).toFixed(2)} (principal = US$ ${(+data.base).toFixed(2)}).`, now); // prettier-ignore
+    case "loss-set": // limite de perda da posição (vazio = o da carteira)
+      return { ...st, lossMax: fin(+data.L) && +data.L > 0 ? +data.L : null };
     case "stop-clear":
       return st.stop ? pushLog({ ...st, stop: null }, "Hard stop retirado do livro.", now) : st;
     case "stop-cancel":

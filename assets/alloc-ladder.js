@@ -38,7 +38,7 @@ export function ladderOf(r, avg, P) {
   const fr = [P.lf1, P.lf2, Math.max(0, 1 - P.lf1 - P.lf2)];
   const qs = splitQty(r.qty, fr);
   const prev = r.st?.ld ?? {};
-  const hard = r.lv.cat;
+  const hard = fin(r.hard) ? r.hard : r.lv.cat; // o mais alto entre catástrofe e limite de perda do principal
   const steps = ks.map((k, i) => {
     const n = i + 1;
     const qty = qs[i];
@@ -84,7 +84,7 @@ export function addOf(r, { exp, equity, cash, P, avg }) {
   );
   if (!(roomUsd > 0)) why.push("exposição já no alvo");
   if (!(cash > 0)) why.push("sem caixa");
-  const risk = B - r.lv.cat;
+  const risk = B - (fin(r.hard) ? r.hard : r.lv.cat);
   if (!(risk > 0)) why.push("preço no hard stop");
   if (why.length) return { ok: false, price: B, qty: 0, why };
   const q = Math.floor(

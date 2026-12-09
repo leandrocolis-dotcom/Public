@@ -46,7 +46,10 @@ export function allocAlerts({
     if (!fin(p)) continue;
     const lv = st.lv ?? {};
     const stop = st.stop;
-    const active = stop && ["ativo", "cruzou"].includes(stop.state);
+    const on = (x) => x && ["ativo", "cruzou"].includes(x.state);
+    const active = on(stop);
+    const booked = active || Object.values(st.lad ?? {}).some(on);
+    const hard = fin(st.hard) ? st.hard : lv.cat;
     const push = (kind, title, body) =>
       out.push({ key: `alloc|${today}|${sym}|${kind}`, title, body, tag: `alloc-${sym}`, url: "./?tab=alloc" }); // prettier-ignore
     if (active && !stop.ok && p <= stop.price) {
@@ -57,16 +60,22 @@ export function allocAlerts({
       push("emergencia", `⚠ Emergência: ${sym}`, `Sem stop no BTG e o preço (${money(p)}) está abaixo do nível de catástrofe (${money(lv.cat)}). Abra a Alocação: zerar.`); // prettier-ignore
       continue;
     }
+    if (!st.rescue && fin(st.pstop) && p <= st.pstop && (!active || stop.price < st.pstop)) {
+      push("limite", `⛔ Limite de perda: ${sym}`, `O preço (${money(p)}) passou do seu limite de perda do principal (${money(st.pstop)}). Abra a Alocação: zerar ou stop de resgate.`); // prettier-ignore
+      continue;
+    }
     if (stop?.state === "cancelado" && now - (stop.at ?? now) > 30 * 60_000) {
-      push("semprotecao", `🛡 Sem proteção: ${sym}`, `Você cancelou o stop de ${sym} e ainda não informou o novo. Digite o stop GTC de ${Math.floor(qty)} ações${fin(lv.cat) ? ` em ${money(lv.cat)}` : ""}.`); // prettier-ignore
+      push("semprotecao", `🛡 Sem proteção: ${sym}`, `Você cancelou o stop de ${sym} e ainda não informou o novo. Digite o stop GTC de ${Math.floor(qty)} ações${fin(hard) ? ` em ${money(hard)}` : ""}.`); // prettier-ignore
       continue;
     }
     if (fin(lv.s3) && p < lv.s3) {
       push("s3", `🟠 ${sym} abaixo de S3`, `Preço ${money(p)} abaixo do nível de invalidação (${money(lv.s3)}). Se fechar assim, a Alocação manda zerar; abaixo por 15 min no pregão vira emergência.`); // prettier-ignore
       continue;
     }
-    if (!active && moment === "fechar")
-      push("semstop", `⏰ ${sym} sem stop antes das 20h`, `Depois das 20h (Brasília) não dá para mexer no BTG. Digite o stop GTC de ${Math.floor(qty)} ações${fin(lv.cat) ? ` em ${money(lv.cat)}` : ""}.`); // prettier-ignore
+    if (!booked && moment === "fechar")
+      push("semstop", `⏰ ${sym} sem stop antes das 20h`, `Depois das 20h (Brasília) não dá para mexer no BTG. Digite o stop GTC de ${Math.floor(qty)} ações${fin(hard) ? ` em ${money(hard)}` : ""}.`); // prettier-ignore
+    else if (!booked && (moment === "abertura" || moment === "pregao"))
+      push("semstop-dia", `🛡 ${sym} sem stop no BTG`, `Nenhum stop informado para ${sym}. Se o preço desabar, nada sai sozinho. Digite o hard stop GTC de ${Math.floor(qty)} ações${fin(hard) ? ` em ${money(hard)}` : ""} e toque em Digitei na Alocação.`); // prettier-ignore
   }
   return out;
 }

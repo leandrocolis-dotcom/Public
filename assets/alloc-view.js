@@ -70,6 +70,9 @@ export const TIP = {
   ddCrit:
     "Queda crítica: a partir dela todas as posições viram emergência (zerar), sem filtro de custo.",
   book: 'Escada de stops por posição: 3 degraus de venda stop (20%, 30% e 50% da posição) que seguem a máxima a 1,5, 2,5 e 3,5 ATR, e o hard stop (catástrofe, 5 ATR) para o que não estiver nos degraus. Um degrau só arma quando o disparo dele já garante lucro acima do preço médio + custos; até lá a quantidade dele fica no hard stop. Quando o preço faz máxima nova, a escada sobe junto (mesma distância relativa). Como ler: "✓ no lugar" = igual ao que você digitou; "Subir" = cancele o antigo e digite o novo (o BTG não altera ordem); "Digitar" = ainda não há. "Comprar mais" = compra limitada no recuo, só com tendência sã e folga. O que fazer: copie (⧉), digite no BTG e toque em Digitei.',
+  loss: "Perda máxima do principal: quanto do que você pagou (quantidade × preço médio) aceita perder na posição, já com corretagem e taxas. O hard stop fica no mais alto entre este limite e a catástrofe (5 ATR). Como ler: 15% numa posição de US$ 6.000 = no máximo ~US$ 900 se o stop executar no preço. Em ETF alavancado, menos que ~1 ATR do preço sai por ruído: a sugestão por ativo é 1,5 ATR. O que fazer: ajuste para a carteira toda ou só para a posição (vazio = o da carteira).",
+  limite:
+    "O preço passou do limite de perda do principal. Duas saídas: zerar agora (realiza a perda e acaba o risco) ou stop de resgate (novo stop o mesmo % abaixo do preço de agora; o principal passa a ser o preço de hoje, então a perda total pode ficar maior que o limite original). O motor não escolhe por você.",
   ladGain:
     "Resultado garantido se aquela ordem executar no disparo, contra o seu PREÇO MÉDIO, já com corretagem e taxas do BTG (na linha Comprar mais: o valor da compra). Verde = lucro travado; vermelho = o hard stop ainda devolve abaixo do preço médio.",
   bookDist:
@@ -240,12 +243,13 @@ export function trackAlloc(now = Date.now()) {
   // aviso no sistema: conferir stop e emergência (uma vez por ativo e dia)
   store.told ??= {};
   for (const a of out.actions.filter((x) =>
-    ["verificar", "emergencia", "semprotecao"].includes(x.kind),
+    ["verificar", "emergencia", "semprotecao", "limite", "colocarstop"].includes(x.kind),
   )) {
     const key = `${today}|${a.sym}|${a.kind}`;
     if (store.told[key]) continue;
     store.told[key] = now;
-    osNotify(`${a.kind === "emergencia" ? "⚠ Emergência" : a.kind === "verificar" ? "🔎 Conferir stop" : "🛡 Sem proteção"}: ${a.sym}`, a.why, "./?tab=alloc", { urgent: true }); // prettier-ignore
+    const ttl = { emergencia: "⚠ Emergência", verificar: "🔎 Conferir stop", limite: "⛔ Limite de perda", colocarstop: "🛡 Sem stop no BTG" }[a.kind] ?? "🛡 Sem proteção"; // prettier-ignore
+    osNotify(`${ttl}: ${a.sym}`, a.why, "./?tab=alloc", { urgent: a.kind !== "colocarstop" });
   }
   for (const k of Object.keys(store.told)) if (!k.startsWith(today)) delete store.told[k];
   saveAlloc(store);
@@ -298,7 +302,7 @@ export function rulerHtml(r) {
   if (r.noData) return "";
   const stop = r.st.stop && r.st.stop.state !== "cancelado" ? r.st.stop.price : null;
   const pts = [
-    [stop ?? r.lv.cat, stop ? "seu stop" : "catástrofe", "dn"],
+    [stop ?? r.hard ?? r.lv.cat, stop ? "seu stop" : "hard stop", "dn"],
     [r.lv.s3, "S3", "wait"],
     [r.mma50, "MM50", "dim"],
     [r.lv.s1, "S1", "wait"],
@@ -316,7 +320,7 @@ export function rulerHtml(r) {
     ) // prettier-ignore
     .join("");
   const nowX = X(r.price);
-  const stopX = X(stop ?? r.lv.cat);
+  const stopX = X(stop ?? r.hard ?? r.lv.cat);
   return `<div class="al-ruler" role="img" aria-label="Régua de níveis de ${esc(r.sym)}"><span class="al-rr" style="left:${Math.min(stopX, nowX).toFixed(1)}%;width:${Math.abs(nowX - stopX).toFixed(1)}%"></span>${marks}</div>`; // prettier-ignore
 }
 
@@ -393,7 +397,7 @@ function actionCard(a, row, pend, canAct, ev = null, regular = false) {
   const steps = a.steps?.length ? a.steps : a.side === "stop" ? [`Digite uma ordem STOP de ${a.qty} ações em US$ ${a.price.toFixed(2)}, validade GTC (até cancelar)`] : []; // prettier-ignore
   const tipK = TIP[ak] ?? (a.stage ? TIP.stage : ak === "exposicao" ? TIP.exp : TIP.cat);
   const nm = nameTip(row?.name);
-  const tone = ak === "emergencia" || ak === "verificar" || ak === "semprotecao" ? "dn" : a.side === "stop" ? "stop" : a.side === "buy" ? "up" : "wait"; // prettier-ignore
+  const tone = ak === "emergencia" || ak === "verificar" || ak === "semprotecao" || ak === "limite" ? "dn" : a.side === "stop" ? "stop" : a.side === "buy" ? "up" : "wait"; // prettier-ignore
   const figs = [
     a.qty != null ? fig(a.side === "stop" ? "Qtd do stop" : "Quantidade", num(a.qty, a.qty % 1 ? 4 : 0), a.side === "stop" ? null : TIP.frac, a.qty, 4) : "",
     a.side === "stop" || ak === "semprotecao" ? fig("Preço do stop", usd(a.price), TIP.cat, a.price) : a.price != null ? fig("Preço agora", usd(a.price), null, a.price) : "",
@@ -412,6 +416,8 @@ function actionCard(a, row, pend, canAct, ev = null, regular = false) {
   const extra =
     ak === "verificar"
       ? `<div class="al-btns"><button class="btn" data-alloc="stop-hit" data-asym="${esc(a.sym)}">Executou (vendeu)</button><button class="btn ghost" data-alloc="stop-ok" data-asym="${esc(a.sym)}">Não executou, segue ativo</button></div>`
+      : a.rescue && !pend
+        ? `<div class="al-btns"><button class="btn" data-alloc="rescue" data-asym="${esc(a.sym)}" data-qty="${a.rescue.qty}" data-px="${a.rescue.price}" data-base="${a.rescue.base}" title="Digitei no BTG um stop de ${a.rescue.qty} ações em US$ ${a.rescue.price}">Prefiro o stop de resgate: digitei ${num(a.rescue.qty, 0)} × ${usd(a.rescue.price)}</button><button class="btn ghost" data-alloc="ignore" data-asym="${esc(a.sym)}" data-kind="${esc(ak)}" title="Esconde até amanhã">Ignorar hoje</button></div>` // prettier-ignore
       : ak === "emergencia" || pend
         ? pend ? `<div class="al-btns"><span class="dim">Aguardando a próxima foto do BTG confirmar${it(TIP.conciliacao)}</span><button class="btn ghost" data-alloc="drop" data-asym="${esc(a.sym)}">Descartar</button></div>` : ""
         : `<div class="al-btns"><button class="btn ghost" data-alloc="ignore" data-asym="${esc(a.sym)}" data-kind="${esc(ak)}" title="Esconde até amanhã">Ignorar hoje</button></div>`; // prettier-ignore
@@ -484,9 +490,17 @@ export function ladderCard(r, o) {
     if (x.stt !== "ok") todo++;
     return x.html;
   });
-  const hx = ladRow(r.sym, `Hard stop <small class="dim">${plainNum(o.params?.kcat ?? 5, 2)} ATR</small>`, { ...L.hard }, r.st.stop && ["ativo", "cruzou"].includes(r.st.stop.state) ? r.st.stop : null, r.price, tol, 'data-n="hard"'); // prettier-ignore
-  if (L.hard.qty > 0 || hx.stt === "cancelar") {
-    rows.push(hx.html);
+  const ls = r.loss ?? {};
+  const hardSub =
+    fin(ls.stop) && ls.stop >= r.lv.cat
+      ? `limite ${pc(ls.L, 0)} do principal`
+      : `${plainNum(o.params?.kcat ?? 5, 2)} ATR`;
+  const hx = ladRow(r.sym, `Hard stop <small class="dim">${hardSub}</small>`, { ...L.hard }, r.st.stop && ["ativo", "cruzou"].includes(r.st.stop.state) ? r.st.stop : null, r.price, tol, 'data-n="hard"'); // prettier-ignore
+  if (L.hard.breached && L.hard.qty > 0) {
+    todo++;
+    rows.push(`<tr><th>Hard stop <small class="dim">${hardSub}</small></th><td class="mono">${num(L.hard.qty, 0)}</td><td class="mono"><b>${usd(L.hard.price)}</b></td><td colspan="3" class="down"><small>o preço já passou do limite de perda: escolha no cartão abaixo entre zerar e o stop de resgate em ${usd(ls.rescueAt)}.</small></td></tr>`); // prettier-ignore
+  } else if (L.hard.qty > 0 || hx.stt === "cancelar") {
+    rows.push(L.hard.tight ? hx.html.replace("</td></tr>", `<br><small class="wait">⚠ a menos de 1 ATR do preço: o ruído do dia pode disparar</small></td></tr>`) : hx.html); // prettier-ignore
     if (hx.stt !== "ok") todo++;
   } else rows.push(`<tr class="dim"><th>Hard stop</th><td colspan="5"><small>sem quantidade: os 3 degraus cobrem a posição toda</small></td></tr>`); // prettier-ignore
   const ad = r.add;
@@ -501,11 +515,15 @@ export function ladderCard(r, o) {
         <td><small>${ad.now ? "no preço de agora" : `recuo de ${plainNum(o.params?.addK ?? 1, 2)} ATR da máxima`}${fin(ad.newAvg) ? ` · PM novo ${usd(ad.newAvg)}` : ""}. Depois, a escada se refaz com a quantidade nova.</small></td></tr>` // prettier-ignore
       : `<tr class="al-add dim"><th>Comprar mais</th><td class="mono">–</td><td class="mono">${usd(ad.price)}</td><td colspan="3"><small>não agora: ${esc(ad.why.join(", "))}</small></td></tr>`; // prettier-ignore
   const gainPct = fin(L.avg) ? pctOf(r.price, L.avg) : "–";
+  const on = (x) => x && ["ativo", "cruzou"].includes(x.state);
+  const noBook = !on(r.st.stop) && !Object.values(r.st.lad ?? {}).some(on);
   return `<div class="card al-lad">
     <div class="al-lad-h"><h4>${esc(r.sym)}<button class="al-copy" data-action="copy-num" data-copy="${esc(r.sym)}" title="Copiar ticker" aria-label="Copiar ticker ${esc(r.sym)}">⧉</button></h4>
       <span class="mono">${num(Math.floor(r.qty + 1e-9), 0)} × ${usd(r.price)}</span>
       <span class="dim">PM ${fin(L.avg) ? usd(L.avg) : "–"} (${gainPct}) · máx ${usd(r.peak)} · ATR ${usd(r.atr)}</span>
-      <b class="${todo ? "wait" : "up"}">${todo ? `${todo} para ajustar` : "✓ tudo no lugar"}</b></div>
+      <b class="${todo ? "wait" : noBook ? "dim" : "up"}">${todo ? `${todo} para ajustar` : noBook ? "sem stop" : "✓ tudo no lugar"}</b></div>
+    ${noBook ? (Math.floor(r.qty + 1e-9) < 1 ? `<p class="al-lad-sell dim">Fração de ação: o BTG só aceita stop de quantidade inteira. Sem proteção possível por stop.</p>` : `<p class="al-lad-sell down"><b>⚠ Nenhum stop informado no BTG.</b> Se o preço desabar, nada sai sozinho: digite pelo menos o hard stop.</p>`) : ""}
+    <label class="al-lad-loss">Perda máx. do principal${it(TIP.loss)} <input type="number" min="1" max="90" step="1" inputmode="decimal" data-alloc-loss data-asym="${esc(r.sym)}" value="${ls.own ? esc(plainNum(ls.L * 100, 1)) : ""}" placeholder="${esc(plainNum((o.params?.lossMax ?? 0.15) * 100, 1))}">% <small class="dim">${ls.own ? "desta posição" : "da carteira"} · sugestão p/ este ativo ≈ ${pc(Math.min(0.9, (1.5 * r.atr) / r.price), 0)} (1,5 ATR)${ls.rescued ? ` · contando do resgate em ${usd(ls.base)}` : ""}</small></label>
     ${sell ? `<p class="al-lad-sell down"><b>O motor manda ${sell.kind === "emergencia" ? "zerar" : `vender ${num(sell.qty, 0)}`} agora</b> (${esc(sell.title)}): veja o cartão abaixo. A escada vale para o que sobrar.</p>` : ""}
     <div class="tbl-wrap"><table class="al-table al-lad-t">
       <thead><tr><th></th><th>Qtd</th><th>Preço</th><th>Distância${it(TIP.bookDist)}</th><th>Garante${it(TIP.ladGain)}</th><th>Situação</th></tr></thead>
@@ -515,6 +533,7 @@ export function ladderHtml(o) {
   const rows = o.rows.filter((r) => r.qty > 0);
   if (!rows.length) return "";
   return `<div class="al-book"><h3>Stops para digitar no BTG${it(TIP.book)}</h3>
+    <label class="al-lad-loss">Perda máx. do principal (carteira)${it(TIP.loss)} <input type="number" min="1" max="90" step="1" inputmode="decimal" data-alloc-par="lossMax" value="${esc(plainNum((o.params?.lossMax ?? 0.15) * 100, 1))}">% <small class="dim">vale para toda posição sem valor próprio</small></label>
     <p class="al-book-sub">Venda stop · validade GTC (até cancelar) · quantidade inteira. Soma das quantidades = posição (o BTG rejeita vender mais do que tem). A escada sobe com a máxima: quando mudar, cancele e digite de novo.</p>
     <div class="al-lad-grid">${rows.map((r) => ladderCard(r, o)).join("")}</div></div>`; // prettier-ignore
 }
@@ -543,7 +562,7 @@ function tableHtml(o) {
 function detailHtml(r) {
   if (r.noData) return `<details class="al-det"><summary>${esc(r.sym)}</summary><p class="dim">${esc(r.notes[0] ?? "Carregando o histórico…")}</p></details>`; // prettier-ignore
   const st = r.st;
-  const sc = st.stop ? stopScenarios(Math.min(st.stop.qty, r.qty), st.stop.price, r.price) : stopScenarios(Math.floor(r.qty), r.lv.cat, r.price); // prettier-ignore
+  const sc = st.stop ? stopScenarios(Math.min(st.stop.qty, r.qty), st.stop.price, r.price) : stopScenarios(Math.floor(r.qty), r.hard ?? r.lv.cat, r.price); // prettier-ignore
   const ext = st.ext
     ? `<div class="al-ext" data-keep><b>Alteração externa: ${st.ext.delta > 0 ? "−" : "+"}${num(Math.abs(st.ext.delta), 2)} ações sem recomendação correspondente.</b>${it(TIP.conciliacao)}
         <div class="al-btns"><button class="btn" data-alloc="ext-attr" data-asym="${esc(r.sym)}">Contar como redução dos estágios</button><button class="btn ghost" data-alloc="ext-ref" data-asym="${esc(r.sym)}">Nova referência (recomeçar)</button></div></div>` // prettier-ignore
@@ -559,6 +578,7 @@ function detailHtml(r) {
       ${fig("MM50", usd(r.mma50), TIP.s2)}
       ${fig("S3", usd(r.lv.s3), TIP.s3, r.lv.s3)}
       ${fig("Catástrofe", usd(r.lv.cat), TIP.cat, r.lv.cat)}
+      ${fig("Limite de perda", r.loss?.stop ? `${usd(r.loss.stop)} (${pc(r.loss.L, 0)})` : "–", TIP.loss)}
       ${fig("Referência", `${num(st.qref, 2)} ações`, TIP.ref)}
       ${fig("Já reduzido", `${num(st.reduced ?? 0, 2)} (${pc(st.qref > 0 ? (st.reduced ?? 0) / st.qref : 0, 0)})`, TIP.stage)}
       ${r.paused ? fig("Pausa", "ativa", TIP.pausa) : ""}
@@ -567,7 +587,7 @@ function detailHtml(r) {
     ${r.notes.map((n) => `<p class="wait" data-keep>${esc(n)}</p>`).join("")}
     <form class="al-stopform" data-alloc-form="${esc(r.sym)}">
       <span>Stop que está no BTG${it("Informe a ordem stop que você digitou no BTG (preço de disparo e quantidade). O app usa isso para avisar quando o preço cruzar e para conferir a próxima foto. Se cancelou, use 'Cancelei o stop'.")}</span>
-      <label>Preço <input type="number" step="0.01" name="price" value="${esc(plainNum(st.stop?.price ?? r.lv.cat, 2))}" inputmode="decimal"></label>
+      <label>Preço <input type="number" step="0.01" name="price" value="${esc(plainNum(st.stop?.price ?? r.hard ?? r.lv.cat, 2))}" inputmode="decimal"></label>
       <label>Qtd <input type="number" step="1" name="qty" value="${esc(String(st.stop?.qty ?? Math.floor(r.qty)))}" inputmode="numeric"></label>
       <button class="btn" type="submit">Salvar stop</button>
       ${st.stop && st.stop.state !== "cancelado" ? `<button class="btn ghost" type="button" data-alloc="stop-cancel" data-asym="${esc(r.sym)}">Cancelei o stop</button>` : ""}
@@ -582,6 +602,7 @@ const PARAMS = [
   ["k1", "S1 (ATR abaixo da máxima)", TIP.k, 0.5, 1],
   ["k3", "S3 (ATR)", TIP.k, 0.5, 1],
   ["kcat", "Hard stop / catástrofe (ATR)", TIP.k, 0.5, 1],
+  ["lossMax", "Perda máx. do principal (carteira)", TIP.loss, 0.01, 100],
   ["lk1", "Escada: degrau 1 (ATR)", TIP.book, 0.5, 1],
   ["lk2", "Escada: degrau 2 (ATR)", TIP.book, 0.5, 1],
   ["lk3", "Escada: degrau 3 (ATR)", TIP.book, 0.5, 1],
@@ -697,6 +718,13 @@ export function initAlloc() {
       if (!(price > 0) || !(qty > 0) || !n) return;
       return mutate(sym, (st) => n === "hard" ? userAction(st, "stop-set", { price, qty }, now, date) : userAction(st, "ladder-set", { n, price, qty }, now, date)); // prettier-ignore
     }
+    if (kind === "rescue") {
+      const price = Number(b.dataset.px);
+      const qty = Number(b.dataset.qty);
+      const base = Number(b.dataset.base);
+      if (!(price > 0) || !(qty > 0) || !(base > 0)) return;
+      return mutate(sym, (st) => userAction(st, "rescue", { price, qty, base }, now, date));
+    }
     if (kind === "lad-clear") {
       const n = b.dataset.n;
       return mutate(sym, (st) => n === "hard" ? userAction(st, "stop-clear", {}, now, date) : userAction(st, "ladder-clear", { n }, now, date)); // prettier-ignore
@@ -753,6 +781,11 @@ export function initAlloc() {
     mutate(f.dataset.allocForm, (st) => userAction(st, "stop-set", { price, qty }, now, nyClock(now).date)); // prettier-ignore
   });
   document.addEventListener("change", (e) => {
+    const lf = e.target.closest?.("input[data-alloc-loss]");
+    if (lf) {
+      const x = Number(lf.value);
+      return mutate(lf.dataset.asym, (st) => userAction(st, "loss-set", { L: lf.value === "" || !fin(x) ? null : x / 100 })); // prettier-ignore
+    }
     const t = e.target.closest?.("input[data-alloc-par]");
     if (!t) return;
     const k = t.dataset.allocPar;
