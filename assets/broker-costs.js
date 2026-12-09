@@ -85,3 +85,41 @@ export const exitCost = (qty, price, opts = {}) =>
 export function costShare(value, broker = DEFAULT_BROKER) {
   return fin(value) && value > 0 ? commission(value, broker) / value : NaN;
 }
+
+/** Custo TARIFADO de uma ordem (corretagem + SEC/FINRA, sem spread/slippage) — base do lote mínimo. */
+export function fixedCost(side, qty, price, broker = DEFAULT_BROKER) {
+  const c = orderCost(side, qty, price, { broker });
+  return c.commission + c.regFees;
+}
+
+/** Custo tarifado ÷ valor da ordem (fração). Ordem inválida → NaN. */
+export function fixedShare(side, qty, price, broker = DEFAULT_BROKER) {
+  const v = Math.abs(qty) * price;
+  return fin(v) && v > 0 ? fixedCost(side, qty, price, broker) / v : NaN;
+}
+
+/**
+ * Lote mínimo de uma redução/compra PARCIAL: menor quantidade (inteira, ou em passos de `step`)
+ * cujo custo tarifado ÷ valor ≤ cmax. Busca em vez de fórmula (faixas tornam a curva irregular).
+ * Devolve { qty, value } ou null se nenhuma quantidade até maxQty passa.
+ */
+export function minLot(
+  side,
+  price,
+  cmax,
+  { broker = DEFAULT_BROKER, step = 1, maxQty = 1e6 } = {},
+) {
+  if (!fin(price) || price <= 0 || !fin(cmax) || cmax <= 0) return null;
+  const ok = (q) => fixedShare(side, q, price, broker) <= cmax;
+  // dobra até achar uma quantidade que passa (teto de busca), depois varre de baixo: o primeiro que passa é o menor
+  let hi = step;
+  while (!ok(hi)) {
+    hi *= 2;
+    if (hi > maxQty) return null;
+  }
+  for (let n = 1; n * step <= hi; n++) {
+    const q = Math.round(n * step * 1e8) / 1e8;
+    if (ok(q)) return { qty: q, value: q * price };
+  }
+  return { qty: hi, value: hi * price };
+}

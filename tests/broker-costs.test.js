@@ -50,3 +50,39 @@ describe("broker-costs (tabela BTG)", () => {
     expect(costShare(1000)).toBeCloseTo(0.0025, 6);
   });
 });
+
+import { fixedCost, fixedShare, minLot } from "../assets/broker-costs.js";
+
+describe("lote mínimo tarifado", () => {
+  it("custo tarifado não inclui spread/slippage", () => {
+    expect(fixedCost("buy", 100, 50)).toBe(7.5);
+    expect(fixedCost("sell", 100, 50)).toBeCloseTo(7.5 + 5000 * 0.0000278 + 100 * 0.000166, 6);
+    expect(fixedShare("buy", 100, 50)).toBeCloseTo(0.0015, 6);
+  });
+
+  it("reproduz a tabela de referência (venda a US$ 50)", () => {
+    expect(minLot("sell", 50, 0.0005).value).toBe(16000);
+    expect(minLot("sell", 50, 0.001).value).toBe(7750);
+    expect(minLot("sell", 50, 0.0015).value).toBe(5150);
+    expect(minLot("sell", 50, 0.0025).value).toBe(3050);
+  });
+
+  it("por lado e por preço (c_max 0,10%)", () => {
+    expect(minLot("buy", 50, 0.001).value).toBe(7500);
+    expect(minLot("sell", 10, 0.001).value).toBe(7850);
+    expect(minLot("sell", 100, 0.001).value).toBe(7800);
+  });
+
+  it("aceita passo fracionado e devolve null quando impossível", () => {
+    const f = minLot("buy", 50, 0.001, { step: 0.01 });
+    expect(f.value).toBeCloseTo(7500, 6);
+    expect(minLot("buy", 50, 0)).toBeNull();
+    expect(minLot("buy", 50, 0.000001, { maxQty: 100 })).toBeNull();
+  });
+
+  it("lote é o MENOR que passa (resultado monotônico)", () => {
+    const { qty } = minLot("sell", 50, 0.001);
+    expect(fixedShare("sell", qty, 50)).toBeLessThanOrEqual(0.001);
+    expect(fixedShare("sell", qty - 1, 50)).toBeGreaterThan(0.001);
+  });
+});
