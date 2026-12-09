@@ -59,4 +59,4 @@ Estados da recomendação: gerada → aprovada (1º passo tocado) → informada 
 
 ## Abas antigas
 
-Desde 09/12/2026 (pedido do usuário) Long & Short, IBKR, Rebalancear, Risco e Diário saíram da Carteira e ficam em Laboratório › Arquivo (`ARCHIVE` em `assets/state.js`); a vigia da IBKR foi desligada no app e no cron do push (segue por `push?ibkr`). Código preservado.
+Desde 09/12/2026 (pedido do usuário) Long & Short, IBKR, Rebalancear, Risco e Diário saíram da Carteira e ficam em Laboratório › Arquivo (`ARCHIVE` em `assets/state.js`); a vigia da IBKR foi desligada no app e no cron do push (segue por `push?ibkr`) e os avisos das duplas long × short (`pairAlerts`) saíram do push. O relógio de 5 s do Long & Short só roda com a tela dele aberta. Nenhum arquivo foi apagado: código e testes ficam no repositório.
