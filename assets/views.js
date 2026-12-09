@@ -43,6 +43,7 @@ import { viewRebalance } from "./rebalance.js";
 import { viewPortfolioHistory } from "./pf-history.js";
 import { viewPerformance } from "./perf-view.js";
 import { viewPnl } from "./pnl-view.js";
+import { viewAlloc } from "./alloc-view.js";
 import { viewIbkr } from "./ibkr-view.js";
 
 let structLoading = false;
@@ -260,6 +261,7 @@ export function makeViews({ settingsCtx, dashCtx, flowCtx, brFlowCtx, pfCtx }) {
       }),
     rfix: viewFixedIncome,
     pfperf: viewPerformance,
+    alloc: viewAlloc,
     pnl: viewPnl,
     pairdesk: () =>
       viewPairDesk({ score: marketScore(), move: regimeMove(state.flow, state.live?.quotes) }),

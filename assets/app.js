@@ -2,6 +2,7 @@
 import { initIbkr } from "./ibkr-view.js";
 import { initWatch } from "./watch-view.js";
 import { initPnl, trackPnl } from "./pnl-view.js";
+import { initAlloc, trackAlloc } from "./alloc-view.js";
 import { speedNow } from "./home-view.js";
 import { initJournal } from "./journal-view.js";
 import { initFixedIncome } from "./fixed-income-view.js";
@@ -642,6 +643,7 @@ function rebuild({ fromFeed = false } = {}) {
       : null;
     state.signals = computeSignals();
     trackPnl();
+    trackAlloc();
     if (fromFeed) auditMaybe();
     else audit();
   }
@@ -982,6 +984,7 @@ document.addEventListener("visibilitychange", () => !document.hidden && syncLog(
 initAnalysis();
 initWatch();
 initPnl();
+initAlloc();
 initJournal();
 initFixedIncome();
 initPendTouch();

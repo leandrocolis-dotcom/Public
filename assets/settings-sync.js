@@ -30,6 +30,8 @@ export const FIELDS = {
   "pendulo.pnl": new Set(),
   // Curva do P&L em US$ (assets/pnl-curve.js): âncora "a" + um campo por dia de NY
   "pendulo.pnlCurve": new Set(),
+  // Carteira › Alocação (assets/alloc-view.js): cfg, topo do patrimônio, regime e um campo por ativo ("a.SYM")
+  "pendulo.alloc": new Set(["told"]),
 };
 export const STAMPS_KEY = "pendulo.cloudStamps";
 const SEP = "|";

@@ -162,7 +162,10 @@ describe("política completa", () => {
   it("calmo quando tudo está em ordem", () => {
     const p = pos();
     const ev = evalPosition(p, P, { now: NOW });
-    const st = { ...p.st, stop: { price: Math.round(ev.lv.cat * 100) / 100, qty: 800, state: "ativo" } };
+    const st = {
+      ...p.st,
+      stop: { price: Math.round(ev.lv.cat * 100) / 100, qty: 800, state: "ativo" },
+    };
     const r = runAlloc(base({ st }));
     expect(r.calm).toBe(true);
   });
@@ -173,7 +176,10 @@ describe("política completa", () => {
     expect(r.actions.map((a) => a.kind)).toEqual(["verificar"]);
   });
   it("venda com stop ativo segue o protocolo cancelar → vender → novo stop", () => {
-    const st = { ...freshAsset(800, 50, NOW, "2026-07-01"), stop: { price: 30, qty: 800, state: "ativo" } };
+    const st = {
+      ...freshAsset(800, 50, NOW, "2026-07-01"),
+      stop: { price: 30, qty: 800, state: "ativo" },
+    };
     const r = runAlloc(base({ daily: daily(80, 46), price: 46, st }));
     const a = r.actions.find((x) => x.side === "sell");
     expect(a.steps[0]).toMatch(/Cancele o stop/);
@@ -186,7 +192,10 @@ describe("política completa", () => {
     expect(r.actions.filter((a) => a.side === "sell")).toHaveLength(0);
   });
   it("sem proteção depois de cancelar o stop", () => {
-    const st = { ...freshAsset(800, 50, NOW, "2026-07-01"), stop: { price: 30, qty: 800, state: "cancelado" } };
+    const st = {
+      ...freshAsset(800, 50, NOW, "2026-07-01"),
+      stop: { price: 30, qty: 800, state: "cancelado" },
+    };
     expect(runAlloc(base({ st })).actions[0].kind).toBe("semprotecao");
   });
   it("exposição acima da banda corta só até a borda", () => {
@@ -210,7 +219,10 @@ describe("política completa", () => {
 });
 
 describe("reconciliação pela foto (sem fills)", () => {
-  const st0 = { ...freshAsset(100, 50, NOW, "2026-07-01"), pend: { kind: "sell", qty: 20, status: "aprovada" } };
+  const st0 = {
+    ...freshAsset(100, 50, NOW, "2026-07-01"),
+    pend: { kind: "sell", qty: 20, status: "aprovada" },
+  };
   it("redução que bate com a recomendação → reconciliada", () => {
     const s = reconcile(st0, 80, NOW, "2026-12-09");
     expect(s.reduced).toBe(20);
@@ -221,7 +233,12 @@ describe("reconciliação pela foto (sem fills)", () => {
     expect(reconcile(st0, 70, NOW, "d").ext.delta).toBe(30);
   });
   it("stop disparado à noite é atribuído ao stop", () => {
-    const s = reconcile({ ...freshAsset(100, 50, NOW, "d"), stop: { price: 40, qty: 100, state: "cruzou" } }, 0, NOW, "d");
+    const s = reconcile(
+      { ...freshAsset(100, 50, NOW, "d"), stop: { price: 40, qty: 100, state: "cruzou" } },
+      0,
+      NOW,
+      "d",
+    );
     expect(s.stop.state).toBe("executado");
     expect(s.reduced).toBe(100);
   });
@@ -233,7 +250,12 @@ describe("reconciliação pela foto (sem fills)", () => {
     expect(r.reduced).toBe(0);
   });
   it("nunca marca 'executada' confirmada: só aprovada → informada → reconciliada", () => {
-    let s = userAction(freshAsset(100, 50, NOW, "d"), "pend", { kind: "sell", qty: 20, title: "x" }, NOW);
+    let s = userAction(
+      freshAsset(100, 50, NOW, "d"),
+      "pend",
+      { kind: "sell", qty: 20, title: "x" },
+      NOW,
+    );
     expect(s.pend.status).toBe("aprovada");
     s = userAction(s, "informed", { fill: 49.9 }, NOW, "d");
     expect(s.pend.status).toBe("informada");
@@ -259,5 +281,16 @@ describe("relógio do BTG e cenários do stop", () => {
   it("parâmetros padrão registrados", () => {
     expect(ALLOC_DEFAULTS.kcat).toBeGreaterThan(ALLOC_DEFAULTS.k3);
     expect(ALLOC_DEFAULTS.recompose).toBe(false);
+  });
+});
+
+describe("ETF muito volátil", () => {
+  it("níveis nunca negativos: teto de catMax abaixo da máxima, ordem S1 > S3 > stop", () => {
+    const d = daily(80, 50, 30); // ATR ~30 num ativo de ~50
+    const ev = evalPosition(pos({ daily: d, price: 50 }), P, { now: NOW });
+    expect(ev.lv.cat).toBeGreaterThan(0);
+    expect(ev.lv.cat).toBeCloseTo(ev.peak * (1 - P.catMax), 6);
+    expect(ev.lv.s1).toBeGreaterThan(ev.lv.s3);
+    expect(ev.lv.s3).toBeGreaterThan(ev.lv.cat);
   });
 });

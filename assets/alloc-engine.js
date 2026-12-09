@@ -28,6 +28,7 @@ export const ALLOC_DEFAULTS = Object.freeze({
   stopStep: 0.5, // só pede para subir o stop se subir ≥ 0,5 ATR (cada ajuste = cancelar + digitar de novo)
   emergMin: 15, // minutos abaixo de S3 para virar emergência
   recompose: false, // F4: só ligar se o estudo aprovar
+  catMax: 0.5, // teto da distância do stop de catástrofe: no máx. 50% abaixo da máxima (S1/S3 na proporção k/kcat)
 });
 
 export const params = (p = {}) => ({ ...ALLOC_DEFAULTS, ...(p ?? {}) });
@@ -225,7 +226,10 @@ export function evalPosition(p, P, ctx) {
     out.notes.push("Sem histórico diário suficiente para o ATR: níveis indisponíveis.");
     return out;
   }
-  const raw = { s1: peak - P.k1 * atr, s3: peak - P.k3 * atr, cat: peak - P.kcat * atr };
+  // ETF muito volátil: k × ATR pode passar do próprio preço (nível negativo). Teto proporcional: o stop fica no
+  // máximo catMax abaixo da máxima e S1/S3 na mesma proporção (k/kcat), mantendo a ordem S1 > S3 > stop.
+  const lvl = (k) => peak - Math.min(k * atr, (k / P.kcat) * P.catMax * peak);
+  const raw = { s1: lvl(P.k1), s3: lvl(P.k3), cat: lvl(P.kcat) };
   const lv = {};
   for (const k of ["s1", "s3", "cat"]) lv[k] = Math.max(st.lv?.[k] ?? -Infinity, raw[k]); // só sobem
   const closes = daily.map((r) => r.c);
@@ -248,7 +252,7 @@ export function evalPosition(p, P, ctx) {
   const noStop = !st.stop || st.stop.state === "cancelado";
   out.emergency = (price <= lv.cat && noStop) || !!below15 || ctx.ddCrit;
   out.emergencyWhy = price <= lv.cat && noStop ? "preço abaixo do nível de catástrofe sem stop na corretora" : below15 ? `preço abaixo de S3 há mais de ${P.emergMin} min` : ctx.ddCrit ? "queda da carteira acima do limite crítico" : null; // prettier-ignore
-  out.crossed = !!(st.stop && st.stop.state === "ativo" && price <= st.stop.price);
+  out.crossed = !!(st.stop && st.stop.state === "ativo" && !st.stop.ok && price <= st.stop.price);
   return out;
 }
 
@@ -334,7 +338,10 @@ export function runAlloc(input) {
   for (const r of rows) {
     const st = r.st;
     if (r.noData) continue;
-    const pendOpen = st.pend && !["reconciliada", "descartada"].includes(st.pend.status) && !(now - (st.pend.at ?? now) > 3 * 864e5); // vence em 3 dias sem foto
+    const pendOpen =
+      st.pend &&
+      !["reconciliada", "descartada"].includes(st.pend.status) &&
+      !(now - (st.pend.at ?? now) > 3 * 864e5); // vence em 3 dias sem foto
     if (st.stop?.state === "cruzou" || r.crossed) {
       acts.push({ sym: r.sym, kind: "verificar", rank: RANK.verificar, title: "Conferir o stop no BTG", why: `O preço (${r.price.toFixed(2)}) passou do seu stop (${st.stop.price.toFixed(2)}). A ordem pode ter executado. Confira no BTG antes de qualquer outra venda.` }); // prettier-ignore
       continue;
@@ -484,7 +491,9 @@ function sellAct(r, kind, q, P, regular) {
         ? `Emergência: ${r.emergencyWhy}. Sem filtro de custo.`
         : kind === "exposicao"
           ? "A carteira está acima da exposição-alvo + banda: corta até a borda da banda."
-          : r.why,
+          : r.single && total && kind !== "s3"
+            ? `${r.why}. Posição pequena: estágio único (metade não chega ao lote mínimo), vende tudo numa ordem só.`
+            : r.why,
     steps,
     restopQty: !total && left > 0 ? left : 0,
     stopPrice: round2(r.lv.cat),
@@ -548,7 +557,8 @@ export function advance(st, ev, now) {
     lv: { ...(st.lv ?? {}), ...ev.lv },
   };
   s.belowS3Since = ev.price < ev.lv.s3 ? (st.belowS3Since ?? now) : null;
-  if (s.stop?.state === "ativo" && ev.price <= s.stop.price)
+  if (s.stop?.ok && ev.price > s.stop.price) s.stop = { ...s.stop, ok: false }; // voltou acima: vigia de novo
+  if (s.stop?.state === "ativo" && !s.stop.ok && ev.price <= s.stop.price)
     s.stop = { ...s.stop, state: "cruzou", crossedAt: now };
   return s;
 }
@@ -565,7 +575,7 @@ export function userAction(st, act, data = {}, now = Date.now(), date = null) {
       return pushLog({ ...st, stop: { ...st.stop, state: "executado", at: now }, lastActDate: date }, "Conferido: stop executado no BTG.", now); // prettier-ignore
     case "stop-ok": // conferiu: não executou, segue ativo
       return pushLog(
-        { ...st, stop: { ...st.stop, state: "ativo", at: now } },
+        { ...st, stop: { ...st.stop, state: "ativo", ok: true, at: now } }, // não volta a pedir conferência enquanto o preço seguir abaixo
         "Conferido: stop segue ativo.",
         now,
       );

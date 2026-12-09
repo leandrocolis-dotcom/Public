@@ -68,6 +68,7 @@ import { setPortfolio, syncCloud } from "./cloud-sync.js";
 import { refreshBtg } from "./btg-sync.js";
 import { exportedAt, parseBtgTrader } from "./btg-trader.js";
 import { trackPnl } from "./pnl-view.js";
+import { trackAlloc } from "./alloc-view.js";
 import { refreshCustody } from "./custody-sync.js";
 import { bellClick, computeSignals, openNotifCenter, osNotify } from "./signal-center.js";
 import { clearLog } from "./notif-log.js";
@@ -743,6 +744,7 @@ export function initEvents(h) {
     });
     state.signals = computeSignals();
     trackPnl();
+    trackAlloc();
     render();
   }
 

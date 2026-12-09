@@ -1,0 +1,326 @@
+/* Carteira › Alocação (assets/alloc-view.js): desenho "Painel de Guarda" (docs/design/ALOCACAO.md).
+   Uma cor = um sentido: vermelho = agir/perigo, âmbar = atenção, verde = em ordem, periwinkle = stop. */
+.al {
+  display: grid;
+  gap: 12px;
+}
+.al-h {
+  margin: 6px 2px 0;
+  font-size: 0.95rem;
+  color: var(--text-2);
+  letter-spacing: 0.02em;
+}
+.al-moment {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  align-items: baseline;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  font-size: 0.9rem;
+}
+.al-moment b {
+  white-space: nowrap;
+}
+.al-moment span {
+  color: var(--text-2);
+}
+.al-m-noite {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+}
+.al-m-fechar {
+  border-color: var(--wait);
+  background: color-mix(in srgb, var(--wait) 10%, var(--surface));
+}
+.al-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+.al-kpi {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--line) 30%, transparent);
+  border-left: 3px solid var(--line);
+}
+.al-kpi > span {
+  font-size: 0.78rem;
+  color: var(--text-2);
+}
+.al-kpi > b {
+  font-size: 1.35rem;
+  font-variant-numeric: tabular-nums;
+}
+.al-kpi > small {
+  font-size: 0.75rem;
+  color: var(--text-3);
+}
+.al-kpi.ok {
+  border-left-color: var(--buy);
+}
+.al-kpi.wait {
+  border-left-color: var(--wait);
+}
+.al-kpi.dn {
+  border-left-color: var(--sell);
+}
+.al-risk {
+  margin: 10px 2px 0;
+  font-size: 0.9rem;
+}
+.al .dn {
+  color: var(--sell);
+}
+.al .wait {
+  color: var(--wait);
+}
+.al .ok {
+  color: var(--buy);
+}
+.al-calm {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  border-left: 4px solid var(--buy);
+}
+.al-calm b {
+  color: var(--buy);
+  font-size: 1.1rem;
+  white-space: nowrap;
+}
+.al-act {
+  display: grid;
+  gap: 8px;
+  border-left: 4px solid var(--line);
+}
+.al-act.al-dn {
+  border-left-color: var(--sell);
+  background: color-mix(in srgb, var(--sell) 7%, var(--surface));
+}
+.al-act.al-wait {
+  border-left-color: var(--wait);
+}
+.al-act.al-stop {
+  border-left-color: var(--accent);
+}
+.al-act.al-up {
+  border-left-color: var(--buy);
+}
+.al-act header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  align-items: center;
+}
+.al-act header b {
+  font-size: 1.05rem;
+}
+.al-sym {
+  font-weight: 700;
+  font-size: 1.1rem;
+  padding: 2px 8px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--line) 45%, transparent);
+}
+.al-why {
+  margin: 0;
+  color: var(--text-2);
+  font-size: 0.9rem;
+}
+.al-figs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.al-fig {
+  display: grid;
+  gap: 1px;
+  min-width: 104px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+}
+.al-fig > span {
+  font-size: 0.74rem;
+  color: var(--text-3);
+}
+.al-fig > b {
+  font-variant-numeric: tabular-nums;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.al-copy {
+  min-width: 40px;
+  min-height: 40px;
+  border: 0;
+  background: none;
+  color: var(--text-3);
+  cursor: pointer;
+  font-size: 1rem;
+}
+.al-copy:hover {
+  color: var(--accent);
+}
+.al-steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+}
+.al-steps li {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--line) 25%, transparent);
+}
+.al-steps li.done span {
+  color: var(--text-3);
+  text-decoration: line-through;
+}
+.al-step {
+  min-height: 40px;
+  min-width: 112px;
+}
+.al-ok {
+  color: var(--buy);
+  white-space: nowrap;
+  font-weight: 600;
+}
+.al-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.al-btns .btn {
+  min-height: 40px;
+}
+.al-table {
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+.al-table th,
+.al-table td {
+  padding: 6px 8px;
+  text-align: right;
+  white-space: nowrap;
+}
+.al-table th:first-child,
+.al-table td:first-child {
+  text-align: left;
+}
+.al-tk {
+  font-weight: 700;
+}
+.al-dots {
+  display: inline-flex;
+  gap: 4px;
+}
+.al-dots i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 1.5px solid var(--text-3);
+}
+.al-dots i.on {
+  background: var(--sell);
+  border-color: var(--sell);
+}
+.al-det {
+  border-top: 1px solid var(--line);
+  padding: 8px 2px;
+}
+.al-det > summary {
+  cursor: pointer;
+  min-height: 40px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.al-det .al-figs {
+  margin: 6px 0;
+}
+.al-ext {
+  padding: 10px;
+  border-radius: 10px;
+  border: 1px solid var(--wait);
+  margin: 6px 0;
+  display: grid;
+  gap: 8px;
+}
+.al-scen {
+  font-size: 0.85rem;
+  color: var(--text-2);
+}
+.al-stopform {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin: 8px 0;
+}
+.al-stopform input {
+  width: 96px;
+  min-height: 40px;
+}
+.al-log {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  font-size: 0.8rem;
+  color: var(--text-2);
+}
+.al-set > summary {
+  cursor: pointer;
+  min-height: 40px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.al-pars {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 10px;
+  margin: 10px 0;
+}
+.al-par {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 8px;
+  align-items: center;
+  font-size: 0.85rem;
+}
+.al-par input[type="number"] {
+  width: 90px;
+  min-height: 40px;
+}
+.al-par small {
+  grid-column: 1 / -1;
+}
+.al-foot {
+  font-size: 0.78rem;
+  line-height: 1.45;
+}
+@media (max-width: 720px) {
+  .al-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .al-kpi > b {
+    font-size: 1.15rem;
+  }
+  .al-steps li {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .al-step {
+    width: 100%;
+  }
+}
