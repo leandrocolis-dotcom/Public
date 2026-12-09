@@ -14,19 +14,7 @@ describe("ordem das sub-abas", () => {
     });
     expect(html).toContain('data-order-key="wallet"');
     const ids = [...html.matchAll(/class="subtab"[^>]*data-tab="(\w+)"/g)].map((m) => m[1]);
-    expect(ids).toEqual([
-      "phist",
-      "rebal",
-      "portfolio",
-      "alloc",
-      "watch",
-      "pnl",
-      "pairdesk",
-      "pfperf",
-      "journal",
-      "risk",
-      "rfix",
-      "ibkr",
-    ]);
+    // rebal, pairdesk, journal, risk e ibkr no Arquivo desde 09/12/2026 (Alocação = estratégia única)
+    expect(ids).toEqual(["phist", "portfolio", "alloc", "watch", "pnl", "pfperf", "rfix"]);
   });
 });

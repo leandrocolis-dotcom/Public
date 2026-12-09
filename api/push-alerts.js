@@ -19,6 +19,7 @@ import { regimeReversal, reversalAlerts } from "../assets/regime-reversal.js";
 import { topicTitle } from "../assets/notif-topics.js";
 import { quietNow } from "../assets/weekend.js";
 import { btgLoginAlerts } from "../assets/btg-login.js";
+import { allocAlerts } from "../assets/alloc-alerts.js";
 
 /** Login do conector BTG (caiu / expira em 20 min): `u.broker` = linha de pendulo_broker que a Edge Function manda. */
 const btgFor = (u) => btgLoginAlerts(u.broker, u.prefs ?? {}, new Set(u.sent ?? []));
@@ -88,6 +89,16 @@ export function withLive(series, quotes) {
  * Calcula os avisos de cada usuário. `get(caminho)` devolve o JSON de `api/...` ou `data/...` (ou null): na Vercel
  * é HTTP no próprio app; na Edge Function do Supabase é a chamada direta às mesmas funções (sem passar pela Vercel).
  */
+/** Carteira › Alocação com o app fechado: stop cruzado, emergência, sem proteção, abaixo de S3, sem stop às 20h. */
+function allocFor(u, quotes) {
+  if (!u.alloc) return [];
+  const held = Object.fromEntries((u.holdings ?? []).map((h) => [h.sym, +h.qty]));
+  const sent = new Set(u.sent ?? []);
+  const now = Date.now();
+  return allocAlerts({ states: u.alloc, held, quotes, now, regular: usSession() === "open", today: nyDate(now / 1000) }) // prettier-ignore
+    .filter((a) => !sent.has(a.key));
+}
+
 export async function computeAlerts(body, get) {
   const users = (body.users ?? []).slice(0, 50);
   // only = "mkt" (chamada leve da madrugada, a cada minuto): só o regime do mercado
@@ -143,6 +154,7 @@ export async function computeAlerts(body, get) {
   for (const u of users)
     alerts[u.id] = [
       ...btgFor(u),
+      ...allocFor(u, quotes?.quotes ?? {}),
       ...alertsFor({
         holdings: u.holdings ?? [],
         flow,

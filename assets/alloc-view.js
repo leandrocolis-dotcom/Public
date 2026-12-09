@@ -16,6 +16,7 @@ import {
   userAction,
 } from "./alloc-engine.js";
 import { barsKey, useBars } from "./bars-hub.js";
+import { liveQuote } from "./quote-hub.js";
 import { withManual } from "./btg.js";
 import { leverOf } from "./exposure.js";
 import { esc, num, plainNum } from "./format.js";
@@ -59,7 +60,7 @@ export const TIP = {
   janela:
     "Janela do BTG: você só consegue enviar, cancelar ou digitar ordens das 6h às 20h de Brasília. Ordem stop GTC deixada no livro continua valendo à noite.",
   recompor:
-    "Recompor (experimental, desligado por padrão): recomprar parte do que foi reduzido quando o ativo volta acima das médias de 60 min e de 50 dias e há folga de exposição. Ainda não testado no estudo: ligue só se quiser observar.",
+    "Regra de volta (desligada por padrão: REPROVADA no estudo de 2 anos, ver docs/ESTUDO-ALOCACAO.md). O que é: depois de reduzir, recompra quando o ativo fecha acima da média de 50 dias, 2 barras de 60 min ficam acima da média de 20, o índice do ETF volta acima da MM200 e o regime está ≥ 0,5. Tamanho: o menor entre o que foi vendido, a folga de exposição, o caixa e um risco de até 4% do patrimônio até o stop novo. O que fazer: ligue só se quiser observar; no estudo ela gerou muitas idas e voltas.",
   emax: "Exposição máxima: o teto de beta da carteira com o mercado em regime bom. 3 = pode ter até o equivalente a 3x o S&P 500.",
   k: "Multiplicadores de ATR: a que distância da máxima ficam S1, S3 e o stop de catástrofe. Maior = menos vendas por ruído, mas perde mais até agir.",
   cmax: "Custo máximo do lote: a fração do valor da ordem que a corretagem + taxas pode consumir numa redução parcial (0,10% = 1 dólar a cada mil).",
@@ -67,6 +68,7 @@ export const TIP = {
     "Meta de volatilidade anual da carteira. Acima dela, o alvo de exposição cai na proporção (meta ÷ vol atual).",
   ddCrit:
     "Queda crítica: a partir dela todas as posições viram emergência (zerar), sem filtro de custo.",
+  rc: "Contribuição ao risco: quanto da oscilação total da carteira vem deste ativo (somam 100%). Como ler: um ativo com 20% do patrimônio e 60% do risco é quem manda na carteira. O que fazer: quando a volatilidade é que limita o alvo, os cortes começam pelo maior número desta coluna.",
   verificar:
     "O preço passou do seu stop: a ordem pode ter executado (total ou parcial). Abra o BTG e veja a custódia ANTES de qualquer outra venda, porque vender o que já foi vendido é rejeitado.",
   semprotecao:
@@ -128,9 +130,24 @@ function cashNow() {
 
 /** Monta a entrada do motor e roda. Não grava nada. */
 function compute(store, now = Date.now()) {
-  const rows = (state.valuation?.rows ?? []).filter((r) => offshore(r.sym) && r.qty > 0 && fin(r.price)); // prettier-ignore
-  if (!rows.length) return null;
   const P = params(store.cfg?.params);
+  const live = (state.valuation?.rows ?? []).filter((r) => offshore(r.sym) && r.qty > 0 && fin(r.price)); // prettier-ignore
+  // regra de volta ligada: ativos já vendidos pelos estágios seguem vigiados (posição 0) para a recompra
+  const held = new Set(live.map((r) => r.sym));
+  const gone = P.recompose
+    ? Object.keys(store)
+        .filter((k) => k.startsWith("a.") && !held.has(k.slice(2)) && store[k]?.reduced > 0)
+        .map((k) => k.slice(2))
+    : [];
+  loadDaily(gone);
+  const exited = gone
+    .map((sym) => {
+      const price = liveQuote(sym)?.p ?? daily[sym]?.at(-1)?.c;
+      return fin(price) ? { sym, name: null, qty: 0, price, value: 0 } : null;
+    })
+    .filter(Boolean);
+  const rows = [...live, ...exited];
+  if (!rows.length) return null;
   const meta = Object.fromEntries(rows.map((r) => [r.sym, leverOf(r.sym, r.name)]));
   const benches = [...new Set(rows.map((r) => meta[r.sym].under).filter(Boolean))];
   loadDaily([...rows.map((r) => r.sym), ...benches, P.regimeSym]);
@@ -196,14 +213,19 @@ export function trackAlloc(now = Date.now()) {
   const held = new Set(out.positions.map((p) => p.sym));
   for (const p of out.positions) {
     let st = store[`a.${p.sym}`] ?? p.st;
-    st = reconcile(st, p.qty, now, today);
+    st = reconcile(st, p.qty, now, today, p.price);
     const ev = out.rows.find((r) => r.sym === p.sym);
     st = advance(st, ev, now);
     store[`a.${p.sym}`] = st;
   }
-  // posição zerada: concilia e encerra o acompanhamento
-  for (const k of Object.keys(store))
-    if (k.startsWith("a.") && !held.has(k.slice(2))) delete store[k];
+  // posição zerada: concilia; se saiu pelos estágios, segue vigiada 90 dias (regra de volta), senão encerra
+  for (const k of Object.keys(store)) {
+    if (!k.startsWith("a.") || held.has(k.slice(2))) continue;
+    const st = reconcile(store[k], 0, now, today);
+    const last = st.log?.at(-1)?.at ?? st.refAt ?? 0;
+    if (st.reduced > 0 && now - last < 90 * 864e5) store[k] = st;
+    else delete store[k];
+  }
   store.peakEq = out.peakEquity;
   if (out.exp.reg) store.regime = { above: out.exp.reg.above, at: now };
   // aviso no sistema: conferir stop e emergência (uma vez por ativo e dia)
@@ -247,7 +269,7 @@ function heroHtml(o) {
     .map(
       (r) => stopScenarios(Math.min(r.st.stop.qty, r.qty), r.st.stop.price, r.price)?.atStop ?? 0,
     );
-  const noStop = o.rows.filter((r) => !r.noData && (!r.st.stop || !["ativo", "cruzou"].includes(r.st.stop.state))); // prettier-ignore
+  const noStop = o.rows.filter((r) => !r.noData && r.qty > 0 && (!r.st.stop || !["ativo", "cruzou"].includes(r.st.stop.state))); // prettier-ignore
   const risk = scen.reduce((a, b) => a + b, 0);
   const reg = e.reg;
   return `<div class="card al-hero">
@@ -257,9 +279,81 @@ function heroHtml(o) {
       <div class="al-kpi ${reg ? (reg.f === 1 ? "ok" : reg.f < 0.5 ? "dn" : "wait") : ""}"><span>Regime ${esc(o.params.regimeSym)}${it(TIP.regime)}</span><b>${reg ? (reg.above ? "Acima" : "Abaixo") + " da MM200" : "…"}</b><small>${reg ? `média ${reg.slope ? "subindo" : "caindo"} · fator ${num(reg.f, 2)}` : "carregando o diário"}</small></div>
       <div class="al-kpi ${e.fV < 1 ? "wait" : ""}"><span>Volatilidade${it(TIP.vol)}</span><b>${pc(e.sigma, 0)}</b><small>meta ${pc(o.params.sigmaMeta, 0)}${e.binding === "vol" ? " · é ela que limita" : ""}</small></div>
     </div>
+    ${expBarHtml(e)}
     <p class="al-risk" data-keep>${scen.length ? `Se todos os stops dispararem: <b class="dn">${usd(risk, 0)}</b> (${pc(o.equity > 0 ? risk / o.equity : null)} do patrimônio de ${usd(o.equity, 0)})` : `Nenhum stop informado ainda · patrimônio ${usd(o.equity, 0)}`}${it(TIP.riscoStops)}${noStop.length ? ` · <b class="wait">${noStop.length} sem stop: ${noStop.map((r) => esc(r.sym)).join(", ")}</b>` : ""}</p>
   </div>`; // prettier-ignore
 }
+
+/** Régua de níveis: stop, S3, MM50, S1, agora e máxima numa linha só (escala do menor ao maior). */
+export function rulerHtml(r) {
+  if (r.noData) return "";
+  const stop = r.st.stop && r.st.stop.state !== "cancelado" ? r.st.stop.price : null;
+  const pts = [
+    [stop ?? r.lv.cat, stop ? "seu stop" : "catástrofe", "dn"],
+    [r.lv.s3, "S3", "wait"],
+    [r.mma50, "MM50", "dim"],
+    [r.lv.s1, "S1", "wait"],
+    [r.price, "agora", "now"],
+    [r.peak, "máx", "dim"],
+  ].filter((x) => fin(x[0]));
+  const lo = Math.min(...pts.map((x) => x[0]));
+  const hi = Math.max(...pts.map((x) => x[0]));
+  const X = (v) => (hi > lo ? ((v - lo) / (hi - lo)) * 100 : 50);
+  const marks = [...pts]
+    .sort((a, b) => a[0] - b[0])
+    .map(
+      ([v, lab, tone], i) =>
+        `<i class="al-rk ${tone}${i % 2 ? " up" : ""}" style="left:${X(v).toFixed(1)}%" title="${esc(lab)} US$ ${v.toFixed(2)}"><em>${esc(lab)}<br>${num(v, 2)}</em></i>`,
+    ) // prettier-ignore
+    .join("");
+  const nowX = X(r.price);
+  const stopX = X(stop ?? r.lv.cat);
+  return `<div class="al-ruler" role="img" aria-label="Régua de níveis de ${esc(r.sym)}"><span class="al-rr" style="left:${Math.min(stopX, nowX).toFixed(1)}%;width:${Math.abs(nowX - stopX).toFixed(1)}%"></span>${marks}</div>`; // prettier-ignore
+}
+
+/** Barra da exposição: faixa do alvo sombreada, marca do alvo e a exposição de agora. */
+function expBarHtml(e) {
+  const lo = Math.max(0, e.Estar - e.band);
+  const hi = e.Estar + e.band;
+  const top = Math.max(e.E, hi, 1) * 1.15;
+  const X = (v) => Math.max(0, Math.min(100, (v / top) * 100));
+  const tone = e.E > hi ? "dn" : e.E < lo ? "wait" : "ok";
+  return `<div class="al-exp" role="img" aria-label="Exposição ${num(e.E, 2)} contra a faixa ${num(lo, 2)} a ${num(hi, 2)}">
+    <span class="al-exp-band" style="left:${X(lo).toFixed(1)}%;width:${(X(hi) - X(lo)).toFixed(1)}%"></span>
+    <span class="al-exp-tgt" style="left:${X(e.Estar).toFixed(1)}%"></span>
+    <span class="al-exp-now ${tone}" style="left:${X(e.E).toFixed(1)}%"><em>${num(e.E, 2)}x</em></span>
+    <small class="al-exp-1" style="left:${X(1).toFixed(1)}%">1x = S&amp;P</small></div>`; // prettier-ignore
+}
+
+/** Linhas da ordem como você digita no BTG (uma por ordem), para copiar de uma vez. */
+export function orderLines(a, regular) {
+  const lim = (p, side) => Math.round(p * (side === "sell" ? 0.997 : 1.003) * 100) / 100;
+  const out = [];
+  if (a.side === "sell") {
+    out.push(regular ? `VENDER ${a.sym} · ${a.qty} ações · a mercado (ou limitada US$ ${lim(a.price, "sell").toFixed(2)}) · validade: dia` : `VENDER ${a.sym} · ${a.qty} ações · LIMITADA US$ ${lim(a.price, "sell").toFixed(2)} (fora do pregão: só limitada e inteira) · validade: dia`); // prettier-ignore
+    if (a.restopQty > 0) out.push(`STOP DE VENDA ${a.sym} · ${a.restopQty} ações · disparo US$ ${a.stopPrice.toFixed(2)} · validade: GTC (até cancelar)`); // prettier-ignore
+  } else if (a.side === "buy") {
+    out.push(`COMPRAR ${a.sym} · ${a.qty} ações · LIMITADA US$ ${lim(a.price, "buy").toFixed(2)} · validade: dia`); // prettier-ignore
+    if (a.stopPrice) out.push(`STOP DE VENDA ${a.sym} · posição inteira depois da compra · disparo US$ ${a.stopPrice.toFixed(2)} · validade: GTC`); // prettier-ignore
+  } else if (a.side === "stop" || (a.act ?? a.kind) === "semprotecao")
+    out.push(`STOP DE VENDA ${a.sym} · ${a.qty} ações · disparo US$ ${a.price.toFixed(2)} · validade: GTC (até cancelar)`); // prettier-ignore
+  return out;
+}
+const orderBox = (a, regular) => {
+  const ls = orderLines(a, regular);
+  if (!ls.length) return "";
+  return `<div class="al-order" data-keep><span>Ordem para digitar no BTG${it("Cada linha é uma ordem, na sequência em que você deve digitar. Limitada = você define o preço mínimo da venda (ou máximo da compra); fora do pregão o BTG só aceita limitada e quantidade inteira. GTC = vale até você cancelar, inclusive à noite.")}</span>${ls.map((l) => `<code>${esc(l)}${copy(l, "ordem", 0)}</code>`).join("")}</div>`; // prettier-ignore
+};
+
+const GUIDE = `<details class="card al-guide"><summary><b>Como usar</b> <span class="dim">o dia em 4 momentos</span></summary>
+  <ol>
+    <li><b>De manhã (6h–11h30 de Brasília, pré-mercado):</b> abra a aba. Se aparecer <b>Conferir o stop</b> ou <b>Sem proteção</b>, resolva primeiro. Fora do pregão o BTG só aceita quantidade inteira e ordem limitada.</li>
+    <li><b>No pregão:</b> siga os cartões na ordem. Faça cada passo no BTG e toque no botão dele (Cancelei → Vendi → Digitei o stop). A linha "Ordem para digitar" tem ⧉ para copiar.</li>
+    <li><b>Antes de fechar (18h30–20h):</b> confira que todo ativo tem um stop GTC com a quantidade inteira da posição. Depois das 20h não dá mais para mexer.</li>
+    <li><b>À noite:</b> nada a fazer. Os stops GTC seguem no livro. Se o preço cruzar um stop ou o nível de catástrofe, chega um aviso no celular para conferir no BTG de manhã.</li>
+  </ol>
+  <p class="dim">Depois de executar, atualize o BTG (Carteira › Posições): a próxima foto confirma a venda sozinha (conciliação). Se você vender algo fora do que o app sugeriu, ele pergunta como contar.</p>
+</details>`;
 
 function momentHtml(now) {
   const m = momentOf(now, usSession(now) === "open");
@@ -276,12 +370,14 @@ function stepKinds(a) {
     if (a.restopQty > 0) k.push("restop");
     return k;
   }
+  if (a.side === "buy")
+    return (a.steps ?? []).map((t) => (/^Compre/.test(t) ? "buy" : /^Cancele/.test(t) ? "cancel" : "restop")); // prettier-ignore
   if (a.kind === "ajustarstop") return ["cancel", "setstop"];
   return ["setstop"];
 }
 const STEP_BTN = { cancel: "Cancelei", sell: "Vendi", restop: "Digitei o stop", setstop: "Coloquei o stop", buy: "Comprei" }; // prettier-ignore
 
-function actionCard(a, row, pend, canAct) {
+function actionCard(a, row, pend, canAct, ev = null, regular = false) {
   const ak = a.act ?? a.kind; // pendente guarda o tipo original em "act"
   const kinds = pend?.kinds ?? stepKinds(a);
   const done = pend?.done ?? [];
@@ -314,6 +410,8 @@ function actionCard(a, row, pend, canAct) {
     <header><span class="al-sym">${esc(a.sym)}${nm}${copy(a.sym, "ticker")}</span><b>${esc(a.title)}</b>${it(tipK)}</header>
     <p class="al-why" data-keep>${esc(a.why)}</p>
     <div class="al-figs">${figs}</div>
+    ${ev ? rulerHtml(ev) : ""}
+    ${ak === "verificar" ? "" : orderBox(a, regular)}
     ${stepList ? `<ol class="al-steps">${stepList}</ol>` : ""}
     ${extra}
   </article>`;
@@ -339,11 +437,12 @@ function tableHtml(o) {
         <td>${r.noData ? "–" : dist(r.price, r.lv.s1)}</td><td>${dist(r.price, r.mma50)}</td><td>${r.noData ? "–" : dist(r.price, r.lv.s3)}</td>
         <td class="${tone}">${esc(txt)}${st ? ` ${usd(st.price)}` : ""}</td>
         <td>${fin(r.beta?.beta) ? num(r.beta.beta, 2) : "–"}${r.beta?.est ? " est." : ""}</td>
+        <td>${fin(o.exp.rc?.[r.sym]) && o.exp.sigma > 0 ? pc(o.exp.rc[r.sym] / o.exp.sigma, 0) : "–"}</td>
       </tr>`; // prettier-ignore
     })
     .join("");
   return `<div class="card al-pos"><h3>Posições</h3><div class="tbl-wrap"><table class="al-table">
-    <thead><tr><th>Ativo</th><th>Qtd</th><th>Preço</th><th>Estágio${it(TIP.stage)}</th><th>até S1${it(TIP.s1)}</th><th>até MM50${it(TIP.s2)}</th><th>até S3${it(TIP.s3)}</th><th>Stop${it(TIP.cat)}</th><th>Beta${it(TIP.beta)}</th></tr></thead>
+    <thead><tr><th>Ativo</th><th>Qtd</th><th>Preço</th><th>Estágio${it(TIP.stage)}</th><th>até S1${it(TIP.s1)}</th><th>até MM50${it(TIP.s2)}</th><th>até S3${it(TIP.s3)}</th><th>Stop${it(TIP.cat)}</th><th>Beta${it(TIP.beta)}</th><th>Risco${it(TIP.rc)}</th></tr></thead>
     <tbody>${body}</tbody></table></div></div>`; // prettier-ignore
 }
 
@@ -358,6 +457,7 @@ function detailHtml(r) {
   const log = (st.log ?? []).slice(-6).reverse().map((l) => `<li><span class="dim">${new Date(l.at).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</span> ${esc(l.msg)}</li>`).join(""); // prettier-ignore
   return `<details class="al-det"><summary><b>${esc(r.sym)}</b> <span class="dim">${r.why ? esc(r.why) : "sem gatilho"}</span></summary>
     ${ext}
+    ${rulerHtml(r)}
     <div class="al-figs">
       ${fig("Máxima", usd(r.peak), "Máxima desde o início do monitoramento (ou da nova referência). Todos os níveis são medidos a partir dela.")}
       ${fig("ATR", usd(r.atr), TIP.atr)}
@@ -428,10 +528,12 @@ export function viewAlloc() {
         o.positions.find((p) => p.sym === r.sym),
         r.st.pend,
         canAct,
+        r,
+        o.regular,
       ),
     );
   const acts = o.actions.filter((a) => a.kind === "emergencia" || ign[`${today}|${a.sym}|${a.kind}`] == null); // prettier-ignore
-  const cards = acts.map((a) => actionCard(a, o.positions.find((p) => p.sym === a.sym), null, canAct)); // prettier-ignore
+  const cards = acts.map((a) => actionCard(a, o.positions.find((p) => p.sym === a.sym), null, canAct, o.rows.find((r) => r.sym === a.sym), o.regular)); // prettier-ignore
   const calm = !cards.length && !pendCards.length;
   const dateOf = state.broker?.summary?.offshore?.positionsAsOf ?? state.broker?.asOf;
   return `<section class="al">
@@ -442,6 +544,7 @@ export function viewAlloc() {
     ${calm ? `<div class="card al-calm"><b>✓ Não operar.</b><span>Nenhum estágio atingido, exposição dentro da faixa e todo stop no lugar. ${o.loading ? "Ainda carregando o histórico de algum ativo." : "Nada a fazer agora."}</span></div>` : ""}
     ${tableHtml(o)}
     <div class="card al-dets"><h3>Detalhes por ativo</h3>${o.rows.map((r) => detailHtml(r)).join("")}</div>
+    ${GUIDE}
     ${settingsHtml(o.params)}
     <p class="al-foot dim" data-keep>Preços ${o.regular ? "ao vivo do pregão" : "fora do pregão (pré/pós ou último fechamento)"}${dateOf ? ` · foto do BTG ${esc(new Date(dateOf).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }))}` : ""}. O app não envia ordens: você digita no BTG. Ordem stop não garante o preço (em gap executa pior). Gatilhos de estágio usam fechamento diário e barras de 60 min já fechadas. ${DISCLAIMER}</p>
   </section>`; // prettier-ignore

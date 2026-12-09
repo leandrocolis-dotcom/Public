@@ -22,7 +22,7 @@ export const ALLOC_DEFAULTS = Object.freeze({
   pauseDays: 3, // pregões entre ações não emergenciais no mesmo ativo
   sigmaMeta: 0.8, // volatilidade anual-meta da carteira (carteira alavancada)
   ddCrit: 0.15, // queda crítica da carteira desde o topo → emergência
-  r: 0.01, // risco nominal até o stop por recomposição (fração do patrimônio)
+  r: 0.04, // regra de volta: risco até o stop novo ≤ 4% do patrimônio (o estudo F4 usou 4%)
   regimeSym: "QQQ",
   hyst: 0.01, // histerese da MM200 (1%)
   stopStep: 0.5, // só pede para subir o stop se subir ≥ 0,5 ATR (cada ajuste = cancelar + digitar de novo)
@@ -164,12 +164,17 @@ const pushLog = (st, msg, now) => ({
  * recomendação pendente ou com o stop informado → "reconciliada (provável)" e conta como reduzido; senão →
  * alteração externa (o usuário atribui ou redefine). Aumento → pede nova referência. Nunca inventa fill.
  */
-export function reconcile(st, qty, now, date) {
+export function reconcile(st, qty, now, date, price = null) {
   if (!st || !fin(qty)) return st;
   const last = st.lastQty ?? qty;
   const delta = last - qty; // > 0 = vendeu
   if (Math.abs(delta) < 1e-9) return st;
   let s = { ...st, lastQty: qty };
+  // compra da regra de volta: bate com a recomendação → menos "reduzido" e níveis recomeçam do preço de agora
+  if (delta < 0 && s.pend?.kind === "buy" && Math.abs(-delta - s.pend.qty) <= tolOf(s.pend.qty)) {
+    s = { ...s, reduced: Math.max(0, (s.reduced ?? 0) + delta), pend: { ...s.pend, status: "reconciliada" }, lastActDate: date, peak: fin(price) ? price : s.peak, lv: {}, refDate: date, belowS3Since: null }; // prettier-ignore
+    return pushLog(s, `Foto: +${-delta} ações, bate com a volta recomendada (reconciliada, provável). Níveis recomeçam do preço de agora.`, now); // prettier-ignore
+  }
   if (
     delta > 0 &&
     s.pend &&
@@ -246,6 +251,8 @@ export function evalPosition(p, P, ctx) {
   const benchBad = fin(bm) && fin(bc) ? (inverse ? bc > bm : bc < bm) : false;
   const s3 = (fin(lastClose) && lastClose < lv.s3) || benchBad;
   const stage = s3 ? 3 : s2 ? 2 : s1 ? 1 : 0;
+  out.benchBad = benchBad;
+  out.h60Up = fin(mm20h) && fin(mm20hPrev) && h60.length >= 2 && h60.at(-1) > mm20h && h60.at(-2) > mm20hPrev; // prettier-ignore
   Object.assign(out, { lv, mma50, mm20h, pivot: piv, stage, why: whyOf({ s1, s2, s3, lastClose, lv, mma50, piv, benchBad, bench }) }); // prettier-ignore
   // emergência: preço abaixo do stop sem stop ativo informado, ou abaixo de S3 há ≥ emergMin minutos
   const below15 = st.belowS3Since && ctx.now - st.belowS3Since >= P.emergMin * 60_000;
@@ -268,6 +275,21 @@ function whyOf({ s1, s2, s3, lastClose, lv, mma50, piv, benchBad, bench }) {
   if (s1) return `S1: fechou abaixo de ${lv.s1.toFixed(2)} e perdeu a média de 60 min por 2 barras`;
   return null;
 }
+
+/**
+ * Regra de volta (F4): depois de reduzir, volta quando a tendência se recompõe — fechamento acima da MM50 diária,
+ * 2 barras de 60 min fechadas acima da MM20 de 60 min, índice do ETF do lado certo da MM200, regime ≥ 0,5 e fora da
+ * pausa. Tamanho = menor entre o que foi reduzido, a folga de exposição, o caixa e o risco até o stop novo.
+ */
+export function reentryOk(ev, reg) {
+  const st = ev.st;
+  if (ev.noData || !(st?.reduced > 0) || ev.paused) return false;
+  return (
+    fin(ev.mma50) && fin(ev.lastClose) && ev.lastClose > ev.mma50 && !!ev.h60Up && !ev.benchBad && (reg?.f ?? 1) >= 0.5 && ev.stage === 0 // prettier-ignore
+  );
+}
+/** Stop de catástrofe de uma posição nova (máxima = preço de agora). */
+export const freshCat = (price, atr, P) => price - Math.min(P.kcat * atr, P.catMax * price);
 
 /** Quantidade da ordem do estágio: meta acumulada − já reduzido, limitada à posição (nunca % do que restou). */
 export function stageOrder(stage, st, qty, P, { single = false } = {}) {
@@ -415,6 +437,28 @@ export function runAlloc(input) {
     }
   }
 
+  // recomposição (F4): desligada por padrão
+  if (P.recompose && fin(input.cash) && input.cash > 0 && E < Estar - P.band) {
+    let cash = input.cash;
+    let room = (Estar - P.band - E) * equity;
+    for (const r of rows) {
+      if (!reentryOk(r, reg) || acts.some((a) => a.sym === r.sym)) continue;
+      const st = r.st;
+      const cat = freshCat(r.price, r.atr, P);
+      const riskQ = (P.r * equity) / Math.max(1e-9, r.price - cat);
+      const q = Math.floor(Math.min(room / (r.beta.beta * r.price), riskQ, cash / r.price, st.reduced)); // prettier-ignore
+      if (q <= 0 || q * r.price < (minLot("buy", r.price, P.cmax)?.value ?? Infinity)) continue;
+      cash -= q * r.price;
+      room -= q * r.price * r.beta.beta;
+      const total = Math.floor(r.qty + q + 1e-9);
+      const stopOn = st.stop && st.stop.state === "ativo";
+      const steps = [`Compre ${q} ações (limitada perto de US$ ${r.price.toFixed(2)})`];
+      if (stopOn) steps.push(`Cancele o stop antigo de ${st.stop.qty} ações`);
+      steps.push(`Digite um stop novo de ${total} ações em US$ ${round2(cat).toFixed(2)} (GTC)`);
+      acts.push({ sym: r.sym, kind: "recompor", rank: RANK.recompor, side: "buy", title: r.qty > 0 ? "Voltar (recompor)" : "Voltar a comprar", qty: q, price: round2(r.price), value: q * r.price, cost: exitCost(-q, r.price).total, stopPrice: round2(cat), restopQty: total, why: `A tendência se recompôs: fechou acima da média de 50 dias, 2 barras de 60 min acima da média de 20, índice acima da MM200 e regime ≥ 0,5. Recompra até o que foi reduzido (${st.reduced}), dentro da folga de exposição e com risco até o stop ≤ ${(P.r * 100).toFixed(0)}% do patrimônio.`, steps }); // prettier-ignore
+    }
+  }
+
   // stops: colocar / ajustar (quando não há venda no ativo; a venda já inclui o protocolo do stop)
   for (const r of rows) {
     if (r.noData || r.qty <= 0 || acts.some((a) => a.sym === r.sym)) continue;
@@ -426,26 +470,6 @@ export function runAlloc(input) {
       acts.push({ sym: r.sym, kind: "colocarstop", rank: RANK.colocarstop, side: "stop", title: "Colocar stop de catástrofe", price: want, qty: wantQ, why: `Ordem stop GTC de ${wantQ} ações em US$ ${want.toFixed(2)} (máxima − ${P.kcat} ATR). Protege a posição 24 h, inclusive de madrugada.` }); // prettier-ignore
     else if (Math.abs(st.stop.qty - wantQ) > 1e-6 || want - st.stop.price >= P.stopStep * r.atr)
       acts.push({ sym: r.sym, kind: "ajustarstop", rank: RANK.ajustarstop, side: "stop", title: "Subir/ajustar o stop", price: Math.max(want, st.stop.price), qty: wantQ, steps: ["Cancele o stop atual no BTG", `Digite um stop novo de ${wantQ} ações em US$ ${Math.max(want, st.stop.price).toFixed(2)} (GTC)`], why: Math.abs(st.stop.qty - wantQ) > 1e-6 ? `A quantidade do stop (${st.stop.qty}) não bate com a posição (${wantQ}): se disparar, o BTG rejeita a ordem.` : `O nível de proteção subiu ${((want - st.stop.price) / r.atr).toFixed(1)} ATR.` }); // prettier-ignore
-  }
-
-  // recomposição (F4): desligada por padrão
-  if (P.recompose && fin(input.cash) && input.cash > 0 && E < Estar - P.band) {
-    for (const r of rows) {
-      const st = r.st;
-      if (r.noData || r.paused || !(st.reduced > 0) || acts.some((a) => a.sym === r.sym)) continue;
-      const okTrend =
-        fin(r.mm20h) &&
-        r.price > r.mm20h &&
-        fin(r.mma50) &&
-        r.price > r.mma50 &&
-        (reg?.f ?? 1) >= 0.5;
-      if (!okTrend) continue;
-      const room = ((Estar - P.band - E) * equity) / r.beta.beta;
-      const riskQ = (P.r * equity) / Math.max(1e-9, r.price - r.lv.cat);
-      const q = Math.floor(Math.min(room / r.price, riskQ, input.cash / r.price, st.reduced));
-      if (q <= 0 || q * r.price < (minLot("buy", r.price, P.cmax)?.value ?? Infinity)) continue;
-      acts.push({ sym: r.sym, kind: "recompor", rank: RANK.recompor, side: "buy", title: "Recompor (opcional)", qty: q, price: round2(r.price), value: q * r.price, cost: exitCost(-q, r.price).total, why: `Voltou acima das médias de 60 min e 50 dias, com folga de exposição. Risco nominal até o stop ≤ ${(P.r * 100).toFixed(1)}% do patrimônio.`, steps: [`Compre ${q} ações (limitada perto de US$ ${r.price.toFixed(2)})`, "Ajuste o stop de catástrofe para a nova quantidade"] }); // prettier-ignore
-    }
   }
 
   acts.sort((a, b) => a.rank - b.rank || (b.value ?? 0) - (a.value ?? 0));

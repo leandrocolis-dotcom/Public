@@ -324,3 +324,160 @@
     width: 100%;
   }
 }
+
+/* Fase 1: barra de exposição, régua de níveis, ordem pronta e guia */
+.al-exp {
+  position: relative;
+  height: 34px;
+  margin: 18px 4px 4px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--line) 40%, transparent);
+}
+.al-exp-band {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: color-mix(in srgb, var(--buy) 22%, transparent);
+  border-left: 1px dashed var(--buy);
+  border-right: 1px dashed var(--buy);
+}
+.al-exp-tgt {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  width: 2px;
+  background: var(--buy);
+}
+.al-exp-now {
+  position: absolute;
+  top: 5px;
+  width: 14px;
+  height: 24px;
+  margin-left: -7px;
+  border-radius: 4px;
+  background: var(--text);
+}
+.al-exp-now.dn {
+  background: var(--sell);
+}
+.al-exp-now.wait {
+  background: var(--wait);
+}
+.al-exp-now em {
+  position: absolute;
+  bottom: 28px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-style: normal;
+  font-weight: 700;
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+.al-exp-1 {
+  position: absolute;
+  top: 36px;
+  transform: translateX(-50%);
+  font-size: 0.7rem;
+  color: var(--text-3);
+  white-space: nowrap;
+}
+.al-ruler {
+  position: relative;
+  height: 72px;
+  margin: 6px 26px;
+}
+.al-ruler::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 35px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--line);
+}
+.al-rr {
+  position: absolute;
+  top: 34px;
+  height: 5px;
+  border-radius: 3px;
+  background: repeating-linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--sell) 55%, transparent) 0 6px,
+    transparent 6px 10px
+  );
+}
+.al-rk {
+  position: absolute;
+  top: 30px;
+  width: 12px;
+  height: 12px;
+  margin-left: -6px;
+  border-radius: 50%;
+  background: var(--text-3);
+  border: 2px solid var(--surface);
+}
+.al-rk.dn {
+  background: var(--sell);
+}
+.al-rk.wait {
+  background: var(--wait);
+}
+.al-rk.now {
+  background: var(--buy);
+  width: 16px;
+  height: 16px;
+  margin-left: -8px;
+  top: 28px;
+}
+.al-rk em {
+  position: absolute;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-style: normal;
+  font-size: 0.68rem;
+  line-height: 1.15;
+  text-align: center;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+.al-rk.up em {
+  top: auto;
+  bottom: 16px;
+}
+.al-order {
+  display: grid;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px dashed var(--line);
+}
+.al-order > span {
+  font-size: 0.75rem;
+  color: var(--text-3);
+}
+.al-order code {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.82rem;
+  white-space: normal;
+  background: none;
+  padding: 0;
+}
+.al-guide > summary {
+  cursor: pointer;
+  min-height: 40px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.al-guide ol {
+  margin: 8px 0;
+  padding-left: 20px;
+  display: grid;
+  gap: 6px;
+  font-size: 0.9rem;
+}

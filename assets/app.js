@@ -1,5 +1,4 @@
 // Pêndulo: orquestra carga de dados, renderização e atualização automática. Os cálculos ficam nos motores (engine.js etc.).
-import { initIbkr } from "./ibkr-view.js";
 import { initWatch } from "./watch-view.js";
 import { initPnl, trackPnl } from "./pnl-view.js";
 import { initAlloc, trackAlloc } from "./alloc-view.js";
@@ -845,7 +844,7 @@ const feedWanted = () =>
 
 const { refreshHeld, refreshNight, refreshPendulum } = makeLiveRefresh({ rebuild, render, scheduleRender, toast }); // prettier-ignore
 setInterval(refreshNight, 60000);
-initIbkr(); // vigia das pré-ordens armadas da IBKR em qualquer aba (assets/ibkr-view.js)
+// vigia da IBKR desligada em 09/12/2026 (IBKR não é usada; aba no Arquivo). Para religar: initIbkr() de assets/ibkr-view.js
 
 function setAutoReload() {
   clearInterval(state.timer);

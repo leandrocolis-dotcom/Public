@@ -3,12 +3,14 @@
 Aba `alloc` (09/12/2026, pedido do usuário): uma estratégia e uma tela para a carteira do exterior no BTG. Motor puro `assets/alloc-engine.js` (testes `tests/alloc-engine.test.js`), custos `assets/broker-costs.js` (tabela do BTG), tela `assets/alloc-view.js`, CSS `assets/styles-10-alocacao.css`, desenho `docs/design/ALOCACAO.md`. **O app não envia ordens.** Material educacional; não constitui recomendação de investimento.
 
 ## Restrições do BTG (informadas pelo usuário)
+
 - Janela de comando 06:00–20:00 de Brasília; stop GTC deixado no livro segue ativo à noite.
 - Pré/pós só quantidade inteira; pregão aceita fração.
 - Venda maior que a posição é rejeitada; ordem não se altera, só cancela e digita de novo.
 - Logo: toda venda com stop ativo = **cancelar o stop → vender → digitar stop novo** (a tela mostra "SEM PROTEÇÃO" no intervalo).
 
 ## Política (5 passos)
+
 1. **Exposição** E = Σ peso × beta (beta próprio do ETF contra o SPY, `pairBeta`; sem histórico = alavancagem, "est.").
 2. **Alvo** E* = Emax × f_regime × f_queda × f_vol. Regime = QQQ × MM200 com folga de 1% e inclinação de 20 dias (1 / 0,5 / 0,25). Queda do topo 10/20/30% → 0,7/0,4/0,2. f_vol = min(1, σ_meta/σ_carteira), σ com covariância encolhida 30% e contribuição ao risco.
 3. **Banda**: corta só acima de E* + banda e só até a borda; ordem de corte por beta (ou contribuição ao risco quando a vol limita).
@@ -20,19 +22,41 @@ Aba `alloc` (09/12/2026, pedido do usuário): uma estratégia e uma tela para a 
 5. **Stop de catástrofe**: máx − 5 ATR, GTC, quantidade inteira; pede ajuste só se subir ≥ 0,5 ATR ou se a quantidade não bater com a posição.
 
 ## Custos e lote
+
 Corretagem do BTG (≤ US$ 1.000 = 2,50; ≤ 2.000 = 5,00; acima = 7,50) + SEC/FINRA na venda. Lote mínimo só para reduções parciais: custo tarifado ≤ 0,10% do valor; abaixo disso acumula, a não ser que valor × distância ao próximo nível > 3 × corretagem economizada. Posição pequena (metade < lote) = estágio único. Pausa de 3 pregões após redução (S3/emergência/stop ignoram).
 
 ## Emergência e prioridade
+
 Emergência = preço ≤ nível de catástrofe sem stop ativo, ou abaixo de S3 há ≥ 15 min, ou queda da carteira ≥ 15%: zera, sem filtro. Uma decisão por ativo, nesta ordem: conferir stop, emergência, sem proteção, S3, S2, S1, exposição, colocar stop, ajustar stop, recompor (desligado).
 
 ## Conciliação
+
 Estados da recomendação: gerada → aprovada (1º passo tocado) → informada (vendeu) → reconciliada (a foto do BTG mostra a redução com tolerância de máx(0,01; 5%)) ou descartada. Sem "executada" inventada. Redução sem recomendação = alteração externa: o usuário conta como estágio ou redefine a referência. Recomendação aprovada vence em 3 dias sem foto. Avisos do sistema (uma vez por ativo e dia): conferir stop, emergência, sem proteção.
 
 ## Estado salvo
+
 `localStorage["pendulo.alloc"]` sincronizado campo a campo (`FIELDS` em `assets/settings-sync.js`): `cfg.params`, `peakEq`, `regime`, `ign` (ignorados do dia), `a.<SYM>` (referência, máxima, níveis, stop informado, recomendação, histórico); `told` fica no aparelho.
 
+## Tela (fase 1, 09/12/2026)
+
+- Barra de exposição (E atual × alvo E* e banda), régua de níveis por ativo (stop, S3, S1, preço, máxima), coluna "Risco" (contribuição ao risco da carteira), caixa de ordem pronta para copiar no BTG (`orderLines`: tipo, quantidade, preço, validade; fora do pregão só inteira e limitada) e bloco "Como usar".
+
+## Avisos com o app fechado
+
+`assets/alloc-alerts.js` (puro) dentro do pacote do push (`api/push-alerts.js` → `allocFor`): verificar (preço furou o stop), emergência, sem proteção (stop cancelado há > 30 min), S3 e "sem stop" perto do fechamento. A Edge Function `push` lê o estado da nuvem (`pendulo_settings`, chaves `pendulo.alloc|a.*`). Um aviso por ativo, tipo e dia.
+
+## Regra de volta (F4)
+
+`reentryOk` + bloco "recompor" em `runAlloc`: só com `params.recompose` ligado (padrão DESLIGADO). Volta quando fecha acima da MM50, barras de 60 min subindo, índice de referência acima da MM200, regime ≥ 0,5 e sem estágio ativo; tamanho = menor entre espaço até E*, risco r (4% da conta até o stop novo), caixa e o que foi reduzido; a compra já inclui cancelar o stop antigo e digitar o novo do total. F1 de 2 anos: reprovada. F5 de décadas: passa no critério L3 (melhor que ficar em caixa), mas não bate segurar em Calmar. Ligar é decisão do usuário.
+
 ## Estudo (F1)
+
 `scripts/alloc-study.mjs` → `docs/ESTUDO-ALOCACAO.md`. Limitação: só os 2 anos de `data/hist` e um regime; barras de 60 min não existem na base, então S1/S2 do estudo usam só o diário. Resultado é indicação, não aprovação.
 
+## Estudo longo (F5)
+
+`scripts/alloc-long-study.mjs` (dados em `data/long/`, `--fetch` atualiza do Yahoo) → `docs/ESTUDO-ALOCACAO-LONGO.md` + `data/alloc-long-study.json`. TQQQ sintético (3 × Nasdaq 100 − custo de financiamento e taxa) desde 1985, correlação 0,9986 com o TQQQ real. Proteção (L1) aprovada em 100% das janelas de 5 anos; eficiência (L2) reprovada: o motor sai na primeira correção comum e fica em caixa (1–3% do tempo no mercado).
+
 ## Abas antigas
-Ficam durante a observação (só leitura). Remover depois que a Alocação rodar algumas semanas sem divergência, por pedido do usuário.
+
+Desde 09/12/2026 (pedido do usuário) Long & Short, IBKR, Rebalancear, Risco e Diário saíram da Carteira e ficam em Laboratório › Arquivo (`ARCHIVE` em `assets/state.js`); a vigia da IBKR foi desligada no app e no cron do push (segue por `push?ibkr`). Código preservado.

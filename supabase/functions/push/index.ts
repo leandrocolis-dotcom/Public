@@ -120,16 +120,26 @@ async function send(dry: boolean, only: string | null = null) {
     keys.publicKey,
     keys.privateKey,
   );
-  const [subs, portfolios, brokers] = await Promise.all([
+  const [subs, portfolios, brokers, settings] = await Promise.all([
     rest("pendulo_push_subscriptions?select=endpoint,user_id,p256dh,auth,prefs,updated_at"),
     rest("pendulo_portfolio?select=user_id,holdings"),
     // login do conector BTG (aviso "🔑 Reconectar BTG" / "⏳ expira"): falhar aqui não pode parar os outros avisos
     rest("pendulo_broker?select=user_id,synced_at,try_at,try_detail,login_at").catch(() => []),
+    // Carteira › Alocação (estado salvo pelo app: níveis e stop informado por ativo); falhar não para o resto
+    rest("pendulo_settings?select=user_id,data").catch(() => []),
   ]);
   const byUser = new Map<string, any[]>();
   for (const s of subs) byUser.set(s.user_id, [...(byUser.get(s.user_id) ?? []), s]);
   const pfBy = new Map(portfolios.map((p: any) => [p.user_id, p.holdings ?? []]));
   const brokerBy = new Map((brokers ?? []).map((b: any) => [b.user_id, b]));
+  const allocBy = new Map(
+    (settings ?? []).map((r: any) => {
+      const st: Record<string, unknown> = {};
+      for (const [k, c] of Object.entries(r.data ?? {}))
+        if (k.startsWith("pendulo.alloc|a.") && (c as any)?.v) st[k.slice(16)] = (c as any).v;
+      return [r.user_id, Object.keys(st).length ? st : null];
+    }),
+  );
   const since = new Date(Date.now() - 3 * 864e5).toISOString();
   const users = [];
   for (const [id, devices] of byUser) {
@@ -139,7 +149,7 @@ async function send(dry: boolean, only: string | null = null) {
     // preferências do aparelho atualizado por último (mesma regra de userPrefs em scripts/lib/push-alerts.mjs):
     // um aparelho antigo não desfaz o "silenciar no fim de semana" ligado em outro
     const last = [...devices].sort((a, b) => String(b.updated_at ?? "").localeCompare(String(a.updated_at ?? "")))[0]; // prettier-ignore
-    users.push({ id, holdings, prefs: last?.prefs ?? {}, sent: sent.map((r: any) => r.key), broker: brokerBy.get(id) ?? null }); // prettier-ignore
+    users.push({ id, holdings, prefs: last?.prefs ?? {}, sent: sent.map((r: any) => r.key), broker: brokerBy.get(id) ?? null, alloc: allocBy.get(id) ?? null }); // prettier-ignore
   }
   if (!users.length) return { users: byUser.size, sent: 0, log: [] };
   const { alerts, via } = await alertsOf(only ? { users, only } : { users });
@@ -387,11 +397,8 @@ Deno.serve(async (req) => {
     // 10 em 10 min e, nos outros minutos, só o regime do mercado (chamada leve) enquanto houver futuro negociando
     // ?ibkr = só a vigia da escada (teste manual; com ?dry não muda nada)
     if (q.has("ibkr")) return json({ ok: true, ibkr: await watchIbkr(q.has("dry")) });
-    // vigia da escada IBKR: a cada minuto do pré/pregão/pós, em paralelo e sem derrubar os avisos
-    const ibkr =
-      q.has("tick") && fastWindow()
-        ? watchIbkr(false).catch((e) => ({ error: String((e as Error)?.message ?? e) }))
-        : Promise.resolve(null);
+    // vigia da escada IBKR desligada no cron em 09/12/2026 (IBKR não é usada); segue disponível por ?ibkr
+    const ibkr = Promise.resolve(null);
     let only: string | null = q.get("only");
     if (q.has("tick") && !fastWindow() && new Date().getUTCMinutes() % 10 !== 0) {
       if (!globexOpen()) return json({ ok: true, skipped: "fora do horário" });
