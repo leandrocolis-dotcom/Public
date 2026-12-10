@@ -717,17 +717,117 @@
   }
 }
 
-/* IFR inteligente: a leitura por extenso (linha de 12 colunas) quebra linha em vez de alargar a tabela */
-html .rsi-t .rsi-read td {
-  white-space: normal;
+/* IFR inteligente: um cartão por ativo (grade que quebra; no celular 1 coluna, sem rolagem lateral) */
+.al-rsi .rsi-leg {
+  margin: 6px 0 10px;
+  line-height: 1.7;
+}
+.rsi-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr));
+  gap: 10px;
+}
+.rsi-card {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: var(--surface);
+}
+.rsi-card[data-st="REVERSAO"],
+.rsi-card[data-st="EXAUSTAO"],
+.rsi-card[data-st="CORRECAO"],
+.rsi-card[data-st="DETERIORACAO"] {
+  border-color: var(--sell);
+}
+.rsi-card[data-st="ATENCAO"] {
+  border-color: var(--wait);
+}
+.rsi-card header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.rsi-card .rsi-st {
+  font-size: 12px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid currentColor;
+}
+.rsi-card .rsi-px {
+  margin-left: auto;
+  font-size: 12.5px;
+}
+.rsi-vals,
+.rsi-chips {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.rsi-chips {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: 6px;
+}
+.rsi-v,
+.rsi-c {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 4px 6px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
   overflow-wrap: anywhere;
 }
-html .rsi-t td,
-html .rsi-t th {
-  padding-left: 6px;
-  padding-right: 6px;
-  white-space: normal;
+.rsi-v small,
+.rsi-c small {
+  color: var(--text-3);
+  font-size: 11px;
 }
-html .rsi-t th {
-  letter-spacing: 0;
+.rsi-v b {
+  font-size: 16px;
+}
+.rsi-v i {
+  font-style: normal;
+  font-size: 11px;
+  color: var(--text-3);
+}
+.rsi-c b {
+  font-size: 13px;
+  font-weight: 600;
+}
+.rsi-v.up b,
+.rsi-c.up b {
+  color: var(--buy);
+}
+.rsi-v.down b,
+.rsi-c.down b,
+.rsi-st.down {
+  color: var(--sell);
+}
+.rsi-c.wait b,
+.rsi-st.wait {
+  color: var(--wait);
+}
+.rsi-st.up {
+  color: var(--buy);
+}
+.rsi-st.dim {
+  color: var(--text-2);
+}
+.rsi-card .rsi-txt {
+  margin: 8px 0 4px;
+  font-size: 13px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.rsi-card .rsi-obs {
+  margin: 0;
+  font-size: 11.5px;
+}
+@media (max-width: 420px) {
+  .rsi-chips {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }

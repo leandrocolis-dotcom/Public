@@ -147,7 +147,7 @@ export async function fetchBatch(symbols, win = "short") {
           return;
         }
         if (win === "rsi") {
-          series[sym] = { t: b.t, h: b.h.map(r6), l: b.l.map(r6), c: b.c.map(r6), v: b.v, g: o.gmtoffset ?? 0 }; // prettier-ignore
+          series[sym] = { t: b.t, o: b.o?.map((x) => (x > 0 ? r6(x) : null)), h: b.h.map(r6), l: b.l.map(r6), c: b.c.map(r6), v: b.v, g: o.gmtoffset ?? 0 }; // prettier-ignore
           return;
         }
         const k = win === "m1" ? Math.max(0, b.t.length - M1_KEEP) : 0;

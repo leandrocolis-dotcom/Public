@@ -4,9 +4,10 @@
 // não gera ordem nem bloqueia operação; o filtro LONG/SHORT só informa.
 import { barsKey, useBars } from "./bars-hub.js";
 import { esc } from "./format.js";
-import { nameTip } from "./info-tips.js";
+import { it, nameTip } from "./info-tips.js";
 import { rsiFrame } from "./rsi-calc.js";
-import { corrLabel, momLabel, regimeLabel, rsiFilter, rsiRead } from "./rsi-scores.js";
+import { corrLabel, exhLabel, momLabel, regimeLabel, rsiFilter, rsiRead } from "./rsi-scores.js";
+import { STATES, candidateState, stateLabel } from "./rsi-state.js";
 import { DIV_LABEL } from "./rsi-divergence.js";
 import { RSI_ALERT_CFG, rsiNarrative, rsiTransitions } from "./rsi-alerts.js";
 import { usSession } from "./sessions.js";
@@ -54,6 +55,8 @@ export function rsiReads(now = Date.now()) {
     const read = frames ? rsiRead(frames) : { ok: false, reason: b5.loading ? "carregando" : "sem barras", values: {} }; // prettier-ignore
     return { sym, read };
   });
+  // resumo para a janela do ativo (painel do IFR): sem importar esta tela de lá
+  state.rsiBrief = Object.fromEntries(rows.filter((x) => x.read.ok).map(({ sym, read }) => { const sm = shownState(sym, read); return [sym, { label: sm ? `${stateLabel(sm.st, read.side)}${sm.prov ? " · provisório" : ""}` : null, mtf: read.mtf?.kind, pr: read.pr?.label }]; })); // prettier-ignore
   return { rows, regular, loading: b5.loading, at: b5.at, src: "Yahoo (api/intraday)" };
 }
 
@@ -69,58 +72,91 @@ const sgn = (x) => (Number.isFinite(x) ? `${x > 0 ? "+" : x < 0 ? "−" : ""}${M
 const tone = (x, a = 25) =>
   !Number.isFinite(x) ? "dim" : x >= a ? "up" : x <= -a ? "down" : "dim";
 const risk = (x) => (!Number.isFinite(x) ? "dim" : x >= 70 ? "down" : x >= 50 ? "wait" : "dim");
-const rsiCell = (v) => {
-  if (!v) return `<td class="dim">–</td>`;
-  const x = v.v;
-  const cls = x >= 70 ? "down" : x <= 30 ? "up" : "";
-  const live = Number.isFinite(v.live) && Math.round(v.live) !== Math.round(x) ? `<small class="dim" title="Valor intrabar (barra ainda aberta), muda até fechar"> ${n0(v.live)}*</small>` : ""; // prettier-ignore
-  return `<td class="${cls}${v.stale ? " dim" : ""}" title="${v.stale ? "Desatualizado" : "Barra fechada"}">${n0(x)}${live}</td>`; // prettier-ignore
-};
+const TF_LAB = { m1: "1m", m5: "5m", m15: "15m", m60: "60m" };
+const TF_TIP = { m1: "IFR 9 em barras de 1 min (complementar: nunca decide)", m5: "IFR 14 em 5 min: referência operacional", m15: "IFR 14 em 15 min: confirma o 5 min", m60: "IFR 14 em 60 min: contexto" }; // prettier-ignore
+const SEV = { REVERSAO: 0, EXAUSTAO: 1, CORRECAO: 2, DETERIORACAO: 3, ATENCAO: 4, NORMALIZACAO: 5, RECUPERACAO: 6, RETOMADA: 7, NORMAL: 8 }; // prettier-ignore
 
-/** Seção da Alocação. */
+/** Estado mostrado: o confirmado pela máquina (gravado pelo trackRsi) se é da barra atual; senão o candidato, marcado provisório. */
+function shownState(sym, read) {
+  const sm = loadJ(STATE_KEY, {})[sym]?._sm;
+  if (sm?.st && read?.bar != null && sm.lastBar != null && read.bar - sm.lastBar <= 600)
+    return { st: sm.st, prov: !!sm.cand, cand: sm.cand };
+  const c = candidateState(read);
+  return c ? { st: c.st, prov: true, why: c.why } : null;
+}
+
+function valCell(k, v, q) {
+  const x = v?.v;
+  if (!v || !Number.isFinite(x)) return `<span class="rsi-v dim" title="${esc(`${TF_TIP[k]}. Indisponível: ${q ?? "sem dados"}`)}"><small>${TF_LAB[k]}</small><b>–</b></span>`; // prettier-ignore
+  const cls = x >= 70 ? "down" : x <= 30 ? "up" : "";
+  const live = Number.isFinite(v.live) && Math.round(v.live) !== Math.round(x) ? `<i title="Valor intrabar (barra ainda aberta): muda até fechar">${n0(v.live)}*</i>` : ""; // prettier-ignore
+  return `<span class="rsi-v ${cls}${v.stale ? " dim" : ""}" title="${esc(`${TF_TIP[k]}. ${v.stale ? "Desatualizado: não confirma" : "Barra fechada"}`)}"><small>${TF_LAB[k]}</small><b>${n0(x)}</b>${live}</span>`; // prettier-ignore
+}
+
+const chip = (lab, val, cls, tip) =>
+  `<span class="rsi-c ${cls}" title="${esc(tip)}"><small>${lab}</small><b>${val}</b></span>`;
+
+function cardHtml(sym, r) {
+  const v = r.values ?? {};
+  const q = r.quality ?? {};
+  const name = state.valuation?.rows?.find((x) => x.sym === sym)?.name;
+  const vals = ["m1", "m5", "m15", "m60"].map((k) => valCell(k, v[k], q[k])).join("");
+  if (!r.ok)
+    return `<article class="rsi-card" data-st="NA"><header><b>${esc(sym)}</b>${nameTip(name)}<span class="rsi-st dim">indisponível</span></header><div class="rsi-vals">${vals}</div><p class="rsi-txt dim">${esc(r.reason ?? "sem leitura")}: sem nota (nada é estimado).</p></article>`; // prettier-ignore
+  const sm = shownState(sym, r);
+  const stLab = sm ? `${stateLabel(sm.st, r.side)}${sm.prov ? " · provisório" : ""}` : "–";
+  const div = r.div
+    ? `${DIV_LABEL[r.div.type]} ${r.div.cls}${r.div.multiTf ? " ✓✓" : ""}`
+    : r.fs
+      ? `failure swing ${r.fs.kind === "bull" ? "alta" : "baixa"} (${r.fs.state})`
+      : r.divForming
+        ? `${DIV_LABEL[r.divForming.type]} em formação`
+        : "nenhuma";
+  const fl = rsiFilter(r, 1);
+  const fs = rsiFilter(r, -1);
+  const chips = [
+    chip("Momento", sgn(r.mom?.score), tone(r.mom?.score, 30), `${momLabel(r.mom?.score)} · Δ1 ${sgn(r.mom?.s1)} Δ3 ${sgn(r.mom?.s3)} Δ5 ${sgn(r.mom?.s5)} Δ10 ${sgn(r.mom?.s10)}`), // prettier-ignore
+    chip("Tendência", sgn(r.reg?.score), tone(r.reg?.score), `${regimeLabel(r.reg?.score)} · ${Object.entries(r.reg?.kinds ?? {}).map(([k, x]) => `${TF_LAB[k]} ${x}`).join(" · ")}`), // prettier-ignore
+    chip("Exaustão", n0(r.exh?.score), risk(r.exh?.score), `${exhLabel(r.exh?.score)}${r.exh?.category ? ` · ${r.exh.category}` : ""}\n${r.exh?.items.map((i) => `${i.why} (+${i.pts})`).join("\n") ?? ""}`), // prettier-ignore
+    chip("Correção", `${n0(r.corr?.score)}${r.corr && r.corr.key !== "-" ? ` · ${r.corr.key}` : ""}`, risk(r.corr?.score), `${corrLabel(r.corr?.score)} · ${r.corr?.stage ?? ""}\n${r.corr?.items.map((i) => `${i.why} (+${i.pts})`).join("\n") ?? ""}`), // prettier-ignore
+    chip(
+      "Divergência",
+      esc(div),
+      r.div || r.fs?.confirmed ? "wait" : "dim",
+      "Só pivôs confirmados contam; em formação só aparece",
+    ),
+    chip("Composto", sgn(r.comp?.score), tone(r.comp?.score), r.comp?.parts.join(" · ") ?? ""),
+  ].join("");
+  const px = Number.isFinite(r.price) ? `US$ ${r.price.toFixed(2)}` : "";
+  return `<article class="rsi-card" data-st="${sm?.st ?? "NA"}">
+    <header><b>${esc(sym)}</b>${nameTip(name)}<span class="rsi-st ${STATES[sm?.st]?.tone ?? "dim"}" title="${esc(sm?.why ?? STATES[sm?.st]?.entry ?? "")}">${esc(stLab)}</span><span class="rsi-px dim">${px}</span></header>
+    <div class="rsi-vals">${vals}</div>
+    <div class="rsi-chips">${chips}</div>
+    <p class="rsi-txt">${esc(rsiNarrative(r, sm))}</p>
+    <p class="rsi-obs dim" title="${esc(`LONG: ${fl.why.join(", ")}\nSHORT: ${fs.why.join(", ")}`)}">Observacional: LONG ${esc(fl.q)} · SHORT ${esc(fs.q)} (não muda filtro nem ordem)</p>
+  </article>`;
+}
+
+/** Seção da Alocação: um cartão por ativo (cabe no celular sem rolagem lateral). */
 export function rsiSectionHtml(now = Date.now()) {
   const o = rsiReads(now);
   if (!o.rows.length) return "";
-  const sorted = [...o.rows].sort(
-    (a, b) => (b.read.corr?.score ?? -1) - (a.read.corr?.score ?? -1),
-  );
-  const body = sorted
-    .map(({ sym, read: r }) => {
-      const v = r.values ?? {};
-      if (!r.ok)
-        return `<tr><td class="al-tk">${esc(sym)}</td>${rsiCell(v.m1)}${rsiCell(v.m5)}${rsiCell(v.m15)}${rsiCell(v.m60)}<td colspan="7" class="dim">${esc(r.reason ?? "sem leitura")}</td></tr>`; // prettier-ignore
-      const fl = rsiFilter(r, 1);
-      const fs = rsiFilter(r, -1);
-      const div = r.div
-        ? `${DIV_LABEL[r.div.type]} ${r.div.cls}${r.div.multiTf ? " ✓✓" : ""}`
-        : "–";
-      return `<tr>
-        <td class="al-tk">${esc(sym)}${nameTip(state.valuation?.rows?.find((x) => x.sym === sym)?.name)}</td>
-        ${rsiCell(v.m1)}${rsiCell(v.m5)}${rsiCell(v.m15)}${rsiCell(v.m60)}
-        <td class="${tone(r.mom?.score, 30)}" title="${esc(momLabel(r.mom?.score))}">${sgn(r.mom?.score)}</td>
-        <td class="${tone(r.reg?.score)}" title="${esc(
-          Object.entries(r.reg?.by ?? {})
-            .map(([k, x]) => `${k}: ${x}`)
-            .join(" · "),
-        )}">${esc(regimeLabel(r.reg?.score))}</td>
-        <td class="${risk(r.exh?.score)}" title="${esc(r.exh?.items.map((i) => `${i.why} (+${i.pts})`).join("\n") ?? "")}">${n0(r.exh?.score)}</td>
-        <td class="${risk(r.corr?.score)}" title="${esc(`${corrLabel(r.corr?.score)} · ${r.corr?.stage ?? ""}\n${r.corr?.items.map((i) => `${i.why} (+${i.pts})`).join("\n") ?? ""}`)}">${n0(r.corr?.score)}</td>
-        <td>${esc(div)}</td>
-        <td class="${tone(r.comp?.score)}" title="${esc(r.comp?.parts.join(" · ") ?? "")}">${sgn(r.comp?.score)}</td>
-        <td class="dim" title="${esc(`LONG: ${fl.why.join(", ")}\nSHORT: ${fs.why.join(", ")}`)}">L ${esc(fl.q)} · S ${esc(fs.q)}</td>
-      </tr>
-      <tr class="rsi-read"><td colspan="12" class="dim">${esc(rsiNarrative(r))}</td></tr>`;
-    })
-    .join("");
+  const sev = (row) => SEV[shownState(row.sym, row.read)?.st] ?? 9;
+  const sorted = [...o.rows].sort((a, b) => sev(a) - sev(b) || (b.read.corr?.score ?? -1) - (a.read.corr?.score ?? -1)); // prettier-ignore
   const when = o.at ? new Date(o.at).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" }) : "–"; // prettier-ignore
-  return `<details class="card al-rsi" open><summary><b>IFR inteligente</b> <span class="dim">momento, regime, exaustão e risco de correção por ativo (modo sombra)</span></summary>
-  <div class="tw"><table class="al-t rsi-t"><thead><tr>
-    <th>Ativo</th><th title="IFR 9 em 1 min (complementar)">IFR 1m</th><th title="IFR 14, referência operacional">IFR 5m</th><th title="IFR 14, confirmação">IFR 15m</th><th title="IFR 14, contexto">IFR 60m</th>
-    <th title="Momento −100..+100 (nível, inclinação 1/3/5 barras, aceleração, cruzamentos)">Momento</th><th title="Regime pelos 5/15/60 min">Tendência</th>
-    <th title="Exaustão 0–100 (não é reversão)">Exaustão</th><th title="Risco de correção 0–100">Correção</th><th title="Divergência confirmada (✓✓ = nos dois tempos gráficos)">Divergência</th>
-    <th title="Composto −100..+100: direção e qualidade do momento, não é sinal de compra/venda">Composto</th><th title="Qualidade para entrada comprada (L) e vendida (S); só informa">Filtro</th>
-  </tr></thead><tbody>${body}</tbody></table></div>
-  <p class="dim" data-keep>Fonte ${esc(o.src)} · barras de ${when} · ${o.regular ? "pregão aberto: valores com * são intrabar" : "pregão fechado: última leitura, sem avisos"}. Scores só com barras fechadas; tempo gráfico desatualizado não confirma. Pesos registrados sem validação aprovada (docs/ESTUDO-IFR-INTELIGENTE.md): leitura informativa, não bloqueia operação. Material educacional; não é recomendação de investimento.</p></details>`; // prettier-ignore
+  const legend = [
+    `IFR 1m/5m/15m/60m${it("IFR de Wilder em cada tempo gráfico. 5 min é a referência operacional, 15 min confirma, 60 min dá o contexto, 1 min (IFR 9) só complementa. Só barras FECHADAS contam; * = valor intrabar da barra aberta. Tempo sem barras suficientes ou atrasado aparece como – e não confirma nada.")}`, // prettier-ignore
+    `Momento${it("−100 a +100: nível do IFR 5 min, variação em 1/3/5/10 barras, aceleração, cruzamentos de 50/30/70, permanência em extremos e coerência com 15/60 min. Faixas ±30 e ±70. Momento é força agora, não quanto dura.")}`, // prettier-ignore
+    `Tendência${it("Regime −100 a +100 pelos 5/15/60 min com faixas adaptativas ao próprio ativo (alta 40–80 com suporte em 40–50; baixa 20–60 com resistência em 50–60, escaladas pela variação do IFR do ativo) e troca de faixa (range shift).")}`, // prettier-ignore
+    `Exaustão${it("0 a 100 (25/50/70/85). Só conta desaceleração com o PREÇO ainda avançando; IFR cedendo com preço lateral é normalização e não soma. Exaustão não é reversão: o desfecho pode ser continuidade, consolidação, correção ou reversão.")}`, // prettier-ignore
+    `Correção${it("Risco de correção 0 a 100 + estágio: A extensão sem deterioração, B com normalização, C com desaceleração, D com divergência, E correção curta em andamento, F com possível retomada, G com risco de reversão estrutural. VWAP medida em ATR. Não é probabilidade.")}`, // prettier-ignore
+    `Divergência${it("Clássicas e ocultas com pivôs confirmados (2 barras fechadas depois), distância mínima, diferença mínima relativa ao ATR, idade e invalidação. Failure swing de Wilder (só IFR) aparece quando não há divergência. 'Em formação' só informa.")}`, // prettier-ignore
+    `Estado${it("Máquina de estados: Normal, Atenção, Deterioração, Exaustão, Correção, Possível reversão, Normalização, Recuperação de momentum, Retomada de tendência. Muda só quando o novo estado se repete em 2 barras fechadas de 5 min; 'provisório' = ainda não confirmado.")}`, // prettier-ignore
+  ].join(" · ");
+  return `<details class="card al-rsi" open><summary><b>IFR inteligente</b> <span class="dim">RSI Intelligence: preço + IFR por ativo (modo sombra)</span></summary>
+  <p class="rsi-leg dim" data-keep>${legend}</p>
+  <div class="rsi-cards">${sorted.map(({ sym, read }) => cardHtml(sym, read)).join("")}</div>
+  <p class="dim" data-keep>Fonte ${esc(o.src)} · barras de ${when} · ${o.regular ? "pregão aberto: * = intrabar" : "pregão fechado: última leitura, sem avisos"}. Scores só com barras fechadas; tempo desatualizado não confirma. Pesos registrados sem validação aprovada (docs/ESTUDO-IFR-INTELIGENTE.md): leitura informativa, não bloqueia operação nem envia ordem. Material educacional; não é recomendação de investimento.</p></details>`; // prettier-ignore
 }
 
 const loadJ = (k, d) => {
@@ -148,6 +184,7 @@ export function trackRsi(now = Date.now()) {
     st[sym] = next;
     for (const a of alerts) {
       log.push(a);
+      if (a.notify === false) continue; // encerramento: só registro
       osNotify(`${a.kind === "risco" ? "⚠" : "ℹ"} ${a.title}`, a.body, "./?tab=alloc", { tag: `rsi-${sym}-${a.ev}` }); // prettier-ignore
     }
   }
