@@ -86,6 +86,33 @@ export function rsiReading(v) {
   return { zone: "baixa", text: `${n}: neutro com viés de baixa — vendedores no controle.` };
 }
 
+/**
+ * Linha ÚNICA do IFR embaixo do painel: índice + tempo gráfico + valor + leitura curta e, se houver leitura do
+ * IFR inteligente (multitempo), o contexto de 60 min e o estado em linguagem simples. `tf` = "1 min", "5 min",
+ * "diário"; `ctx` = { m60, label, prov } (opcional). Ex.: "IFR 14 (5 min) = 57: compradores no curto prazo;
+ * tendência de 60 min ainda vendedora — repique a confirmar."
+ */
+export function rsiLine(v, tf, ctx = null) {
+  const rd = rsiReading(v);
+  if (!rd.zone) return rd;
+  const r = Math.round(v);
+  const hz = tf === "diário" ? "" : " no curto prazo";
+  const short = { sobrecompra: "sobrecompra, alta esticada", sobrevenda: "sobrevenda, queda esticada", alta: `compradores${hz}`, baixa: `vendedores${hz}` }[rd.zone]; // prettier-ignore
+  let text = `IFR 14 (${tf}) = ${num(r, 0)}: ${short}`;
+  const up = r >= 50;
+  const m60 = Number.isFinite(ctx?.m60) ? ctx.m60 : null;
+  if (m60 != null) {
+    const t = m60 >= 55 ? 1 : m60 <= 45 ? -1 : 0;
+    const opp = (t < 0 && up) || (t > 0 && !up);
+    const word = t > 0 ? "compradora" : t < 0 ? "vendedora" : "neutra";
+    text += `; tendência de 60 min ${opp ? "ainda " : ""}${word}`;
+    if (opp) text += ` — ${up ? "repique" : "correção"} a confirmar`;
+  }
+  if (ctx?.label && ctx.label !== "Normal")
+    text += `${m60 != null ? "" : ";"} (${ctx.label.toLowerCase()}${ctx.prov ? ", a confirmar" : ""})`;
+  return { zone: rd.zone, text: `${text}.` };
+}
+
 /** Indicadores que existem e os ligados por padrão. */
 export const INDICATORS = [
   ["ma20", "MM20"],

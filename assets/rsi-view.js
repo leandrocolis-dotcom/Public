@@ -56,7 +56,7 @@ export function rsiReads(now = Date.now()) {
     return { sym, read };
   });
   // resumo para a janela do ativo (painel do IFR): sem importar esta tela de lá
-  state.rsiBrief = Object.fromEntries(rows.filter((x) => x.read.ok).map(({ sym, read }) => { const sm = shownState(sym, read); return [sym, { label: sm ? `${stateLabel(sm.st, read.side)}${sm.prov ? " · provisório" : ""}` : null, mtf: read.mtf?.kind, pr: read.pr?.label }]; })); // prettier-ignore
+  state.rsiBrief = Object.fromEntries(rows.filter((x) => x.read.ok).map(({ sym, read }) => { const sm = shownState(sym, read); return [sym, { label: sm ? stateLabel(sm.st, read.side) : null, prov: !!sm?.prov, m60: read.mtf?.v?.m60 ?? null, mtf: read.mtf?.kind, pr: read.pr?.label }]; })); // prettier-ignore
   return { rows, regular, loading: b5.loading, at: b5.at, src: "Yahoo (api/intraday)" };
 }
 
