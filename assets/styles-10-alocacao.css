@@ -831,3 +831,56 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* IFR inteligente: ativos acompanhados (alvos ≥ 40 px, quebra linha no celular) */
+.rsi-watch {
+  margin: 8px 0;
+  max-width: 100%;
+}
+.rsi-watch p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin: 6px 0;
+}
+.rsi-w-list {
+  list-style: none;
+  padding: 0;
+  margin: 6px 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.rsi-w-it {
+  display: flex;
+  gap: 2px;
+}
+.rsi-watch button,
+.rsi-w-add input {
+  min-height: 40px;
+  min-width: 40px;
+}
+.rsi-sw {
+  border: 1px solid var(--line, #555);
+  border-radius: 20px;
+  padding: 0 12px;
+  background: transparent;
+  color: var(--text-3, #999);
+  text-decoration: line-through;
+}
+.rsi-sw.on {
+  color: var(--text, inherit);
+  border-color: var(--accent, #6b8cff);
+  text-decoration: none;
+}
+.rsi-w-add {
+  display: flex;
+  gap: 6px;
+  max-width: 100%;
+}
+.rsi-w-add input {
+  flex: 1;
+  min-width: 0;
+  padding: 0 10px;
+}

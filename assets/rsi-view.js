@@ -1,5 +1,5 @@
 // IFR inteligente — 5/5: seção "IFR inteligente" na Carteira › Alocação (a tela de gestão de risco) + avisos com o
-// app aberto (osNotify, transição de estado com cooldown). Ativos = posições do exterior + lista ativa da Watchlist.
+// app aberto (osNotify, transição de estado com cooldown). Ativos = só os ligados em prefs.rsiWatch (rsi-watch.js).
 // Barras pela central (bars-hub): api/intraday?symbols=…&win=rsi (5 min, 5 pregões) e win=m1 (1 min). Modo sombra:
 // não gera ordem nem bloqueia operação; o filtro LONG/SHORT só informa.
 import { barsKey, useBars } from "./bars-hub.js";
@@ -12,7 +12,14 @@ import { DIV_LABEL } from "./rsi-divergence.js";
 import { RSI_ALERT_CFG, rsiNarrative, rsiTransitions } from "./rsi-alerts.js";
 import { usSession } from "./sessions.js";
 import { osNotify } from "./signal-center.js";
-import { hooks, state } from "./state.js";
+import { hooks, savePrefs, state } from "./state.js";
+import {
+  rsiActiveSyms,
+  rsiMayNotify,
+  rsiWatchApply,
+  rsiWatchCfg,
+  rsiWatchList,
+} from "./rsi-watch.js";
 
 const STATE_KEY = "pendulo.rsiState"; // estado dos avisos (só no aparelho: evita gravação a cada cotação na nuvem)
 const LOG_KEY = "pendulo.rsiLog"; // eventos registrados para validação posterior
@@ -20,12 +27,46 @@ const MAX_SYMS = 40;
 const rerender = () => hooks.render();
 const offshore = (s) => !/\.SA$|[\^=]/.test(s);
 
-/** Ativos acompanhados: posições do exterior primeiro, depois a lista ativa da Watchlist. */
+const portSyms = () =>
+  (state.valuation?.rows ?? [])
+    .filter((r) => r.qty > 0)
+    .map((r) => r.sym)
+    .filter(offshore);
+
+/** Ativos acompanhados: só os LIGADOS em "Ativos acompanhados no IFR" (carteira ligada por padrão + extras). */
 export function rsiSymbols() {
-  const pos = (state.valuation?.rows ?? []).filter((r) => r.qty > 0).map((r) => r.sym);
-  const wl = state.prefs?.watchlists ?? [];
-  const act = wl.find((l) => l.id === state.prefs?.watchActive) ?? wl[0];
-  return [...new Set([...pos, ...(act?.syms ?? [])])].filter(offshore).slice(0, MAX_SYMS);
+  return rsiActiveSyms(portSyms(), state.prefs?.rsiWatch).filter(offshore).slice(0, MAX_SYMS);
+}
+
+/** Controle "Ativos acompanhados no IFR": chave por ativo, adicionar ticker, atalhos e chave geral de avisos. */
+function watchCtlHtml() {
+  const cfg = rsiWatchCfg(state.prefs?.rsiWatch);
+  const list = rsiWatchList(portSyms(), cfg);
+  const sw = (on, attrs, label) => `<button type="button" class="rsi-sw${on ? " on" : ""}" role="switch" aria-checked="${on}" ${attrs}>${label}</button>`; // prettier-ignore
+  const items = list.map((x) => `<li class="rsi-w-it">${sw(x.on, `data-rsiw="toggle" data-asym="${esc(x.sym)}"`, `${esc(x.sym)}${x.port ? "" : " <small>extra</small>"}`)}${x.port ? "" : `<button type="button" class="rsi-w-x" data-rsiw="remove" data-asym="${esc(x.sym)}" aria-label="Remover ${esc(x.sym)}">×</button>`}</li>`).join(""); // prettier-ignore
+  return `<div class="rsi-watch" data-keep><p><b>Ativos acompanhados no IFR</b> ${sw(cfg.notify, 'data-rsiw="notify"', `Avisos ${cfg.notify ? "ligados" : "desligados"}`)}</p>
+  <ul class="rsi-w-list">${items || '<li class="dim">Nenhum ativo na carteira.</li>'}</ul>
+  <form class="rsi-w-add" data-rsiw-form><input name="sym" placeholder="Adicionar ticker" autocapitalize="characters" aria-label="Adicionar ticker"><button type="submit">Adicionar</button></form>
+  <p class="rsi-w-btns"><button type="button" data-rsiw="only-port">Só a carteira</button> <button type="button" data-rsiw="all-off">Desligar todos</button></p></div>`; // prettier-ignore
+}
+
+function setWatch(act, sym) {
+  state.prefs.rsiWatch = rsiWatchApply(state.prefs.rsiWatch, act, sym, portSyms());
+  savePrefs();
+  hooks.render();
+}
+
+if (typeof document !== "undefined") {
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest?.("[data-rsiw]");
+    if (b) setWatch(b.dataset.rsiw, b.dataset.asym);
+  });
+  document.addEventListener("submit", (e) => {
+    const f = e.target.closest?.("[data-rsiw-form]");
+    if (!f) return;
+    e.preventDefault();
+    setWatch("add", f.elements.sym.value);
+  });
 }
 
 function seriesFor(syms, win) {
@@ -139,8 +180,9 @@ function cardHtml(sym, r) {
 
 /** Seção da Alocação: um cartão por ativo (cabe no celular sem rolagem lateral). */
 export function rsiSectionHtml(now = Date.now()) {
+  const ctl = watchCtlHtml();
   const o = rsiReads(now);
-  if (!o.rows.length) return "";
+  if (!o.rows.length) return `<details class="card al-rsi" open><summary><b>IFR inteligente</b></summary>${ctl}<p class="dim">Nenhum ativo ligado.</p></details>`; // prettier-ignore
   const sev = (row) => SEV[shownState(row.sym, row.read)?.st] ?? 9;
   const sorted = [...o.rows].sort((a, b) => sev(a) - sev(b) || (b.read.corr?.score ?? -1) - (a.read.corr?.score ?? -1)); // prettier-ignore
   const when = o.at ? new Date(o.at).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" }) : "–"; // prettier-ignore
@@ -154,6 +196,7 @@ export function rsiSectionHtml(now = Date.now()) {
     `Estado${it("Máquina de estados: Normal, Atenção, Deterioração, Exaustão, Correção, Possível reversão, Normalização, Recuperação de momentum, Retomada de tendência. Muda só quando o novo estado se repete em 2 barras fechadas de 5 min; 'provisório' = ainda não confirmado.")}`, // prettier-ignore
   ].join(" · ");
   return `<details class="card al-rsi" open><summary><b>IFR inteligente</b> <span class="dim">RSI Intelligence: preço + IFR por ativo (modo sombra)</span></summary>
+  ${ctl}
   <p class="rsi-leg dim" data-keep>${legend}</p>
   <div class="rsi-cards">${sorted.map(({ sym, read }) => cardHtml(sym, read)).join("")}</div>
   <p class="dim" data-keep>Fonte ${esc(o.src)} · barras de ${when} · ${o.regular ? "pregão aberto: * = intrabar" : "pregão fechado: última leitura, sem avisos"}. Scores só com barras fechadas; tempo desatualizado não confirma. Pesos registrados sem validação aprovada (docs/ESTUDO-IFR-INTELIGENTE.md): leitura informativa, não bloqueia operação nem envia ordem. Material educacional; não é recomendação de investimento.</p></details>`; // prettier-ignore
@@ -185,6 +228,7 @@ export function trackRsi(now = Date.now()) {
     for (const a of alerts) {
       log.push(a);
       if (a.notify === false) continue; // encerramento: só registro
+      if (!rsiMayNotify(sym, portSyms(), state.prefs?.rsiWatch)) continue; // só ativo ligado e chave geral ligada
       osNotify(`${a.kind === "risco" ? "⚠" : "ℹ"} ${a.title}`, a.body, "./?tab=alloc", { tag: `rsi-${sym}-${a.ev}` }); // prettier-ignore
     }
   }
