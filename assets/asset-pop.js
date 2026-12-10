@@ -3,7 +3,8 @@
 import { esc, num, pct } from "./format.js";
 import { hq } from "./help.js";
 import { drawerChart } from "./charts.js";
-import { bindPinch, carryZoom, sessionRun, yBounds } from "./chart-zoom.js";
+import { bindPinch, carryZoom, yBounds } from "./chart-zoom.js";
+import { nextSessSel, selReturn, sessReturns, sessSpan } from "./sess-window.js";
 import { fetchJSON } from "./net.js";
 import { barsKey, getBars, peekBars } from "./bars-hub.js";
 import { alpha, pal } from "./theme.js";
@@ -344,6 +345,7 @@ export function intradaySeries(j, days, live = null, nowSec = Date.now() / 1000)
     close: c,
     sess,
     ref,
+    regRef: prev >= 0 ? b.c[prev] : null, // último fechamento regular antes do 1º dia mostrado (base do pré)
     live: c.length > idx.length,
     days: keep.length,
   };
@@ -612,22 +614,37 @@ function applyZoom(z) {
     rs.options.scales.x.max = sc.x.max;
     rs.update("none");
   }
-  paintSess(zoom.sessList);
+  paintSess(zoom.sessList, zoom.rets);
 }
 
 /** Botões Tudo / Pré / Pregão / Pós (sessões presentes) ou só "Tudo" quando há zoom. */
-function paintSess(list = []) {
+function paintSess(list = [], rets = null) {
   const el = document.getElementById("apSess");
   if (!el) return;
   const zoomed = zoom && (zoom.min > 0 || (zoom.n && zoom.max < zoom.n - 1));
-  const opts = SESS.filter(([k]) => k === "all" || list.includes(k));
+  const sel = zoom?.sess ?? [];
+  const has = (k) => list.includes(k) || (k === "post" && list.includes("night"));
+  const opts = SESS.filter(([k]) => k === "all" || has(k));
   el.hidden = opts.length < 2 && !zoomed;
-  const on = zoom?.sess ?? (zoomed ? null : "all");
-  el.innerHTML = opts
-    .map(([k, l]) => `<button data-ap-sess="${k}" aria-pressed="${on === k}">${k === "all" && zoomed && !zoom?.sess ? "↺ Tudo" : l}</button>`)
-    .join(""); // prettier-ignore
-  if (zoom) zoom.sessList = list;
+  const r = (k) => {
+    const v = rets?.[k];
+    return v == null ? "" : ` <b class="${retCls(v)}">${retHtml(v)}</b>`;
+  };
+  const tot = sel.length > 1 && rets ? selReturn(rets, sel) : null;
+  el.innerHTML =
+    opts
+      .map(([k, l]) => k === "all"
+        ? `<button data-ap-sess="all" aria-pressed="${!sel.length && !zoomed}">${zoomed && !sel.length ? "↺ Tudo" : l}</button>`
+        : `<button data-ap-sess="${k}" aria-pressed="${sel.includes(k)}" title="${SESS_TIP[k]}">${l}${r(k)}</button>`)
+      .join("") +
+    (tot != null ? `<span class="ap-sess-tot" title="Rentabilidade do trecho escolhido">${sel.map((k) => SESS.find((x) => x[0] === k)[1]).join(" + ")}: <b class="${retCls(tot)}">${retHtml(tot)}</b></span>` : ""); // prettier-ignore
+  if (zoom) Object.assign(zoom, { sessList: list, rets });
 }
+const SESS_TIP = {
+  pre: "Pré-mercado: último preço do pré contra o fechamento anterior. Toque com o Pregão para ver os dois juntos.",
+  reg: "Pregão: último preço do pregão contra o fechamento anterior. Combina com o Pré ou com o Pós.",
+  post: "Pós-mercado: último preço do pós contra o fechamento do pregão de hoje. Toque com o Pregão para ver os dois juntos.",
+};
 
 // com o painel do ativo aberto, pinça fora do gráfico não amplia a tela (só o gráfico tem zoom)
 let pageLock = false;
@@ -662,8 +679,14 @@ function drawIntra(sym, j, win) {
   const up = s.close.at(-1) >= s.ref;
   const list = [...new Set(s.sess ?? [])];
   lastSess = s.sess;
+  const pick = () => (zoom?.win === win && zoom.sess?.length ? zoom.sess : null);
+  const rets = INTRA[win] === 1 && s.sess ? sessReturns(s.close, s.sess, s.regRef ?? s.ref) : null;
+  if (zoom?.win === win && zoom.sess?.length) {
+    // seleção de sessão: o recorte acompanha a série ao vivo (o trecho cresce com o preço novo)
+    const sp = sessSpan(s.sess, zoom.sess);
+    if (sp) zoom = { ...zoom, ...sp, n: s.close.length };
+  }
   const z = zoomFor(win, s.close.length);
-  const pick = () => (zoom?.win === win ? zoom.sess : null);
   const base = (i) => EXT_COLOR(s.sess[i]) ?? (up ? pal().buy : pal().sell);
   touchTip(
     drawerChart("apChart", {
@@ -671,7 +694,7 @@ function drawIntra(sym, j, win) {
       data: { labels: s.labels, datasets: [
       { label: sym, data: s.close, borderColor: up ? pal().buy : pal().sell, borderWidth: 1.6, pointRadius: 0,
         // pré-mercado em azul, pós-mercado em violeta (tracejados); pregão regular na cor da variação
-        segment: s.sess ? { borderColor: (x) => (pick() && s.sess[x.p1DataIndex] !== pick() ? fade(base(x.p1DataIndex)) : EXT_COLOR(s.sess[x.p1DataIndex])), borderDash: (x) => (s.sess[x.p1DataIndex] !== "reg" ? [3, 2] : undefined) } : undefined },
+        segment: s.sess ? { borderColor: (x) => (pick() && !pick().includes(s.sess[x.p1DataIndex] === "night" ? "post" : s.sess[x.p1DataIndex]) ? fade(base(x.p1DataIndex)) : EXT_COLOR(s.sess[x.p1DataIndex])), borderDash: (x) => (s.sess[x.p1DataIndex] !== "reg" ? [3, 2] : undefined) } : undefined },
       { label: INTRA[win] === 1 ? "Fechamento anterior" : "Início da janela", data: s.close.map(() => s.ref), borderColor: pal().text, borderWidth: 1, borderDash: [4, 4], pointRadius: 0 },
       ...bandSets(s.close, 0),
     ] }, // prettier-ignore
@@ -687,7 +710,7 @@ function drawIntra(sym, j, win) {
   if (zoom?.win !== win)
     zoom = { win, min: 0, max: s.close.length - 1, n: s.close.length, sess: null };
   if (z) applyZoom({ min: z.min, max: z.max });
-  paintSess(list);
+  paintSess(list, rets);
   pinch();
   paintLegend([
     [INTRA[win] === 1 ? "Fechamento anterior" : "Início da janela", pal().text, null, null, true],
@@ -805,7 +828,7 @@ export function mountAssetPanel(sym, local, extra = {}) {
           if (document.hidden) return;
           drawIntra(sym, await loadIntra(sym, false, iv), win);
         },
-        iv ? 15_000 : 60_000,
+        15_000, // preço ao vivo a cada 15 s (barras vêm da central, sem pedido novo fora da virada)
       );
       return;
     }
@@ -842,8 +865,9 @@ export function mountAssetPanel(sym, local, extra = {}) {
         const ch = globalThis.Chart?.getChart?.(document.getElementById("apChart"));
         if (!ch || !zoom) return;
         const n = ch.data.labels.length;
-        const run = k === "all" ? null : sessionRun(lastSess, k);
-        zoom = { ...zoom, sess: run ? k : null, ...(run ?? { min: 0, max: n - 1 }), n };
+        const sel = k === "all" ? [] : nextSessSel(zoom.sess, k);
+        const run = sel.length ? sessSpan(lastSess, sel) : null;
+        zoom = { ...zoom, sess: run ? sel : null, ...(run ?? { min: 0, max: n - 1 }), n };
         return current?.go?.(current.win);
       }
       const ind = e.target.closest("[data-ap-ind]");
