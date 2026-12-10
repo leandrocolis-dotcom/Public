@@ -2356,6 +2356,7 @@ html:root body #view[data-swipe-in="left"] {
   }
   .pf-t .m-px {
     flex: 0 0 100%;
+    text-align: right; /* embaixo do preço ao vivo, como diz o cabeçalho "Preço · PM" */
   }
   .pf-t .m-px:empty {
     display: none;
