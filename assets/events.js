@@ -42,6 +42,7 @@ import { openAssetPage } from "./search-view.js";
 import { FLOW_BY_SYM } from "./flow-universe.js";
 import { openRegimeHistory, selectRegimeWindow } from "./regime-history-view.js";
 import { GROUPS, TAB_ALIAS, hooks, savePrefs, state, store } from "./state.js";
+import { orderGroups } from "./ui.js";
 import { toast } from "./widgets.js";
 
 /** Copia um texto curto para a área de transferência (com reserva para navegador sem clipboard API). */
@@ -911,7 +912,7 @@ export function initEvents(h) {
     // 1 a 5: seções (volta à última sub-aba aberta em cada uma)
     const n = Number(e.key);
     if (n >= 1 && n <= GROUPS.length) {
-      const g = GROUPS[n - 1];
+      const g = orderGroups(GROUPS, state.prefs.groupOrder)[n - 1]; // mesma ordem do dock
       const last = state.prefs.groupLast?.[g.id];
       state.prefs.tab = g.tabs.includes(last) ? last : g.tabs[0];
       savePrefs();

@@ -2387,3 +2387,18 @@ html:root body #view[data-swipe-in="left"] {
     inset: -10px -10px;
   }
 }
+/* Seções do dock/barra lateral reordenáveis (10/12/2026): mesmo realce do arrasto das sub-abas */
+[data-order-key] > .tab {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+[data-order-key] > .tab.st-drag {
+  outline: 2px dashed var(--accent, currentColor);
+  outline-offset: -2px;
+  opacity: 0.85;
+  cursor: grabbing;
+}
+[data-order-key].st-dragging {
+  cursor: grabbing;
+}

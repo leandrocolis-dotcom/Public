@@ -39,7 +39,7 @@ function groupButton(g, i, current, prefs, kbd) {
   const last = prefs.groupLast?.[g.id];
   const vis = visibleTabs(g.tabs);
   const tab = on ? current : vis.includes(last) ? last : vis[0];
-  return `<button class="tab" role="tab" data-tab="${tab}" aria-selected="${on}" title="${esc(`${g.label}: ${g.q}`)}">${ICONS[GROUP_ICON[g.id]] ?? ""}<span class="lb">${esc(g.label)}</span>${kbd ? `<kbd>${i + 1}</kbd>` : ""}</button>`;
+  return `<button class="tab" role="tab" data-tab="${tab}" data-gid="${g.id}" aria-selected="${on}" title="${esc(`${g.label}: ${g.q}`)}">${ICONS[GROUP_ICON[g.id]] ?? ""}<span class="lb">${esc(g.label)}</span>${kbd ? `<kbd>${i + 1}</kbd>` : ""}</button>`;
 }
 
 /** innerHTML só se o conteúdo mudou (guarda a última string no próprio elemento). */
@@ -47,8 +47,18 @@ export function setHtml(el, html) {
   if (el && el._html !== html) el.innerHTML = el._html = html;
 }
 
+/** Seções na ordem escolhida pelo usuário (arrastando no dock/barra lateral, `prefs.groupOrder`); novas no fim. */
+export function orderGroups(groups, order = []) {
+  const ids = orderTabs(
+    groups.map((g) => g.id),
+    order,
+  );
+  return ids.map((id) => groups.find((g) => g.id === id));
+}
+
 /** Desenha a navegação: as 5 seções na barra lateral (computador) e no dock (celular). */
-export function renderNav(groups, tabs, current, prefs) {
+export function renderNav(groups0, tabs, current, prefs) {
+  const groups = orderGroups(groups0, prefs.groupOrder);
   // só reescreve quando muda (a cada pacote ao vivo a navegação é a mesma; reescrever tirava o foco do teclado)
   setHtml(document.getElementById("tabs"), groups.map((g, i) => groupButton(g, i, current, prefs, true)).join("")); // prettier-ignore
   setHtml(document.getElementById("dock"), groups.map((g, i) => groupButton(g, i, current, prefs, false)).join("")); // prettier-ignore

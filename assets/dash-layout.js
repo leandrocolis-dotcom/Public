@@ -194,13 +194,17 @@ export function initTabDrag(onSave) {
   );
   document.addEventListener("touchend", () => live && active?.up());
   document.addEventListener("contextmenu", (e) => {
-    if (live || e.target.closest?.(".subtabs[data-order-key] .subtab")) e.preventDefault();
+    if (live || e.target.closest?.(".subtabs[data-order-key] .subtab, [data-order-key] > .tab"))
+      e.preventDefault();
   });
   document.addEventListener("pointerdown", (e) => {
     if (e.button !== 0) return;
-    const tab = e.target.closest(".subtabs[data-order-key] > .subtab");
+    // sub-abas e, desde 10/12/2026, as seções do dock (celular) e da barra lateral (computador, vertical)
+    const tab = e.target.closest(".subtabs[data-order-key] > .subtab, [data-order-key] > .tab");
     if (!tab) return;
     const nav = tab.parentElement;
+    const [k0, k1] = nav.children;
+    const vert = !!k1 && Math.abs(k1.getBoundingClientRect().top - k0.getBoundingClientRect().top) > Math.abs(k1.getBoundingClientRect().left - k0.getBoundingClientRect().left); // prettier-ignore
     const x0 = e.clientX;
     const y0 = e.clientY;
     const touch = e.pointerType === "touch";
@@ -231,15 +235,16 @@ export function initTabDrag(onSave) {
       }
       ev.preventDefault();
       const r0 = nav.getBoundingClientRect();
-      if (ev.clientX < r0.left + 30) nav.scrollLeft -= 12;
-      else if (ev.clientX > r0.right - 30) nav.scrollLeft += 12;
+      if (!vert && ev.clientX < r0.left + 30) nav.scrollLeft -= 12;
+      else if (!vert && ev.clientX > r0.right - 30) nav.scrollLeft += 12;
+      const [p, lo, hi] = vert ? [ev.clientY, "top", "bottom"] : [ev.clientX, "left", "right"];
       const over = [...nav.children].find((b) => {
         const r = b.getBoundingClientRect();
-        return b !== tab && ev.clientX >= r.left && ev.clientX <= r.right;
+        return b !== tab && p >= r[lo] && p <= r[hi];
       });
       if (!over) return;
       const r = over.getBoundingClientRect();
-      if (ev.clientX < r.left + r.width / 2) over.before(tab);
+      if (p < (r[lo] + r[hi]) / 2) over.before(tab);
       else over.after(tab);
     };
     const cleanup = (done) => {
@@ -264,7 +269,7 @@ export function initTabDrag(onSave) {
         setTimeout(() => document.removeEventListener("click", stop, { capture: true }), 400);
         onSave(
           nav.dataset.orderKey,
-          [...nav.children].map((b) => b.dataset.tab),
+          [...nav.children].map((b) => b.dataset.gid ?? b.dataset.tab),
         );
       }
       const fn = afterDrag;

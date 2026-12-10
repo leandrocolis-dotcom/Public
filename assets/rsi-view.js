@@ -9,7 +9,9 @@ import { frameValues, rsiFramesOf, tailInfo } from "./rsi-calc.js";
 import { rsiRead } from "./rsi-scores.js";
 import { STATES, candidateState, stateLabel } from "./rsi-state.js";
 import { divSignal } from "./rsi-divergence.js";
-import { RSI_ALERT_CFG, entryAlert, rsiTodo, rsiTransitions } from "./rsi-alerts.js";
+import { RSI_ALERT_CFG, entryAlert, rsiTransitions } from "./rsi-alerts.js";
+import { liveMove, quotePx, screenTodo } from "./rsi-live.js";
+import { fetchQuotes, hubQuote, liveQuote } from "./quote-hub.js";
 import { gridHtml, initGrid } from "./data-grid.js";
 import { usSession } from "./sessions.js";
 import { osNotify } from "./signal-center.js";
@@ -114,13 +116,23 @@ export function rsiReads(now = Date.now()) {
   const regular = ses === "open";
   const ext = !regular; // fora do pregão: regular + pré/pós depois do último fechamento
   const nowS = Math.floor(now / 1000);
+  // preço AO VIVO (pregão, pré e pós): canal do app ou central de cotações; o motor segue nas barras fechadas
+  if (syms.length && typeof window !== "undefined")
+    fetchQuotes(syms, { id: "ifr", ttl: 30_000 }).then((r) => r?.fetched && rerender()).catch(() => {}); // prettier-ignore
   const rows = syms.map((sym) => {
     const s5 = b5.series[sym];
     const s1 = b1.series[sym];
     const frames = s5 ? rsiFramesOf(s5, s1, nowS, { regular: ses !== "closed", ext }) : null;
     const read = frames ? rsiRead(frames) : { ok: false, reason: b5.loading ? "carregando" : "sem barras", values: {} }; // prettier-ignore
     if (frames) (state.rsiVals ??= {})[sym] = frameValues(frames);
-    return { sym, read, tracked: trackedSet.has(sym), tail: ext ? tailInfo(s5) : null };
+    const lp = quotePx(liveQuote(sym, now) ?? hubQuote(sym));
+    const mv = lp && frames?.m5?.ok ? liveMove(lp.px, frames.m5.closed.c, read.ctx?.atr) : null;
+    const live = mv
+      ? { ...mv, ses: lp.ses, at: lp.at }
+      : lp
+        ? { px: lp.px, ses: lp.ses, at: lp.at }
+        : null;
+    return { sym, read, live, tracked: trackedSet.has(sym), tail: ext ? tailInfo(s5) : null };
   });
   // resumo para a janela do ativo (painel do IFR): sem importar esta tela de lá
   state.rsiBrief = Object.fromEntries(rows.filter((x) => x.read.ok).map(({ sym, read }) => { const sm = shownState(sym, read); return [sym, { label: sm ? stateLabel(sm.st, read.side) : null, prov: !!sm?.prov, m60: read.mtf?.v?.m60 ?? null, mtf: read.mtf?.kind, pr: read.pr?.label }]; })); // prettier-ignore
@@ -148,16 +160,25 @@ function shownState(sym, read) {
 }
 
 /** Uma linha por ativo: leitura, estado mostrado e o "o que fazer" (rsi-alerts.js, linguagem de ação). */
-function ifrRow(sym, read, tail = null) {
+function ifrRow(sym, read, tail = null, live = null) {
   const sm = read.ok ? shownState(sym, read) : null;
   const entry = !!rsiEntry(read)?.ok;
   const div = read.ok ? divSignal(read) : null;
-  let todo = rsiTodo(read, sm?.st ?? null, entry);
-  // divergência altista forte com o lado comprador: compra com a força confirmando a tendência
-  if (div?.hot && (read.side ?? 0) >= 0 && todo.tone !== "sell")
-    todo = { label: "Comprar: alta confirmada", tone: "buy", tip: `${div.label}: ${div.what}. Compre com stop abaixo do fundo recente.` }; // prettier-ignore
+  const todo = screenTodo(read, sm?.st ?? null, entry, div, live); // rsiTodo + divergência + trava do preço ao vivo
   const name = state.valuation?.rows?.find((x) => x.sym === sym)?.name;
-  return { id: sym, sym, name, read, sm, entry, todo, div, tail, tone: div?.hot ? "dg-hot" : "" };
+  return {
+    id: sym,
+    sym,
+    name,
+    read,
+    sm,
+    entry,
+    todo,
+    div,
+    tail,
+    live,
+    tone: div?.hot && todo.tone === "buy" ? "dg-hot" : "",
+  };
 }
 
 const HDR_SES = { open: "pregão aberto", pre: "pré-mercado: leitura com o pós e o pré", post: "pós-mercado: leitura com o pós" }; // prettier-ignore
@@ -167,6 +188,19 @@ function sesTag(tail) {
   if (!tail?.ses || !SES_TXT[tail.ses]) return "";
   const at = new Date(tail.t * 1000 + 5 * 60_000).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" }); // prettier-ignore
   return ` <small class="ifr-ses" title="Leitura com ${tail.n} barra(s) de 5 min do ${SES_TXT[tail.ses]}-mercado depois do último fechamento; última às ${at} (Brasília)">${SES_TXT[tail.ses]}</small>`; // prettier-ignore
+}
+
+/** Preço AO VIVO (pregão, pré ou pós) com seta quando andou ≥ 0,5 ATR em ~15 min; sem cotação, o fechamento da barra. */
+function pxCell(r) {
+  const px = r.live?.px ?? r.read.price;
+  if (!Number.isFinite(px)) return "–";
+  const mv = r.live?.falling ? ["down", "▼"] : r.live?.rising ? ["up", "▲"] : null;
+  const d = Number.isFinite(r.live?.d)
+    ? ` · ${(r.live.d * 100).toFixed(1).replace("-", "−")}% em ~15 min`
+    : "";
+  const tip = `Preço ao vivo${r.live?.ses && r.live.ses !== "reg" ? ` (${SES_TXT[r.live.ses] ?? r.live.ses}-mercado)` : ""}${d}${Number.isFinite(r.read.price) ? ` · última barra de 5 min fechada US$ ${r.read.price.toFixed(2)}` : ""}`; // prettier-ignore
+  const ses = r.live?.ses && SES_TXT[r.live.ses] ? { ses: r.live.ses, n: r.tail?.n ?? 0, t: r.tail?.t ?? r.live.at } : r.tail; // prettier-ignore
+  return `<span title="${esc(tip)}"${mv ? ` class="${mv[0]}"` : ""}>US$ ${px.toFixed(2)}${mv ? ` ${mv[1]}` : ""}</span>${sesTag(ses)}`; // prettier-ignore
 }
 
 const ifrVal = (k) => (r) => r.read.values?.[k]?.v ?? null;
@@ -198,7 +232,7 @@ export const IFR_COLS = [
   { id: "todo", th: "O que fazer", tip: "Leitura do IFR inteligente em uma ação: entrar, proteger (stop/realizar), aguardar ou manter.", val: (r) => TONE_RANK[r.todo.tone] ?? 9, td: (r) => `<span class="dg-todo ${TONE_CLS[r.todo.tone] ?? "dim"}" title="${esc(r.todo.tip ?? "")}">${esc(r.todo.label)}</span>` }, // prettier-ignore
   { id: "entry", th: "Entrada", tip: "✅ = bom ponto de entrada (IFR 5 min abaixo de 70 com o filtro de compra favorável; filtro ✅ Entrada).", val: (r) => (r.entry ? 1 : 0), td: (r) => (r.entry ? "✅" : '<span class="dim">–</span>') }, // prettier-ignore
   { id: "div", th: "Divergência", tip: "Só com pivôs confirmados. ▲▲ verde = altista forte ou confirmada no 5 e no 15 min (✓✓): força confirmando a tendência para comprar. ▼ rosado = baixista.", val: (r) => r.div?.score ?? null, td: divCell }, // prettier-ignore
-  { id: "px", th: "Preço", num: true, val: (r) => r.read.price ?? null, td: (r) => (Number.isFinite(r.read.price) ? `US$ ${r.read.price.toFixed(2)}${sesTag(r.tail)}` : "–") }, // prettier-ignore
+  { id: "px", th: "Preço", num: true, val: (r) => r.live?.px ?? r.read.price ?? null, td: pxCell }, // prettier-ignore
   { id: "st", th: "Estado", tip: "Estado da máquina do IFR; * = ainda sem 2 barras de 5 min de confirmação.", val: (r) => SEV[r.sm?.st] ?? 9, td: (r) => (r.sm ? `<span class="${STATES[r.sm.st]?.tone ?? "dim"}" title="${esc(r.sm.why ?? STATES[r.sm.st]?.entry ?? "")}">${esc(STATES[r.sm.st]?.label ?? "–")}${r.sm.prov ? "*" : ""}</span>` : '<span class="dim">–</span>') }, // prettier-ignore
   { id: "side", th: "Movimento", tip: "Lado que domina nos tempos maiores (5, 15 e 60 min).", val: (r) => r.read.side ?? null, td: (r) => (r.read.side > 0 ? '<span class="up">▲ comprador</span>' : r.read.side < 0 ? '<span class="down">▼ vendedor</span>' : '<span class="dim">–</span>') }, // prettier-ignore
   { id: "m1", th: "IFR 1m", num: true, tip: "IFR 9 em barras de 1 min (complementar). ≥ 70 vermelho, ≤ 30 verde.", val: ifrVal("m1"), td: ifrCell("m1") }, // prettier-ignore
@@ -267,7 +301,7 @@ export function rsiTableHtml(now = Date.now()) {
   const L = lists.find((l) => l.id === f.list);
   const inList = L ? new Set(upSyms(L)) : null;
   const nTrack = o.rows.filter((r) => r.tracked).length;
-  const all = o.rows.filter((r) => (inList ? inList.has(r.sym) : r.tracked)).map(({ sym, read, tail }) => ifrRow(sym, read, tail)); // prettier-ignore
+  const all = o.rows.filter((r) => (inList ? inList.has(r.sym) : r.tracked)).map(({ sym, read, tail, live }) => ifrRow(sym, read, tail, live)); // prettier-ignore
   // ordem padrão (antes de arrastar): proteger, entrar, aguardar, manter; no empate, estado mais grave
   all.sort((a, b) => (TONE_RANK[a.todo.tone] ?? 9) - (TONE_RANK[b.todo.tone] ?? 9) || (SEV[a.sm?.st] ?? 9) - (SEV[b.sm?.st] ?? 9)); // prettier-ignore
   const rows = all.filter((r) => ifrPass(r, f));
@@ -342,8 +376,9 @@ export function trackRsi(now = Date.now()) {
   let changed = false;
   const lmap = listMap();
   const cfgW = rsiWatchCfg(state.prefs?.rsiWatch);
-  for (const { sym, read, tracked } of o.rows) {
-    if (!read.ok || read.stale) continue;
+  for (const { sym, read: read0, tracked, live } of o.rows) {
+    if (!read0.ok || read0.stale) continue;
+    const read = Number.isFinite(live?.px) ? { ...read0, price: live.px } : read0; // aviso com o preço de agora
     const { alerts, next } = rsiTransitions(sym, read, st[sym], now);
     // ponto de entrada ✅ (mesma regra da Watchlist): avisa quando passa de "não" para "sim", com cooldown
     const ent = !!rsiEntry(read)?.ok;
@@ -360,6 +395,7 @@ export function trackRsi(now = Date.now()) {
     for (const a of alerts) {
       log.push(a);
       if (a.notify === false) continue; // encerramento: só registro
+      if (live?.falling && (a.ev === "entry" || a.advice?.tone === "buy")) continue; // compra com o preço caindo agora: só registro
       // ativo acompanhado (carteira/extras): todos os tipos; ativo de lista: só os tipos escolhidos na lista
       const byTracked = tracked && rsiMayNotify(sym, portSyms(), state.prefs?.rsiWatch);
       if (!byTracked && !rsiListMayNotify(sym, a.ev, lmap, cfgW.notify)) continue;

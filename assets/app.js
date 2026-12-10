@@ -20,7 +20,7 @@ import { ASSETS } from "./universe.js";
 import { ago, esc, fmtDT, fmtTime, setDecimalSep } from "./format.js";
 import { applyLiveToFlow, applyLiveToPrices, lateQuotes, nyDate } from "./live.js";
 import { valuePortfolio, withNight } from "./portfolio.js";
-import { initUi, reloadUi, renderNav, subNavHtml } from "./ui.js";
+import { initUi, orderGroups, reloadUi, renderNav, subNavHtml } from "./ui.js";
 import { enhance, initSpotlight } from "./motion.js";
 import { FLOW_ASSETS } from "./flow-universe.js";
 import { STEPS, nextAuto, usSession } from "./refresh.js";
@@ -1020,12 +1020,16 @@ initSettingsSync((keys) => {
 });
 initDashLayout(() => render());
 initTabDrag((key, ids) => {
-  state.prefs.tabOrder = { ...state.prefs.tabOrder, [key]: ids };
+  // seções do dock/barra lateral (10/12/2026): ordem própria; sub-abas: por seção
+  if (key === "groups") state.prefs.groupOrder = ids;
+  else state.prefs.tabOrder = { ...state.prefs.tabOrder, [key]: ids };
   savePrefs();
+  render();
 });
 // deslizar o dedo para o lado troca de seção do dock (sub-abas só pelo toque), como no VetorX
 initTabSwipe({
-  strip: () => swipeStrip(GROUPS, state.prefs.tab, state.prefs),
+  strip: () =>
+    swipeStrip(orderGroups(GROUPS, state.prefs.groupOrder), state.prefs.tab, state.prefs),
   current: () => state.prefs.tab,
   go: (tab) => {
     if (state.playing) toggleReplay();
