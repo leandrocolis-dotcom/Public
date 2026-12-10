@@ -2320,3 +2320,15 @@ html:root body #view[data-swipe-in="left"] {
     width: 1%;
   }
 }
+
+/* Manchetes também no mouse em até 2 linhas (10/12/2026: no computador a manchete terminava em "…") */
+.hl-box {
+  height: max(36px, 2.6em);
+}
+.hl-x {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  white-space: normal;
+  line-height: 1.25;
+}

@@ -579,3 +579,49 @@
     grid-row: 1;
   }
 }
+
+/* mapa de calor (10/12/2026): nome do bloco quebra em até 2 linhas em vez de "Euro Sto…" */
+.tile b {
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+/* título do grupo: o nome encolhe, a contagem fica sempre à vista; em grupo estreito, sem versalete
+   (caixa alta + espaçamento ocupavam ~30% a mais e cortavam "EUA: estilos e tamanho") */
+.tm-head {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+}
+.tm-head .tm-l {
+  font-style: normal;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tm-head span {
+  flex: 0 0 auto;
+}
+.tm-head.tm-narrow {
+  text-transform: none;
+  letter-spacing: 0;
+}
+/* temas Cofre reservam 28 px ao título: cabem 2 linhas de 12 px no grupo estreito */
+html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
+  .tm-head.tm-narrow {
+  padding-top: 0;
+  padding-bottom: 0;
+}
+html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
+  .tm-head.tm-narrow
+  .tm-l {
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}

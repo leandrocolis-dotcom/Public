@@ -133,7 +133,7 @@ export function drawTreemap(ctx, rows) {
     const showHead = gr.h > 44 && gr.w > 60;
     const gw = gr.w - GAP;
     const gh = gr.h - GAP;
-    html += `<div class="tm-group" style="left:${gr.x}px;top:${gr.y}px;width:${gw}px;height:${gh}px">${showHead ? `<button class="tm-head" data-group="${g.id}" title="${zoomed ? "Voltar a todos os grupos" : `Ampliar ${esc(g.label)}`}">${esc(g.label)} <span>${members.length}</span></button>` : ""}</div>`;
+    html += `<div class="tm-group" style="left:${gr.x}px;top:${gr.y}px;width:${gw}px;height:${gh}px">${showHead ? `<button class="tm-head${gw < 240 ? " tm-narrow" : ""}" data-group="${g.id}" title="${zoomed ? "Voltar a todos os grupos" : `Ampliar ${esc(g.label)}`}"><i class="tm-l">${esc(g.label)}</i> <span>${members.length}</span></button>` : ""}</div>`;
     const inner = {
       x: gr.x + 1,
       y: gr.y + (showHead ? HEAD : 1),
