@@ -15,7 +15,11 @@ export function clampOffset(dx, dy, box, view, keep = 96) {
 
 let pos = { dx: 0, dy: 0 };
 
+/** No celular (≤ 700 px) a janela fica parada: sem arrasto e sem deslocamento (10/12/2026, pedido do usuário). */
+const fixedWin = () => typeof matchMedia === "function" && matchMedia("(max-width: 700px)").matches;
+
 function apply(box) {
+  if (fixedWin()) pos = { dx: 0, dy: 0 };
   box.style.setProperty("--dx", `${pos.dx}px`);
   box.style.setProperty("--dy", `${pos.dy}px`);
 }
@@ -32,8 +36,8 @@ export function initDrawerDrag() {
   box.addEventListener("pointerdown", (e) => {
     const h = e.target.closest(HANDLE);
     if (!h || e.button > 0 || e.target.closest("button, a, input, select, [role=button], .hq, .it")) return; // prettier-ignore
-    // no celular só o puxador arrasta: o título rola a janela normalmente
-    if (e.pointerType === "touch" && !h.matches(".drawer-grip")) return;
+    // toque nunca move a janela (só o mouse arrasta); tela estreita também não
+    if (e.pointerType === "touch" || e.pointerType === "pen" || fixedWin()) return;
     start = { x: e.clientX, y: e.clientY, ...pos };
     box.setPointerCapture(e.pointerId);
     box.classList.add("dragging");

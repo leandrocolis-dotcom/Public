@@ -2114,3 +2114,21 @@ html .dp td.s {
 .dp td.s .sp {
   max-width: 100%;
 }
+
+/* No celular a janela do ativo não se move nem rola de lado (10/12/2026, pedido do usuário): sem deslocamento do
+   arrasto, só rolagem vertical; o gráfico mantém os próprios gestos (mira, desenho). */
+@media (max-width: 700px) {
+  .drawer-box {
+    --dx: 0px !important;
+    --dy: 0px !important;
+    overflow-x: hidden;
+    overscroll-behavior-x: none;
+  }
+  .drawer:has(#apChart) .drawer-box,
+  .drawer-grip {
+    touch-action: pan-y;
+  }
+  .drawer-grip {
+    cursor: default;
+  }
+}
