@@ -9,7 +9,7 @@ import { barsKey, getBars, peekBars } from "./bars-hub.js";
 import { alpha, pal } from "./theme.js";
 import { savePrefs, state } from "./state.js";
 import { bindChartFull } from "./chart-full.js";
-import { INDICATORS, TOOLS, addDrawing, bollinger, drawingsFor, indOn, rsi, rsiReading, shortLab, smaOf, taPlugin } from "./chart-ta.js"; // prettier-ignore
+import { INDICATORS, TOOLS, addDrawing, bollinger, drawingsFor, indOn, rsi, rsiLine, shortLab, smaOf, taPlugin } from "./chart-ta.js"; // prettier-ignore
 import { it } from "./info-tips.js";
 import { mkt } from "./market.js";
 import { fetchQuotes, hubQuote } from "./quote-hub.js";
@@ -434,19 +434,54 @@ function rsiZones(p) {
   };
 }
 
-/** Frase do último IFR embaixo do painel (zona + leitura curta). */
+/** Tempo gráfico das barras da janela aberta (o IFR 14 é calculado nelas). */
+const tfOf = (win) => (win === "1min" ? "1 min" : INTRA[win] ? "5 min" : "diário");
+
+/** Linha única do último IFR embaixo do painel (índice, tempo gráfico, valor e contexto do IFR inteligente). */
 function paintRsiRead(r, on) {
   const el = document.getElementById("apRsiRead");
   if (!el) return;
   let last = null;
   for (let i = r.length - 1; i >= 0 && last == null; i--) if (Number.isFinite(r[i])) last = r[i];
-  const rd = on ? rsiReading(last) : { zone: null, text: "" };
+  const tf = tfOf(current?.win);
+  const b = state.rsiBrief?.[current?.sym]; // IFR inteligente (Carteira › Alocação), se o ativo é acompanhado
+  const rd = on ? rsiLine(last, tf, tf === "diário" ? null : b) : { zone: null, text: "" };
   el.hidden = !rd.zone;
   if (!rd.zone) return;
   el.dataset.z = rd.zone;
-  const b = state.rsiBrief?.[current?.sym]; // IFR inteligente (Carteira › Alocação), se o ativo é acompanhado
-  const brief = b?.label ? `<span class="ap-rsi-sm dim">IFR inteligente: ${esc(b.label)}${b.mtf ? ` · ${esc(b.mtf)}` : ""}</span>` : ""; // prettier-ignore
-  el.innerHTML = `<span class="ap-rsi-dot" aria-hidden="true"></span><span>${esc(rd.text)}</span>${brief}${it("IFR 14 (índice de força relativa, 0 a 100) mede a força das altas contra as quedas nas últimas 14 barras da janela. Acima de 70 = sobrecompra; abaixo de 30 = sobrevenda; acima de 50 os compradores dominam, abaixo de 50 os vendedores. Zona extrema mostra movimento forte e esticado, não um sinal de virada por si só.")}`; // prettier-ignore
+  el.innerHTML = `<span class="ap-rsi-dot" aria-hidden="true"></span><span>${esc(rd.text)}</span>${it(`IFR 14 (índice de força relativa, 0 a 100) nas barras de ${tf} da janela: força das altas contra as quedas nas últimas 14 barras. Acima de 70 = sobrecompra; abaixo de 30 = sobrevenda; acima de 50 os compradores dominam. A tendência de 60 min vem do IFR inteligente (Carteira › Alocação), quando o ativo é acompanhado; "a confirmar" = ainda sem 2 barras de confirmação. Não é sinal de compra ou venda.`)}`; // prettier-ignore
+}
+
+/** Título do balão do IFR: a hora (ou data) da barra, para não parecer o valor de agora. */
+function rsiTipTitle(items) {
+  const l = String(items?.[0]?.label ?? "");
+  const hm = l.match(/(\d{1,2}:\d{2})/);
+  return hm ? `IFR 14 às ${hm[1]}` : `IFR 14 em ${shortLab(l)}`;
+}
+
+// No toque o balão cobre boa parte do gráfico: aparece ao tocar, fica 3 s e some (tocar de novo mostra outra vez).
+// Mouse segue como antes (passar o mouse). Só limpa o destaque do Chart.js; desenhos e arrastar não mudam.
+export const TOUCH_TIP_MS = 3000;
+function touchTip(ch) {
+  const el = ch?.canvas;
+  if (!el || el.dataset.touchTip) return ch;
+  el.dataset.touchTip = "1";
+  let t = null;
+  const arm = (e) => {
+    if (e.pointerType !== "touch") return;
+    clearTimeout(t);
+    t = setTimeout(() => {
+      const c = globalThis.Chart?.getChart?.(el);
+      if (!c) return;
+      c.tooltip?.setActiveElements?.([], { x: 0, y: 0 });
+      c.setActiveElements?.([]);
+      c.update("none");
+    }, TOUCH_TIP_MS);
+  };
+  el.addEventListener("pointerdown", arm, { passive: true });
+  el.addEventListener("pointermove", arm, { passive: true });
+  el.addEventListener("pointerup", arm, { passive: true });
+  return ch;
 }
 
 /** Painel do IFR 14 embaixo do gráfico (mesmos rótulos). */
@@ -459,23 +494,28 @@ function paintRsi(labels, close, from = 0) {
   const r = rsi(close).slice(from);
   paintRsiRead(r, true);
   const p = pal();
-  drawerChart("apRsi", {
-    type: "line",
-    data: { labels, datasets: [
+  touchTip(
+    drawerChart("apRsi", {
+      type: "line",
+      data: { labels, datasets: [
       { label: "IFR 14", data: r, borderColor: TOUCH, borderWidth: 1.3, pointRadius: 0 },
       { label: "70", data: r.map(() => 70), borderColor: p.sell, borderWidth: 1, borderDash: [3, 4], pointRadius: 0 },
       { label: "50", data: r.map(() => 50), borderColor: p.text3, borderWidth: 1, borderDash: [3, 4], pointRadius: 0 },
       { label: "30", data: r.map(() => 30), borderColor: p.buy, borderWidth: 1, borderDash: [3, 4], pointRadius: 0 },
     ] }, // prettier-ignore
-    plugins: [rsiZones(p)],
-    options: {
-      plugins: { legend: { display: false }, tooltip: { filter: (it) => it.datasetIndex === 0 } },
-      scales: {
-        x: { display: false },
-        y: { position: "right", min: 0, max: 100, afterFit: (ax) => (ax.width = axisW()), afterBuildTicks: (ax) => (ax.ticks = [{ value: 30 }, { value: 50 }, { value: 70 }]) }, // prettier-ignore
+      plugins: [rsiZones(p)],
+      options: {
+        plugins: {
+          legend: { display: false },
+          tooltip: { filter: (it) => it.datasetIndex === 0, callbacks: { title: rsiTipTitle } },
+        },
+        scales: {
+          x: { display: false },
+          y: { position: "right", min: 0, max: 100, afterFit: (ax) => (ax.width = axisW()), afterBuildTicks: (ax) => (ax.ticks = [{ value: 30 }, { value: 50 }, { value: 70 }]) }, // prettier-ignore
+        },
       },
-    },
-  });
+    }),
+  );
 }
 
 // eixo X: sem rotação (no celular a rotação abria um vão à esquerda), datas curtas dd/mm/aa
@@ -597,22 +637,24 @@ function drawIntra(sym, j, win) {
   const z = zoomFor(win, s.close.length);
   const pick = () => (zoom?.win === win ? zoom.sess : null);
   const base = (i) => EXT_COLOR(s.sess[i]) ?? (up ? pal().buy : pal().sell);
-  drawerChart("apChart", {
-    type: "line",
-    data: { labels: s.labels, datasets: [
+  touchTip(
+    drawerChart("apChart", {
+      type: "line",
+      data: { labels: s.labels, datasets: [
       { label: sym, data: s.close, borderColor: up ? pal().buy : pal().sell, borderWidth: 1.6, pointRadius: 0,
         // pré-mercado em azul, pós-mercado em violeta (tracejados); pregão regular na cor da variação
         segment: s.sess ? { borderColor: (x) => (pick() && s.sess[x.p1DataIndex] !== pick() ? fade(base(x.p1DataIndex)) : EXT_COLOR(s.sess[x.p1DataIndex])), borderDash: (x) => (s.sess[x.p1DataIndex] !== "reg" ? [3, 2] : undefined) } : undefined },
       { label: INTRA[win] === 1 ? "Fechamento anterior" : "Início da janela", data: s.close.map(() => s.ref), borderColor: pal().text, borderWidth: 1, borderDash: [4, 4], pointRadius: 0 },
       ...bandSets(s.close, 0),
     ] }, // prettier-ignore
-    plugins: [taFor(sym, win, s.labels, s.close, s.ref, s.close.at(-1) < 10 ? 4 : 2)],
-    options: {
-      interaction: { mode: "index", intersect: false },
-      plugins: { legend: { display: false }, tooltip: tipOpt() },
-      scales: zoomScales(z, s.close),
-    },
-  });
+      plugins: [taFor(sym, win, s.labels, s.close, s.ref, s.close.at(-1) < 10 ? 4 : 2)],
+      options: {
+        interaction: { mode: "index", intersect: false },
+        plugins: { legend: { display: false }, tooltip: tipOpt() },
+        scales: zoomScales(z, s.close),
+      },
+    }),
+  );
   paintRsi(s.labels, s.close);
   if (zoom?.win !== win)
     zoom = { win, min: 0, max: s.close.length - 1, n: s.close.length, sess: null };
@@ -654,21 +696,23 @@ function draw(sym, data, win, extra) {
   ].map(([k, len, color]) => ({ k, len, color, s: smaOf(c, len).slice(from) }));
   const labels = data.dates.slice(from);
   const close = c.slice(from);
-  drawerChart("apChart", {
-    type: "line",
-    data: { labels, datasets: [
+  touchTip(
+    drawerChart("apChart", {
+      type: "line",
+      data: { labels, datasets: [
       { label: sym, data: close, borderColor: p.text, borderWidth: 1.6, pointRadius: 0 },
       ...MA.filter((m) => on[m.k]).map((m) => ({ label: `MM${m.len}`, data: m.s, borderColor: m.color, borderWidth: 1.1, pointRadius: 0 })),
       ...bandSets(c, from),
       ...(extra?.avg ? [{ label: "Preço médio", data: close.map(() => extra.avg), borderColor: p.sell, borderWidth: 1, borderDash: [4, 4], pointRadius: 0 }] : []),
     ] }, // prettier-ignore
-    plugins: [taFor(sym, "d", labels, close, close[0], close.at(-1) < 10 ? 4 : 2)],
-    options: {
-      interaction: { mode: "index", intersect: false },
-      plugins: { legend: { display: false }, tooltip: tipOpt() },
-      scales: zoomScales(zoomFor(win, close.length), close),
-    },
-  });
+      plugins: [taFor(sym, "d", labels, close, close[0], close.at(-1) < 10 ? 4 : 2)],
+      options: {
+        interaction: { mode: "index", intersect: false },
+        plugins: { legend: { display: false }, tooltip: tipOpt() },
+        scales: zoomScales(zoomFor(win, close.length), close),
+      },
+    }),
+  );
   paintRsi(labels, c, from);
   if (zoom?.win !== win) zoom = { win, min: 0, max: close.length - 1, n: close.length, sess: null };
   else if (zoomFor(win, close.length)) applyZoom({ min: zoom.min, max: zoom.max });

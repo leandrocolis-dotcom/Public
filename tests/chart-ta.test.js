@@ -9,6 +9,7 @@ import {
   measure,
   rsi,
   rsiReading,
+  rsiLine,
   smaOf,
 } from "../assets/chart-ta.js";
 import { clampOffset } from "../assets/drawer-drag.js";
@@ -127,5 +128,29 @@ describe("leitura do IFR (rsiReading)", () => {
   it("sem valor não lê nada", () => {
     expect(rsiReading(null)).toEqual({ zone: null, text: "" });
     expect(rsiReading(NaN).zone).toBeNull();
+  });
+});
+
+describe("linha única do IFR (rsiLine)", () => {
+  it("só o gráfico: índice, tempo gráfico e valor", () => {
+    expect(rsiLine(57.2, "5 min").text).toBe("IFR 14 (5 min) = 57: compradores no curto prazo.");
+    expect(rsiLine(41, "diário").text).toBe("IFR 14 (diário) = 41: vendedores.");
+    expect(rsiLine(NaN, "5 min").zone).toBe(null);
+  });
+  it("com o multitempo: 60 min contrário vira repique/correção a confirmar", () => {
+    expect(rsiLine(57, "5 min", { m60: 40, label: "Normal", prov: true }).text).toBe(
+      "IFR 14 (5 min) = 57: compradores no curto prazo; tendência de 60 min ainda vendedora — repique a confirmar.",
+    );
+    expect(rsiLine(44, "5 min", { m60: 62 }).text).toContain(
+      "ainda compradora — correção a confirmar",
+    );
+    expect(rsiLine(60, "1 min", { m60: 50 }).text).toContain("tendência de 60 min neutra.");
+  });
+  it("estado fora do normal em linguagem simples, sem 'provisório'", () => {
+    const t = rsiLine(75, "5 min", { m60: 66, label: "Exaustão", prov: true }).text;
+    expect(t).toBe(
+      "IFR 14 (5 min) = 75: sobrecompra, alta esticada; tendência de 60 min compradora (exaustão, a confirmar).",
+    );
+    expect(t).not.toContain("provisório");
   });
 });
