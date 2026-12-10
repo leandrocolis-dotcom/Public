@@ -1,10 +1,8 @@
 // Carteira › Watchlist (desde 02/12/2026; antes em Mercados › Offshore e Onshore): abas de listas como no Investing.com, colagem de
 // tickers ou da tabela do Investing, e uma tabela com preço, dia, decisão do trader, nota, confiança e a velocidade
 // do fluxo (quadrante, intensidade, força e momento contra o benchmark). Contas puras em watchlist.js.
-import { MAX_LISTS, SESS_LABEL, WATCH_DEFAULT_WIN, WATCH_MAX, WATCH_WINDOWS, activeList, currentSession, normFilter, toggleFilter, itemsOf, benchOf, dailyTail, deleteList, mergeItems, newList, parseWatchlist, removeItem, renameList, watchLists } from "./watchlist.js"; // prettier-ignore
-import { rotationIntraday } from "./rot-intraday.js";
+import { MAX_LISTS, SESS_LABEL, WATCH_MAX, activeList, currentSession, itemsOf, benchOf, deleteList, mergeItems, newList, parseWatchlist, removeItem, renameList, watchLists } from "./watchlist.js"; // prettier-ignore
 import { latestSessionSpeeds } from "./speed-learn.js";
-import { quadrantOf } from "./flow-engine.js";
 import { an, ensureAnalysis } from "./analysis-data.js";
 import { betaOf, corrOf, loadReturns } from "./correl.js";
 import { traderDecision } from "./decision.js";
@@ -18,11 +16,9 @@ import { accelAt, accelSignal } from "./accel.js";
 import { strongTrend } from "./strong-trend.js";
 import { slopeOf } from "./slope.js";
 import { rsiDaily } from "./watch-rsi.js";
-import { frameValues, rsiFramesOf } from "./rsi-calc.js";
+import { rsiFramesOf } from "./rsi-calc.js";
 import { RSI_GROUPS, listGroups, rsiListApply } from "./rsi-watch.js";
-import { rsiRead } from "./rsi-scores.js";
 import { usSession } from "./sessions.js";
-import { RSI4_PREF, RSI4_TF, RSI4_ZONES, passRsi4, rsi4Picks, rsiEntry } from "./watch-rsi4.js";
 import { nyClock } from "./sessions.js";
 import { sideways } from "./sideways.js";
 import { NEEDLE, needleScore } from "./needle.js";
@@ -32,14 +28,15 @@ import { esc, num, signed } from "./format.js";
 import { hooks, savePrefs, state } from "./state.js";
 import { pushLists } from "./cloud-sync.js";
 import { it, nameTip } from "./info-tips.js";
-import { STREAK_WINDOWS, colLayout, moveCol, normStreakFilter, passStreak, starsTxt, streakFilterOn, streakOf, streakRank } from "./streak.js"; // prettier-ignore
+import { STREAK_WINDOWS, normStreakFilter, passStreak, starsTxt, streakFilterOn, streakOf, streakRank } from "./streak.js"; // prettier-ignore
+import { COL_GROUPS, colNeeds, colsLayout, dropCol, setCols } from "./watch-cols.js";
 
 const TTL = 10 * 60_000;
 let loadingAn = false;
 let parsed = null; // prévia da colagem { items, ignored, aliased, cut }
 let draft = ""; // texto colado (sobrevive ao redesenho automático)
 let pasteOpen = null; // caixa "Colar ativos" aberta? (null = automático: aberta com a lista vazia)
-let colsOpen = false; // menu "Colunas" aberto?
+let openDd = null; // menu suspenso aberto ("cols", "filt" ou "rsi"): sobrevive ao redesenho automático
 
 // cotação dos ativos da lista que não estão no canal ao vivo nem no mercado inteiro: central de cotações
 // (validade de 1 min por ativo); a lista aberta vai na presença e passa a chegar pelo canal
@@ -54,10 +51,6 @@ function loadQuotes(syms) {
     .finally(() => (watchLoading = false));
 }
 const quoteFor = (s) => quoteOf(s);
-// diário das ações da B3: o Ibovespa (^BVSP) não tem histórico na api/analyze; o BOVA11 replica o índice
-const DAILY_BENCH = { "^BVSP": "BOVA11.SA" };
-
-const winOf = (p) => (p.watchWin in WATCH_WINDOWS ? p.watchWin : WATCH_DEFAULT_WIN);
 
 /** Pede a análise (preço, nota, decisão, séries diárias) do que falta; redesenha quando chega. */
 function loadAnalysis(syms) {
@@ -72,55 +65,19 @@ function loadAnalysis(syms) {
     });
 }
 
-/** Barras intraday (com o benchmark) em lotes de até 39 ativos, pela central de barras (revalida na virada da barra). */
+// barras pela central (revalida na virada da barra); `wait` conta os lotes ainda sem resposta (linha de status)
 const rerender = () => hooks.render();
+let wait = 0;
+function bars(symbols, win) {
+  const e = useBars(barsKey({ symbols, win }), { bg: true, onUpdate: rerender });
+  if (!e?.data && !e?.err) wait++;
+  return e;
+}
+/** Barras intraday (com o benchmark) em lotes de até 39 ativos. */
 function loadIntra(syms, bench, src) {
   const out = [];
-  for (let i = 0; i < syms.length; i += 39) {
-    const key = barsKey({ symbols: [...syms.slice(i, i + 39), bench], win: src });
-    out.push(useBars(key, { onUpdate: rerender }));
-  }
+  for (let i = 0; i < syms.length; i += 39) out.push(bars([...syms.slice(i, i + 39), bench], src));
   return out;
-}
-
-/** Caudas da rotação de cada ativo da lista na janela escolhida (agrupado pelo benchmark). */
-function tailsFor(items, wk) {
-  const win = WATCH_WINDOWS[wk];
-  const groups = {};
-  for (const it of items) (groups[benchOf(it.sym)] ??= []).push(it);
-  const tails = [];
-  let pending = false;
-  let err = null;
-  for (const [bench, its] of Object.entries(groups)) {
-    const syms = its.map((x) => x.sym).filter((s) => s !== bench);
-    if (!syms.length) continue;
-    if (win.intra) {
-      const lots = loadIntra(syms, bench, wk === "today" ? "short" : "long");
-      const us = bench === "SPY";
-      for (const c of lots) {
-        if (!c?.data) {
-          pending ||= !c?.err;
-          err ??= c?.err ?? null;
-          continue;
-        }
-        const members = its.map((x) => ({ sym: x.sym, label: x.sym, name: x.name ?? x.sym }));
-        const r = rotationIntraday(c.data, { bench }, members, wk === "today" ? "today" : "5d", state.live?.quotes ?? {}, quadrantOf, { ext: us && (state.mode ?? "on") === "off", sessions: us }); // prettier-ignore
-        for (const t of r) if (!tails.some((x) => x.sym === t.sym)) tails.push(t);
-      }
-    } else {
-      const b = an.items[bench]?.series ?? an.items[DAILY_BENCH[bench]]?.series;
-      for (const it of its) {
-        const a = an.items[it.sym]?.series;
-        if (!a || !b) {
-          pending ||= !an.fail?.[it.sym] && (!an.at[it.sym] || !(an.at[bench] || an.at[DAILY_BENCH[bench]])); // prettier-ignore
-          continue;
-        }
-        const tail = dailyTail(a, b, win);
-        if (tail.length >= 2) tails.push({ sym: it.sym, label: it.sym, tail, quadrant: quadrantOf(tail.at(-1)) }); // prettier-ignore
-      }
-    }
-  }
-  return { tails, pending, err };
 }
 
 /** Velocidade no fim do pré, no pregão (até agora) e no pós, de cada ativo (barras de 5 min com pré/pós). */
@@ -189,7 +146,7 @@ const ACC_TXT = { entrar: ["▲ arrancou", "wait"], segurar: ["forte", ""], sair
 function accelFor(syms) {
   const out = {};
   for (let k = 0; k < syms.length; k += 40) {
-    const e = useBars(barsKey({ symbols: syms.slice(k, k + 40), win: "hour" }), { bg: true, onUpdate: () => hooks.render() }); // prettier-ignore
+    const e = bars(syms.slice(k, k + 40), "hour");
     for (const [s, b] of Object.entries(e?.data?.series ?? {})) {
       const c = (b.c ?? []).filter((x) => x > 0);
       const now = accelAt(c, c.length - 1);
@@ -213,7 +170,7 @@ function accCell(a) {
 function strongFor(syms) {
   const out = {};
   for (let k = 0; k < syms.length; k += 40) {
-    const e = useBars(barsKey({ symbols: syms.slice(k, k + 40), win: "trend" }), { bg: true, onUpdate: () => hooks.render() }); // prettier-ignore
+    const e = bars(syms.slice(k, k + 40), "trend");
     for (const [s, d] of Object.entries(e?.data?.series ?? {})) {
       const rd = strongTrend(d, { sig: d.sig, vcum: d.vcum }, d.pc);
       out[s] = {
@@ -228,37 +185,32 @@ function strongFor(syms) {
   }
   return out;
 }
-/** IFR nas 4 camadas (1m IFR 9; 5/15/60m IFR 14) pelo mesmo motor do IFR inteligente; barras pela central. */
-function rsi4For(items) {
-  const syms = items.map((it) => it.sym).filter((s) => !/\.SA$|^\^/.test(s));
-  const m1 = {};
-  const groups = {};
-  for (const s of syms) (groups[benchOf(s)] ??= []).push(s);
-  for (const [bench, ss] of Object.entries(groups))
-    for (const c of loadIntra(ss.filter((x) => x !== bench), bench, "m1")) Object.assign(m1, c?.data?.series ?? {}); // prettier-ignore
+/**
+ * IFR 14 de 5 min pelo motor ÚNICO do IFR inteligente (rsiFramesOf, o mesmo da Alocação e do gráfico do ativo):
+ * barras de 5 min de win=rsi, só fechadas e só do pregão regular. Não pede barras de 1 min (a camada de 1 min saiu).
+ */
+function rsi5For(syms) {
+  const own = syms.filter((s) => !/\.SA$|^\^/.test(s));
   const nowS = Math.floor(Date.now() / 1000);
   const regular = usSession(Date.now()) === "open";
   const out = {};
-  for (let k = 0; k < syms.length; k += 40) {
-    const e = useBars(barsKey({ symbols: syms.slice(k, k + 40), win: "rsi" }), { bg: true, onUpdate: rerender }); // prettier-ignore
+  for (let k = 0; k < own.length; k += 40) {
+    const e = bars(own.slice(k, k + 40), "rsi");
     for (const [s, s5] of Object.entries(e?.data?.series ?? {})) {
-      const frames = rsiFramesOf(s5, m1[s], nowS, { regular });
-      const read = rsiRead(frames);
-      const values = frameValues(frames);
-      (state.rsiVals ??= {})[s] = values;
-      out[s] = { values, entry: rsiEntry(read) };
+      const fr = rsiFramesOf(s5, null, nowS, { regular });
+      const f = fr?.m5;
+      out[s] = f?.ok ? { v: f.value, live: f.live, stale: !!f.stale, at: f.lastEnd } : { why: f?.reason ?? "sem barras" }; // prettier-ignore
     }
   }
   return out;
 }
 /** Menu "Avisos do IFR" da lista: marca os tipos de aviso que ESTA lista pode disparar (prefs.rsiLists). */
-let rsiMenuOpen = false;
 function rsiMenuHtml(L, p) {
   const sel = listGroups(p.rsiLists, L.id);
   const items = RSI_GROUPS.map((g) => `<label class="wl-dd-it"><input type="checkbox" data-rsil="${g.id}" data-rsil-list="${esc(L.id)}"${sel.includes(g.id) ? " checked" : ""}> ${esc(g.label)}</label>`).join(""); // prettier-ignore
   const tip =
     "Escolha quais avisos do IFR inteligente esta lista dispara (notificação do sistema, só com o app aberto e no pregão regular). Marque quantos quiser; nenhum marcado = a lista não avisa. Um ativo em várias listas avisa a união dos tipos. A chave geral 'Avisos' em Carteira › Alocação › IFR inteligente silencia tudo.";
-  return `<details class="wl-dd"${rsiMenuOpen ? " open" : ""} data-keep><summary title="${esc(tip)}">🔔 Avisos do IFR <b data-rsil-n>${sel.length ? `(${sel.length})` : "(nenhum)"}</b></summary><div class="wl-dd-box" role="group" aria-label="Tipos de aviso do IFR desta lista">${items}</div></details>`; // prettier-ignore
+  return `<details class="wl-dd" data-dd="rsi"${openDd === "rsi" ? " open" : ""} data-keep><summary title="${esc(tip)}">🔔 Avisos do IFR <b data-rsil-n>${sel.length ? `(${sel.length})` : "(nenhum)"}</b></summary><div class="wl-dd-box" role="group" aria-label="Tipos de aviso do IFR desta lista">${items}</div></details>`; // prettier-ignore
 }
 if (typeof document !== "undefined") {
   document.addEventListener("change", (e) => {
@@ -275,30 +227,46 @@ if (typeof document !== "undefined") {
     const el = c.closest(".wl-dd")?.querySelector("[data-rsil-n]");
     if (el) el.textContent = n ? `(${n})` : "(nenhum)";
   });
+  // toque fora fecha o menu; abrir um fecha os outros (o evento toggle atualiza o estado guardado)
   document.addEventListener("click", (e) => {
-    if (e.target.closest?.(".wl-dd")) return;
-    const d = document.querySelector(".wl-dd[open]");
-    if (d) d.open = false; // toque fora fecha o menu (o evento toggle atualiza o estado guardado)
+    const inside = e.target.closest?.(".wl-dd");
+    for (const d of document.querySelectorAll(".wl-dd[open]")) if (d !== inside) d.open = false;
   });
-  document.addEventListener("toggle", (e) => { if (e.target?.classList?.contains("wl-dd")) rsiMenuOpen = e.target.open; }, true); // prettier-ignore
-}
-const RSI4_TIP =
-  "IFR nas 4 camadas do gráfico: 1m (IFR 9), 5m, 15m e 60m (IFR 14), só barras fechadas do pregão regular. Acima de 70 = sobrecompra (vermelho), abaixo de 30 = sobrevenda (verde). ✅ = bom ponto de entrada pelo IFR inteligente: regime e momento a favor da alta, sem exaustão/divergência contra, e 5m abaixo de 70. Leitura em modo sombra (regra sem validação estatística aprovada), não é ordem.";
-function rsi4Cell(x) {
-  if (!x) return `<td class="num"><span class="dim">…</span></td>`;
-  const v = (t, l) => { const n = x.values[t]; return `<span title="IFR ${t === "m1" ? 9 : 14} em ${l}" style="white-space:nowrap"><small class="muted">${l}</small> <b class="${Number.isFinite(n) ? rsiTone(n) : "dim"}">${Number.isFinite(n) ? Math.round(n) : "–"}</b></span>`; }; // prettier-ignore
-  const ic = x.entry?.ok ? `<span title="${esc(`Bom ponto de entrada (IFR inteligente): ${x.entry.why.join(", ")}`)}">✅ </span>` : ""; // prettier-ignore
-  return `<td class="num" data-sort="${(x.entry?.ok ? 1000 : 0) + (Number.isFinite(x.values.m5) ? x.values.m5 : 0)}" style="min-width:120px">${ic}${RSI4_TF.slice(0, 2).map(([t, l]) => v(t, l)).join(" ")}<div>${RSI4_TF.slice(2).map(([t, l]) => v(t, l)).join(" ")}</div></td>`; // prettier-ignore
+  document.addEventListener(
+    "toggle",
+    (e) => {
+      const id = e.target?.classList?.contains("wl-dd") ? e.target.dataset.dd : null;
+      if (!id) return;
+      if (e.target.open) openDd = id;
+      else if (openDd === id) openDd = null;
+    },
+    true,
+  );
+  // marcar/desmarcar coluna no menu Colunas
+  document.addEventListener("change", (e) => {
+    const c = e.target.closest?.("[data-wcol]");
+    if (!c) return;
+    state.prefs.watchCols = setCols(state.prefs.watchCols, [c.dataset.wcol], c.checked);
+    savePrefs();
+    hooks.render();
+  });
 }
 const RSI_TIP =
-  "IFR 14 (índice de força relativa de Wilder). Número grande = diário (fechamentos dos últimos pregões com o preço ao vivo no lugar do fechamento de hoje). Embaixo, 5m = o mesmo motor do IFR inteligente e do gráfico do ativo (barras de 5 min fechadas do pregão regular, com 5 pregões de aquecimento). Acima de 70 = sobrecompra; abaixo de 30 = sobrevenda. Leitura, não ordem.";
+  "IFR 14 de 5 min pelo MESMO motor do IFR inteligente (Carteira › Alocação) e do gráfico do ativo: barras de 5 min fechadas do pregão regular, 5 pregões de aquecimento. * = valor da barra ainda aberta (muda até fechar). Acima de 70 = sobrecompra; abaixo de 30 = sobrevenda. Leitura, não ordem.";
+const RSID_TIP =
+  "IFR 14 diário: fechamentos dos últimos pregões com o preço ao vivo no lugar do fechamento de hoje. Conta própria (fora do motor do IFR inteligente, que é intradiário); serve de pano de fundo.";
 const rsiTone = (v) => (v >= 70 ? "dn" : v <= 30 ? "up" : "");
-function rsiCell(m, d) {
-  const has = Number.isFinite(m);
-  if (!Number.isFinite(d) && !has) return `<td class="num"><span class="dim" title="Sem histórico diário e sem barras de 5 min suficientes">–</span></td>`; // prettier-ignore
-  const top = Number.isFinite(d) ? `<b class="${rsiTone(d)}" title="IFR 14 diário${d >= 70 ? " · sobrecompra" : d <= 30 ? " · sobrevenda" : ""}">${Math.round(d)}</b>` : `<span class="dim">–</span>`; // prettier-ignore
-  const low = has ? `<div class="muted small" title="IFR 14 de 5 min do motor do IFR inteligente (o mesmo do gráfico e da Alocação)">5m <span class="${rsiTone(m)}">${Math.round(m)}</span></div>` : ""; // prettier-ignore
-  return `<td class="num" data-sort="${Number.isFinite(d) ? d.toFixed(1) : has ? m.toFixed(1) : ""}">${top}${low}</td>`; // prettier-ignore
+const hm = (t) => (t ? new Date(t * 1000).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/New_York" }) : ""); // prettier-ignore
+function rsiCell(x) {
+  if (!x) return `<td class="num"><span class="dim">…</span></td>`;
+  if (!Number.isFinite(x.v)) return `<td class="num"><span class="dim" title="${esc(x.why ?? "sem dados")}">–</span></td>`; // prettier-ignore
+  const live = Number.isFinite(x.live) && Math.round(x.live) !== Math.round(x.v) ? ` <small class="muted" title="Barra ainda aberta">${Math.round(x.live)}*</small>` : ""; // prettier-ignore
+  const tip = `IFR 14 (5 min) da barra fechada às ${hm(x.at)} de NY${x.stale ? " · desatualizado" : ""}${x.v >= 70 ? " · sobrecompra" : x.v <= 30 ? " · sobrevenda" : ""}`; // prettier-ignore
+  return `<td class="num" data-sort="${x.v.toFixed(1)}" title="${esc(tip)}"><b class="${x.stale ? "dim" : rsiTone(x.v)}">${Math.round(x.v)}</b>${live}</td>`; // prettier-ignore
+}
+function rsidCell(d) {
+  if (!Number.isFinite(d)) return `<td class="num"><span class="dim" title="Sem histórico diário">–</span></td>`; // prettier-ignore
+  return `<td class="num" data-sort="${d.toFixed(1)}"><span class="${rsiTone(d)}">${Math.round(d)}</span></td>`;
 }
 const SL_TIP =
   "Inclinação do dia: reta ajustada (regressão linear do log do preço) nas barras de 5 min do pregão de hoje, em % por hora. Confiança = R² da reta (quanto da curva do dia ela explica): alta ≥ 0,8 = subindo ou caindo quase em linha reta; média ≥ 0,5; baixa = vai e volta. Precisa de 30 min de pregão. Modo sombra, não é recomendação.";
@@ -334,7 +302,6 @@ function sideCell(x) {
 }
 const strongStop = (x) => (x?.stop && x.level !== "sem" ? num(x.stop, x.stop < 10 ? 3 : 2) : "–");
 
-const SURF_SHOW = ["surf", "price", "day", "rsi", "rsi4"];
 const SURF_TIP =
   "Motor Surf (único sinal provado): tendência das últimas 3 h (36 barras de 5 min do pregão) com |t| ≥ 2 e razão de variância ≥ 1,1, saída em 60 min (estudo aprovado: +0,23 p.p./op. sobre o sorteio). Lê das 12:30 às 15:00 de NY. Contexto diário (MM50 + força vs SPY em 20 pregões) e stop (0,5 × movimento diário médio) em teste, modo sombra. Não é recomendação.";
 const SURF_TONE = {
@@ -371,80 +338,81 @@ export function viewWatch() {
   const p = state.prefs;
   const lists = watchLists(p);
   const L = activeList(p);
-  const wk = winOf(p);
-  const win = WATCH_WINDOWS[wk];
   const items = itemsOf(L);
   const syms = items.map((x) => x.sym);
-  const benches = [...new Set(syms.map(benchOf))].flatMap((b) => (DAILY_BENCH[b] ? [b, DAILY_BENCH[b]] : [b])); // prettier-ignore
-  loadAnalysis([...syms, ...benches]);
-  loadQuotes(syms);
-  const { pending, err } = items.length ? tailsFor(items, wk) : { tails: [] };
-  const ss = items.length ? sessionsFor(items) : { by: { pre: {}, reg: {}, post: {} }, iso: {} };
-  const acc = accelFor(syms.filter((s) => !/\.SA$|^\^/.test(s)));
-  const trd = strongFor([...new Set([...syms.filter((s) => !/\.SA$|^\^/.test(s)), "SPY"])]);
-  const unit = win.intra ? "h" : "pregão";
-  // coluna única da sessão que está acontecendo agora (fora do horário: o último pós)
-  const cur = currentSession(Date.now() / 1000, sessionInfo);
-  const SESS_TIP = { pre: "pré-mercado (4h–9h30 de NY)", reg: "pregão regular (9h30–16h de NY)", post: "pós-mercado (16h–20h de NY)" }; // prettier-ignore
-  const sessHead = `<th class="num" title="Velocidade no ${SESS_TIP[cur.id]}${cur.live ? ", até agora" : ", última sessão encerrada"}, contra o benchmark">${cur.live ? "● " : ""}${SESS_LABEL[cur.id]} ${isoBR(ss.iso[cur.id])}</th>`; // prettier-ignore
-  // filtro único pelo sinal da aceleração (prefs.watchSig = lista de sinais marcados)
+  const usSyms = syms.filter((s) => !/\.SA$|^\^/.test(s));
+  wait = 0;
+  // filtros (prefs) e colunas à vista decidem o que é buscado: coluna escondida não pede nada à API
   const sigs = Array.isArray(p.watchSig) ? p.watchSig : [];
-  // escada de alta (estrelas mínimas, janelas subindo) + ranking automático pelas estrelas
-  const stk = items.length ? streaksFor(items) : {};
   const sf = normStreakFilter(p.watchStreak);
   const sOn = streakFilterOn(sf);
-  // correlação com a carteira (mesmo motor da coluna de Sinais: retornos diários de ~120 pregões)
-  loadReturns();
   const corMax = Number(p.watchCorr) || 0; // 0 = qualquer; 2 = até Baixa; 3 = até Média
-  const corr = Object.fromEntries(
-    items.map((it) => [it.sym, corrOf(it.sym, an.items[it.sym]?.series)]),
-  );
-  const corLvl = (c) => (c && !c.held ? Number(c.label[0]) : null);
   const hideFlat = p.watchFlat === "true";
-  const spyBars = trd.SPY?.bars ?? null;
-  const needle = Object.fromEntries(
-    items.map((it) => {
-      const d = trd[it.sym]?.bars;
-      if (!d?.c?.length) return [it.sym, null];
-      const last = d.t.at(-1);
-      const nyMin = last ? nyClock(last * 1000).min : null;
-      const adv = d.vcum?.[77] > 0 ? d.vcum[77] * d.c.at(-1) : null;
-      return [it.sym, needleScore({ day: d, spy: it.sym === "SPY" ? null : spyBars, beta: betaOf(it.sym, an.items[it.sym]?.series), nyMin, adv })]; // prettier-ignore
-    }),
-  );
   const onlyTop = p.watchNeedle === "true";
-  const r4 = items.length ? rsi4For(items) : {};
-  const r4Picks = rsi4Picks(p);
-  const onlyEntry = p.watchRsiEntry === "true";
-  const r4On = Object.keys(r4Picks).length > 0 || onlyEntry;
+  const nFilt = [sigs.length > 0, sOn, corMax > 0, hideFlat, onlyTop].filter(Boolean).length;
+  const lay = colsLayout(p.watchCols);
+  const need = colNeeds(lay.shown, { streak: sOn, needle: onlyTop, flat: hideFlat, acc: sigs.length > 0, corr: corMax > 0 }); // prettier-ignore
+  const show = new Set(lay.shown);
+  if (items.length) {
+    loadQuotes(syms);
+    if (need.analysis) loadAnalysis([...syms, ...(usSyms.length ? ["SPY"] : [])]);
+  }
+  const ss = need.sess && items.length ? sessionsFor(items) : { by: { pre: {}, reg: {}, post: {} }, iso: {} }; // prettier-ignore
+  const acc = need.acc ? accelFor(usSyms) : {};
+  const trd = need.trend && usSyms.length ? strongFor([...new Set([...usSyms, "SPY"])]) : {};
+  const stk = need.streak && items.length ? streaksFor(items) : {};
+  const r5 = need.rsi ? rsi5For(usSyms) : {};
+  const cur = currentSession(Date.now() / 1000, sessionInfo);
+  const SESS_TIP = { pre: "pré-mercado (4h–9h30 de NY)", reg: "pregão regular (9h30–16h de NY)", post: "pós-mercado (16h–20h de NY)" }; // prettier-ignore
+  const sessHead = `<th class="num" data-col="sess" title="Velocidade no ${SESS_TIP[cur.id]}${cur.live ? ", até agora" : ", última sessão encerrada"}, contra o benchmark">${cur.live ? "● " : ""}${SESS_LABEL[cur.id]} ${isoBR(ss.iso[cur.id])}</th>`; // prettier-ignore
+  if (show.has("corr") || corMax) loadReturns();
+  const corr = show.has("corr") || corMax ? Object.fromEntries(items.map((it) => [it.sym, corrOf(it.sym, an.items[it.sym]?.series)])) : {}; // prettier-ignore
+  const corLvl = (c) => (c && !c.held ? Number(c.label[0]) : null);
+  const spyBars = trd.SPY?.bars ?? null;
+  const needle =
+    show.has("needle") || onlyTop
+      ? Object.fromEntries(
+          items.map((it) => {
+            const d = trd[it.sym]?.bars;
+            if (!d?.c?.length) return [it.sym, null];
+            const last = d.t.at(-1);
+            const nyMin = last ? nyClock(last * 1000).min : null;
+            const adv = d.vcum?.[77] > 0 ? d.vcum[77] * d.c.at(-1) : null;
+            return [it.sym, needleScore({ day: d, spy: it.sym === "SPY" ? null : spyBars, beta: betaOf(it.sym, an.items[it.sym]?.series), nyMin, adv })]; // prettier-ignore
+          }),
+        )
+      : {};
   // motor Surf (plano v2): tendência de 3 h aprovada + contexto diário em sombra + stop de referência
   const todayNY = nyClock(Date.now()).date;
   const closesFor = (ser, day) => (ser?.close?.length && day ? ser.close.filter((_, i) => String(ser.dates?.[i] ?? "").slice(0, 10) < day) : null); // prettier-ignore
-  const priorCloses = (ser) => (ser?.close?.length ? ser.close.filter((_, i) => String(ser.dates?.[i] ?? "").slice(0, 10) < todayNY) : null); // prettier-ignore
+  const priorCloses = (ser) => closesFor(ser, todayNY);
   const spyD = priorCloses(an.items.SPY?.series);
-  const surf = Object.fromEntries(
-    items.map((it) => {
-      const d = trd[it.sym]?.bars;
-      const q = quoteOf(it.sym);
-      const spreadBp = q?.b > 0 && q?.a > 0 ? ((q.a - q.b) / ((q.a + q.b) / 2)) * 1e4 : null;
-      const adv = d?.vcum?.[77] > 0 ? d.vcum[77] * d.c.at(-1) : null;
-      const nowMin = nyClock(Date.now()).min;
-      const live = d?.date === todayNY && nowMin >= 9 * 60 + 30 && nowMin <= 15 * 60;
-      // fora do horário do motor: a última leitura do pregão (até 15:00 NY), marcada com a data
-      const cut = !d?.c?.length || live ? d?.c ?? null : d.c.filter((_, i) => nyClock(d.t[i] * 1000).min < 15 * 60); // prettier-ignore
-      const prior = d?.date === todayNY ? closesFor(an.items[it.sym]?.series, todayNY) : closesFor(an.items[it.sym]?.series, d?.date); // prettier-ignore
-      const x = surfRead({ c: cut, nyMin: live ? nowMin : 15 * 60, adv, spreadBp: live ? spreadBp : null, closesD: prior, spyD: d?.date === todayNY ? spyD : closesFor(an.items.SPY?.series, d?.date) }); // prettier-ignore
-      return [it.sym, !live && d?.c?.length ? { ...x, closed: d.date } : x];
-    }),
-  );
+  const surf = !show.has("surf")
+    ? {}
+    : Object.fromEntries(
+        items.map((it) => {
+          const d = trd[it.sym]?.bars;
+          const q = quoteOf(it.sym);
+          const spreadBp = q?.b > 0 && q?.a > 0 ? ((q.a - q.b) / ((q.a + q.b) / 2)) * 1e4 : null;
+          const adv = d?.vcum?.[77] > 0 ? d.vcum[77] * d.c.at(-1) : null;
+          const nowMin = nyClock(Date.now()).min;
+          const live = d?.date === todayNY && nowMin >= 9 * 60 + 30 && nowMin <= 15 * 60;
+          // fora do horário do motor: a última leitura do pregão (até 15:00 NY), marcada com a data
+          const cut = !d?.c?.length || live ? d?.c ?? null : d.c.filter((_, i) => nyClock(d.t[i] * 1000).min < 15 * 60); // prettier-ignore
+          const prior = closesFor(
+            an.items[it.sym]?.series,
+            d?.date === todayNY ? todayNY : d?.date,
+          );
+          const x = surfRead({ c: cut, nyMin: live ? nowMin : 15 * 60, adv, spreadBp: live ? spreadBp : null, closesD: prior, spyD: d?.date === todayNY ? spyD : closesFor(an.items.SPY?.series, d?.date) }); // prettier-ignore
+          return [it.sym, !live && d?.c?.length ? { ...x, closed: d.date } : x];
+        }),
+      );
   const shown = items
     .filter((it) => !onlyTop || needle[it.sym]?.agulha)
-    .filter((it) => !onlyEntry || r4[it.sym]?.entry?.ok)
-    .filter((it) => passRsi4(r4[it.sym]?.values, r4Picks))
     .filter((it) => !hideFlat || trd[it.sym]?.side?.level !== "lateral")
     .filter((it) => !corMax || (corLvl(corr[it.sym]) != null && corLvl(corr[it.sym]) <= corMax))
-    .filter((it) => !sigs.length || sigs.includes(acc[it.sym]?.sig)) // prettier-ignore
-    .filter((it) => passStreak(stk[it.sym], sf))
+    .filter((it) => !sigs.length || sigs.includes(acc[it.sym]?.sig))
+    .filter((it) => !sOn || passStreak(stk[it.sym], sf))
     .map((it, i) => ({ it, i }))
     .sort(
       (x, y) =>
@@ -454,12 +422,33 @@ export function viewWatch() {
         x.i - y.i,
     )
     .map((x) => x.it);
+
+  // --- menu Filtros (suspenso; cada grupo numa linha) ---
   const chip = (id) => `<button class="wl-chip" data-w-sig="${id}" aria-pressed="${sigs.includes(id)}">${esc(ACC_TXT[id][0])}</button>`; // prettier-ignore
   const sChip = (key, label, on) => `<button class="wl-chip" data-w-s="${esc(key)}" aria-pressed="${on}">${esc(label)}</button>`; // prettier-ignore
-  const streakBar = `<span class="wl-fgrp"><span class="dim tt" title="Estrelas = em quantas das 9 janelas (1, 5, 15 e 30 min, 1, 2, 3, 4 e 5 h) o ativo está subindo">Estrelas mínimas</span>${STREAK_WINDOWS.map((w, i) => sChip(`min:${i + 1}`, `≥ ${i + 1}★`, sf.min === i + 1)).join("")}</span><span class="wl-fgrp"><span class="dim tt" title="Só quem está subindo em TODAS as janelas marcadas">Subindo em</span>${STREAK_WINDOWS.map((w) => sChip(`win:${w.id}`, w.label, sf.win.includes(w.id))).join("")}</span>`; // prettier-ignore
-  const filterBar = items.length
-    ? `<div class="wl-filters" role="group" aria-label="Filtros da lista">${streakBar}<span class="wl-fgrp"><span class="dim">Aceleração</span>${["entrar", "segurar", "sair", "repique", "aguardar"].map(chip).join("")}</span><span class="wl-fgrp"><span class="dim tt" title="Correlação dos retornos diários (~120 pregões) do ativo com a sua carteira, em 5 níveis (quintis entre ~1.000 ativos; 1 = menos correlacionado). Filtro: só os que diversificam">Correlação c/ carteira</span>${[["2", "Até baixa (1–2)"], ["3", "Até média (1–3)"]].map(([v, l]) => `<button class="wl-chip" data-setpref="watchCorr" data-val="${corMax === Number(v) ? "" : v}" aria-pressed="${corMax === Number(v)}">${l}</button>`).join("")}</span><span class="wl-fgrp"><span class="dim tt" title="${esc(NEEDLE_TIP)}">Nota</span><button class="wl-chip" data-setpref="watchNeedle" data-val="${onlyTop ? "false" : "true"}" aria-pressed="${onlyTop}">Só agulhas 🎯</button></span><span class="wl-fgrp"><span class="dim tt" title="${esc(RSI4_TIP)}">IFR</span>${RSI4_TF.map(([t, l]) => `<label class="dim small">${l} <select data-setpref-sel="${RSI4_PREF[t]}" aria-label="Faixa do IFR ${l}"><option value="">qualquer</option>${Object.entries(RSI4_ZONES).map(([z, o]) => `<option value="${z}"${p[RSI4_PREF[t]] === z ? " selected" : ""}>${o.label}</option>`).join("")}</select></label>`).join(" ")}<button class="wl-chip" data-setpref="watchRsiEntry" data-val="${onlyEntry ? "false" : "true"}" aria-pressed="${onlyEntry}">Só entrada ✅</button></span><span class="wl-fgrp"><span class="dim tt" title="${esc(SIDE_TIP)}">Lateral</span><button class="wl-chip" data-setpref="watchFlat" data-val="${hideFlat ? "false" : "true"}" aria-pressed="${hideFlat}">Esconder laterais</button></span>${sigs.length || sOn || corMax || hideFlat || onlyTop || r4On ? `<span class="wl-fgrp"><b>${shown.length} de ${items.length}</b><button class="btn small ghost" data-w-sig="clear">Limpar</button></span>` : ""}</div>` // prettier-ignore
-    : "";
+  const fRow = (label, tip, body) => `<div class="wl-grp"><span class="wl-grp-l"${tip ? ` title="${esc(tip)}"` : ""}>${label}</span><span class="wl-grp-o">${body}</span></div>`; // prettier-ignore
+  const filtBox = [
+    fRow("Estrelas mínimas", "Em quantas das 9 janelas (1 min a 5 h) o ativo está subindo", STREAK_WINDOWS.map((w, i) => sChip(`min:${i + 1}`, `≥ ${i + 1}★`, sf.min === i + 1)).join("")), // prettier-ignore
+    fRow("Subindo em", "Só quem está subindo em TODAS as janelas marcadas", STREAK_WINDOWS.map((w) => sChip(`win:${w.id}`, w.label, sf.win.includes(w.id))).join("")), // prettier-ignore
+    fRow(
+      "Aceleração",
+      ACC_TIP,
+      ["entrar", "segurar", "sair", "repique", "aguardar"].map(chip).join(""),
+    ),
+    fRow("Correl. carteira", "Correlação dos retornos diários (~120 pregões) com a sua carteira, em 5 níveis (1 = menos correlacionado). Só os que diversificam", [["2", "Até baixa (1–2)"], ["3", "Até média (1–3)"]].map(([v, l]) => `<button class="wl-chip" data-setpref="watchCorr" data-val="${corMax === Number(v) ? "" : v}" aria-pressed="${corMax === Number(v)}">${l}</button>`).join("")), // prettier-ignore
+    fRow("Nota 0–10", NEEDLE_TIP, `<button class="wl-chip" data-setpref="watchNeedle" data-val="${onlyTop ? "false" : "true"}" aria-pressed="${onlyTop}">Só agulhas 🎯</button>`), // prettier-ignore
+    fRow("Lateral", SIDE_TIP, `<button class="wl-chip" data-setpref="watchFlat" data-val="${hideFlat ? "false" : "true"}" aria-pressed="${hideFlat}">Esconder laterais</button>`), // prettier-ignore
+  ].join("");
+  const filtMenu = `<details class="wl-dd wl-dd-l" data-dd="filt"${openDd === "filt" ? " open" : ""} data-keep><summary>Filtros <b>${nFilt ? `(${nFilt})` : ""}</b> ▾</summary><div class="wl-dd-box wl-grid" role="group" aria-label="Filtros da lista">${filtBox}<div class="wl-dd-foot"><button class="btn small ghost" data-w-sig="clear" ${nFilt ? "" : "disabled"}>Limpar filtros</button></div></div></details>`; // prettier-ignore
+
+  // --- menu Colunas (suspenso; cada grupo numa linha, marque as que quer ver) ---
+  const colBox = COL_GROUPS.map((g) => {
+    const on = g.cols.filter(([id]) => show.has(id)).length;
+    const st = on === g.cols.length ? "true" : on ? "mixed" : "false";
+    const opts = g.cols.map(([id, l]) => `<label class="wl-ck"><input type="checkbox" data-wcol="${id}"${show.has(id) ? " checked" : ""}><span>${esc(l)}</span></label>`).join(""); // prettier-ignore
+    return `<div class="wl-grp"><button class="wl-grp-l wl-grp-b" data-wcolg="${g.id}" aria-pressed="${st}" title="${on === g.cols.length ? "Esconder" : "Mostrar"} todas de ${esc(g.label)}">${esc(g.label)}</button><span class="wl-grp-o">${opts}</span></div>`; // prettier-ignore
+  }).join("");
+  const colMenu = `<details class="wl-dd wl-dd-l" data-dd="cols"${openDd === "cols" ? " open" : ""} data-keep><summary>⚙ Colunas <b>(${lay.shown.length})</b> ▾</summary><div class="wl-dd-box wl-grid" role="group" aria-label="Colunas visíveis">${colBox}<div class="wl-dd-foot"><span class="muted small">Para mudar a ordem, arraste o título da coluna na tabela.</span><button class="btn small ghost" data-wcolg="reset">Voltar ao padrão</button></div></div></details>`; // prettier-ignore
 
   const tabs = lists
     .map(
@@ -468,61 +457,56 @@ export function viewWatch() {
     ) // prettier-ignore
     .join("");
   const chCell = (x) => `<td class="num ${cls(x)}">${x == null ? "–" : pctTxt(x)}</td>`;
-  // colunas: [id, cabeçalho, célula(ctx)]; ordem e visibilidade em prefs.watchCols (menu Colunas)
-  const COLS = [
-    ["surf", `<th title="${esc(SURF_TIP)}">Surf</th>`, (c) => surfCell(surf[c.sym])],
-    ["price", `<th class="num">Preço</th>`, (c) => `<td class="num">${c.price > 0 ? num(c.price, c.price < 10 ? 4 : 2) : "–"}</td>`],
-    ["day", `<th class="num">Dia %</th>`, (c) => `<td class="num ${cls(c.day)}">${pctTxt(c.day)}</td>`],
-    ["needle", `<th class="num" title="${esc(NEEDLE_TIP)}">Nota 0–10</th>`, (c) => needleCell(needle[c.sym])],
-    ["stars", `<th title="Em quantas das 9 janelas (1 min a 5 h) o ativo está subindo; a lista vem ranqueada por aqui">Estrelas</th>`, (c) => `<td class="wl-stars s${c.st?.stars ?? 0}">${c.st ? starsTxt(c.st.stars) : "–"}</td>`],
-    ...STREAK_WINDOWS.map((w) => [w.id, `<th class="num" title="Variação do preço nos últimos ${w.label} (agora ÷ ${w.label} antes)">${w.label}</th>`, (c) => chCell(c.st?.ch?.[w.id])]),
-    ["res", `<th class="num" title="Resiliência: a menor variação entre as 9 janelas. Positiva = sobe em todas; quanto maior, mais firme a alta">Resiliência</th>`, (c) => chCell(c.st?.res)],
-    ["acc", `<th title="${esc(ACC_TIP)}">Aceleração</th>`, (c) => `<td class="wl-acc">${accCell(acc[c.sym])}</td>`],
-    ["slope", `<th class="num" title="${esc(SL_TIP)}">Inclinação</th>`, (c) => slopeCell(trd[c.sym])],
-    ["rsi", `<th class="num" title="${esc(RSI_TIP)}">IFR 14</th>`, (c) => rsiCell(r4[c.sym]?.values?.m5, rsiDaily(priorCloses(an.items[c.sym]?.series), c.price))],
-    ["rsi4", `<th class="num" title="${esc(RSI4_TIP)}">IFR 4 camadas</th>`, (c) => rsi4Cell(r4[c.sym])],
-    ["side", `<th class="num" title="${esc(SIDE_TIP)}">Lateral</th>`, (c) => sideCell(trd[c.sym])],
-    ["stop", `<th class="num" title="Stop móvel da tendência: o mais próximo entre o VWAP do pregão e a borda da faixa de ruído. Sobe (alta) ou desce (queda) com o preço; fechou do outro lado, saia.">Stop móvel</th>`, (c) => `<td class="num">${strongStop(trd[c.sym])}</td>`],
-    ["sess", sessHead, (c) => `<td class="num wl-sess">${sessCell(ss.by[cur.id][c.sym])}</td>`],
-    ["dec", `<th>Decisão do trader</th>`, (c) => `<td>${c.dec?.now ? `<span class="tag ${c.dec.now.tone}">${esc(c.dec.now.label)}</span>` : c.r ? `<span class="dim">sem decisão</span>` : `<span class="dim">${c.fail ? esc(c.fail).slice(0, 30) : "carregando…"}</span>`}</td>`],
-    ["score", `<th class="num">Nota</th>`, (c) => `<td class="num">${Number.isFinite(c.r?.score) ? Math.round(c.r.score) : "–"}</td>`],
-    ["conf", `<th>Confiança</th>`, (c) => `<td>${esc(c.dec?.final?.conf ?? c.r?.confidence ?? "–")}</td>`],
-    ["corr", `<th class="num" title="Correlação dos retornos diários (~120 pregões) com a sua carteira. Nível 1–5 = quintil entre ~1.000 ativos (1 = menos correlacionado). ↓ = abaixo da correlação média da carteira (diversifica); ↑ = acima (concentra)">Correl. carteira</th>`, (c) => { const x = corr[c.sym]; return `<td class="num" data-sort="${x ? x.rho.toFixed(3) : ""}">${x ? `<span class="tag ${x.tone}">${x.arrow ? `${x.arrow} ` : ""}${esc(x.label)}</span><div class="muted small">ρ ${num(x.rho, 2)}</div>` : `<span class="dim">–</span>`}</td>`; }],
-    ["sector", `<th>Setor / tipo</th>`, (c) => `<td class="muted">${esc((c.r?.sector ?? c.r?.type ?? "").slice(0, 22) || "–")}</td>`],
-    ["bench", `<th>Contra</th>`, (c) => `<td class="muted">${esc(benchOf(c.sym) === "SPY" ? "S&P 500" : "Ibovespa")}</td>`],
-  ]; // prettier-ignore
-  const COL_NAME = { surf: "Surf (motor)", needle: "Nota 0–10 (agulha)", price: "Preço", day: "Dia %", stars: "Estrelas", res: "Resiliência", acc: "Aceleração", slope: "Inclinação (% /h + confiança)", rsi: "IFR 14 (diário + 5 min)", rsi4: "IFR 4 camadas (1/5/15/60 min + ✅ entrada)", side: "Lateral (andando de lado)", stop: "Stop móvel", sess: "Sessão (pré/pregão/pós)", dec: "Decisão do trader", score: "Nota", conf: "Confiança", corr: "Correlação c/ carteira", sector: "Setor / tipo", bench: "Contra", ...Object.fromEntries(STREAK_WINDOWS.map((w) => [w.id, `Variação ${w.label}`])) }; // prettier-ignore
-  const lay = colLayout(
-    COLS.map((c) => c[0]),
-    p.watchCols?.v === 2 ? p.watchCols : { order: p.watchCols?.order, hide: COLS.map((c) => c[0]).filter((id) => !SURF_SHOW.includes(id)) }, // prettier-ignore
-  );
-  const byId = Object.fromEntries(COLS.map((c) => [c[0], c]));
-  const colMenu = colsOpen
-    ? `<div class="wl-cols" role="group" aria-label="Colunas: mostrar, esconder e mudar a ordem">${lay.order
-        .map((id, i) => `<span class="wl-col"><button class="wl-chip" data-w-col="toggle:${id}" aria-pressed="${!lay.hide.has(id)}">${lay.hide.has(id) ? "○" : "●"} ${esc(COL_NAME[id])}</button><button class="btn small ghost" data-w-col="move:${id}:-1" ${i ? "" : "disabled"} aria-label="Mover ${esc(COL_NAME[id])} para a esquerda">◀</button><button class="btn small ghost" data-w-col="move:${id}:1" ${i < lay.order.length - 1 ? "" : "disabled"} aria-label="Mover ${esc(COL_NAME[id])} para a direita">▶</button></span>`)
-        .join("")}<button class="btn small ghost" data-w-col="reset">Voltar ao padrão</button></div>`
-    : ""; // prettier-ignore
+  const th = (id, html, extra = "") => `<th data-col="${id}"${extra}>${html}</th>`;
+  // colunas: id → [cabeçalho, célula(ctx)]; ordem e visibilidade em prefs.watchCols (watch-cols.js)
+  const COLS = {
+    surf: [th("surf", "Surf", ` title="${esc(SURF_TIP)}"`), (c) => surfCell(surf[c.sym])],
+    price: [th("price", "Preço", ` class="num"`), (c) => `<td class="num">${c.price > 0 ? num(c.price, c.price < 10 ? 4 : 2) : "–"}</td>`],
+    day: [th("day", "Dia %", ` class="num"`), (c) => `<td class="num ${cls(c.day)}">${pctTxt(c.day)}</td>`],
+    needle: [th("needle", "Nota 0–10", ` class="num" title="${esc(NEEDLE_TIP)}"`), (c) => needleCell(needle[c.sym])],
+    stars: [th("stars", "Estrelas", ` title="Em quantas das 9 janelas (1 min a 5 h) o ativo está subindo"`), (c) => `<td class="wl-stars s${c.st?.stars ?? 0}">${c.st ? starsTxt(c.st.stars) : "–"}</td>`],
+    ...Object.fromEntries(STREAK_WINDOWS.map((w) => [w.id, [th(w.id, w.label, ` class="num" title="Variação do preço nos últimos ${w.label} (agora ÷ ${w.label} antes)"`), (c) => chCell(c.st?.ch?.[w.id])]])),
+    res: [th("res", "Resiliência", ` class="num" title="A menor variação entre as 9 janelas. Positiva = sobe em todas"`), (c) => chCell(c.st?.res)],
+    rsi: [th("rsi", "IFR 14", ` class="num" title="${esc(RSI_TIP)}"`), (c) => rsiCell(r5[c.sym] ?? (/\.SA$|^\^/.test(c.sym) ? { why: "IFR do motor: só ativos dos EUA" } : null))],
+    rsid: [th("rsid", "IFR diário", ` class="num" title="${esc(RSID_TIP)}"`), (c) => rsidCell(rsiDaily(priorCloses(an.items[c.sym]?.series), c.price))],
+    acc: [th("acc", "Aceleração", ` title="${esc(ACC_TIP)}"`), (c) => `<td class="wl-acc">${accCell(acc[c.sym])}</td>`],
+    slope: [th("slope", "Inclinação", ` class="num" title="${esc(SL_TIP)}"`), (c) => slopeCell(trd[c.sym])],
+    side: [th("side", "Lateral", ` class="num" title="${esc(SIDE_TIP)}"`), (c) => sideCell(trd[c.sym])],
+    stop: [th("stop", "Stop móvel", ` class="num" title="O mais próximo entre o VWAP do pregão e a borda da faixa de ruído; fechou do outro lado, saia"`), (c) => `<td class="num">${strongStop(trd[c.sym])}</td>`],
+    sess: [sessHead, (c) => `<td class="num wl-sess">${sessCell(ss.by[cur.id][c.sym])}</td>`],
+    dec: [th("dec", "Decisão"), (c) => `<td>${c.dec?.now ? `<span class="tag ${c.dec.now.tone}">${esc(c.dec.now.label)}</span>` : c.r ? `<span class="dim">sem decisão</span>` : `<span class="dim">${c.fail ? esc(c.fail).slice(0, 30) : "carregando…"}</span>`}</td>`],
+    score: [th("score", "Nota", ` class="num"`), (c) => `<td class="num">${Number.isFinite(c.r?.score) ? Math.round(c.r.score) : "–"}</td>`],
+    conf: [th("conf", "Confiança"), (c) => `<td>${esc(c.dec?.final?.conf ?? c.r?.confidence ?? "–")}</td>`],
+    corr: [th("corr", "Correl. carteira", ` class="num" title="Correlação dos retornos diários (~120 pregões) com a sua carteira. Nível 1–5 = quintil entre ~1.000 ativos (1 = menos correlacionado)"`), (c) => { const x = corr[c.sym]; return `<td class="num" data-sort="${x ? x.rho.toFixed(3) : ""}">${x ? `<span class="tag ${x.tone}">${x.arrow ? `${x.arrow} ` : ""}${esc(x.label)}</span><div class="muted small">ρ ${num(x.rho, 2)}</div>` : `<span class="dim">–</span>`}</td>`; }],
+    sector: [th("sector", "Setor / tipo"), (c) => `<td class="muted">${esc((c.r?.sector ?? c.r?.type ?? "").slice(0, 22) || "–")}</td>`],
+    bench: [th("bench", "Contra"), (c) => `<td class="muted">${esc(benchOf(c.sym) === "SPY" ? "S&P 500" : "Ibovespa")}</td>`],
+  }; // prettier-ignore
+  const needDec = show.has("dec") || show.has("conf");
+  // no computador a tabela rola de lado (com o ativo fixo à esquerda) em vez de virar blocos: o título fica à vista
+  // para ordenar e arrastar; no celular estreito segue a regra geral (blocos com o nome da coluna)
+  const wide = typeof window === "undefined" || window.innerWidth > 700;
   const rows = shown
     .map((it, rank) => {
       const r = an.items[it.sym];
       const q = quoteFor(it.sym);
       const price = q?.p > 0 ? q.p : (r?.price ?? null);
       const day = q?.p > 0 && q?.pc > 0 ? q.p / q.pc - 1 : null; // variação do dia = p / pc (igual em todas as telas)
-      const dec = r ? traderDecision(price > 0 ? { ...r, price } : r, { regime: state.snap?.regime, spy: state.prices?.series?.SPY, quantOf }, { gate: true }) : null; // prettier-ignore
+      const dec = needDec && r ? traderDecision(price > 0 ? { ...r, price } : r, { regime: state.snap?.regime, spy: state.prices?.series?.SPY, quantOf }, { gate: true }) : null; // prettier-ignore
       const c = { sym: it.sym, r, price, day, dec, fail: an.fail?.[it.sym], st: stk[it.sym] };
       return `<tr class="click" data-an-sym="${esc(it.sym)}" data-rank="${rank}" tabindex="0">
         <td class="wl-sym"><b>${esc(it.sym)}</b>${nameTip(it.name ?? r?.name)}${it.note ? `<div class="dim wl-note">${esc(it.note)}</div>` : ""}</td>
-        ${lay.shown.map((id) => byId[id][2](c)).join("")}
+        ${lay.shown.map((id) => COLS[id][1](c)).join("")}
         <td><button class="btn small ghost" data-w-act="del" data-w-sym="${esc(it.sym)}" title="Tirar ${esc(it.sym)} da lista" aria-label="Tirar ${esc(it.sym)} da lista">✕</button></td></tr>`;
     })
     .join("");
   const status = !items.length
     ? ""
-    : loadingAn || pending
-      ? `<span class="muted">Carregando dados… (análise em lotes de 15${win.intra ? "; barras intraday" : ""})</span>`
-      : err
-        ? `<span class="muted">Intraday indisponível agora (${esc(err)}); use 8 sem ou 3 meses.</span>`
-        : "";
+    : loadingAn || wait
+      ? `<span class="muted small">Carregando… ${wait ? `${wait} lote${wait > 1 ? "s" : ""} de barras` : "análise"}</span>`
+      : "";
+  const count = nFilt
+    ? `<span class="small"><b>${shown.length} de ${items.length}</b> <button class="btn small ghost" data-w-sig="clear">Limpar</button></span>`
+    : "";
   const prev = parsed
     ? `<div class="wl-prev"><b>${parsed.items.length} ativo(s) reconhecido(s):</b> ${parsed.items.map((x) => esc(x.sym)).join(", ") || "nenhum"}
         ${parsed.aliased.length ? `<div class="dim">Convertidos para o código do Yahoo: ${parsed.aliased.map(([a, b]) => `${esc(a)} → ${esc(b)}`).join(", ")}</div>` : ""}
@@ -530,6 +514,8 @@ export function viewWatch() {
         ${parsed.cut ? `<div class="warn-txt">Limite de ${WATCH_MAX} por lista: ${parsed.cut} ficaram de fora.</div>` : ""}
         <div class="wl-acts"><button class="btn" data-w-act="add" ${parsed.items.length ? "" : "disabled"}>Adicionar a "${esc(L.name)}"</button><button class="btn ghost" data-w-act="replace" ${parsed.items.length ? "" : "disabled"}>Substituir a lista</button><button class="btn ghost" data-w-act="cancel">Cancelar</button></div></div>`
     : "";
+  const HELP =
+    "Ranking: Surf (PRONTO primeiro), depois a nota 0–10 e as estrelas, quando essas colunas estão à vista. O clique no título ordena por qualquer coluna (3º clique volta ao ranking); arrastar o título muda a ordem das colunas. Coluna escondida não busca dados (a tela fica mais leve). Toque numa linha para a análise completa. Preço e Dia % da cotação ao vivo (dia = preço ÷ fechamento anterior). Material educacional; não é recomendação de investimento.";
   return `<div class="wl-tabs" role="tablist" aria-label="Watchlists">${tabs}<button class="wl-tab wl-new" data-w-act="new" title="Criar uma nova watchlist">＋ Nova lista</button></div>
     <div class="card wl-card">
       <div class="wl-head"><h2>${esc(L.name)}</h2>
@@ -538,26 +524,14 @@ export function viewWatch() {
         <textarea id="wlInput" rows="4" placeholder="AAPL, MSFT, NVDA, VOO, PETR4&#10;ou copie a tabela da watchlist do Investing (Name, Symbol, Last…) e cole aqui">${esc(draft)}</textarea>
         <div class="wl-acts"><button class="btn" data-w-act="preview">Ler colagem</button>${it(`Códigos dos EUA como no Yahoo; ações da B3 sem sufixo viram .SA (PETR4 → PETR4.SA); VIX → ^VIX, SPX → ^GSPC. Sem limite de ativos por lista (listas grandes demoram mais a carregar); até ${MAX_LISTS} listas.`)}</div>
         ${prev}</details>
-      <div class="toolbar wl-bar"><span class="seg" role="group" aria-label="Janela da velocidade">${Object.entries(
-        WATCH_WINDOWS,
-      )
-        .map(
-          ([k, w]) =>
-            `<button data-setpref="watchWin" data-val="${k}" aria-pressed="${k === wk}">${w.label}</button>`,
-        )
-        .join(
-          "",
-        )}</span>${status}<button class="btn small${colsOpen ? " on" : ""}" data-w-col="open" aria-expanded="${colsOpen}" title="Escolher quais colunas aparecem e em que ordem">⚙ Colunas (${lay.order.length - lay.hide.size} de ${lay.order.length})</button></div>
-      ${colMenu}
-      ${filterBar}
+      ${items.length ? `<div class="toolbar wl-bar">${colMenu}${filtMenu}${count}${status}${it(HELP)}</div>` : ""}
       ${
         items.length && !shown.length
           ? `<div class="card empty">Nenhum ativo da lista passa nos filtros marcados. <button class="btn small ghost" data-w-sig="clear">Limpar filtros</button></div>`
           : items.length
-            ? `<div class="tw"><table data-sortable="watch"><thead><tr><th>Ativo</th>${lay.shown.map((id) => byId[id][1]).join("")}<th></th></tr></thead><tbody>${rows}</tbody></table></div>`
+            ? `<div class="tw"><table data-sortable="watch" class="wl-t${wide ? " nostk" : ""}"><thead><tr><th>Ativo</th>${lay.shown.map((id) => COLS[id][0]).join("")}<th></th></tr></thead><tbody>${rows}</tbody></table></div>`
             : `<div class="card empty">Lista vazia. Abra <b>Colar ativos</b> acima e cole os tickers ou a tabela do Investing.</div>`
       }
-      <p class="note"><b>Estrelas</b> = em quantas das 9 janelas (1, 5, 15 e 30 min, 1, 2, 3, 4 e 5 h) o preço está acima do que era (agora ÷ N minutos de negócio antes: pré, pregão e pós contam, a noite e o fim de semana não; barras de 1 min + cotação ao vivo mais nova). A lista vem ranqueada por estrelas e, no empate, pela <b>resiliência</b> (a menor alta entre as janelas: positiva = sobe em todas). Filtre por <b>estrelas mínimas</b> ou pelas janelas que precisam estar subindo; <b>Colunas</b> mostra, esconde e muda a ordem; o clique no cabeçalho ordena por qualquer coluna (3º clique volta ao ranking). Toque numa linha para ver a análise completa (decisão, escala de preço, motivos). <b>Quadrante e velocidade</b> usam a mesma conta da Rotação relativa da aba Fluxo, cada ativo contra o seu benchmark (S&P 500; ações da B3 contra o Ibovespa), na janela ${esc(win.label.toLowerCase())}: <b>força /${unit}</b> = pontos de força relativa ganhos (+) ou perdidos (−) por ${win.intra ? "hora" : "pregão"} (1 ponto ≈ 1% contra o benchmark); <b>momento</b> = acelerando (+) ou freando (−); <b>velocidade</b> = quanto o ativo andou no gráfico ÷ ritmo típico dos ativos da lista (lento &lt; 0,5x · normal · rápido ≥ 1,5x · muito rápido ≥ 3x). <b>Coluna da sessão</b> (Pré, Pregão ou Pós) = só a sessão que está acontecendo agora em Nova York (● = ao vivo; fora do horário, o último pós): velocidade (× ritmo típico da lista) em barras de 5 min, ↑ força subindo, ↓ caindo; "–" = o ativo não negociou nessa sessão (comum no pré e no pós de ETFs pequenos e nas ações da B3). <b>Filtros</b>: marque quadrante, velocidade ou momento (acelerando = momento positivo) para ver só quem se encaixa; dentro de um grupo vale qualquer um dos marcados, entre grupos valem todos; o clique no cabeçalho continua ordenando. Preço e dia % da cotação ao vivo (dia = preço ÷ fechamento anterior). Decisão e nota como na aba Análise (dados até 10 min). Material educacional; não é recomendação de investimento.</p>
     </div>`;
 }
 
@@ -570,7 +544,123 @@ function setLists(lists, active) {
   hooks.render();
 }
 
+/**
+ * Arrastar o título da coluna muda a ordem (mouse: clicar e arrastar; dedo: segurar ~0,35 s e arrastar, para não
+ * brigar com a rolagem lateral da tabela). Soltar sobre outra coluna põe antes ou depois dela (metade esquerda ou
+ * direita); o clique que vem depois de soltar não ordena a tabela.
+ */
+function initColDrag() {
+  let live = false;
+  let active = null;
+  document.addEventListener(
+    "touchmove",
+    (e) => {
+      if (!live) return;
+      e.preventDefault();
+      const t = e.touches[0];
+      if (t) active?.move({ clientX: t.clientX, clientY: t.clientY, preventDefault() {} });
+    },
+    { passive: false },
+  );
+  document.addEventListener("touchend", () => live && active?.up());
+  document.addEventListener("contextmenu", (e) => {
+    if (live || e.target.closest?.("table.wl-t thead th[data-col]")) e.preventDefault();
+  });
+  document.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0) return;
+    const th = e.target.closest?.("table.wl-t thead th[data-col]");
+    if (!th) return;
+    const row = th.parentElement;
+    const wrap = th.closest(".tw");
+    const id = th.dataset.col;
+    const x0 = e.clientX;
+    const y0 = e.clientY;
+    const touch = e.pointerType === "touch";
+    let armed = !touch;
+    let moved = false;
+    let drop = null; // { th, after }
+    let ghost = null;
+    const start = () => {
+      moved = true;
+      live = true;
+      th.classList.add("wl-drag");
+      ghost = document.createElement("div");
+      ghost.className = "wl-ghost";
+      ghost.textContent = th.textContent.trim();
+      document.body.appendChild(ghost);
+    };
+    const timer = touch
+      ? setTimeout(() => {
+          armed = true;
+          start();
+          navigator.vibrate?.(15);
+        }, 350)
+      : null;
+    const mark = (d) => {
+      for (const x of row.querySelectorAll(".wl-drop-l,.wl-drop-r")) x.classList.remove("wl-drop-l", "wl-drop-r"); // prettier-ignore
+      drop = d;
+      if (d) d.th.classList.add(d.after ? "wl-drop-r" : "wl-drop-l");
+    };
+    const move = (ev) => {
+      if (!armed) {
+        if (Math.hypot(ev.clientX - x0, ev.clientY - y0) > 8) cleanup(false); // dedo andou antes de segurar: rolagem
+        return;
+      }
+      if (!moved) {
+        if (Math.hypot(ev.clientX - x0, ev.clientY - y0) < 6) return;
+        start();
+      }
+      ev.preventDefault();
+      if (ghost) ghost.style.transform = `translate(${ev.clientX + 12}px, ${ev.clientY - 14}px)`;
+      if (wrap) {
+        const r0 = wrap.getBoundingClientRect();
+        if (ev.clientX < r0.left + 40) wrap.scrollLeft -= 14;
+        else if (ev.clientX > r0.right - 40) wrap.scrollLeft += 14;
+      }
+      const over = [...row.querySelectorAll("th[data-col]")].find((b) => {
+        const r = b.getBoundingClientRect();
+        return ev.clientX >= r.left && ev.clientX <= r.right;
+      });
+      if (!over || over === th) return mark(null);
+      const r = over.getBoundingClientRect();
+      mark({ th: over, after: ev.clientX > r.left + r.width / 2 });
+    };
+    const cleanup = (done) => {
+      active = null;
+      clearTimeout(timer);
+      document.removeEventListener("pointermove", move);
+      document.removeEventListener("pointerup", up);
+      document.removeEventListener("pointercancel", cancel);
+      th.classList.remove("wl-drag");
+      ghost?.remove();
+      const d = drop;
+      mark(null);
+      live = false;
+      if (!moved) return;
+      // o clique que vem depois de soltar não ordena a tabela
+      const stop = (c) => {
+        c.stopPropagation();
+        c.preventDefault();
+      };
+      document.addEventListener("click", stop, { capture: true, once: true });
+      setTimeout(() => document.removeEventListener("click", stop, { capture: true }), 400);
+      if (done && d) {
+        state.prefs.watchCols = dropCol(state.prefs.watchCols, id, d.th.dataset.col, d.after);
+        savePrefs();
+        hooks.render();
+      }
+    };
+    const up = () => cleanup(true);
+    const cancel = () => (live ? null : cleanup(false));
+    active = { move, up };
+    document.addEventListener("pointermove", move, { passive: false });
+    document.addEventListener("pointerup", up);
+    document.addEventListener("pointercancel", cancel);
+  });
+}
+
 export function initWatch() {
+  initColDrag();
   // 3º clique no cabeçalho: volta na hora ao ranking por estrelas
   // (o redesenho automático mantém a ordem da tela quando o HTML não muda, então reordena aqui pela posição)
   document.addEventListener("tt-reset", () => {
@@ -594,9 +684,7 @@ export function initWatch() {
   document.addEventListener(
     "click",
     (e) => {
-      const t = e.target.closest(
-        "[data-w-act],[data-w-tab],[data-w-f],[data-w-sig],[data-w-s],[data-w-col]",
-      );
+      const t = e.target.closest("[data-w-act],[data-w-tab],[data-w-sig],[data-w-s],[data-wcolg]");
       if (!t) return;
       const p = state.prefs;
       if (t.dataset.wSig) {
@@ -610,8 +698,6 @@ export function initWatch() {
           p.watchCorr = "";
           p.watchFlat = "false";
           p.watchNeedle = "false";
-          p.watchRsiEntry = "false";
-          for (const k of Object.values(RSI4_PREF)) p[k] = "";
         }
         savePrefs();
         return hooks.render();
@@ -626,29 +712,16 @@ export function initWatch() {
         savePrefs();
         return hooks.render();
       }
-      if (t.dataset.wCol) {
+      if (t.dataset.wcolg) {
         e.stopPropagation();
-        const [k, id, dir] = t.dataset.wCol.split(":");
-        if (k === "open") colsOpen = !colsOpen;
-        else if (k === "reset") p.watchCols = null;
+        const g = COL_GROUPS.find((x) => x.id === t.dataset.wcolg);
+        if (!g)
+          p.watchCols = null; // "Voltar ao padrão"
         else {
-          const ids = [...document.querySelectorAll("[data-w-col^='toggle:']")].map((b) =>
-            b.dataset.wCol.slice(7),
-          );
-          const lay = colLayout(ids, p.watchCols);
-          if (k === "toggle") lay.hide.has(id) ? lay.hide.delete(id) : lay.hide.add(id);
-          p.watchCols = {
-            order: k === "move" ? moveCol(lay.order, id, Number(dir)) : lay.order,
-            hide: [...lay.hide],
-            v: 2,
-          };
+          const ids = g.cols.map((c) => c[0]);
+          const all = ids.every((id) => colsLayout(p.watchCols).shown.includes(id));
+          p.watchCols = setCols(p.watchCols, ids, !all);
         }
-        savePrefs();
-        return hooks.render();
-      }
-      if (t.dataset.wF) {
-        e.stopPropagation();
-        p.watchFilter = t.dataset.wF === "clear" ? normFilter(null) : toggleFilter(p.watchFilter, t.dataset.wF); // prettier-ignore
         savePrefs();
         return hooks.render();
       }
