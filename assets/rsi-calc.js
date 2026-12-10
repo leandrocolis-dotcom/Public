@@ -32,7 +32,7 @@ export function nyMinute(t, g) {
  * Devolve { t (início, s), h, l, c, v, end (s, fim previsto), parts }.
  */
 export function resample(b, span, g = b?.g ?? 0) {
-  const out = { t: [], h: [], l: [], c: [], v: [], end: [], parts: [] };
+  const out = { t: [], o: [], h: [], l: [], c: [], v: [], end: [], parts: [] };
   if (!b?.t?.length) return out;
   let key = null;
   for (let i = 0; i < b.t.length; i++) {
@@ -45,6 +45,7 @@ export function resample(b, span, g = b?.g ?? 0) {
       const start = day * 86400 + (OPEN_MIN + slot * span) * 60 - g;
       const endMin = Math.min(OPEN_MIN + (slot + 1) * span, CLOSE_MIN);
       out.t.push(start);
+      out.o.push(b.o?.[i] ?? null);
       out.end.push(day * 86400 + endMin * 60 - g);
       out.h.push(b.h?.[i] ?? b.c[i]);
       out.l.push(b.l?.[i] ?? b.c[i]);
@@ -66,7 +67,7 @@ export function resample(b, span, g = b?.g ?? 0) {
 /** Barras nativas (5 min ou 1 min) com o fim de cada uma. */
 export function withEnds(b, span) {
   const t = b?.t ?? [];
-  return { t, h: b?.h ?? b?.c ?? [], l: b?.l ?? b?.c ?? [], c: b?.c ?? [], v: b?.v ?? [], end: t.map((x) => x + span * 60) }; // prettier-ignore
+  return { t, o: b?.o ?? t.map(() => null), h: b?.h ?? b?.c ?? [], l: b?.l ?? b?.c ?? [], c: b?.c ?? [], v: b?.v ?? [], end: t.map((x) => x + span * 60) }; // prettier-ignore
 }
 
 /**
@@ -78,8 +79,8 @@ export function rsiFrame(bars, tfKey, nowS, { regular = true, cfg = RSI_CFG } = 
   const full = tfKey === "m1" || tfKey === "m5" ? withEnds(bars, min) : resample(bars, min);
   let k = full.t.length;
   while (k > 0 && full.end[k - 1] > nowS) k--; // barras ainda abertas ficam fora do confirmado
-  const cl = { t: full.t.slice(0, k), h: full.h.slice(0, k), l: full.l.slice(0, k), c: full.c.slice(0, k), v: full.v.slice(0, k) }; // prettier-ignore
-  const base = { tf: tfKey, n, min };
+  const cl = { t: full.t.slice(0, k), o: full.o.slice(0, k), h: full.h.slice(0, k), l: full.l.slice(0, k), c: full.c.slice(0, k), v: full.v.slice(0, k) }; // prettier-ignore
+  const base = { tf: tfKey, n, min, g: bars?.g ?? 0 };
   if (cl.c.length < n + 1 + cfg.extra)
     return { ...base, ok: false, reason: `poucas barras (${cl.c.length} de ${n + 1 + cfg.extra})`, closed: { ...cl, r: [] } }; // prettier-ignore
   const r = rsi(cl.c, n);

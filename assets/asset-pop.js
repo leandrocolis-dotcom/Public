@@ -444,7 +444,9 @@ function paintRsiRead(r, on) {
   el.hidden = !rd.zone;
   if (!rd.zone) return;
   el.dataset.z = rd.zone;
-  el.innerHTML = `<span class="ap-rsi-dot" aria-hidden="true"></span><span>${esc(rd.text)}</span>${it("IFR 14 (índice de força relativa, 0 a 100) mede a força das altas contra as quedas nas últimas 14 barras da janela. Acima de 70 = sobrecompra; abaixo de 30 = sobrevenda; acima de 50 os compradores dominam, abaixo de 50 os vendedores. Zona extrema mostra movimento forte e esticado, não um sinal de virada por si só.")}`; // prettier-ignore
+  const b = state.rsiBrief?.[current?.sym]; // IFR inteligente (Carteira › Alocação), se o ativo é acompanhado
+  const brief = b?.label ? `<span class="ap-rsi-sm dim">IFR inteligente: ${esc(b.label)}${b.mtf ? ` · ${esc(b.mtf)}` : ""}</span>` : ""; // prettier-ignore
+  el.innerHTML = `<span class="ap-rsi-dot" aria-hidden="true"></span><span>${esc(rd.text)}</span>${brief}${it("IFR 14 (índice de força relativa, 0 a 100) mede a força das altas contra as quedas nas últimas 14 barras da janela. Acima de 70 = sobrecompra; abaixo de 30 = sobrevenda; acima de 50 os compradores dominam, abaixo de 50 os vendedores. Zona extrema mostra movimento forte e esticado, não um sinal de virada por si só.")}`; // prettier-ignore
 }
 
 /** Painel do IFR 14 embaixo do gráfico (mesmos rótulos). */
@@ -709,7 +711,7 @@ export function mountAssetPanel(sym, local, extra = {}) {
   ta.ruler = null;
   let data = local?.close?.length ? local : null;
   const root = document.getElementById("drawerBody");
-  const token = {};
+  const token = { sym };
   current = token;
   const go = async (win) => {
     token.win = win; // só a última janela pedida desenha (cliques rápidos não trocam a ordem)

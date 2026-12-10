@@ -11,6 +11,7 @@ export const DIV_CFG = Object.freeze({
   minRsi: 3, // diferença mínima do IFR (pontos)
   minPx: 0.0005, // diferença mínima do preço (0,05%)
   maxAge: 24, // idade máxima depois da confirmação (barras) — depois expira
+  minAtr: 0.25, // com ATR: diferença de preço entre os pivôs ≥ 0,25 ATR (insignificante para a volatilidade = ignora)
 });
 
 export const DIV_LABEL = Object.freeze({
@@ -50,7 +51,7 @@ export const divClass = (s) => (s >= 0.7 ? "forte" : s >= 0.45 ? "moderada" : "f
  * { id, type, i1, i2, age, strength, cls, confirmed: true }. Invalida: baixista se o IFR passa do IFR do 1º pivô
  * (o momento confirmou a alta); altista se o IFR cai abaixo do 1º fundo.
  */
-export function divergences(s, tf = "m5", cfg = DIV_CFG) {
+export function divergences(s, tf = "m5", cfg = DIV_CFG, atr = null) {
   const r = s?.r ?? [];
   const n = r.length;
   if (n < cfg.left + cfg.right + cfg.minGap + 2) return [];
@@ -72,6 +73,8 @@ export function divergences(s, tf = "m5", cfg = DIV_CFG) {
         const dp = px[i2] / px[i1] - 1;
         const dr = r[i2] - r[i1];
         if (Math.abs(dp) < cfg.minPx || Math.abs(dr) < cfg.minRsi) continue;
+        if (Number.isFinite(atr) && atr > 0 && Math.abs(px[i2] - px[i1]) < cfg.minAtr * atr)
+          continue;
         let type = null;
         if (kind === "h" && dp > 0 && dr < 0) type = "bear";
         else if (kind === "h" && dp < 0 && dr > 0) type = "hbear";
@@ -106,4 +109,23 @@ export function bestDivergence(d5 = [], d15 = []) {
     return { ...d, multiTf: conf, strength, cls: divClass(strength) };
   });
   return all.sort((a, b) => b.strength - a.strength)[0] ?? null;
+}
+
+/**
+ * Divergência EM FORMAÇÃO (só exibição; nunca entra em score nem aviso): o extremo das 2 últimas barras ainda não é
+ * pivô confirmado, mas já supera o último pivô confirmado no preço com IFR menor (baixista) / maior (altista).
+ */
+export function formingDivergence(s, tf = "m5", cfg = DIV_CFG) {
+  const r = s?.r ?? [];
+  const n = r.length;
+  if (n < cfg.left + cfg.right + cfg.minGap + 2 || r.at(-1) == null) return null;
+  const hi = s.h ?? s.c;
+  const lo = s.l ?? s.c;
+  const last = n - 1 - (hi.at(-1) >= hi.at(-2) ? 0 : 1);
+  const lastL = n - 1 - (lo.at(-1) <= lo.at(-2) ? 0 : 1);
+  const ph = pivots(hi, "h", cfg.left, cfg.right).filter((i) => last - i >= cfg.minGap && last - i <= cfg.maxGap).at(-1); // prettier-ignore
+  const pl = pivots(lo, "l", cfg.left, cfg.right).filter((i) => lastL - i >= cfg.minGap && lastL - i <= cfg.maxGap).at(-1); // prettier-ignore
+  if (ph != null && hi[last] > hi[ph] * (1 + cfg.minPx) && r[last] < r[ph] - cfg.minRsi) return { tf, type: "bear", confirmed: false }; // prettier-ignore
+  if (pl != null && lo[lastL] < lo[pl] * (1 - cfg.minPx) && r[lastL] > r[pl] + cfg.minRsi) return { tf, type: "bull", confirmed: false }; // prettier-ignore
+  return null;
 }
