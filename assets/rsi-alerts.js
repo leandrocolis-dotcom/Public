@@ -48,7 +48,7 @@ export function rsiStates(read) {
     exhDn: side < 0 ? lvl(read.exh?.score ?? 0, 70, 85, 999) : 0,
     corr: lvl(read.corr?.score ?? 0, 50, 70, 85),
     trendLoss: /deterioração|transição/.test(read.phase ?? "") ? 1 : 0,
-    recovery: /recuperação|retomada vendedora|possível retomada/.test(`${read.phase} ${read.corr?.stage}`) ? 1 : 0, // prettier-ignore
+    recovery: /recuperação|possível retomada/.test(`${read.phase} ${read.corr?.stage}`) ? 1 : 0, // prettier-ignore
     regime: regS >= 25 ? 1 : regS <= -25 ? -1 : 0, // mudança (não nível)
   };
 }
