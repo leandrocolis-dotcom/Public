@@ -12,16 +12,16 @@
 
 ## Teste (fora da amostra)
 
-| Gatilho | Eventos | Tarde à virada (mediana) | Sobrava | SPY segue em 30 min | em 60 min | SPY 30 min no sentido (z médio) |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Troca de faixa (aviso 🧭) | 44 | 85 min | 21% | 33.3% | 52.5% | -0.05 |
-| Radar ⚠ tendência | 146 | 60 min | 23% | 39.9% | 47.5% | -0.09 |
-| Radar ‼ confirmada | 57 | 75 min | 24% | 40% | 54.7% | -0.02 |
-| **⚡ Virada rápida** | 90 | 20 min | 32% | 43.7% | 40% | -0.03 |
-| ⚡ depois de perna < 20 | 35 | 20 min | 30% | 44.1% | 38.2% | -0.03 |
-| ⚡ depois de perna ≥ 20 | 55 | 15 min | 34.5% | 43.4% | 41.2% | -0.03 |
-| Recuo em perna ≥ 20, sentido da PERNA (HV2) | 55 | 80 min | 37% | 54.7% | 56.9% | 0.03 |
-| Horário e sentido sorteados | 665 | 30 min | 36% | 35.2% | 35.6% | 0.01 |
+| Gatilho                                     | Eventos | Tarde à virada (mediana) | Sobrava | SPY segue em 30 min | em 60 min | SPY 30 min no sentido (z médio) |
+| ------------------------------------------- | ------: | -----------------------: | ------: | ------------------: | --------: | ------------------------------: |
+| Troca de faixa (aviso 🧭)                   |      44 |                   85 min |     21% |               33.3% |     52.5% |                           -0.05 |
+| Radar ⚠ tendência                           |     146 |                   60 min |     23% |               39.9% |     47.5% |                           -0.09 |
+| Radar ‼ confirmada                          |      57 |                   75 min |     24% |                 40% |     54.7% |                           -0.02 |
+| **⚡ Virada rápida**                        |      90 |                   20 min |     32% |               43.7% |       40% |                           -0.03 |
+| ⚡ depois de perna < 20                     |      35 |                   20 min |     30% |               44.1% |     38.2% |                           -0.03 |
+| ⚡ depois de perna ≥ 20                     |      55 |                   15 min |   34.5% |               43.4% |     41.2% |                           -0.03 |
+| Recuo em perna ≥ 20, sentido da PERNA (HV2) |      55 |                   80 min |     37% |               54.7% |     56.9% |                            0.03 |
+| Horário e sentido sorteados                 |     665 |                   30 min |     36% |               35.2% |     35.6% |                            0.01 |
 
 ### HV1: virada rápida como gatilho de virada — **reprovada**
 
@@ -37,25 +37,25 @@
 
 ### Por sessão (teste, virada rápida)
 
-| Sessão | Eventos | Tarde à virada | Sobrava | SPY segue em 30 min |
-| --- | ---: | ---: | ---: | ---: |
-| Pré (4h–9h30) | 30 | 20 min | 33% | 56.7% |
-| Pregão | 40 | 15 min | 39.5% | 40.5% |
-| Pós (16h–20h) | 3 | 20 min | 12% | 33.3% |
-| Noite (futuros) | 17 | 20 min | 19% | 29.4% |
+| Sessão          | Eventos | Tarde à virada | Sobrava | SPY segue em 30 min |
+| --------------- | ------: | -------------: | ------: | ------------------: |
+| Pré (4h–9h30)   |      30 |         20 min |     33% |               56.7% |
+| Pregão          |      40 |         15 min |   39.5% |               40.5% |
+| Pós (16h–20h)   |       3 |         20 min |     12% |               33.3% |
+| Noite (futuros) |      17 |         20 min |     19% |               29.4% |
 
 ## Treino (onde os parâmetros foram escolhidos)
 
-| Gatilho | Eventos | Tarde à virada (mediana) | Sobrava | SPY segue em 30 min | em 60 min | SPY 30 min no sentido (z médio) |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Troca de faixa (aviso 🧭) | 54 | 92.5 min | 23% | 46.3% | 60.4% | 0 |
-| Radar ⚠ tendência | 280 | 55 min | 26% | 47.6% | 48.1% | 0 |
-| Radar ‼ confirmada | 101 | 60 min | 22% | 52% | 50.5% | 0.03 |
-| **⚡ Virada rápida** | 168 | 20 min | 35% | 44.5% | 45.3% | -0.02 |
-| ⚡ depois de perna < 20 | 91 | 20 min | 36% | 53.9% | 52.9% | 0.01 |
-| ⚡ depois de perna ≥ 20 | 77 | 20 min | 29% | 33.3% | 36.5% | -0.06 |
-| Recuo em perna ≥ 20, sentido da PERNA (HV2) | 77 | 110 min | 32% | 64% | 63.5% | 0.06 |
-| Horário e sentido sorteados | 1299 | 60 min | 38% | 47.7% | 48.2% | -0.01 |
+| Gatilho                                     | Eventos | Tarde à virada (mediana) | Sobrava | SPY segue em 30 min | em 60 min | SPY 30 min no sentido (z médio) |
+| ------------------------------------------- | ------: | -----------------------: | ------: | ------------------: | --------: | ------------------------------: |
+| Troca de faixa (aviso 🧭)                   |      54 |                 92.5 min |     23% |               46.3% |     60.4% |                               0 |
+| Radar ⚠ tendência                           |     280 |                   55 min |     26% |               47.6% |     48.1% |                               0 |
+| Radar ‼ confirmada                          |     101 |                   60 min |     22% |                 52% |     50.5% |                            0.03 |
+| **⚡ Virada rápida**                        |     168 |                   20 min |     35% |               44.5% |     45.3% |                           -0.02 |
+| ⚡ depois de perna < 20                     |      91 |                   20 min |     36% |               53.9% |     52.9% |                            0.01 |
+| ⚡ depois de perna ≥ 20                     |      77 |                   20 min |     29% |               33.3% |     36.5% |                           -0.06 |
+| Recuo em perna ≥ 20, sentido da PERNA (HV2) |      77 |                  110 min |     32% |                 64% |     63.5% |                            0.06 |
+| Horário e sentido sorteados                 |    1299 |                   60 min |     38% |               47.7% |     48.2% |                           -0.01 |
 
 ## Como ler
 

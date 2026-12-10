@@ -12,3 +12,12 @@ export function watchRsi(t, c, nowS, { n = 14, step = 300 } = {}) {
   if (!Number.isFinite(v)) return null;
   return { v, zone: v >= 70 ? "sobrecompra" : v <= 30 ? "sobrevenda" : "neutra", tone: v >= 70 ? "dn" : v <= 30 ? "up" : "" }; // prettier-ignore
 }
+
+/** IFR 14 diário: fechamentos anteriores a hoje + preço ao vivo no lugar do fechamento de hoje. null se faltar histórico. */
+export function rsiDaily(prior, price, n = 14) {
+  const c = (prior ?? []).filter((x) => Number.isFinite(x) && x > 0);
+  if (Number.isFinite(price) && price > 0) c.push(price);
+  if (c.length <= n) return null;
+  const v = rsi(c, n).at(-1);
+  return Number.isFinite(v) ? v : null;
+}

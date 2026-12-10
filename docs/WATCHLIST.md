@@ -69,3 +69,11 @@ Chips acima da tabela: **Quadrante** (Liderando, Ganhando força, Perdendo forç
 - Contexto diário (MM50 + força vs SPY em 20 pregões) e stop de referência (0,5 × movimento diário médio) em sombra.
 - Demais colunas ocultas por padrão (não excluídas): voltam pelo ⚙ Colunas (`prefs.watchCols.v = 2`).
 - `assets/surf-motor.js` (puro, `tests/surf-motor.test.js`). Não gera ordem nem aviso.
+
+## IFR 14 (10/12/2026)
+
+- Coluna "IFR 14", visível por padrão e ordenável (pelo diário).
+- Número grande: IFR 14 diário (Wilder) com o preço ao vivo no lugar do fechamento de hoje (`rsiDaily`).
+- Embaixo, "5m": IFR 14 das barras de 5 min fechadas do pregão de hoje (`watchRsi`, lote `win=trend`, sem pedido extra).
+- ≥ 70 sobrecompra (vermelho), ≤ 30 sobrevenda (verde). `assets/watch-rsi.js` (puro, `tests/watch-rsi.test.js`).
+- Conferido: SPY 38 na tela = 38,1 recalculado pela base `data/hist`. Só leitura: não gera ordem nem aviso.
