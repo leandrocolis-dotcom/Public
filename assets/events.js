@@ -154,7 +154,7 @@ export function initEvents(h) {
     if (e.target.closest("[data-nnote-close]")) return void e.target.closest(".nnote")?.remove();
     const nl = e.target.closest("[data-notif-url]");
     if (nl) {
-      hooks.openTarget?.(nl.dataset.notifUrl);
+      if (nl.dataset.notifUrl) hooks.openTarget?.(nl.dataset.notifUrl);
       showNote({ title: nl.dataset.nt, body: nl.dataset.nb, at: Number(nl.dataset.nat) || 0 });
     }
     if (e.target.closest(".out-tbl tr[data-sym], .out-tbl tr[data-sr-open]")) closeNewsPop(); // linha do popup abre o gráfico

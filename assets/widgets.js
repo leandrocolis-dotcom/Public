@@ -1,5 +1,6 @@
 // Componentes visuais puros (HTML em texto) e aviso na tela; não leem o estado do app.
 import { hooks } from "./state.js";
+import { logNotif } from "./notif-log.js";
 
 /**
  * Para onde o aviso voa ao soltar o dedo (puro): null = volta ao centro. Sai além de 1/3 da largura, 80 px ou
@@ -37,6 +38,13 @@ export function toast(msg, tone = "ok", ms = 9000, url = null) {
   if (!box) return;
   const small = matchMedia("(max-width: 860px)").matches;
   const life = small ? Math.min(ms, 6000) : ms;
+  // todo aviso vai também para o histórico do sino (reabre o texto depois)
+  const born = Date.now();
+  try {
+    logNotif({ title: String(msg), url: url ?? "", src: "toast" });
+  } catch {
+    /* sem armazenamento */
+  }
   const el = document.createElement("div");
   el.className = `toast ${TONE[tone] ?? tone}${url ? " link" : ""}`;
   el.setAttribute("role", "status");
@@ -98,11 +106,9 @@ export function toast(msg, tone = "ok", ms = 9000, url = null) {
     const fling = swipeFling(dx, dy, Date.now() - t0, el.offsetWidth);
     if (fling) return dismiss(el, fling);
     if (Math.hypot(dx, dy) < 8) {
-      // toque: abre o destino (com url) ou fecha, como antes
-      if (url) {
-        hooks.openTarget?.(url);
-        hooks.showNote?.({ title: msg, at: Date.now() }); // o texto do aviso fica fixo na tela
-      }
+      // toque: abre o destino (com url) e o texto inteiro num cartão no meio da tela, com rolagem
+      if (url) hooks.openTarget?.(url);
+      hooks.showNote?.({ title: msg, at: born });
       return dismiss(el, "x");
     }
     el.style.transition = "transform 420ms cubic-bezier(.34,1.32,.64,1), opacity 200ms linear";

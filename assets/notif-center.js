@@ -54,7 +54,7 @@ export function centerHtml(log, cat = "all", status = "") {
     ? `<ul class="ncenter-list">${list
         .map(
           (n) =>
-            `<li data-notif-url="${esc(n.url ?? "./?tab=trig")}" data-nt="${esc(n.title)}" data-nb="${esc(n.body ?? "")}" data-nat="${n.at ?? ""}" data-npop-close tabindex="0"><span class="muted small nowrap">${when(n.at)}</span><b>${esc(n.title)}</b>${n.body ? `<span class="muted small">${esc(n.body)}</span>` : ""}</li>`,
+            `<li data-notif-url="${esc(n.url ?? (n.src === "toast" ? "" : "./?tab=trig"))}" data-nt="${esc(n.title)}" data-nb="${esc(n.body ?? "")}" data-nat="${n.at ?? ""}" data-npop-close tabindex="0"><span class="muted small nowrap">${when(n.at)}</span><b>${esc(n.title)}</b>${n.body ? `<span class="muted small">${esc(n.body)}</span>` : ""}</li>`,
         )
         .join("")}</ul>`
     : `<p class="muted">Nenhuma notificação nesta categoria ainda.</p>`;
@@ -64,7 +64,7 @@ export function centerHtml(log, cat = "all", status = "") {
     ${status ? `<p class="muted small">${status}</p>` : ""}
     <div class="ncenter-cats" role="group" aria-label="Categorias">${chips}</div>
     ${rows}
-    <p class="note">Inclui os push recebidos com o app fechado. Toque num aviso para abrir o item; o texto dele fica fixo na tela até você fechar no ✕. ${log.length ? `<button class="btn" data-action="clear-notif-log">Limpar histórico</button>` : ""}</p>
+    <p class="note">Inclui os push recebidos com o app fechado. Inclui os avisos que aparecem na tela. Toque num aviso para abrir o item e ler o texto de novo no meio da tela, até fechar no ✕. ${log.length ? `<button class="btn" data-action="clear-notif-log">Limpar histórico</button>` : ""}</p>
   </div></div>`;
 }
 

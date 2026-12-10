@@ -510,15 +510,22 @@ section,
   pointer-events: none;
 }
 
-/* Notificação tocada: fica fixa sobre o item aberto até o ✕ */
+/* Notificação tocada: no meio da tela (computador e celular), com rolagem, até o ✕ */
 .nnote {
   position: fixed;
-  right: 12px;
-  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
   z-index: 1100;
-  width: min(380px, calc(100vw - 24px));
-  max-height: 40vh;
+  width: min(520px, calc(100vw - 24px));
+  max-height: min(70vh, 560px);
   overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  -webkit-user-select: text;
+  user-select: text;
+  font-size: 0.95rem;
+  line-height: 1.45;
   padding: 12px 36px 12px 14px;
   border: 1px solid var(--line, #ccc);
   border-left: 4px solid var(--accent, #2563eb);
