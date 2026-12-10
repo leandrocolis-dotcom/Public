@@ -1816,7 +1816,7 @@
    "currency": "USD"
   },
   "HRTS": {
-   "last": "2026-12-09",
+   "last": "2026-12-10",
    "n": 508,
    "currency": "USD"
   },
@@ -3431,7 +3431,7 @@
    "currency": "USD"
   },
   "SKYU": {
-   "last": "2026-12-09",
+   "last": "2026-12-10",
    "n": 508,
    "currency": "USD"
   },
@@ -4986,13 +4986,13 @@
    "currency": "USD"
   },
   "XLPX": {
-   "last": "2026-12-10",
-   "n": 133,
+   "last": "2026-12-09",
+   "n": 132,
    "currency": "USD"
   },
   "XLYX": {
-   "last": "2026-12-10",
-   "n": 133,
+   "last": "2026-12-09",
+   "n": 132,
    "currency": "USD"
   },
   "AMDL": {
@@ -5251,8 +5251,8 @@
    "currency": "USD"
   },
   "RB": {
-   "last": "2026-12-10",
-   "n": 368,
+   "last": "2026-12-09",
+   "n": 367,
    "currency": "USD"
   },
   "SAA": {
@@ -5281,8 +5281,8 @@
    "currency": "USD"
   },
   "TMDV": {
-   "last": "2026-12-10",
-   "n": 502,
+   "last": "2026-12-09",
+   "n": 501,
    "currency": "USD"
   },
   "TSLS": {
@@ -5341,7 +5341,7 @@
    "currency": "USD"
   }
  },
- "updated_at": "2026-12-10T15:21:29.434Z",
+ "updated_at": "2026-12-10T21:25:25.656Z",
  "n": 1068,
  "errors": [
   "AIL: histórico curto",
