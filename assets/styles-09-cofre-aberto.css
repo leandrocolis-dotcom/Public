@@ -231,16 +231,15 @@ html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-
     #view
     .hm
     .hm-chips {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scrollbar-width: none;
+    flex-wrap: wrap;
+    overflow: visible;
   }
   html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
     #view
     .hm
     .hm-chips
     > * {
-    flex: 0 0 auto;
+    flex: 0 1 auto;
   }
   html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
     #view
@@ -814,4 +813,137 @@ html .pp-heat :is(td, th) {
 .subnav > .wallet-search svg {
   width: 18px;
   height: 18px;
+}
+
+/* ───── Padrão "Fio Quieto" (10/12/2026, pedido do usuário; docs/design/FIO-QUIETO.md) ─────
+   1) Recolher/expandir: UM botão discreto, sempre no canto superior DIREITO, 28 px visíveis com área de toque de
+      40 px, sem caixa nem contorno — vale para os quadros da Carteira/IFR (.fold-btn) e para os da Mercados
+      (.dp-min, .dp-add). Antes: o "–" da Carteira flutuava e, em quadro grid/flex, caía à esquerda numa caixa
+      de 40 px; o da Mercados era só texto colado no título. */
+.fold-q > .fold-ctl {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  float: none;
+  margin: 0;
+  display: flex;
+  gap: 2px;
+  z-index: 2;
+}
+.fold-q > .fold-hd {
+  padding-right: 72px;
+}
+.fold-q.fold-nohd > .fold-ctl + * {
+  padding-right: 44px;
+}
+.fold-q.fold-min > .fold-ctl {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  margin: 0;
+}
+.fold-q.fold-min {
+  padding-right: 72px;
+}
+:is(.fold-btn, .dp-min, .dp h3 > .dp-add) {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  min-width: 28px;
+  min-height: 28px;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0 !important;
+  border-radius: 8px;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--text-3);
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    background 160ms ease,
+    color 160ms ease;
+}
+:is(.fold-btn, .dp-min, .dp h3 > .dp-add)::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+}
+:is(.fold-btn, .dp-min, .dp h3 > .dp-add):hover {
+  background: var(--surface-2) !important;
+  color: var(--text);
+}
+:is(.fold-btn, .dp-min, .dp h3 > .dp-add):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.fold-btn[aria-pressed="true"] {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent) !important;
+}
+.dp h3 {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.dp h3 > .dp-add {
+  margin-left: auto;
+}
+.dp h3 > .dp-min {
+  margin-left: auto;
+  margin-right: -6px;
+}
+.dp h3 > .dp-add + .dp-min {
+  margin-left: 0;
+}
+
+/* 2) Barras dos painéis (Setores EUA etc.): a célula td.bar herdava a pílula genérica .bar (inline-block, fundo,
+      raio 99 px, 44 px de altura) e virava uma caixa enorme. Volta a ser célula com régua fina de 6 px. */
+.dp td.bar {
+  display: table-cell;
+  width: 38%;
+  min-width: 80px;
+  height: auto;
+  margin: 0;
+  overflow: visible;
+  border-radius: 0;
+  vertical-align: middle;
+  background: linear-gradient(var(--surface-3), var(--surface-3)) no-repeat left center / 100% 6px;
+  background-origin: content-box;
+  background-clip: content-box;
+}
+.dp td.bar i {
+  height: 6px;
+  min-width: 2px;
+  border-radius: 3px;
+}
+
+/* 3) Linhas de chips/filtros que cortavam no celular (Início: Pós-mercado | Regime | Tendência; Scanner:
+      filtros rápidos): quebram em linhas em vez de esconder o resto fora da tela. */
+@media (max-width: 700px) {
+  html .hm-chips,
+  html .scr-presets.seg {
+    flex-wrap: wrap;
+    overflow: visible;
+  }
+  html .hm-chip {
+    max-width: 100%;
+    white-space: normal;
+  }
+  html .scr-presets.seg {
+    display: flex;
+    gap: 4px;
+  }
+}
+
+/* 4) Pílula flutuante do pêndulo: no celular a última linha de cada tela ficava embaixo dela; a tela ganha folga
+      para rolar até passar da pílula. */
+@media (max-width: 700px) {
+  html #view {
+    padding-bottom: 88px;
+  }
 }
