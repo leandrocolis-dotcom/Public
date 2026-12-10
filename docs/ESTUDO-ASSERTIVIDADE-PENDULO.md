@@ -1,7 +1,7 @@
 # Estudo: assertividade do pêndulo (nota de 1 dia × SPY de fato)
 
-> `node scripts/pend-accuracy-study.mjs` → `data/pend-accuracy.json` + diário `data/pend-accuracy-journal.json` (cron diário, `fechamento.yml`). Gerado em 2026-12-10 09:49 UTC.
-> Amostra: 29/09, 16:00 a 10/12, 04:45 (horário de NY), 14986 pontos de 5 min, 51 pregões de referência.
+> `node scripts/pend-accuracy-study.mjs` → `data/pend-accuracy.json` + diário `data/pend-accuracy-journal.json` (cron diário, `fechamento.yml`). Gerado em 2026-12-10 10:52 UTC.
+> Amostra: 29/09, 16:00 a 10/12, 05:45 (horário de NY), 14998 pontos de 5 min, 51 pregões de referência.
 > Nota refeita com a mesma regra da Início (`regimeAt`); mercado de fato = SPY (ES=F fora do pregão) desde o fechamento de referência, em desvios de um dia (z).
 > Modo sombra: nada aqui muda pesos, avisos ou a nota. Material educacional; não é recomendação de investimento.
 
@@ -15,14 +15,14 @@
 | Atraso espalhado? | Parte da resposta depois do mesmo passo | 15% | < 30% |
 | Reage a choques? | Choques de 0.5σ em 30 min com reação de 10 pts | 64.3% de 98 | ≥ 80% |
 | Quanto atrasa no choque? | Mediana (reação da nota − metade do choque no SPY) | 0 min | ≤ 5 min |
-| Troca de faixa confirma? | SPY segue o sentido em 30 / 60 min | 40.2% / 55.8% de 98 | > 55% |
+| Troca de faixa confirma? | SPY segue o sentido em 30 / 60 min | 40.2% / 56.8% de 98 | > 55% |
 | Vai e volta? | Faixa desfeita em até 30 min | 8.2% | < 25% |
 | Chega tarde à virada? | Mediana de minutos desde o extremo do SPY | 95 min | ≤ 15 min |
 | Ainda vale entrar? | Mediana do movimento que sobrava ao trocar de faixa | 22% | ≥ 40% |
 | Intensidade em ordem? | Escada por faixa (Spearman) / por z | 1 / 1 | 1 / 1 |
-| Calibração | Pontos de nota por desvio do SPY · R² | 21.73 · 0.64 | R² ≥ 0,5 |
-| Prevê os próximos 30 min? | Acerto do lado (base: SPY sobe 44.7%) | 52.3% | > 52% |
-| Prevê os próximos 60 min? | Acerto do lado (base: SPY sobe 45.3%) | 55.7% | > 52% |
+| Calibração | Pontos de nota por desvio do SPY · R² | 21.75 · 0.64 | R² ≥ 0,5 |
+| Prevê os próximos 30 min? | Acerto do lado (base: SPY sobe 44.7%) | 52.2% | > 52% |
+| Prevê os próximos 60 min? | Acerto do lado (base: SPY sobe 45.3%) | 55.6% | > 52% |
 
 Os limiares de "leitura boa" são referência de trabalho, fixados antes de olhar o resultado (26/11/2026); não são teste de significância.
 
@@ -30,7 +30,7 @@ Os limiares de "leitura boa" são referência de trabalho, fixados antes de olha
 
 | Sessão | Pontos | Coerência | ρ | Atraso (pico) | Atraso no choque | Reagiu | Trocas | Confirma 30 min | Vai e volta | Tarde à virada | À frente 30 min |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Pré (4h–9h30) | 3310 | 100% | 0.91 | 0 min | 0 min | 71.4% | 17 | 35.7% | 0% | 60 min | 50.9% |
+| Pré (4h–9h30) | 3322 | 100% | 0.91 | 0 min | 0 min | 71.4% | 17 | 35.7% | 0% | 60 min | 50.7% |
 | Pregão | 3864 | 100% | 0.93 | 0 min | 0 min | 58.5% | 45 | 38.6% | 17.8% | 40 min | 53.1% |
 | Pós (16h–20h) | 2448 | 100% | 0.63 | 0 min | 0 min | 60% | 2 | 0% | 0% | 105 min | 39.2% |
 | Noite (futuros) | 5364 | 100% | 0.78 | 0 min | 0 min | 100% | 27 | 52% | 0% | 90 min | 51.8% |
@@ -40,16 +40,16 @@ Os limiares de "leitura boa" são referência de trabalho, fixados antes de olha
 | Faixa da nota | Pontos | z médio do SPY | Mediana de \|z\| |
 | --- | ---: | ---: | ---: |
 | Defesa forte | 110 | -3.49 | 3.96 |
-| Defesa | 2527 | -0.94 | 0.81 |
-| Neutro | 9377 | 0.04 | 0.2 |
+| Defesa | 2541 | -0.94 | 0.81 |
+| Neutro | 9375 | 0.04 | 0.2 |
 | Risco | 2896 | 0.87 | 0.66 |
 | Risco forte | 76 | 2.66 | 2.71 |
 
 | SPY desde o fechamento (z) | Pontos | Nota média |
 | --- | ---: | ---: |
 | −∞ a -1.5 | 515 | -48.39 |
-| -1.5 a -0.5 | 2308 | -25.23 |
-| -0.5 a 0.5 | 9476 | 1.59 |
+| -1.5 a -0.5 | 2320 | -25.33 |
+| -0.5 a 0.5 | 9476 | 1.58 |
 | 0.5 a 1.5 | 2265 | 25.53 |
 | 1.5 a +∞ | 422 | 52.33 |
 
@@ -65,9 +65,9 @@ k > 0 = a nota anda depois do mercado; k < 0 = antes.
 
 | Bloco | Pontos | ρ com o SPY | Atraso (pico) | r no pico | À frente 30 min | À frente 60 min |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Classes | 14986 | 0.8 | 0 min | 0.27 | 51.2% | 53.6% |
-| Bolsas | 14986 | 0.82 | 0 min | 0.45 | 53.1% | 54.8% |
-| VIX e vol | 14986 | 0.45 | 0 min | 0.24 | 50.5% | 52.1% |
+| Classes | 14998 | 0.8 | 0 min | 0.27 | 51.2% | 53.5% |
+| Bolsas | 14998 | 0.82 | 0 min | 0.45 | 53% | 54.7% |
+| VIX e vol | 14998 | 0.45 | 0 min | 0.24 | 50.5% | 52% |
 
 ## Últimas trocas de faixa
 
@@ -86,7 +86,7 @@ k > 0 = a nota anda depois do mercado; k < 0 = antes.
 | 09/12, 15:20 | Pregão | Neutro → Defesa | -0.85 | sim | 110 | 6% |
 | 09/12, 15:40 | Pregão | Defesa → Neutro | — | não | 15 | 49% |
 | 09/12, 20:45 | Noite (futuros) | Neutro → Defesa | -0.45 | não | 115 | 0% |
-| 09/12, 22:25 | Noite (futuros) | Defesa → Neutro | -0.06 | não | 100 | 5% |
+| 09/12, 22:40 | Noite (futuros) | Defesa → Neutro | -0.04 | não | 115 | 11% |
 | 10/12, 03:10 | Noite (futuros) | Neutro → Defesa | 0.19 | não | 75 | 42% |
 
 ## Como ler e o que vem depois

@@ -1,13 +1,13 @@
 {
  "meta": {
-  "generated": "2026-12-10 09:49 UTC",
-  "n": 14986
+  "generated": "2026-12-10 10:52 UTC",
+  "n": 14998
  },
  "weights": {
   "cut": "2026-11-16",
   "days": 51,
   "trainN": 9960,
-  "testN": 5026,
+  "testN": 5038,
   "variants": 66,
   "best": {
    "w": {
@@ -24,7 +24,7 @@
     "left": 22
    },
    "test": {
-    "hit60": 56.9,
+    "hit60": 56.6,
     "rho": 0.87,
     "bandN": 37,
     "confirm30": 41.7,
@@ -47,7 +47,7 @@
     "left": 24
    },
    "test": {
-    "hit60": 55.8,
+    "hit60": 55.5,
     "rho": 0.87,
     "bandN": 44,
     "confirm30": 32.6,
@@ -219,7 +219,7 @@
   "single": [
    {
     "id": "eq",
-    "hit60": 54.7,
+    "hit60": 54.4,
     "rho": 0.86,
     "bandN": 49,
     "confirm30": 56.3,
@@ -228,7 +228,7 @@
    },
    {
     "id": "cls",
-    "hit60": 53.5,
+    "hit60": 53.3,
     "rho": 0.84,
     "bandN": 57,
     "confirm30": 53.6,
@@ -237,7 +237,7 @@
    },
    {
     "id": "vol",
-    "hit60": 51.5,
+    "hit60": 51.2,
     "rho": 0.32,
     "bandN": 79,
     "confirm30": 42.3,
@@ -252,7 +252,7 @@
    "whipsawPct": 8.2,
    "confirm30": 40.2,
    "meanFwd30": -0.02,
-   "confirm60": 55.8,
+   "confirm60": 56.8,
    "meanFwd60": 0.05,
    "medLateMin": 95,
    "medLeftPct": 22
@@ -260,9 +260,9 @@
   "confirmed": {
    "n": 151,
    "whipsawPct": null,
-   "confirm30": 46.9,
+   "confirm30": 47.6,
    "meanFwd30": 0.01,
-   "confirm60": 51.7,
+   "confirm60": 52.4,
    "meanFwd60": 0.05,
    "medLateMin": 65,
    "medLeftPct": 22
@@ -272,7 +272,7 @@
    "whipsawPct": null,
    "confirm30": 45,
    "meanFwd30": -0.03,
-   "confirm60": 47.9,
+   "confirm60": 48.4,
    "meanFwd60": -0.02,
    "medLateMin": 60,
    "medLeftPct": 25
@@ -454,16 +454,16 @@
     "kind": "turn"
    },
    {
-    "t": 1796858700,
+    "t": 1796862000,
     "ses": "post",
     "d": -1,
     "fwd": {
-     "6": -0.211,
-     "12": -0.02099999999999999
+     "6": 0.29500000000000004,
+     "12": 0.40700000000000003
     },
-    "lateMin": 105,
-    "leftPct": 0,
-    "strength": 73,
+    "lateMin": 40,
+    "leftPct": 67,
+    "strength": 70,
     "kind": "turn"
    },
    {
@@ -476,13 +476,13 @@
     },
     "lateMin": 80,
     "leftPct": 39,
-    "strength": 96,
+    "strength": 93,
     "kind": "burst"
    }
   ]
  },
  "priceMomentum": {
-  "n": 12243,
+  "n": 12255,
   "hitPct": 50.9
  }
 }
