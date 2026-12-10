@@ -17,6 +17,7 @@ import { barsKey, useBars } from "./bars-hub.js";
 import { accelAt, accelSignal } from "./accel.js";
 import { strongTrend } from "./strong-trend.js";
 import { slopeOf } from "./slope.js";
+import { watchRsi } from "./watch-rsi.js";
 import { nyClock } from "./sessions.js";
 import { sideways } from "./sideways.js";
 import { NEEDLE, needleScore } from "./needle.js";
@@ -214,6 +215,7 @@ function strongFor(syms) {
         ...(rd ?? { wait: true, date: d.date }),
         bars: d,
         slope: slopeOf(d.t, d.c),
+        rsi: watchRsi(d.t, d.c, Date.now() / 1000),
         side: d.c?.length
           ? sideways(d, d.sig?.[Math.min(77, Math.max(0, barIndex(d.t.at(-1))))])
           : null,
@@ -221,6 +223,15 @@ function strongFor(syms) {
     }
   }
   return out;
+}
+const RSI_TIP =
+  "IFR 14 (índice de força relativa de Wilder) nas barras de 5 min do pregão de hoje, só barras fechadas. Acima de 70 = sobrecompra; abaixo de 30 = sobrevenda. Precisa de 15 barras (75 min). Leitura, não ordem.";
+function rsiCell(x) {
+  if (!x) return `<td class="num"><span class="dim">…</span></td>`;
+  if (!x.rsi)
+    return `<td class="num"><span class="dim" title="Menos de 15 barras de 5 min hoje">–</span></td>`;
+  const { v, zone, tone } = x.rsi;
+  return `<td class="num" data-sort="${v.toFixed(1)}"><b class="${tone}">${Math.round(v)}</b>${zone === "neutra" ? "" : `<div class="muted small">${zone}</div>`}</td>`; // prettier-ignore
 }
 const SL_TIP =
   "Inclinação do dia: reta ajustada (regressão linear do log do preço) nas barras de 5 min do pregão de hoje, em % por hora. Confiança = R² da reta (quanto da curva do dia ela explica): alta ≥ 0,8 = subindo ou caindo quase em linha reta; média ≥ 0,5; baixa = vai e volta. Precisa de 30 min de pregão. Modo sombra, não é recomendação.";
@@ -256,7 +267,7 @@ function sideCell(x) {
 }
 const strongStop = (x) => (x?.stop && x.level !== "sem" ? num(x.stop, x.stop < 10 ? 3 : 2) : "–");
 
-const SURF_SHOW = ["surf", "price", "day"];
+const SURF_SHOW = ["surf", "price", "day", "rsi"];
 const SURF_TIP =
   "Motor Surf (único sinal provado): tendência das últimas 3 h (36 barras de 5 min do pregão) com |t| ≥ 2 e razão de variância ≥ 1,1, saída em 60 min (estudo aprovado: +0,23 p.p./op. sobre o sorteio). Lê das 12:30 às 15:00 de NY. Contexto diário (MM50 + força vs SPY em 20 pregões) e stop (0,5 × movimento diário médio) em teste, modo sombra. Não é recomendação.";
 const SURF_TONE = {
@@ -395,6 +406,7 @@ export function viewWatch() {
     ["res", `<th class="num" title="Resiliência: a menor variação entre as 9 janelas. Positiva = sobe em todas; quanto maior, mais firme a alta">Resiliência</th>`, (c) => chCell(c.st?.res)],
     ["acc", `<th title="${esc(ACC_TIP)}">Aceleração</th>`, (c) => `<td class="wl-acc">${accCell(acc[c.sym])}</td>`],
     ["slope", `<th class="num" title="${esc(SL_TIP)}">Inclinação</th>`, (c) => slopeCell(trd[c.sym])],
+    ["rsi", `<th class="num" title="${esc(RSI_TIP)}">IFR 14</th>`, (c) => rsiCell(trd[c.sym])],
     ["side", `<th class="num" title="${esc(SIDE_TIP)}">Lateral</th>`, (c) => sideCell(trd[c.sym])],
     ["stop", `<th class="num" title="Stop móvel da tendência: o mais próximo entre o VWAP do pregão e a borda da faixa de ruído. Sobe (alta) ou desce (queda) com o preço; fechou do outro lado, saia.">Stop móvel</th>`, (c) => `<td class="num">${strongStop(trd[c.sym])}</td>`],
     ["sess", sessHead, (c) => `<td class="num wl-sess">${sessCell(ss.by[cur.id][c.sym])}</td>`],
@@ -405,7 +417,7 @@ export function viewWatch() {
     ["sector", `<th>Setor / tipo</th>`, (c) => `<td class="muted">${esc((c.r?.sector ?? c.r?.type ?? "").slice(0, 22) || "–")}</td>`],
     ["bench", `<th>Contra</th>`, (c) => `<td class="muted">${esc(benchOf(c.sym) === "SPY" ? "S&P 500" : "Ibovespa")}</td>`],
   ]; // prettier-ignore
-  const COL_NAME = { surf: "Surf (motor)", needle: "Nota 0–10 (agulha)", price: "Preço", day: "Dia %", stars: "Estrelas", res: "Resiliência", acc: "Aceleração", slope: "Inclinação (% /h + confiança)", side: "Lateral (andando de lado)", stop: "Stop móvel", sess: "Sessão (pré/pregão/pós)", dec: "Decisão do trader", score: "Nota", conf: "Confiança", corr: "Correlação c/ carteira", sector: "Setor / tipo", bench: "Contra", ...Object.fromEntries(STREAK_WINDOWS.map((w) => [w.id, `Variação ${w.label}`])) }; // prettier-ignore
+  const COL_NAME = { surf: "Surf (motor)", needle: "Nota 0–10 (agulha)", price: "Preço", day: "Dia %", stars: "Estrelas", res: "Resiliência", acc: "Aceleração", slope: "Inclinação (% /h + confiança)", rsi: "IFR 14 (5 min)", side: "Lateral (andando de lado)", stop: "Stop móvel", sess: "Sessão (pré/pregão/pós)", dec: "Decisão do trader", score: "Nota", conf: "Confiança", corr: "Correlação c/ carteira", sector: "Setor / tipo", bench: "Contra", ...Object.fromEntries(STREAK_WINDOWS.map((w) => [w.id, `Variação ${w.label}`])) }; // prettier-ignore
   const lay = colLayout(
     COLS.map((c) => c[0]),
     p.watchCols?.v === 2 ? p.watchCols : { order: p.watchCols?.order, hide: COLS.map((c) => c[0]).filter((id) => !SURF_SHOW.includes(id)) }, // prettier-ignore
