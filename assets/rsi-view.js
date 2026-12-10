@@ -133,6 +133,14 @@ export function rsiReads(now = Date.now()) {
       : lp
         ? { px: lp.px, ses: lp.ses, at: lp.at }
         : null;
+    // máxima da sessão atual (barras de 5 min contínuas) para o stop de day trade da tabela Stops
+    const cl = frames?.m5?.closed;
+    if (cl?.h?.length && read.ok) {
+      let j = cl.t.length - 1;
+      while (j > 0 && cl.t[j] - cl.t[j - 1] <= 900) j--;
+      const hi = Math.max(...cl.h.slice(j), live?.px ?? 0);
+      (state.rsiStop ??= {})[sym] = { hi, atr: read.ctx?.atr ?? null, read, st: shownState(sym, read)?.st ?? null }; // prettier-ignore
+    }
     return { sym, read, live, tracked: trackedSet.has(sym), tail: ext ? tailInfo(s5) : null };
   });
   // resumo para a janela do ativo (painel do IFR): sem importar esta tela de lá

@@ -16,6 +16,7 @@ import { nyClock, usSession } from "./sessions.js";
 import { osNotify } from "./signal-center.js";
 import { hooks, state } from "./state.js";
 import { rsiTableHtml } from "./rsi-view.js";
+import { suggestStop } from "./ifr-stop.js";
 import { initGrid, gridHtml } from "./data-grid.js";
 
 export const ALLOC_KEY = "pendulo.alloc";
@@ -317,10 +318,19 @@ export const STOP_COLS = [
   { id: "d2", th: "Degrau 2", tip: "Venda stop: 30% da posição a 2,5 ATR da máxima.", td: (x) => x.c?.d2 ?? "–" }, // prettier-ignore
   { id: "d3", th: "Degrau 3", tip: "Venda stop: 50% da posição a 3,5 ATR da máxima.", td: (x) => x.c?.d3 ?? "–" }, // prettier-ignore
   { id: "hard", th: "Hard stop", tip: "Stop de catástrofe para o que não está nos degraus: o mais alto entre o limite de perda do principal e 5 ATR da máxima.", td: (x) => x.c?.hard ?? "–" }, // prettier-ignore
+  { id: "dt", th: "Stop day trade", tip: "Stop móvel pela intensidade do IFR (em teste): k × ATR de 5 min abaixo da máxima da sessão; tendência forte = 2,5, normal = 2, cansando = 1,25, força contra = 1, exaustão/reversão = 0,75. Backtest de 60 pregões (docs/ESTUDO-IFR-NOTA.md) não mostrou vantagem sobre o stop fixo: use como referência, não como regra.", val: (x) => dtStop(x)?.stop ?? null, td: (x) => { const s = dtStop(x); return s ? `<div class="st-c" title="${esc(`${s.why}. Máxima da sessão ${usd(s.hi)}, ${s.k} ATR de 5 min. Mudar na corretora = cancelar e enviar de novo.`)}"><span class="st-o"><b>${usd(s.stop)}</b>${copy(s.stop, `stop day trade de ${x.id}`, 2)}</span><small class="${s.k <= 1 ? "down" : s.k >= 2.5 ? "up" : "dim"}">${s.k} ATR · ${pctOf(s.stop, x.r.price)}</small></div>` : '<span class="dim">–</span>'; } }, // prettier-ignore
   { id: "add", th: "Comprar mais", hide: true, tip: "Compra limitada no recuo, só com tendência sã, folga de exposição e caixa.", td: (x) => x.c?.add ?? "–" }, // prettier-ignore
 ];
 
 /** Tabela "Stops": uma linha por posição do exterior, degraus como colunas. */
+/** Stop de day trade sugerido pela intensidade do IFR (state.rsiStop, gravado pela tabela do IFR). */
+function dtStop(x) {
+  const z = state.rsiStop?.[x.id];
+  if (!z?.atr) return null;
+  const s = suggestStop({ high: z.hi, atr: z.atr, read: z.read, st: z.st });
+  return s && s.stop < (x.r.price ?? Infinity) ? { ...s, hi: z.hi } : null;
+}
+
 export function stopsHtml(o) {
   const rows = o.rows
     .filter((r) => r.qty > 0)
