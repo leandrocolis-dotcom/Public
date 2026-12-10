@@ -1522,6 +1522,10 @@ html.rail-hidden .rail {
   .pf-copy::after {
     inset: -6px -12px;
   }
+  /* na coluna numérica o ⧉ encosta na borda direita: a área de toque cresce para a esquerda */
+  td.num .pf-copy::after {
+    inset: -6px 0 -6px -24px;
+  }
 }
 /* tabelas largas no celular: a primeira coluna fica presa à esquerda enquanto o resto desliza */
 @media (max-width: 600px) {

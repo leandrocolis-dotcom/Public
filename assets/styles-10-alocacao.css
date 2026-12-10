@@ -716,3 +716,18 @@
     content: "Risco";
   }
 }
+
+/* IFR inteligente: a leitura por extenso (linha de 12 colunas) quebra linha em vez de alargar a tabela */
+html .rsi-t .rsi-read td {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+html .rsi-t td,
+html .rsi-t th {
+  padding-left: 6px;
+  padding-right: 6px;
+  white-space: normal;
+}
+html .rsi-t th {
+  letter-spacing: 0;
+}
