@@ -783,3 +783,21 @@ html .pp-heat :is(td, th) {
     min-width: 0;
   }
 }
+.tstk-sort {
+  display: none;
+}
+@media (max-width: 700px) {
+  .tstk-sort {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 6px 0;
+    font-size: 0.8rem;
+    color: var(--text-2);
+  }
+  .tstk-sort select {
+    min-height: 40px;
+    flex: 1;
+    max-width: 240px;
+  }
+}

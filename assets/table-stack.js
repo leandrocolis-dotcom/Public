@@ -65,8 +65,34 @@ export function stackTables(root) {
       continue;
     }
     if (table.scrollWidth <= wrap.clientWidth + 2) continue;
-    if (labelTable(table)) table.classList.add("tstk");
+    if (labelTable(table)) {
+      table.classList.add("tstk");
+      sortPicker(table);
+    }
   }
+}
+
+/** Tabela ordenável em blocos perde o cabeçalho: um seletor "Ordenar por" faz o mesmo que tocar no título. */
+function sortPicker(table) {
+  if (!("sortable" in table.dataset)) return;
+  const wrap = table.closest(WRAP);
+  if (wrap.previousElementSibling?.classList?.contains("tstk-sort")) return;
+  const ths = [...(table.tHead?.rows[table.tHead.rows.length - 1]?.cells ?? [])];
+  const opts = ths
+    .map((th, i) => ({ i, t: thText(th) }))
+    .filter((o) => o.t)
+    .map((o) => `<option value="${o.i}">${o.t.replace(/</g, "&lt;")}</option>`)
+    .join("");
+  if (!opts) return;
+  wrap.insertAdjacentHTML(
+    "beforebegin",
+    `<label class="tstk-sort">Ordenar por <select aria-label="Ordenar tabela"><option value="">—</option>${opts}</select></label>`,
+  );
+  const sel = wrap.previousElementSibling.querySelector("select");
+  sel.addEventListener("change", () => {
+    const th = ths[+sel.value];
+    if (sel.value !== "" && th) th.click(); // tocar de novo inverte a ordem, como no título
+  });
 }
 
 let obs = null;
