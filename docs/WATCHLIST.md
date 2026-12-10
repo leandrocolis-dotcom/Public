@@ -77,3 +77,10 @@ Chips acima da tabela: **Quadrante** (Liderando, Ganhando força, Perdendo forç
 - Embaixo, "5m": IFR 14 das barras de 5 min fechadas do pregão de hoje (`watchRsi`, lote `win=trend`, sem pedido extra).
 - ≥ 70 sobrecompra (vermelho), ≤ 30 sobrevenda (verde). `assets/watch-rsi.js` (puro, `tests/watch-rsi.test.js`).
 - Conferido: SPY 38 na tela = 38,1 recalculado pela base `data/hist`. Só leitura: não gera ordem nem aviso.
+
+## IFR 4 camadas + entrada ✅ (10/12/2026)
+
+- Coluna "IFR 4 camadas": 1m (IFR 9), 5m, 15m e 60m (IFR 14), as mesmas camadas do gráfico/IFR inteligente, só barras fechadas do regular.
+- Filtro "IFR": uma faixa por camada (< 30 sobrevenda, 30–50, 50–70, > 70 sobrecompra, ≥ 50, < 50); as escolhidas valem juntas; camada sem valor não passa.
+- ✅ = bom ponto de entrada de compra: `rsiFilter` do IFR inteligente "favorável" (regime/momento a favor, sem exaustão, divergência ou failure swing contra) e 5m < 70. Filtro "Só entrada ✅". Ordena com ✅ primeiro.
+- `assets/watch-rsi4.js` (puro, `tests/watch-rsi4.test.js`). Modo sombra: a regra não tem validação estatística aprovada; não gera ordem nem aviso.

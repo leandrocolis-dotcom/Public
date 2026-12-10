@@ -18,6 +18,10 @@ import { accelAt, accelSignal } from "./accel.js";
 import { strongTrend } from "./strong-trend.js";
 import { slopeOf } from "./slope.js";
 import { rsiDaily, watchRsi } from "./watch-rsi.js";
+import { rsiFrame } from "./rsi-calc.js";
+import { rsiRead } from "./rsi-scores.js";
+import { usSession } from "./sessions.js";
+import { RSI4_PREF, RSI4_TF, RSI4_ZONES, passRsi4, rsi4Picks, rsiEntry } from "./watch-rsi4.js";
 import { nyClock } from "./sessions.js";
 import { sideways } from "./sideways.js";
 import { NEEDLE, needleScore } from "./needle.js";
@@ -224,6 +228,45 @@ function strongFor(syms) {
   }
   return out;
 }
+/** IFR nas 4 camadas (1m IFR 9; 5/15/60m IFR 14) pelo mesmo motor do IFR inteligente; barras pela central. */
+function rsi4For(items) {
+  const syms = items.map((it) => it.sym).filter((s) => !/\.SA$|^\^/.test(s));
+  const m1 = {};
+  const groups = {};
+  for (const s of syms) (groups[benchOf(s)] ??= []).push(s);
+  for (const [bench, ss] of Object.entries(groups))
+    for (const c of loadIntra(ss.filter((x) => x !== bench), bench, "m1")) Object.assign(m1, c?.data?.series ?? {}); // prettier-ignore
+  const nowS = Math.floor(Date.now() / 1000);
+  const regular = usSession(Date.now()) === "open";
+  const out = {};
+  for (let k = 0; k < syms.length; k += 40) {
+    const e = useBars(barsKey({ symbols: syms.slice(k, k + 40), win: "rsi" }), { bg: true, onUpdate: rerender }); // prettier-ignore
+    for (const [s, s5] of Object.entries(e?.data?.series ?? {})) {
+      const s1 = m1[s];
+      const reg1 = s1?.s ? (() => { const ix = s1.s.map((x, i) => (x === "reg" ? i : -1)).filter((i) => i >= 0); return { t: ix.map((i) => s1.t[i]), c: ix.map((i) => s1.c[i]), g: s1.g }; })() : s1; // prettier-ignore
+      const frames = {
+        m1: reg1?.t?.length ? rsiFrame(reg1, "m1", nowS, { regular }) : null,
+        m5: rsiFrame(s5, "m5", nowS, { regular }),
+        m15: rsiFrame(s5, "m15", nowS, { regular }),
+        m60: rsiFrame(s5, "m60", nowS, { regular }),
+      };
+      const read = rsiRead(frames);
+      const values = Object.fromEntries(
+        RSI4_TF.map(([t]) => [t, frames[t]?.ok ? frames[t].value : null]),
+      );
+      out[s] = { values, entry: rsiEntry(read) };
+    }
+  }
+  return out;
+}
+const RSI4_TIP =
+  "IFR nas 4 camadas do gráfico: 1m (IFR 9), 5m, 15m e 60m (IFR 14), só barras fechadas do pregão regular. Acima de 70 = sobrecompra (vermelho), abaixo de 30 = sobrevenda (verde). ✅ = bom ponto de entrada pelo IFR inteligente: regime e momento a favor da alta, sem exaustão/divergência contra, e 5m abaixo de 70. Leitura em modo sombra (regra sem validação estatística aprovada), não é ordem.";
+function rsi4Cell(x) {
+  if (!x) return `<td class="num"><span class="dim">…</span></td>`;
+  const v = (t, l) => { const n = x.values[t]; return `<span title="IFR ${t === "m1" ? 9 : 14} em ${l}" style="white-space:nowrap"><small class="muted">${l}</small> <b class="${Number.isFinite(n) ? rsiTone(n) : "dim"}">${Number.isFinite(n) ? Math.round(n) : "–"}</b></span>`; }; // prettier-ignore
+  const ic = x.entry?.ok ? `<span title="${esc(`Bom ponto de entrada (IFR inteligente): ${x.entry.why.join(", ")}`)}">✅ </span>` : ""; // prettier-ignore
+  return `<td class="num" data-sort="${(x.entry?.ok ? 1000 : 0) + (Number.isFinite(x.values.m5) ? x.values.m5 : 0)}" style="min-width:120px">${ic}${RSI4_TF.slice(0, 2).map(([t, l]) => v(t, l)).join(" ")}<div>${RSI4_TF.slice(2).map(([t, l]) => v(t, l)).join(" ")}</div></td>`; // prettier-ignore
+}
 const RSI_TIP =
   "IFR 14 (índice de força relativa de Wilder). Número grande = diário (fechamentos dos últimos pregões com o preço ao vivo no lugar do fechamento de hoje). Embaixo, 5m = barras de 5 min do pregão de hoje, só barras fechadas (precisa de 15 barras, 75 min). Acima de 70 = sobrecompra; abaixo de 30 = sobrevenda. Leitura, não ordem.";
 const rsiTone = (v) => (v >= 70 ? "dn" : v <= 30 ? "up" : "");
@@ -268,7 +311,7 @@ function sideCell(x) {
 }
 const strongStop = (x) => (x?.stop && x.level !== "sem" ? num(x.stop, x.stop < 10 ? 3 : 2) : "–");
 
-const SURF_SHOW = ["surf", "price", "day", "rsi"];
+const SURF_SHOW = ["surf", "price", "day", "rsi", "rsi4"];
 const SURF_TIP =
   "Motor Surf (único sinal provado): tendência das últimas 3 h (36 barras de 5 min do pregão) com |t| ≥ 2 e razão de variância ≥ 1,1, saída em 60 min (estudo aprovado: +0,23 p.p./op. sobre o sorteio). Lê das 12:30 às 15:00 de NY. Contexto diário (MM50 + força vs SPY em 20 pregões) e stop (0,5 × movimento diário médio) em teste, modo sombra. Não é recomendação.";
 const SURF_TONE = {
@@ -347,6 +390,10 @@ export function viewWatch() {
     }),
   );
   const onlyTop = p.watchNeedle === "true";
+  const r4 = items.length ? rsi4For(items) : {};
+  const r4Picks = rsi4Picks(p);
+  const onlyEntry = p.watchRsiEntry === "true";
+  const r4On = Object.keys(r4Picks).length > 0 || onlyEntry;
   // motor Surf (plano v2): tendência de 3 h aprovada + contexto diário em sombra + stop de referência
   const todayNY = nyClock(Date.now()).date;
   const closesFor = (ser, day) => (ser?.close?.length && day ? ser.close.filter((_, i) => String(ser.dates?.[i] ?? "").slice(0, 10) < day) : null); // prettier-ignore
@@ -369,6 +416,8 @@ export function viewWatch() {
   );
   const shown = items
     .filter((it) => !onlyTop || needle[it.sym]?.agulha)
+    .filter((it) => !onlyEntry || r4[it.sym]?.entry?.ok)
+    .filter((it) => passRsi4(r4[it.sym]?.values, r4Picks))
     .filter((it) => !hideFlat || trd[it.sym]?.side?.level !== "lateral")
     .filter((it) => !corMax || (corLvl(corr[it.sym]) != null && corLvl(corr[it.sym]) <= corMax))
     .filter((it) => !sigs.length || sigs.includes(acc[it.sym]?.sig)) // prettier-ignore
@@ -386,7 +435,7 @@ export function viewWatch() {
   const sChip = (key, label, on) => `<button class="wl-chip" data-w-s="${esc(key)}" aria-pressed="${on}">${esc(label)}</button>`; // prettier-ignore
   const streakBar = `<span class="wl-fgrp"><span class="dim tt" title="Estrelas = em quantas das 9 janelas (1, 5, 15 e 30 min, 1, 2, 3, 4 e 5 h) o ativo está subindo">Estrelas mínimas</span>${STREAK_WINDOWS.map((w, i) => sChip(`min:${i + 1}`, `≥ ${i + 1}★`, sf.min === i + 1)).join("")}</span><span class="wl-fgrp"><span class="dim tt" title="Só quem está subindo em TODAS as janelas marcadas">Subindo em</span>${STREAK_WINDOWS.map((w) => sChip(`win:${w.id}`, w.label, sf.win.includes(w.id))).join("")}</span>`; // prettier-ignore
   const filterBar = items.length
-    ? `<div class="wl-filters" role="group" aria-label="Filtros da lista">${streakBar}<span class="wl-fgrp"><span class="dim">Aceleração</span>${["entrar", "segurar", "sair", "repique", "aguardar"].map(chip).join("")}</span><span class="wl-fgrp"><span class="dim tt" title="Correlação dos retornos diários (~120 pregões) do ativo com a sua carteira, em 5 níveis (quintis entre ~1.000 ativos; 1 = menos correlacionado). Filtro: só os que diversificam">Correlação c/ carteira</span>${[["2", "Até baixa (1–2)"], ["3", "Até média (1–3)"]].map(([v, l]) => `<button class="wl-chip" data-setpref="watchCorr" data-val="${corMax === Number(v) ? "" : v}" aria-pressed="${corMax === Number(v)}">${l}</button>`).join("")}</span><span class="wl-fgrp"><span class="dim tt" title="${esc(NEEDLE_TIP)}">Nota</span><button class="wl-chip" data-setpref="watchNeedle" data-val="${onlyTop ? "false" : "true"}" aria-pressed="${onlyTop}">Só agulhas 🎯</button></span><span class="wl-fgrp"><span class="dim tt" title="${esc(SIDE_TIP)}">Lateral</span><button class="wl-chip" data-setpref="watchFlat" data-val="${hideFlat ? "false" : "true"}" aria-pressed="${hideFlat}">Esconder laterais</button></span>${sigs.length || sOn || corMax || hideFlat || onlyTop ? `<span class="wl-fgrp"><b>${shown.length} de ${items.length}</b><button class="btn small ghost" data-w-sig="clear">Limpar</button></span>` : ""}</div>` // prettier-ignore
+    ? `<div class="wl-filters" role="group" aria-label="Filtros da lista">${streakBar}<span class="wl-fgrp"><span class="dim">Aceleração</span>${["entrar", "segurar", "sair", "repique", "aguardar"].map(chip).join("")}</span><span class="wl-fgrp"><span class="dim tt" title="Correlação dos retornos diários (~120 pregões) do ativo com a sua carteira, em 5 níveis (quintis entre ~1.000 ativos; 1 = menos correlacionado). Filtro: só os que diversificam">Correlação c/ carteira</span>${[["2", "Até baixa (1–2)"], ["3", "Até média (1–3)"]].map(([v, l]) => `<button class="wl-chip" data-setpref="watchCorr" data-val="${corMax === Number(v) ? "" : v}" aria-pressed="${corMax === Number(v)}">${l}</button>`).join("")}</span><span class="wl-fgrp"><span class="dim tt" title="${esc(NEEDLE_TIP)}">Nota</span><button class="wl-chip" data-setpref="watchNeedle" data-val="${onlyTop ? "false" : "true"}" aria-pressed="${onlyTop}">Só agulhas 🎯</button></span><span class="wl-fgrp"><span class="dim tt" title="${esc(RSI4_TIP)}">IFR</span>${RSI4_TF.map(([t, l]) => `<label class="dim small">${l} <select data-setpref-sel="${RSI4_PREF[t]}" aria-label="Faixa do IFR ${l}"><option value="">qualquer</option>${Object.entries(RSI4_ZONES).map(([z, o]) => `<option value="${z}"${p[RSI4_PREF[t]] === z ? " selected" : ""}>${o.label}</option>`).join("")}</select></label>`).join(" ")}<button class="wl-chip" data-setpref="watchRsiEntry" data-val="${onlyEntry ? "false" : "true"}" aria-pressed="${onlyEntry}">Só entrada ✅</button></span><span class="wl-fgrp"><span class="dim tt" title="${esc(SIDE_TIP)}">Lateral</span><button class="wl-chip" data-setpref="watchFlat" data-val="${hideFlat ? "false" : "true"}" aria-pressed="${hideFlat}">Esconder laterais</button></span>${sigs.length || sOn || corMax || hideFlat || onlyTop || r4On ? `<span class="wl-fgrp"><b>${shown.length} de ${items.length}</b><button class="btn small ghost" data-w-sig="clear">Limpar</button></span>` : ""}</div>` // prettier-ignore
     : "";
 
   const tabs = lists
@@ -408,6 +457,7 @@ export function viewWatch() {
     ["acc", `<th title="${esc(ACC_TIP)}">Aceleração</th>`, (c) => `<td class="wl-acc">${accCell(acc[c.sym])}</td>`],
     ["slope", `<th class="num" title="${esc(SL_TIP)}">Inclinação</th>`, (c) => slopeCell(trd[c.sym])],
     ["rsi", `<th class="num" title="${esc(RSI_TIP)}">IFR 14</th>`, (c) => rsiCell(trd[c.sym], rsiDaily(priorCloses(an.items[c.sym]?.series), c.price))],
+    ["rsi4", `<th class="num" title="${esc(RSI4_TIP)}">IFR 4 camadas</th>`, (c) => rsi4Cell(r4[c.sym])],
     ["side", `<th class="num" title="${esc(SIDE_TIP)}">Lateral</th>`, (c) => sideCell(trd[c.sym])],
     ["stop", `<th class="num" title="Stop móvel da tendência: o mais próximo entre o VWAP do pregão e a borda da faixa de ruído. Sobe (alta) ou desce (queda) com o preço; fechou do outro lado, saia.">Stop móvel</th>`, (c) => `<td class="num">${strongStop(trd[c.sym])}</td>`],
     ["sess", sessHead, (c) => `<td class="num wl-sess">${sessCell(ss.by[cur.id][c.sym])}</td>`],
@@ -418,7 +468,7 @@ export function viewWatch() {
     ["sector", `<th>Setor / tipo</th>`, (c) => `<td class="muted">${esc((c.r?.sector ?? c.r?.type ?? "").slice(0, 22) || "–")}</td>`],
     ["bench", `<th>Contra</th>`, (c) => `<td class="muted">${esc(benchOf(c.sym) === "SPY" ? "S&P 500" : "Ibovespa")}</td>`],
   ]; // prettier-ignore
-  const COL_NAME = { surf: "Surf (motor)", needle: "Nota 0–10 (agulha)", price: "Preço", day: "Dia %", stars: "Estrelas", res: "Resiliência", acc: "Aceleração", slope: "Inclinação (% /h + confiança)", rsi: "IFR 14 (diário + 5 min)", side: "Lateral (andando de lado)", stop: "Stop móvel", sess: "Sessão (pré/pregão/pós)", dec: "Decisão do trader", score: "Nota", conf: "Confiança", corr: "Correlação c/ carteira", sector: "Setor / tipo", bench: "Contra", ...Object.fromEntries(STREAK_WINDOWS.map((w) => [w.id, `Variação ${w.label}`])) }; // prettier-ignore
+  const COL_NAME = { surf: "Surf (motor)", needle: "Nota 0–10 (agulha)", price: "Preço", day: "Dia %", stars: "Estrelas", res: "Resiliência", acc: "Aceleração", slope: "Inclinação (% /h + confiança)", rsi: "IFR 14 (diário + 5 min)", rsi4: "IFR 4 camadas (1/5/15/60 min + ✅ entrada)", side: "Lateral (andando de lado)", stop: "Stop móvel", sess: "Sessão (pré/pregão/pós)", dec: "Decisão do trader", score: "Nota", conf: "Confiança", corr: "Correlação c/ carteira", sector: "Setor / tipo", bench: "Contra", ...Object.fromEntries(STREAK_WINDOWS.map((w) => [w.id, `Variação ${w.label}`])) }; // prettier-ignore
   const lay = colLayout(
     COLS.map((c) => c[0]),
     p.watchCols?.v === 2 ? p.watchCols : { order: p.watchCols?.order, hide: COLS.map((c) => c[0]).filter((id) => !SURF_SHOW.includes(id)) }, // prettier-ignore
@@ -537,6 +587,8 @@ export function initWatch() {
           p.watchCorr = "";
           p.watchFlat = "false";
           p.watchNeedle = "false";
+          p.watchRsiEntry = "false";
+          for (const k of Object.values(RSI4_PREF)) p[k] = "";
         }
         savePrefs();
         return hooks.render();
