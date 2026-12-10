@@ -1,6 +1,6 @@
 # Estudo: pré, pós e noite × pregão, por regime e pêndulo (modo sombra)
 
-Gerado em 2026-12-10 por `scripts/session-study.mjs` a partir de `data/pend-accuracy-journal.json` (nota do pêndulo de 1 dia e SPY a cada 5 min, mesma regra da Início) e `data/hist/SPY.csv`. **49 ciclos completos** (pregões de 2026-09-30 a 2026-12-09). Unidade: desvios diários do SPY (σ de 250 pregões; 1 σ ≈ 0,95% no período). Ciclo = pós de D → noite → pré de D+1 → pregão de D+1. Não muda nota, pesos, telas nem avisos. Amostra pequena: p-valores são só orientação (sem correção por múltiplos testes). Material educacional; não é recomendação de investimento.
+Gerado em 2026-12-10 por `scripts/session-study.mjs` a partir de `data/pend-accuracy-journal.json` (nota do pêndulo de 1 dia e SPY a cada 5 min, mesma regra da Início) e `data/hist/SPY.csv`. **49 ciclos completos** (pregões de 2026-09-30 a 2026-12-09). Unidade: desvios diários do SPY (σ de 250 pregões; 1 σ ≈ 0,96% no período). Ciclo = pós de D → noite → pré de D+1 → pregão de D+1. Não muda nota, pesos, telas nem avisos. Amostra pequena: p-valores são só orientação (sem correção por múltiplos testes). Material educacional; não é recomendação de investimento.
 
 ## 1. Onde o SPY anda
 
@@ -27,7 +27,7 @@ Gerado em 2026-12-10 por `scripts/session-study.mjs` a partir de `data/pend-accu
 
 | Sessão | Correlação | Pontos |
 |---|---|---|
-| Pós (16h–20h) | 0.57 | 2352 |
+| Pós (16h–20h) | 0.58 | 2352 |
 | Noite (20h–4h, futuros) | 0.75 | 4944 |
 | Pré (4h–9h30) | 0.80 | 3234 |
 | Pregão (9h30–16h) | 0.83 | 3822 |
@@ -75,8 +75,8 @@ Troca de faixa da nota (5 faixas) e o SPY depois, no sentido da troca (σ; posit
 | Sessão da troca | Trocas | Por ciclo | Confirmadas | +30 min | +60 min | +60 min (confirmadas) | Até o fechamento | Seguiu até o fechamento |
 |---|---|---|---|---|---|---|---|---|
 | Pós (16h–20h) | 24 | 0.5 | 38% | 0.01 | -0.01 | 0.02 | 0.16 | 54% |
-| Noite (20h–4h, futuros) | 132 | 2.7 | 39% | 0.00 | 0.05 | 0.17 | 0.05 | 54% |
-| Pré (4h–9h30) | 83 | 1.7 | 51% | 0.00 | -0.01 | 0.02 | 0.02 | 48% |
+| Noite (20h–4h, futuros) | 139 | 2.8 | 40% | 0.00 | 0.04 | 0.15 | 0.05 | 54% |
+| Pré (4h–9h30) | 84 | 1.7 | 51% | 0.00 | -0.01 | 0.02 | 0.01 | 48% |
 | Pregão (9h30–16h) | 187 | 3.8 | 35% | -0.03 | -0.02 | 0.18 | 0.01 | 48% |
 
 **Virada de lado entre fechamento e abertura** (nota no fechamento de D em um lado do neutro ±20 e na abertura de D+1 no outro lado): 21 casos; o pregão seguiu o lado novo em 57%.

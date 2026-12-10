@@ -1542,64 +1542,64 @@
  "degraded": [],
  "preview": {
   "dec:buy-part:buy": {
-   "n": 151,
-   "raw": 1319,
-   "score": 0.4721
+   "n": 106,
+   "raw": 1347,
+   "score": 0.4794
   },
   "level:res:buy": {
-   "n": 187,
-   "raw": 540,
-   "score": 0.476
+   "n": 169,
+   "raw": 533,
+   "score": 0.4099
   },
   "dec:buy:buy": {
-   "n": 138,
-   "raw": 1441,
-   "score": 0.471
+   "n": 91,
+   "raw": 1417,
+   "score": 0.4704
   },
   "level:sup:wait": {
-   "n": 242,
-   "raw": 2253,
-   "score": 0.7704
+   "n": 240,
+   "raw": 2295,
+   "score": 0.7656
   },
   "level:stop:sell": {
-   "n": 202,
-   "raw": 1058,
-   "score": 0.4234
+   "n": 181,
+   "raw": 1079,
+   "score": 0.457
   },
   "dec:wait:wait": {
-   "n": 146,
-   "raw": 1411,
-   "score": 0.7924
+   "n": 99,
+   "raw": 1358,
+   "score": 0.8222
   },
   "level:res:wait": {
-   "n": 243,
-   "raw": 2241,
-   "score": 0.7764
+   "n": 241,
+   "raw": 2242,
+   "score": 0.7866
   },
   "sig:pullback10:buy": {
-   "n": 211,
-   "raw": 1383,
-   "score": 0.4173
+   "n": 210,
+   "raw": 1382,
+   "score": 0.4221
   },
   "sig:breakdown:sell": {
-   "n": 235,
-   "raw": 1256,
-   "score": 0.5136
+   "n": 233,
+   "raw": 1253,
+   "score": 0.5117
   },
   "sig:lost200:sell": {
-   "n": 172,
-   "raw": 429,
-   "score": 0.5151
-  },
-  "dec:sell:sell": {
-   "n": 114,
-   "raw": 1076,
-   "score": 0.5072
+   "n": 171,
+   "raw": 428,
+   "score": 0.5182
   },
   "dec:reduce:sell": {
-   "n": 156,
-   "raw": 1334,
-   "score": 0.4513
+   "n": 108,
+   "raw": 1375,
+   "score": 0.4386
+  },
+  "dec:sell:sell": {
+   "n": 66,
+   "raw": 1084,
+   "score": 0.4894
   },
   "sig:stretched:sell": {
    "n": 76,
@@ -1617,19 +1617,19 @@
    "score": 0.3517
   },
   "sig:rally_down:sell": {
-   "n": 194,
-   "raw": 585,
-   "score": 0.5064
+   "n": 193,
+   "raw": 584,
+   "score": 0.5052
   },
   "level:sup:buy": {
-   "n": 80,
+   "n": 70,
    "raw": 103,
-   "score": 0.4396
+   "score": 0.4417
   },
   "level:res:sell": {
-   "n": 18,
-   "raw": 20,
-   "score": 0.4444
+   "n": 26,
+   "raw": 28,
+   "score": 0.4038
   },
   "level:stop:wait": {
    "n": 4,
@@ -1729,5 +1729,5 @@
   "lists": 249,
   "note": null
  },
- "updatedAt": "2026-12-10T10:52:08.147Z"
+ "updatedAt": "2026-12-10T15:21:59.131Z"
 }
