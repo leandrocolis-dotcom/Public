@@ -583,9 +583,7 @@
 /* mapa de calor (10/12/2026): nome do bloco quebra em até 2 linhas em vez de "Euro Sto…" */
 .tile b {
   white-space: normal;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
+  display: block;
   line-height: 1.15;
   overflow-wrap: anywhere;
 }

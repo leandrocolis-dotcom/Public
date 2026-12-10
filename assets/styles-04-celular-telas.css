@@ -2072,3 +2072,17 @@ button.desk-m {
   white-space: normal;
   overflow-wrap: anywhere;
 }
+/* topo do celular: "Cotação de" sai em tela estreita para a hora e o "há N min" caberem inteiros (10/12/2026) */
+@media (max-width: 480px) {
+  .fresh-lb {
+    display: none;
+  }
+}
+/* minigráfico nunca maior que a coluna (68 px numa coluna de 64 abria barra de rolagem no painel) */
+html .dp td.s {
+  padding-left: 2px;
+  padding-right: 6px;
+}
+.dp td.s .sp {
+  max-width: 100%;
+}

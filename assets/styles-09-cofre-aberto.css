@@ -684,3 +684,102 @@ html.ap-full-on body {
     padding: 0;
   }
 }
+
+/* Tabelas sem barra de rolagem à toa (10/12/2026): título de coluna quebra em 2 linhas ("Preço no / gatilho")
+   em vez de alargar a coluna; respiro lateral de 10 px. Tabelas de verdade largas seguem rolando no celular. */
+html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
+  th {
+  white-space: normal;
+  padding-left: 10px;
+  padding-right: 10px;
+}
+html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
+  td {
+  padding-left: 10px;
+  padding-right: 10px;
+}
+/* textos dentro de célula (nota pequena, frase em etiqueta) quebram linha; números e tickers seguem inteiros */
+td small,
+td .small,
+td.small,
+td .tag {
+  white-space: normal;
+}
+html .pp-heat :is(td, th) {
+  padding-left: 4px;
+  padding-right: 4px;
+}
+
+/* Tabelas largas no celular viram blocos (10/12/2026; `assets/table-stack.js` marca `.tstk` só se a
+   tabela não cabe na largura). Cada linha = um cartão; 1ª célula = título; demais com o nome da coluna. */
+@media (max-width: 700px) {
+  html table.tstk {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    border: 0;
+  }
+  html table.tstk :is(thead) {
+    display: none;
+  }
+  html table.tstk :is(tbody, tfoot) {
+    display: block;
+  }
+  html table.tstk tr {
+    display: grid;
+    width: auto;
+    min-width: 0;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px 12px;
+    padding: 10px 2px;
+    border-bottom: 1px solid var(--border, rgba(127, 127, 127, 0.25));
+  }
+  html table.tstk tfoot tr {
+    font-weight: 600;
+  }
+  html table.tstk :is(td, th) {
+    display: block;
+    height: auto;
+    width: auto;
+    min-width: 0;
+    max-width: none;
+    padding: 0;
+    border: 0;
+    background: none;
+    text-align: left;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    position: static;
+  }
+  html table.tstk tr > :first-child,
+  html table.tstk .tstk-full {
+    grid-column: 1 / -1;
+    font-weight: 600;
+  }
+  html table.tstk td[data-l]:not(:first-child)::before {
+    content: attr(data-l);
+    display: block;
+    font-size: 0.7rem;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    color: var(--text-3, #8a8f98);
+    text-transform: none;
+  }
+  html table.tstk td:empty {
+    display: none;
+  }
+  html :is(.tw, .table-wrap, .tbl-scroll):has(> table.tstk) {
+    overflow-x: visible;
+  }
+}
+@media (max-width: 700px) {
+  html table.tstk.pp-heat tr {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media (max-width: 700px) {
+  /* vence `.cal-table td:nth-child(4) { min-width: 160px }` (styles-06) dentro dos blocos */
+  html table.tstk.tstk tr > :is(td, th) {
+    min-width: 0;
+  }
+}

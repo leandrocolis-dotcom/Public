@@ -39,17 +39,51 @@ const prevBoxes = {}; // por universo: posição/cor de cada bloco no desenho an
 export const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** Texto do bloco com fonte proporcional ao tamanho: blocos grandes leem de longe, pequenos mostram só o código. */
+/** Linhas que o nome ocupa quebrando por palavra (largura média da letra ≈ 0,62 × tamanho). */
+function wrapLines(lab, fs, w) {
+  const per = Math.floor((w - 6) / (fs * 0.62));
+  const words = lab.split(/(?<=\/)|\s+/).filter(Boolean);
+  if (!per || words.some((x) => x.length > per)) return Infinity;
+  let lines = 1;
+  let cur = 0;
+  for (const x of words) {
+    const add = cur ? x.length + 1 : x.length;
+    if (cur && cur + add > per) {
+      lines++;
+      cur = x.length;
+    } else cur += add;
+  }
+  return lines;
+}
+
 function tileBody(r, w, h, hot) {
-  const lab = r.label;
-  const fs = Math.max(9, Math.min(20, h * 0.3, (w - 6) / (Math.max(lab.length, 3) * 0.62)));
+  // nome em até 2 linhas; se não couber no quadro, vai o ticker (o nome completo fica no balão)
+  const sizeFor = (t) => {
+    const word = Math.max(3, ...t.split(/[\s/]+/).map((x) => x.length));
+    const fit = Math.max(word, Math.ceil(t.length / 2));
+    return Math.max(9, Math.min(20, h * 0.3, (w - 8) / (fit * 0.66)));
+  };
+  let lab = r.label;
+  let fs = sizeFor(lab);
+  const fits = (t, f) => {
+    const n = wrapLines(t, f, w);
+    return n <= 2 && n * f * 1.15 <= h - 2;
+  };
+  if (!fits(lab, fs) && r.sym && r.sym !== lab) {
+    lab = r.sym;
+    fs = sizeFor(lab);
+  }
   if (fs < 9.5 && (w < 22 || h < 12)) return { fs, html: "" };
+  if (!fits(lab, fs)) return { fs, html: "" };
   const val = fmtVal(r);
   const vfs = Math.max(9, fs * 0.82);
-  const showVal = h > fs + vfs + 6 && w > val.length * vfs * 0.58 + 4;
-  const showHot = hot && h > fs + vfs * 2 + 10;
+  const nameH = wrapLines(lab, fs, w) * fs * 1.15;
+  const showVal = h > nameH + vfs * 1.15 + 4 && w > val.length * vfs * 0.64 + 6;
+  const hotTxt = `◆ ${num(r.relVol, 1)}x`;
+  const showHot = showVal && hot && h > nameH + vfs * 2.3 + 8 && w > hotTxt.length * 12 * 0.64 + 6;
   return {
     fs,
-    html: `<b>${esc(lab)}</b>${showVal ? `<span>${val}</span>` : ""}${showHot ? `<i>◆ ${num(r.relVol, 1)}x</i>` : ""}`,
+    html: `<b>${esc(lab)}</b>${showVal ? `<span>${val}</span>` : ""}${showHot ? `<i>${hotTxt}</i>` : ""}`,
   };
 }
 
