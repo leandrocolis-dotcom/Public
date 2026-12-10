@@ -177,7 +177,7 @@ export default async function handler(req, res) {
       return res.status(400).json({ error: "nenhum símbolo válido" });
     }
     const w = params.get("win");
-    const out = await fetchBatch(syms, ["long", "hour", "trend", "m1"].includes(w) ? w : "short");
+    const out = await fetchBatch(syms, w in BATCH_WIN ? w : "short");
     if (all.length > syms.length) out.missing.push(...all.slice(MAX_BATCH)); // excedente aparece como faltando
     const ok = Object.keys(out.series).length > 0;
     res.setHeader("Cache-Control", ok ? "public, s-maxage=60, stale-while-revalidate=120" : "no-store"); // prettier-ignore
