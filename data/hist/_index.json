@@ -4986,13 +4986,13 @@
    "currency": "USD"
   },
   "XLPX": {
-   "last": "2026-12-08",
-   "n": 131,
+   "last": "2026-12-09",
+   "n": 132,
    "currency": "USD"
   },
   "XLYX": {
-   "last": "2026-12-08",
-   "n": 131,
+   "last": "2026-12-09",
+   "n": 132,
    "currency": "USD"
   },
   "AMDL": {
@@ -5181,8 +5181,8 @@
    "currency": "USD"
   },
   "MRGR": {
-   "last": "2026-12-08",
-   "n": 500,
+   "last": "2026-12-09",
+   "n": 501,
    "currency": "USD"
   },
   "MSFX": {
@@ -5251,8 +5251,8 @@
    "currency": "USD"
   },
   "RB": {
-   "last": "2026-12-08",
-   "n": 366,
+   "last": "2026-12-09",
+   "n": 367,
    "currency": "USD"
   },
   "SAA": {
@@ -5281,8 +5281,8 @@
    "currency": "USD"
   },
   "TMDV": {
-   "last": "2026-12-08",
-   "n": 500,
+   "last": "2026-12-09",
+   "n": 501,
    "currency": "USD"
   },
   "TSLS": {
@@ -5341,7 +5341,7 @@
    "currency": "USD"
   }
  },
- "updated_at": "2026-12-09T21:23:52.831Z",
+ "updated_at": "2026-12-10T09:48:42.154Z",
  "n": 1068,
  "errors": [
   "AIL: histórico curto",
