@@ -8,7 +8,13 @@ import { priceRsi } from "../assets/rsi-price.js";
 import { SCENARIOS, activeScenarios } from "../assets/rsi-scenarios.js";
 import { rsiRead, tfRegimeInfo } from "../assets/rsi-scores.js";
 import { candidateState, stepState } from "../assets/rsi-state.js";
-import { RSI_ALERTS, rsiTransitions } from "../assets/rsi-alerts.js";
+import {
+  RSI_ALERTS,
+  entryAlert,
+  rsiAdvice,
+  rsiTodo,
+  rsiTransitions,
+} from "../assets/rsi-alerts.js";
 
 const G = -18000;
 const DAY0 = Math.floor(Date.UTC(2026, 11, 7) / 86400);
@@ -299,6 +305,8 @@ describe("avisos", () => {
     expect(n[0].why).toMatch(/recuou de 81 para 64, enquanto o preço permaneceu lateralizado/);
     expect(n[0].why).toMatch(/Sem evidência relevante de pressão vendedora/);
     expect(n[0].price).toBe(100);
+    expect(n[0].body).toBe("Força voltando ao normal com o preço parado. Nada a fazer: mantenha a posição. Não é sinal de venda. Preço US$ 100.00"); // prettier-ignore
+    expect(n[0].advice.tone).toBe("hold");
   });
   it("saída de estado ruim gera encerramento sem notificação", () => {
     let s = {};
@@ -322,5 +330,100 @@ describe("avisos", () => {
     s = rsiTransitions("A", ob(60, 600), s, T0 + 60_000).next;
     const o = rsiTransitions("A", ob(72, 900), s, T0 + 5 * 60_000);
     expect(o.alerts.filter((a) => a.ev === "ob")).toHaveLength(0);
+  });
+});
+
+describe("conselho em linguagem simples", () => {
+  const rd = (side, extra = {}) => ({ ok: true, stale: false, side, price: 45.2, values: { m5: { v: side > 0 ? 72 : 28 } }, ...extra }); // prettier-ignore
+  const TECH = /ATR|VWAP|IFR|5m|15m|60m|5\/15|regime|diverg|failure|swing/i;
+  const EVS = [...Object.keys(RSI_ALERTS), "entry", "fim"];
+  it("lado comprador × vendedor dá conselho oposto na retomada e na reversão", () => {
+    expect(rsiAdvice("resume", rd(1))).toMatchObject({
+      head: "Tendência de alta voltou",
+      tone: "buy",
+    });
+    expect(rsiAdvice("resume", rd(-1))).toMatchObject({
+      head: "Tendência de queda voltou",
+      tone: "sell",
+    });
+    expect(rsiAdvice("reversal", rd(1))).toMatchObject({
+      head: "Possível fim da alta",
+      tone: "sell",
+    });
+    expect(rsiAdvice("reversal", rd(-1))).toMatchObject({
+      head: "Possível fim da queda",
+      tone: "wait",
+    });
+    expect(rsiAdvice("regime", rd(1), 1).tone).toBe("buy");
+    expect(rsiAdvice("regime", rd(-1), -1).tone).toBe("sell");
+    expect(rsiAdvice("fs", rd(1, { fs: { kind: "bull" } })).tone).toBe("buy");
+    expect(rsiAdvice("fs", rd(1, { fs: { kind: "bear" } })).tone).toBe("sell");
+    expect(rsiAdvice("divHidden", rd(1, { div: { type: "hbull" } })).tone).toBe("buy");
+    expect(rsiAdvice("divHidden", rd(-1, { div: { type: "hbear" } })).tone).toBe("sell");
+  });
+  it("todo evento tem conselho curto, sem jargão, com tom válido", () => {
+    for (const ev of EVS)
+      for (const side of [1, -1])
+        for (const lvl of [1, 2, 3]) {
+          const a = rsiAdvice(ev, rd(side), lvl, ev === "fim" ? "CORRECAO" : 0);
+          expect(a.head.length).toBeGreaterThan(5);
+          expect(a.todo).toMatch(/\.$/);
+          expect(`${a.head}. ${a.todo}`).not.toMatch(TECH);
+          expect(["buy", "sell", "hold", "wait"]).toContain(a.tone);
+          expect(a.head).not.toBe("Movimento sem leitura clara");
+        }
+  });
+  it("avisos reais: corpo simples com preço, título técnico mantido", () => {
+    const base = { ok: true, stale: false, side: 1, price: 45.2, reg: { score: 40 }, exh: { score: 0, items: [] }, corr: { score: 0, key: "-" } }; // prettier-ignore
+    const ob = { ...base, bar: 300, mom: { rsi: 72 }, values: { m5: { v: 72 }, m15: { v: 60 }, m60: { v: 55 } } }; // prettier-ignore
+    const a = rsiTransitions("SOXL", ob, {}, 1e9).alerts.find((x) => x.ev === "ob");
+    expect(a.title).toBe("SOXL — ENTRADA EM SOBRECOMPRA");
+    expect(a.body).toBe("Alta esticada. Não compre agora; espere um recuo. Se já tem, suba o stop. Preço US$ 45.20"); // prettier-ignore
+    expect(a.body).not.toMatch(TECH);
+    expect(a.why).toMatch(/IFR 5m em 72/);
+  });
+  it("aviso do ponto de entrada ✅", () => {
+    const e = entryAlert("TQQQ", rd(1));
+    expect(e.title).toBe("TQQQ — PONTO DE ENTRADA ✅");
+    expect(e.body).toBe("Bom ponto de entrada: força a favor e sem excesso. Compre com stop abaixo do fundo recente. Preço US$ 45.20"); // prettier-ignore
+    expect(entryAlert("X", { ok: true }).body).not.toMatch(/Preço/);
+  });
+  it("coluna O que fazer: rótulo curto, ✅ vence, lado conta", () => {
+    expect(rsiTodo(null, null)).toMatchObject({ label: "Sem leitura", tone: "wait" });
+    expect(rsiTodo({ ok: false, reason: "poucas barras" }, null).tip).toMatch(/poucas barras/);
+    expect(rsiTodo(rd(1), "REVERSAO", true)).toMatchObject({ label: "Bom ponto de entrada", tone: "buy" }); // prettier-ignore
+    expect(rsiTodo(rd(1), "REVERSAO").tone).toBe("sell");
+    expect(rsiTodo(rd(-1), "REVERSAO").tone).toBe("wait");
+    expect(rsiTodo(rd(1), "RETOMADA").tone).toBe("buy");
+    expect(rsiTodo(rd(-1), "RETOMADA").tone).toBe("sell");
+    expect(rsiTodo(rd(1), "NORMAL").label).toBe("Não comprar agora");
+    expect(rsiTodo(rd(1, { values: { m5: { v: 55 } } }), null)).toMatchObject({ label: "Manter", tone: "hold" }); // prettier-ignore
+    expect(rsiTodo({ ...rd(1), stale: true }, "NORMAL").label).toBe("Aguardar");
+    const sts = ["NORMAL", "ATENCAO", "DETERIORACAO", "EXAUSTAO", "CORRECAO", "REVERSAO", "NORMALIZACAO", "RECUPERACAO", "RETOMADA", null]; // prettier-ignore
+    for (const st of sts)
+      for (const side of [1, -1, 0]) {
+        const t = rsiTodo(rd(side), st);
+        expect(t.label.split(" ").length).toBeLessThanOrEqual(4);
+        expect(t.tip).not.toMatch(TECH);
+        expect(["buy", "sell", "hold", "wait"]).toContain(t.tone);
+      }
+  });
+});
+
+describe("divergência na tabela da aba IFR", () => {
+  it("altista oculta forte = compra em destaque; baixista = contra; em formação não conta", async () => {
+    const { divSignal } = await import("../assets/rsi-divergence.js");
+    const hb = divSignal({ div: { type: "hbull", cls: "forte", strength: 0.8, multiTf: false } });
+    expect(hb).toMatchObject({ dir: 1, hot: true, hidden: true, label: "Altista oculta forte", what: "alta deve continuar" }); // prettier-ignore
+    expect(
+      divSignal({ div: { type: "bull", cls: "moderada", strength: 0.5, multiTf: true } }).hot,
+    ).toBe(true);
+    expect(divSignal({ div: { type: "hbull", cls: "fraca", strength: 0.3 } }).hot).toBe(false);
+    const bear = divSignal({ div: { type: "bear", cls: "forte", strength: 0.9 } });
+    expect(bear.dir).toBe(-1);
+    expect(bear.hot).toBe(false);
+    expect(bear.score).toBeLessThan(0);
+    expect(divSignal({ divForming: { type: "bull" } })).toMatchObject({ dir: 0, forming: true });
+    expect(divSignal({})).toBeNull();
   });
 });

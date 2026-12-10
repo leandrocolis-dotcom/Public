@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { addOf, bookStatus, ladderOf, splitQty } from "../assets/alloc-ladder.js";
 import { params } from "../assets/alloc-engine.js";
-import { ladderCard } from "../assets/alloc-view.js";
+import { stopCells } from "../assets/alloc-view.js";
 
 const P = params();
 const row = (o = {}) => ({ sym: "TQQQ", qty: 100, price: 60, peak: 62, atr: 2, lv: { cat: 52 }, st: {}, stage: 0, mma50: 50, lastClose: 60, beta: { beta: 3 }, ...o }); // prettier-ignore
@@ -73,10 +73,11 @@ describe("quadro da posição", () => {
     const r = row();
     r.ladder = ladderOf(r, 58, P);
     r.add = { ok: false, price: 60, qty: 0, why: ["sem caixa"] };
-    const h = ladderCard(r, { actions: [], params: P });
+    const c = stopCells(r, { actions: [], params: P });
+    const h = [c.d1, c.d2, c.d3, c.hard, c.add].join("");
     expect(h).toContain('data-alloc="lad" data-asym="TQQQ" data-n="1" data-qty="20" data-px="59"');
     expect(h).toContain('data-n="hard" data-qty="80" data-px="52"');
-    expect(h).toContain("arma quando a máxima passar de");
+    expect(h).toContain("Arma em");
     expect(h).toContain("não agora: sem caixa");
   });
 });

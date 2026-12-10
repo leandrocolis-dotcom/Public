@@ -151,7 +151,7 @@ export function stepsCard(steps) {
       .join("")}</ol></section>`;
 }
 
-export const SEC_ICO = { market: "◍", wallet: "◫", opps: "◎" };
+export const SEC_ICO = { ifr: "∿", market: "◍", wallet: "◫", opps: "◎" };
 
 export function shortcutsHtml() {
   const first = (g) => (g.segs ? g.segs[0].tabs[0] : g.tabs[0]);
@@ -163,7 +163,7 @@ export function shortcutsHtml() {
     .join("");
   const quick = [
     ["watch", "Watchlist"],
-    ["alloc", "Alocação"],
+    ["alloc", "IFR"],
     ["screener", "Scanner"],
     ["macro", "Macro"],
     ["local", "Brasil"],

@@ -1,0 +1,332 @@
+/* Aba IFR (assets/rsi-view.js + assets/alloc-view.js + assets/data-grid.js, 10/12/2026): tabelas para bater o olho.
+   Desenho em docs/design/IFR-TABELA.md. Uma cor = um sentido: verde = entrar/alta, rosado = proteger/queda,
+   âmbar = aguardar/ajustar, cinza = manter. Números tabulares; 1ª coluna fixa ao rolar de lado no celular. */
+.ifr .up {
+  color: var(--buy);
+}
+.ifr .down {
+  color: var(--sell);
+}
+.ifr .wait {
+  color: var(--wait);
+}
+.ifr .dim {
+  color: var(--text-3);
+}
+.ifr-sec {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.ifr-h {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+.ifr-h h3 {
+  margin: 0;
+}
+.ifr-h > .dim {
+  font-size: 0.82rem;
+}
+.ifr-assets {
+  margin-left: auto;
+}
+.ifr-assets > summary {
+  list-style: none;
+  cursor: pointer;
+}
+.ifr-assets > summary::-webkit-details-marker {
+  display: none;
+}
+.ifr-assets[open] .rsi-watch {
+  margin-top: 8px;
+}
+
+/* barra: busca, chips de ação, ordem e Colunas */
+.dg-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.dg-q {
+  flex: 1 1 140px;
+  max-width: 220px;
+  min-height: 40px;
+}
+.dg-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.dg-chip {
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line-2);
+  background: var(--surface);
+  color: var(--text-2);
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.85rem;
+}
+.dg-chip small {
+  color: var(--text-3);
+  margin-left: 2px;
+}
+.dg-chip.on {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--text);
+}
+.dg-chip.on.up {
+  background: var(--buy-soft);
+  border-color: var(--buy);
+}
+.dg-chip.on.down {
+  background: var(--sell-soft);
+  border-color: var(--sell);
+}
+.dg-chip.on.wait {
+  background: var(--wait-soft);
+  border-color: var(--wait);
+}
+.dg-ord {
+  margin-left: auto;
+  font-size: 0.8rem;
+}
+.dg-menu {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  align-items: center;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+.dg-menu label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  cursor: pointer;
+}
+.dg-menu small {
+  flex-basis: 100%;
+}
+
+/* tabela */
+.dg-scroll {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.ifr table.dg {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.9rem;
+}
+.ifr table.dg th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  white-space: nowrap;
+  text-align: left;
+  font-weight: 600;
+  font-size: 0.78rem;
+  color: var(--text-3);
+  background: var(--surface);
+  border-bottom: 1px solid var(--line-2);
+  user-select: none;
+}
+.ifr table.dg th[data-dg-sort] {
+  cursor: pointer;
+}
+.ifr table.dg th[aria-sort="ascending"],
+.ifr table.dg th[aria-sort="descending"] {
+  color: var(--text);
+}
+.ifr table.dg :is(td, th) {
+  padding: 8px 9px;
+}
+.ifr table.dg td {
+  white-space: nowrap;
+  vertical-align: middle;
+  border-bottom: 1px solid var(--line);
+}
+.ifr table.dg tbody tr:last-child td {
+  border-bottom: 0;
+}
+.ifr table.dg :is(td, th).num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+/* 1ª coluna fixa (ativo + alça) */
+.ifr table.dg .dg-fix {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  background: var(--surface);
+  border-right: 1px solid var(--line);
+}
+.ifr table.dg th.dg-fix {
+  z-index: 3;
+}
+.ifr table.dg tbody tr:hover > td.dg-fix {
+  background: var(--surface-2);
+}
+.ifr table.dg td.dg-fix {
+  padding-left: 2px;
+}
+.dg-tk {
+  border: 0;
+  background: none;
+  padding: 0 2px;
+  min-height: 36px;
+  font: inherit;
+  font-weight: 700;
+  color: var(--text);
+  cursor: pointer;
+}
+.dg-tk:hover {
+  color: var(--accent);
+}
+.dg-n {
+  font-size: 1.02rem;
+  font-variant-numeric: tabular-nums;
+}
+.dg-todo {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-weight: 600;
+  font-size: 0.82rem;
+  background: var(--surface-2);
+  border: 1px solid var(--line-2);
+}
+.dg-todo.up {
+  background: var(--buy-soft);
+  border-color: color-mix(in srgb, var(--buy) 45%, transparent);
+}
+.dg-todo.down {
+  background: var(--sell-soft);
+  border-color: color-mix(in srgb, var(--sell) 45%, transparent);
+}
+.dg-todo.wait {
+  background: var(--wait-soft);
+  border-color: color-mix(in srgb, var(--wait) 45%, transparent);
+}
+.dg-todo.dim {
+  color: var(--text-2);
+}
+
+/* stops: célula de ordem "Vender N @ preço" */
+.st-c {
+  display: grid;
+  gap: 2px;
+  min-width: 170px;
+  white-space: normal;
+  line-height: 1.25;
+}
+.st-o {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 3px;
+  font-variant-numeric: tabular-nums;
+}
+.st-c .al-copy {
+  min-width: 28px;
+  min-height: 28px;
+  font-size: 0.85rem;
+  padding: 0;
+}
+.st-s {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+.st-c small,
+.st-sit small {
+  font-size: 0.76rem;
+}
+.st-sit {
+  display: grid;
+  gap: 2px;
+  min-width: 120px;
+  white-space: normal;
+}
+.st-loss {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.st-loss input {
+  width: 64px;
+  min-height: 36px;
+  text-align: right;
+}
+.ifr table.dg[data-dnd="stops"] td {
+  vertical-align: top;
+  padding-top: 10px;
+  padding-bottom: 10px;
+}
+
+@media (max-width: 700px) {
+  .ifr table.dg {
+    font-size: 0.86rem;
+  }
+  .dg-q {
+    max-width: none;
+  }
+  .dg-ord {
+    margin-left: 0;
+  }
+  .ifr-assets {
+    margin-left: 0;
+  }
+}
+
+/* divergência: compra com força (▲▲) tem de saltar aos olhos (pedido do usuário, 10/12/2026) */
+.dg-div {
+  display: inline-grid;
+  gap: 1px;
+  padding: 4px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--line-2);
+  line-height: 1.2;
+}
+.dg-div small {
+  font-size: 0.74rem;
+  opacity: 0.85;
+}
+.dg-div.buy {
+  color: var(--buy);
+  border-color: color-mix(in srgb, var(--buy) 45%, transparent);
+  background: var(--buy-soft);
+}
+.dg-div.buy.hot {
+  color: var(--bg);
+  background: var(--buy);
+  border-color: var(--buy);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--buy) 25%, transparent);
+}
+.dg-div.sell {
+  color: var(--sell);
+  border-color: color-mix(in srgb, var(--sell) 45%, transparent);
+  background: var(--sell-soft);
+}
+.ifr table.dg tr.dg-hot > td {
+  background: color-mix(in srgb, var(--buy) 9%, var(--surface));
+}
+.ifr table.dg tr.dg-hot > td.dg-fix {
+  box-shadow: inset 3px 0 0 var(--buy);
+}

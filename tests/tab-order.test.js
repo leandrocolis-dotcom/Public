@@ -15,6 +15,6 @@ describe("ordem das sub-abas", () => {
     expect(html).toContain('data-order-key="wallet"');
     const ids = [...html.matchAll(/class="subtab"[^>]*data-tab="(\w+)"/g)].map((m) => m[1]);
     // rebal, pairdesk, journal, risk e ibkr no Arquivo desde 09/12/2026 (Alocação = estratégia única)
-    expect(ids).toEqual(["phist", "portfolio", "alloc", "watch", "pnl", "pfperf", "rfix"]);
+    expect(ids).toEqual(["phist", "portfolio", "watch", "pnl", "pfperf", "rfix"]); // IFR (alloc) virou seção própria em 10/12/2026
   });
 });

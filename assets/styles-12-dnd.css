@@ -1,0 +1,98 @@
+/* Tabela customizável (assets/table-dnd.js, 10/12/2026): alça da linha, coluna arrastável e marcas de destino.
+   Marcas por box-shadow interno (não mexe no layout). Linha alvo: a classe vai no <tr> e a faixa é horizontal
+   (topo = antes, base = depois). Coluna alvo: a classe vai em cada <th>/<td> da coluna e a faixa é vertical
+   (esquerda = antes, direita = depois). Os dois nunca se misturam: linha marca o tr, coluna marca as células. */
+
+.dnd-grip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  min-height: 32px;
+  padding: 4px 2px;
+  margin: -4px 2px -4px -4px;
+  color: var(--text-3);
+  font-size: 0.85em;
+  letter-spacing: -0.2em;
+  line-height: 1;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  vertical-align: middle;
+}
+.dnd-grip:hover {
+  color: var(--text-2);
+}
+
+th[data-col-id] {
+  -webkit-touch-callout: none;
+}
+@media (hover: hover) {
+  th[data-col-id] {
+    cursor: grab;
+  }
+}
+
+.dnd-dragging {
+  opacity: 0.45;
+}
+
+/* linha alvo: faixa no topo (antes) ou na base (depois) de cada célula da linha */
+tr.dnd-before > * {
+  box-shadow: inset 0 2px 0 var(--accent);
+}
+tr.dnd-after > * {
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+
+/* coluna alvo: faixa vertical à esquerda (antes) ou à direita (depois) em todas as células da coluna */
+th.dnd-before,
+td.dnd-before {
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+th.dnd-after,
+td.dnd-after {
+  box-shadow: inset -2px 0 0 var(--accent);
+}
+
+/* tabela em blocos no celular (assets/table-stack.js): a linha vira bloco, a faixa vai no próprio bloco */
+table.tstk tr.dnd-before,
+table.tstk tr.dnd-after {
+  box-shadow: inset 0 2px 0 var(--accent);
+}
+table.tstk tr.dnd-after {
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+table.tstk tr.dnd-before > *,
+table.tstk tr.dnd-after > * {
+  box-shadow: none;
+}
+
+/* fantasma que segue o ponteiro */
+.dnd-ghost {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 9999;
+  max-width: 220px;
+  padding: 6px 10px;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--text);
+  box-shadow: var(--shadow);
+  font-size: 0.85rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+
+body.dnd-active,
+body.dnd-active * {
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: grabbing !important;
+}

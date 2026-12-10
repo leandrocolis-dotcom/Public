@@ -129,3 +129,28 @@ export function formingDivergence(s, tf = "m5", cfg = DIV_CFG) {
   if (pl != null && lo[lastL] < lo[pl] * (1 - cfg.minPx) && r[lastL] > r[pl] + cfg.minRsi) return { tf, type: "bull", confirmed: false }; // prettier-ignore
   return null;
 }
+
+/**
+ * Leitura da divergência para a coluna da aba IFR (10/12/2026, pedido do usuário: sinalizar forte quando a força
+ * confirma a tendência para comprar). dir +1 = a favor da compra (altista: regular = virada para cima; oculta =
+ * alta continua), −1 = contra (baixista). hot = compra com força: classe forte ou confirmada nos dois tempos (✓✓).
+ * Failure swing confirmado entra quando não há divergência. Em formação só informa (dir 0).
+ */
+export function divSignal(read) {
+  const d = read?.div;
+  if (d) {
+    const dir = d.type === "bull" || d.type === "hbull" ? 1 : -1;
+    const hidden = d.type === "hbull" || d.type === "hbear";
+    const hot = dir > 0 && (d.cls === "forte" || !!d.multiTf);
+    const what = dir > 0 ? (hidden ? "alta deve continuar" : "virada para cima") : hidden ? "queda deve continuar" : "alta perdendo força"; // prettier-ignore
+    return { dir, hot, hidden, cls: d.cls, multiTf: !!d.multiTf, score: dir * (d.strength ?? 0.5), label: `${dir > 0 ? "Altista" : "Baixista"}${hidden ? " oculta" : ""} ${d.cls}`, what }; // prettier-ignore
+  }
+  const fs = read?.fs;
+  if (fs?.confirmed) {
+    const dir = fs.kind === "bull" ? 1 : -1;
+    return { dir, hot: dir > 0 && fs.cls === "forte", hidden: false, cls: fs.cls, multiTf: false, score: dir * 0.5, label: `Failure swing ${dir > 0 ? "de alta" : "de baixa"}`, what: dir > 0 ? "virada para cima" : "virada para baixo" }; // prettier-ignore
+  }
+  const f = read?.divForming;
+  if (f) return { dir: 0, hot: false, forming: true, score: 0, label: `${DIV_LABEL[f.type]} em formação`, what: "ainda não confirmada" }; // prettier-ignore
+  return null;
+}

@@ -37,7 +37,7 @@ const STATE_EV = { NORMALIZACAO: "norm", DETERIORACAO: "deter", CORRECAO: "corre
 
 const r0 = (x) => (Number.isFinite(x) ? Math.round(x) : "–");
 const a1 = (x) => (Number.isFinite(x) ? `${x >= 0 ? "+" : "−"}${Math.abs(x).toFixed(1)}` : "–");
-const usd = (x) => (Number.isFinite(x) ? `US$ ${x.toFixed(x >= 100 ? 2 : 3)}` : "–");
+const usd = (x) => (Number.isFinite(x) ? `US$ ${x.toFixed(x >= 10 ? 2 : 3)}` : "–");
 const side = (s) => (s > 0 ? "comprador" : s < 0 ? "vendedor" : "neutro");
 
 /** Texto gerado dos dados (nada fixo): estado, multitempo, preço × IFR, exaustão/correção, divergência, limites. */
@@ -100,6 +100,192 @@ export function rsiStates(read) {
   };
 }
 
+// ── Conselho em linguagem simples (operador só comprado: BTG não vende a descoberto) ──────────────────────────
+// tone: "buy" = bom para entrar · "sell" = proteger/realizar/sair · "hold" = manter · "wait" = aguardar/não comprar.
+const A = (head, todo, tone) => ({ head, todo, tone });
+const STOP_FUNDO = "com stop abaixo do fundo recente";
+const FIM_HEAD = { DETERIORACAO: "A perda de força acabou", EXAUSTAO: "O excesso passou", CORRECAO: "A correção acabou", REVERSAO: "O risco de virada passou", ATENCAO: "O alerta passou" }; // prettier-ignore
+
+/**
+ * O que está acontecendo e o que fazer, sem jargão. ev = tipo de RSI_ALERTS, "entry" (✅) ou "fim" (was = estado que
+ * terminou). Estados da máquina são relativos ao lado dominante (read.side: 1 comprador, −1 vendedor; 0 conta como 1,
+ * como em rsi-state.js). lvl = nível do aviso (regime: 1/−1/0 = para onde virou).
+ */
+export function rsiAdvice(ev, read, lvl = 1, was = 0) {
+  const up = (read?.side || 1) > 0;
+  const r5 = read?.values?.m5?.v ?? read?.mom?.rsi;
+  const hi = Number.isFinite(r5) ? r5 >= 50 : up; // extremo de cima (sobrecompra) ou de baixo (sobrevenda)
+  switch (ev) {
+    case "entry":
+      return A("Bom ponto de entrada: força a favor e sem excesso", `Compre ${STOP_FUNDO}.`, "buy");
+    case "ob":
+      return read?.pr?.healthy
+        ? A(
+            "Alta forte, já esticada",
+            "Não compre agora; se já tem, mantenha e suba o stop.",
+            "wait",
+          )
+        : A("Alta esticada", "Não compre agora; espere um recuo. Se já tem, suba o stop.", "wait");
+    case "os":
+      return up
+        ? A("Recuo forte dentro da alta", "Espere o preço firmar para comprar no recuo; se já tem, confira o stop.", "wait") // prettier-ignore
+        : A("Queda forte e esticada", "Não compre ainda; espere o preço parar de cair.", "wait");
+    case "ext":
+      return hi
+        ? A("Alta muito esticada", "Não compre agora. Se já tem, realize parte ou suba o stop para proteger o lucro.", "sell") // prettier-ignore
+        : A("Queda muito esticada", "Não compre ainda; pode repicar, mas espere o preço firmar. Se tem posição, confira o stop.", "wait"); // prettier-ignore
+    case "accelLoss":
+      return hi
+        ? A("Alta perdendo fôlego", "Não compre agora; se já tem, suba o stop ou realize parte.", "sell")
+        : A("Queda perdendo fôlego", "Ainda não compre; prepare a entrada e espere o preço virar para cima.", "wait"); // prettier-ignore
+    case "norm":
+      return (read?.pr?.rd ?? -1) < 0
+        ? A("Força voltando ao normal com o preço parado", "Nada a fazer: mantenha a posição. Não é sinal de venda.", "hold") // prettier-ignore
+        : A(
+            "Força melhorando com o preço parado",
+            "Aguarde: compre só se o preço passar a subir.",
+            "wait",
+          );
+    case "deter":
+      return up
+        ? A("Alta perdendo força: preço e força caindo juntos", "Não compre agora; se já tem, suba o stop ou reduza.", "sell") // prettier-ignore
+        : A("Queda perdendo força, preço subindo", "Ainda não compre; espere a virada para cima se confirmar.", "wait"); // prettier-ignore
+    case "divBear":
+      return A("Alta sem força para continuar", "Não compre agora; se já tem, suba o stop ou realize parte.", "sell"); // prettier-ignore
+    case "divBull":
+      return A("Queda perdendo força", "Prepare a entrada, mas espere o preço virar para cima antes de comprar.", "wait"); // prettier-ignore
+    case "divHidden":
+      return read?.div?.type === "hbear"
+        ? A("Repique dentro da queda; a baixa continua", "Não compre; se tem posição, aproveite o repique para reduzir.", "sell") // prettier-ignore
+        : A("Recuo dentro da alta; a alta continua", `Bom momento para comprar no recuo, ${STOP_FUNDO}.`, "buy"); // prettier-ignore
+    case "fs":
+      return read?.fs?.kind === "bear"
+        ? A(
+            "Sinal de virada para baixo",
+            "Não compre; se já tem, suba o stop ou reduza a posição.",
+            "sell",
+          )
+        : A("Sinal de virada para cima", `Bom momento de entrada, ${STOP_FUNDO}.`, "buy");
+    case "exh":
+      return up
+        ? A("Alta exausta", lvl >= 2 ? "Não compre agora; se já tem, realize parte e suba o stop." : "Não compre agora; se já tem, suba o stop.", "sell") // prettier-ignore
+        : A("Queda exausta", "Não compre ainda; pode repicar, mas espere o preço firmar.", "wait");
+    case "corr":
+      return up
+        ? A(lvl >= 3 ? "Risco alto de correção" : "Risco de correção crescendo", lvl >= 2 ? "Não compre agora; se já tem, suba o stop ou realize parte." : "Não compre agora; se já tem, confira o stop.", lvl >= 2 ? "sell" : "wait") // prettier-ignore
+        : A("Chance de repique na queda", "Ainda não compre; espere o preço firmar.", "wait");
+    case "correcting":
+      return up
+        ? A("Correção dentro da alta", "Não compre ainda; espere a correção acabar. Se já tem, mantenha com o stop no lugar.", "wait") // prettier-ignore
+        : A("Repique dentro da queda", "Não compre no repique; se tem posição, aproveite para reduzir.", "sell"); // prettier-ignore
+    case "reversal":
+      return up
+        ? A(
+            "Possível fim da alta",
+            "Proteja o lucro: suba o stop ou reduza a posição. Não compre.",
+            "sell",
+          )
+        : A(
+            "Possível fim da queda",
+            "Prepare a entrada, mas espere a confirmação antes de comprar.",
+            "wait",
+          );
+    case "recovery":
+      return up
+        ? A("Força voltando a favor da alta", `Pode comprar no recuo, ${STOP_FUNDO}; se já tem, mantenha.`, "buy") // prettier-ignore
+        : A("Queda voltando a ganhar força", "Não compre; se tem posição, confira o stop.", "sell");
+    case "resume":
+      return up
+        ? A(
+            "Tendência de alta voltou",
+            `Bom momento de entrada (ou de recompor), ${STOP_FUNDO}.`,
+            "buy",
+          )
+        : A(
+            "Tendência de queda voltou",
+            "Não compre; se tem posição, confira o stop ou reduza.",
+            "sell",
+          );
+    case "regime":
+      if (lvl > 0) return A("Força virou para cima", `Pode procurar entrada a favor da alta, ${STOP_FUNDO}.`, "buy"); // prettier-ignore
+      if (lvl < 0) return A("Força virou para baixo", "Não compre; se tem posição, suba o stop ou reduza.", "sell"); // prettier-ignore
+      return was > 0
+        ? A(
+            "A alta perdeu a direção",
+            "Não compre agora; se já tem, mantenha com o stop no lugar.",
+            "wait",
+          )
+        : A("A queda perdeu a direção", "Aguarde: ainda não é hora de comprar.", "wait");
+    case "conflict":
+      return A("Sinais curtos e longos discordam", "Aguarde uma direção clara antes de comprar. Se já tem, mantenha.", "wait"); // prettier-ignore
+    case "fim":
+      return A(FIM_HEAD[was] ?? "Situação voltou ao normal", up ? "Mantenha a posição com o stop de sempre." : "Ainda não compre; espere a alta voltar.", up ? "hold" : "wait"); // prettier-ignore
+    default:
+      return A("Movimento sem leitura clara", "Aguarde.", "wait");
+  }
+}
+
+/** Texto do aviso: "<cabeça>. <o que fazer> Preço US$ x". */
+const adviceBody = (a, price) =>
+  `${a.head}. ${a.todo}${Number.isFinite(price) ? ` Preço ${usd(price)}` : ""}`;
+
+/** Aviso do ✅ (ponto de entrada da Watchlist): título e texto simples. */
+export function entryAlert(sym, read) {
+  const a = rsiAdvice("entry", read);
+  return { title: `${sym} — PONTO DE ENTRADA ✅`, body: adviceBody(a, read?.price), advice: a };
+}
+
+const T = (label, tone, tip) => ({ label, tone, tip });
+/**
+ * Coluna "O que fazer" (3–4 palavras + frase). st = estado confirmado da máquina (ou null); entry = ✅ ligado (vence).
+ */
+export function rsiTodo(read, st, entry = false) {
+  if (!read?.ok)
+    return T("Sem leitura", "wait", `Sem leitura: ${read?.reason ?? "dados insuficientes"}.`);
+  if (read.stale) return T("Aguardar", "wait", "Dados desatualizados: espere a próxima leitura.");
+  if (entry) return T("Bom ponto de entrada", "buy", `Força a favor e sem excesso: compre ${STOP_FUNDO}.`); // prettier-ignore
+  const sd = read.side ?? 0;
+  const up = (sd || 1) > 0;
+  const r5 = read.values?.m5?.v;
+  switch (st) {
+    case "REVERSAO":
+      return up ? T("Reduzir posição", "sell", "Possível fim da alta: proteja o lucro e não compre.") : T("Aguardar", "wait", "Possível fim da queda: espere a confirmação antes de comprar."); // prettier-ignore
+    case "CORRECAO":
+      return up ? T("Aguardar o recuo", "wait", "Correção dentro da alta: espere acabar para comprar; se já tem, mantenha o stop.") : T("Reduzir no repique", "sell", "Repique dentro da queda: não compre; se tem posição, aproveite para reduzir."); // prettier-ignore
+    case "EXAUSTAO":
+      return up ? T("Proteger lucro", "sell", "Alta esticada demais: não compre; suba o stop ou realize parte.") : T("Aguardar", "wait", "Queda esticada: pode repicar, espere o preço firmar."); // prettier-ignore
+    case "DETERIORACAO":
+      return up ? T("Subir o stop", "sell", "Alta perdendo força: não compre e suba o stop.") : T("Aguardar", "wait", "Queda perdendo força: espere a virada para cima se confirmar."); // prettier-ignore
+    case "RECUPERACAO":
+      return up ? T("Comprar no recuo", "buy", `Força voltando a favor da alta: compre no recuo, ${STOP_FUNDO}.`) : T("Não comprar", "sell", "Queda voltando a ganhar força: não compre; confira o stop."); // prettier-ignore
+    case "RETOMADA":
+      return up ? T("Entrar ou recompor", "buy", `Tendência de alta voltou: bom momento de entrada, ${STOP_FUNDO}.`) : T("Reduzir posição", "sell", "Tendência de queda voltou: não compre; confira o stop ou reduza."); // prettier-ignore
+    case "NORMALIZACAO":
+      return T(
+        "Manter",
+        "hold",
+        "Força voltando ao normal com o preço parado: não é sinal de venda.",
+      );
+    case "ATENCAO":
+      if (read.mtf?.conflict) return T("Aguardar", "wait", "Sinais curtos e longos discordam: espere uma direção clara."); // prettier-ignore
+      if (up && (read.corr?.score ?? 0) >= 50) return T("Não comprar agora", "wait", "Risco de correção crescendo: não compre; se já tem, confira o stop."); // prettier-ignore
+      return up ? T("Não comprar agora", "wait", "Alta começando a esticar: espere um recuo para comprar.") : T("Aguardar", "wait", "Queda com sinais de excesso: espere o preço firmar."); // prettier-ignore
+    default:
+      if (sd < 0)
+        return T(
+          "Não comprar",
+          "wait",
+          "Movimento vendedor: não compre; se tem posição, confira o stop.",
+        );
+      if (Number.isFinite(r5) && r5 >= 70) return T("Não comprar agora", "wait", "Alta esticada: espere um recuo; se já tem, suba o stop."); // prettier-ignore
+      if (Number.isFinite(r5) && r5 <= 30) return T("Aguardar", "wait", "Recuo forte: espere o preço firmar antes de comprar."); // prettier-ignore
+      if ((read.exh?.score ?? 0) >= 70) return T("Proteger lucro", "sell", "Alta esticada demais: não compre; suba o stop ou realize parte."); // prettier-ignore
+      if (sd > 0)
+        return T("Manter", "hold", "Alta sem excesso: mantenha; compre só nos pontos de entrada.");
+      return T("Aguardar", "wait", "Sem direção clara: espere antes de comprar.");
+  }
+}
+
 /** Justificativa e intensidade por tipo, geradas dos números. */
 function explain(ev, lvl, read, extra = {}) {
   const v = read.values ?? {};
@@ -148,8 +334,7 @@ function buildAlert(sym, ev, lvl, read, now, was, extra = {}) {
   const { why, int } = explain(ev, lvl, read, extra);
   const title = ev === "regime" ? `${sym} — ${meta.title}: ${side(was)} → ${side(lvl)}` : `${sym} — ${meta.title}${/^(ext|corr|exh|div|fs)/.test(ev) && lvl >= 2 ? ` (nível ${lvl})` : ""}`; // prettier-ignore
   const tf = /^div/.test(ev) ? read.div?.tf : ev === "fs" ? read.fs?.tf : ev === "regime" || ev === "conflict" ? "m5/m15/m60" : "m5"; // prettier-ignore
-  const nums = `IFR 5m ${r0(v.m5?.v)} · 15m ${r0(v.m15?.v)} · 60m ${r0(v.m60?.v)} · ${usd(read.price)}.`;
-  const tail = /^(divBear|exh|ob|accelLoss|corr|ext)$/.test(ev) ? " Não é reversão confirmada." : /^(divBull|os|recovery)$/.test(ev) ? " Ainda sem confirmação de reversão." : ""; // prettier-ignore
+  const advice = rsiAdvice(ev, read, lvl, was);
   return {
     key: `rsi|${sym}|${ev}|${lvl}|${read.bar ?? Math.floor(now / 60_000)}`,
     at: now,
@@ -162,7 +347,8 @@ function buildAlert(sym, ev, lvl, read, now, was, extra = {}) {
     why,
     intensity: int,
     price: read.price ?? null,
-    body: `${why} ${nums}${tail}`.trim(),
+    body: adviceBody(advice, read.price),
+    advice,
     values: { m1: v.m1?.v, m5: v.m5?.v, m15: v.m15?.v, m60: v.m60?.v, mom: read.mom?.score, reg: read.reg?.score, exh: read.exh?.score, corr: read.corr?.score }, // prettier-ignore
     notify: true,
   };
@@ -200,8 +386,10 @@ export function rsiTransitions(sym, read, prev = {}, now = Date.now(), cfg = RSI
       alerts.push(buildAlert(sym, ev, 1, read, now, 0, change));
       next[ev] = { lvl: 1, at: now };
     }
-    if (isBad(change.from) && !isBad(change.to))
-      alerts.push({ key: `rsi|${sym}|fim|${change.from}|${read.bar}`, at: now, sym, ev: "fim", lvl: 0, kind: "info", tf: "m5", title: `${sym} — FIM: ${STATES[change.from].label.toUpperCase()}`, why: `Estado ${STATES[change.from].label.toLowerCase()} encerrado (agora ${STATES[change.to].label.toLowerCase()}).`, body: `Estado ${STATES[change.from].label.toLowerCase()} encerrado: ${change.why}.`, price: read.price ?? null, notify: false }); // prettier-ignore
+    if (isBad(change.from) && !isBad(change.to)) {
+      const advice = rsiAdvice("fim", read, 0, change.from);
+      alerts.push({ key: `rsi|${sym}|fim|${change.from}|${read.bar}`, at: now, sym, ev: "fim", lvl: 0, kind: "info", tf: "m5", title: `${sym} — FIM: ${STATES[change.from].label.toUpperCase()}`, why: `Estado ${STATES[change.from].label.toLowerCase()} encerrado (agora ${STATES[change.to].label.toLowerCase()}): ${change.why}.`, body: adviceBody(advice, read.price), advice, price: read.price ?? null, notify: false }); // prettier-ignore
+    }
   }
   return { alerts, next, sm };
 }

@@ -62,6 +62,7 @@ import {
 } from "./feeds.js";
 import { initHeadlines } from "./dash-extra.js";
 import { holdRender, initDashLayout, initRail, initTabDrag } from "./dash-layout.js";
+import { dndBusy, initTableDnd } from "./table-dnd.js";
 import { initTabSwipe, swipeStrip } from "./tab-swipe.js";
 import { initAnalysis } from "./analysis-view.js";
 import { initSearch } from "./search-view.js";
@@ -289,6 +290,12 @@ function render(opts) {
   rPending = false;
   // arrastando um quadro do Mercado: redesenha só ao soltar
   if (holdRender(render)) return;
+  // arrastando linha/coluna de tabela (aba IFR): o DOM não pode trocar no meio do gesto
+  if (dndBusy()) {
+    rPending = true;
+    setTimeout(() => rPending && render(opts), 250);
+    return;
+  }
   lastRender = performance.now();
   if (state.error) {
     destroyCharts();
@@ -986,6 +993,7 @@ initAnalysis();
 initWatch();
 initPnl();
 initAlloc();
+initTableDnd();
 initFixedIncome();
 initPendTouch();
 initSearch();

@@ -9,7 +9,7 @@ export const TAB_CMDS = {
   BRMACRO: "brmacro", BCB: "brmacro", FOCUS: "brmacro", BRNEWS: "brnews", BRN: "brnews",
   BRCAL: "brcal", COPOM: "brcal", BRFLOW: "brflow", BRFLUXO: "brflow",
   PORT: "portfolio", CART: "portfolio", CARTEIRA: "portfolio",
-  ALOC: "alloc", ALOCACAO: "alloc", STOP: "alloc", RF: "rfix", CDB: "rfix", LCI: "rfix", LCA: "rfix",
+  ALOC: "alloc", ALOCACAO: "alloc", STOP: "alloc", IFR: "alloc", RSI: "alloc", STOPS: "alloc", RF: "rfix", CDB: "rfix", LCI: "rfix", LCA: "rfix",
   GAT: "trig", GATILHOS: "trig", AGORA: "trig", DEC: "trig", SIG: "trig", SINAIS: "trig",
   SIM: "sim", PLACAR: "sim",
   NEWS: "news", N: "news", TOP: "news",
