@@ -248,6 +248,8 @@ export function stopCells(r, o) {
         return orderCell(r.sym, { qty: 0 }, cur, r.price, tol, data).html;
       }
       const why = s.qty <= 0 ? ["pequena", "Posição pequena para este degrau."] : !fin(L.avg) ? ["sem PM", "Sem preço médio: tudo no hard stop."] : s.armAt ? [`arma em ${usd(s.armAt)}`, `Arma quando o preço passar de ${usd(s.armAt)} (${pctOf(s.armAt, r.price)}); até lá ${num(s.qty, 0)} ações ficam no hard stop.`] : ["–", "Abaixo do hard stop."]; // prettier-ignore
+      if (s.armAt && s.qty > 0 && fin(s.be))
+        return `<div class="st-c st-wait" title="${esc(why[1] + ` Quando armar: venda stop de ${num(s.qty, 0)} em ~${usd(s.be)} (disparo no preço médio + custos; depois sobe com a máxima).`)}"><span class="st-o dim"><b>${num(s.qty, 0)}</b>${copy(s.qty, `quantidade de ${r.sym}`, 0)}@ <b>${usd(s.be)}</b>${copy(s.be, `disparo de ${r.sym}`, 2)}</span><small class="wait">arma ≥ ${usd(s.armAt)}</small></div>`; // prettier-ignore
       return `<div class="st-c dim" title="${esc(why[1])}"><small>${why[0]}</small></div>`;
     }
     if (s.passed && !cur) {

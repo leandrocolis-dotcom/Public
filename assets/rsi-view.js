@@ -46,6 +46,7 @@ const portSyms = () =>
 /** Lista da Watchlist escolhida na tabela do IFR (null = "Acompanhados"). */
 const selList = () => {
   const id = normIfrF(state.prefs?.ifrF).list;
+  if (id === "port") return { id: "port", name: "Carteira", syms: portSyms() };
   return id === "track" ? null : (watchLists(state.prefs).find((l) => l.id === id) ?? null);
 };
 const upSyms = (l) => (l?.syms ?? []).map((s) => String(s).toUpperCase()).filter(offshore);
@@ -225,7 +226,7 @@ const chip = (on, attrs, label, n, cls = "") =>
 /** Abas de lista: Acompanhados + cada lista da Watchlist (as mesmas de prefs.watchlists). */
 function listTabsHtml(f, lists, nTrack) {
   const tab = (id, label, n) => chip(f.list === id, `data-ifr-list="${esc(id)}"`, esc(label), n);
-  const cur = lists.find((l) => l.id === f.list);
+  const cur = lists.find((l) => l.id === f.list && l.id !== "port");
   const bell = cur ? listGroups(state.prefs.rsiLists, cur.id).length : 0;
   const side = cur
     ? `<button type="button" class="btn small ghost${openMenu === "rsil" ? " on" : ""}" data-ifr-menu="rsil" aria-expanded="${openMenu === "rsil"}" title="Avisos do IFR desta lista (app aberto, pregão regular)">🔔 Avisos ${bell ? `(${bell})` : "(nenhum)"}</button>` // prettier-ignore
@@ -234,7 +235,7 @@ function listTabsHtml(f, lists, nTrack) {
     cur && openMenu === "rsil"
       ? `<div class="dg-menu" role="group" aria-label="Avisos do IFR da lista ${esc(cur.name)}">${RSI_GROUPS.map((g) => `<label><input type="checkbox" data-ifr-rsil="${g.id}" data-list="${esc(cur.id)}"${listGroups(state.prefs.rsiLists, cur.id).includes(g.id) ? " checked" : ""}> ${esc(g.label)}</label>`).join("")}<small class="dim">Nenhum marcado = a lista não avisa. A chave geral fica em Acompanhados › Escolher ativos.</small></div>` // prettier-ignore
       : "";
-  return `<div class="ifr-lists" role="tablist" aria-label="Lista" data-no-swipe>${tab("track", "Acompanhados", nTrack)}${lists.map((l) => tab(l.id, l.name, upSyms(l).length)).join("")}${side}</div>${menu}`; // prettier-ignore
+  return `<div class="ifr-lists" role="tablist" aria-label="Lista" data-no-swipe>${lists.slice(0, 1).map((l) => tab(l.id, l.name, upSyms(l).length)).join("")}${tab("track", "Acompanhados", nTrack)}${lists.slice(1).map((l) => tab(l.id, l.name, upSyms(l).length)).join("")}${side}</div>${menu}`; // prettier-ignore
 }
 
 /** Filtros, um grupo por coluna: O que fazer, Entrada, Divergência e Estado. Contagem = o que ficaria com o filtro. */
@@ -260,7 +261,8 @@ function filtersHtml(f, all) {
 export function rsiTableHtml(now = Date.now()) {
   const o = rsiReads(now);
   const f = ifrF();
-  const lists = watchLists(state.prefs).filter((l) => l.syms?.length);
+  // "Carteira" fixa: sempre as posições atuais (10/12/2026, pedido do usuário)
+  const lists = [{ id: "port", name: "Carteira", syms: portSyms() }, ...watchLists(state.prefs).filter((l) => l.syms?.length)]; // prettier-ignore
   if (f.list !== "track" && !lists.some((l) => l.id === f.list)) f.list = "track";
   const L = lists.find((l) => l.id === f.list);
   const inList = L ? new Set(upSyms(L)) : null;

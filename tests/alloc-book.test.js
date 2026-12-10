@@ -79,7 +79,7 @@ describe("quadro da posição", () => {
     expect(h).toContain('data-n="hard" data-qty="80" data-px="52"');
     expect(h).toContain("na corretora");
     expect(h).not.toContain("GTC");
-    expect(h).toContain("arma em");
+    expect(h).toContain("arma ≥");
     expect(h).toContain("Não agora: sem caixa");
   });
 });
