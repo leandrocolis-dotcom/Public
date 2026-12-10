@@ -229,6 +229,7 @@
     <link rel="modulepreload" href="assets/rsi-context.js" />
     <link rel="modulepreload" href="assets/rsi-divergence.js" />
     <link rel="modulepreload" href="assets/rsi-failure.js" />
+    <link rel="modulepreload" href="assets/rsi-live.js" />
     <link rel="modulepreload" href="assets/rsi-mtf.js" />
     <link rel="modulepreload" href="assets/rsi-price.js" />
     <link rel="modulepreload" href="assets/rsi-scenarios.js" />
@@ -296,7 +297,13 @@
     <div class="app">
       <aside class="rail" aria-label="Navegação principal">
         <div class="brand" id="brand"></div>
-        <nav class="tabs" id="tabs" role="tablist" aria-label="Seções"></nav>
+        <nav
+          class="tabs"
+          id="tabs"
+          role="tablist"
+          aria-label="Seções"
+          data-order-key="groups"
+        ></nav>
         <div class="rail-foot">
           <button class="btn ghost" data-tab="settings" data-gear title="Configurações">
             <span class="lb">Configurações</span>
@@ -379,7 +386,7 @@
       </div>
     </div>
 
-    <nav class="dock" id="dock" aria-label="Navegação"></nav>
+    <nav class="dock" id="dock" aria-label="Navegação" data-order-key="groups"></nav>
 
     <aside id="drawer" class="drawer" hidden aria-modal="true" role="dialog">
       <div class="drawer-bg" data-action="close"></div>
