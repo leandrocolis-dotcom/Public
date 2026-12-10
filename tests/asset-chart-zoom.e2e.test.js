@@ -67,7 +67,8 @@ drawerBody.innerHTML = assetPanelHtml("SPY", l); mountAssetPanel("SPY", l); wind
       });
     const full = await st();
     // cada sessão mostra a rentabilidade dela no chip
-    for (const k of ["pre", "reg", "post"]) expect(await p.textContent(`[data-ap-sess="${k}"]`)).toMatch(/%/);
+    for (const k of ["pre", "reg", "post"])
+      expect(await p.textContent(`[data-ap-sess="${k}"]`)).toMatch(/%/);
     // multi-seleção (10/12/2026): pré → pré + pregão → só pregão → pregão + pós → só pós (pré + pós não junta)
     const want = [["pre", "04:00", "09:25"], ["reg", "04:00", "15:55"], ["pre", "09:30", "15:55"], ["post", "09:30", "19:55"], ["reg", "16:00", "19:55"], ["pre", "04:00", "09:25"]]; // prettier-ignore
     for (const [k, a, z] of want) {
