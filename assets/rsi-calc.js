@@ -111,3 +111,37 @@ export function dataQuality(frames) {
 
 /** Tempo gráfico utilizável para confirmar (existe, aquecido e não desatualizado). */
 export const usable = (f) => !!f && f.ok && !f.stale;
+
+/** Só o pregão regular (pré/pós distorcem o IFR). Série sem marca de sessão volta igual. */
+export function regOnly(s) {
+  if (!s?.s) return s;
+  const k = s.s.map((x, i) => (x === "reg" ? i : -1)).filter((i) => i >= 0);
+  return { t: k.map((i) => s.t[i]), c: k.map((i) => s.c[i]), g: s.g };
+}
+
+/**
+ * Motor ÚNICO do IFR (IFR inteligente, Watchlist e gráfico do ativo usam este): 1m IFR 9 nas barras de 1 min do
+ * pregão regular; 5/15/60m IFR 14 nas barras de 5 min de `win=rsi` (5 pregões de aquecimento). Puro.
+ */
+export function rsiFramesOf(s5, s1, nowS, { regular = true } = {}) {
+  if (!s5?.t?.length) return null;
+  const r1 = s1 ? regOnly(s1) : null;
+  return {
+    m1: r1?.t?.length ? rsiFrame(r1, "m1", nowS, { regular }) : null,
+    m5: rsiFrame(s5, "m5", nowS, { regular }),
+    m15: rsiFrame(s5, "m15", nowS, { regular }),
+    m60: rsiFrame(s5, "m60", nowS, { regular }),
+  };
+}
+
+/** Valores por camada (null quando a camada não tem barras suficientes). */
+export const frameValues = (fr) =>
+  Object.fromEntries(["m1", "m5", "m15", "m60"].map((k) => [k, fr?.[k]?.ok ? fr[k].value : null]));
+
+/** IFR do motor alinhado aos horários de um gráfico de 5 min (barra fora do pregão regular = null). */
+export function alignM5(frame, times) {
+  const r = frame?.closed?.r;
+  if (!frame?.ok || !r?.length) return null;
+  const m = new Map(frame.closed.t.map((t, i) => [t, r[i]]));
+  return times.map((t) => m.get(t) ?? null);
+}

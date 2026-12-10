@@ -5,7 +5,7 @@
 import { barsKey, useBars } from "./bars-hub.js";
 import { esc } from "./format.js";
 import { it, nameTip } from "./info-tips.js";
-import { rsiFrame } from "./rsi-calc.js";
+import { frameValues, rsiFramesOf } from "./rsi-calc.js";
 import { corrLabel, exhLabel, momLabel, regimeLabel, rsiFilter, rsiRead } from "./rsi-scores.js";
 import { STATES, candidateState, stateLabel } from "./rsi-state.js";
 import { DIV_LABEL } from "./rsi-divergence.js";
@@ -85,27 +85,14 @@ export function rsiReads(now = Date.now()) {
   const rows = syms.map((sym) => {
     const s5 = b5.series[sym];
     const s1 = b1.series[sym];
-    const frames = s5
-      ? {
-          m1: s1 ? rsiFrame(regOnly(s1), "m1", nowS, { regular }) : null,
-          m5: rsiFrame(s5, "m5", nowS, { regular }),
-          m15: rsiFrame(s5, "m15", nowS, { regular }),
-          m60: rsiFrame(s5, "m60", nowS, { regular }),
-        }
-      : null;
+    const frames = s5 ? rsiFramesOf(s5, s1, nowS, { regular }) : null;
     const read = frames ? rsiRead(frames) : { ok: false, reason: b5.loading ? "carregando" : "sem barras", values: {} }; // prettier-ignore
+    if (frames) (state.rsiVals ??= {})[sym] = frameValues(frames);
     return { sym, read };
   });
   // resumo para a janela do ativo (painel do IFR): sem importar esta tela de lá
   state.rsiBrief = Object.fromEntries(rows.filter((x) => x.read.ok).map(({ sym, read }) => { const sm = shownState(sym, read); return [sym, { label: sm ? stateLabel(sm.st, read.side) : null, prov: !!sm?.prov, m60: read.mtf?.v?.m60 ?? null, mtf: read.mtf?.kind, pr: read.pr?.label }]; })); // prettier-ignore
   return { rows, regular, loading: b5.loading, at: b5.at, src: "Yahoo (api/intraday)" };
-}
-
-/** 1 min: só o pregão regular entra no IFR 9 (pré/pós distorcem). */
-function regOnly(s) {
-  if (!s.s) return s;
-  const k = s.s.map((x, i) => (x === "reg" ? i : -1)).filter((i) => i >= 0);
-  return { t: k.map((i) => s.t[i]), c: k.map((i) => s.c[i]), g: s.g };
 }
 
 const n0 = (x) => (Number.isFinite(x) ? Math.round(x) : "–");

@@ -17,8 +17,8 @@ import { barsKey, useBars } from "./bars-hub.js";
 import { accelAt, accelSignal } from "./accel.js";
 import { strongTrend } from "./strong-trend.js";
 import { slopeOf } from "./slope.js";
-import { rsiDaily, watchRsi } from "./watch-rsi.js";
-import { rsiFrame } from "./rsi-calc.js";
+import { rsiDaily } from "./watch-rsi.js";
+import { frameValues, rsiFramesOf } from "./rsi-calc.js";
 import { rsiRead } from "./rsi-scores.js";
 import { usSession } from "./sessions.js";
 import { RSI4_PREF, RSI4_TF, RSI4_ZONES, passRsi4, rsi4Picks, rsiEntry } from "./watch-rsi4.js";
@@ -219,7 +219,6 @@ function strongFor(syms) {
         ...(rd ?? { wait: true, date: d.date }),
         bars: d,
         slope: slopeOf(d.t, d.c),
-        rsi: watchRsi(d.t, d.c, Date.now() / 1000),
         side: d.c?.length
           ? sideways(d, d.sig?.[Math.min(77, Math.max(0, barIndex(d.t.at(-1))))])
           : null,
@@ -242,18 +241,10 @@ function rsi4For(items) {
   for (let k = 0; k < syms.length; k += 40) {
     const e = useBars(barsKey({ symbols: syms.slice(k, k + 40), win: "rsi" }), { bg: true, onUpdate: rerender }); // prettier-ignore
     for (const [s, s5] of Object.entries(e?.data?.series ?? {})) {
-      const s1 = m1[s];
-      const reg1 = s1?.s ? (() => { const ix = s1.s.map((x, i) => (x === "reg" ? i : -1)).filter((i) => i >= 0); return { t: ix.map((i) => s1.t[i]), c: ix.map((i) => s1.c[i]), g: s1.g }; })() : s1; // prettier-ignore
-      const frames = {
-        m1: reg1?.t?.length ? rsiFrame(reg1, "m1", nowS, { regular }) : null,
-        m5: rsiFrame(s5, "m5", nowS, { regular }),
-        m15: rsiFrame(s5, "m15", nowS, { regular }),
-        m60: rsiFrame(s5, "m60", nowS, { regular }),
-      };
+      const frames = rsiFramesOf(s5, m1[s], nowS, { regular });
       const read = rsiRead(frames);
-      const values = Object.fromEntries(
-        RSI4_TF.map(([t]) => [t, frames[t]?.ok ? frames[t].value : null]),
-      );
+      const values = frameValues(frames);
+      (state.rsiVals ??= {})[s] = values;
       out[s] = { values, entry: rsiEntry(read) };
     }
   }
@@ -268,14 +259,14 @@ function rsi4Cell(x) {
   return `<td class="num" data-sort="${(x.entry?.ok ? 1000 : 0) + (Number.isFinite(x.values.m5) ? x.values.m5 : 0)}" style="min-width:120px">${ic}${RSI4_TF.slice(0, 2).map(([t, l]) => v(t, l)).join(" ")}<div>${RSI4_TF.slice(2).map(([t, l]) => v(t, l)).join(" ")}</div></td>`; // prettier-ignore
 }
 const RSI_TIP =
-  "IFR 14 (índice de força relativa de Wilder). Número grande = diário (fechamentos dos últimos pregões com o preço ao vivo no lugar do fechamento de hoje). Embaixo, 5m = barras de 5 min do pregão de hoje, só barras fechadas (precisa de 15 barras, 75 min). Acima de 70 = sobrecompra; abaixo de 30 = sobrevenda. Leitura, não ordem.";
+  "IFR 14 (índice de força relativa de Wilder). Número grande = diário (fechamentos dos últimos pregões com o preço ao vivo no lugar do fechamento de hoje). Embaixo, 5m = o mesmo motor do IFR inteligente e do gráfico do ativo (barras de 5 min fechadas do pregão regular, com 5 pregões de aquecimento). Acima de 70 = sobrecompra; abaixo de 30 = sobrevenda. Leitura, não ordem.";
 const rsiTone = (v) => (v >= 70 ? "dn" : v <= 30 ? "up" : "");
-function rsiCell(x, d) {
-  const m = x?.rsi;
-  if (!Number.isFinite(d) && !m) return x ? `<td class="num"><span class="dim" title="Sem histórico diário e menos de 15 barras de 5 min hoje">–</span></td>` : `<td class="num"><span class="dim">…</span></td>`; // prettier-ignore
+function rsiCell(m, d) {
+  const has = Number.isFinite(m);
+  if (!Number.isFinite(d) && !has) return `<td class="num"><span class="dim" title="Sem histórico diário e sem barras de 5 min suficientes">–</span></td>`; // prettier-ignore
   const top = Number.isFinite(d) ? `<b class="${rsiTone(d)}" title="IFR 14 diário${d >= 70 ? " · sobrecompra" : d <= 30 ? " · sobrevenda" : ""}">${Math.round(d)}</b>` : `<span class="dim">–</span>`; // prettier-ignore
-  const low = m ? `<div class="muted small" title="IFR 14 nas barras de 5 min de hoje">5m <span class="${m.tone}">${Math.round(m.v)}</span></div>` : ""; // prettier-ignore
-  return `<td class="num" data-sort="${Number.isFinite(d) ? d.toFixed(1) : m ? m.v.toFixed(1) : ""}">${top}${low}</td>`; // prettier-ignore
+  const low = has ? `<div class="muted small" title="IFR 14 de 5 min do motor do IFR inteligente (o mesmo do gráfico e da Alocação)">5m <span class="${rsiTone(m)}">${Math.round(m)}</span></div>` : ""; // prettier-ignore
+  return `<td class="num" data-sort="${Number.isFinite(d) ? d.toFixed(1) : has ? m.toFixed(1) : ""}">${top}${low}</td>`; // prettier-ignore
 }
 const SL_TIP =
   "Inclinação do dia: reta ajustada (regressão linear do log do preço) nas barras de 5 min do pregão de hoje, em % por hora. Confiança = R² da reta (quanto da curva do dia ela explica): alta ≥ 0,8 = subindo ou caindo quase em linha reta; média ≥ 0,5; baixa = vai e volta. Precisa de 30 min de pregão. Modo sombra, não é recomendação.";
@@ -456,7 +447,7 @@ export function viewWatch() {
     ["res", `<th class="num" title="Resiliência: a menor variação entre as 9 janelas. Positiva = sobe em todas; quanto maior, mais firme a alta">Resiliência</th>`, (c) => chCell(c.st?.res)],
     ["acc", `<th title="${esc(ACC_TIP)}">Aceleração</th>`, (c) => `<td class="wl-acc">${accCell(acc[c.sym])}</td>`],
     ["slope", `<th class="num" title="${esc(SL_TIP)}">Inclinação</th>`, (c) => slopeCell(trd[c.sym])],
-    ["rsi", `<th class="num" title="${esc(RSI_TIP)}">IFR 14</th>`, (c) => rsiCell(trd[c.sym], rsiDaily(priorCloses(an.items[c.sym]?.series), c.price))],
+    ["rsi", `<th class="num" title="${esc(RSI_TIP)}">IFR 14</th>`, (c) => rsiCell(r4[c.sym]?.values?.m5, rsiDaily(priorCloses(an.items[c.sym]?.series), c.price))],
     ["rsi4", `<th class="num" title="${esc(RSI4_TIP)}">IFR 4 camadas</th>`, (c) => rsi4Cell(r4[c.sym])],
     ["side", `<th class="num" title="${esc(SIDE_TIP)}">Lateral</th>`, (c) => sideCell(trd[c.sym])],
     ["stop", `<th class="num" title="Stop móvel da tendência: o mais próximo entre o VWAP do pregão e a borda da faixa de ruído. Sobe (alta) ou desce (queda) com o preço; fechou do outro lado, saia.">Stop móvel</th>`, (c) => `<td class="num">${strongStop(trd[c.sym])}</td>`],

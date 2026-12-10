@@ -33,3 +33,21 @@ describe("IFR 4 camadas", () => {
     expect(rsiEntry({ ...read, reg: { score: -40 } }).ok).toBe(false);
   });
 });
+
+import { alignM5, frameValues, regOnly, rsiFramesOf } from "../assets/rsi-calc.js";
+describe("motor único do IFR", () => {
+  const t0 = 1765377000; // 9:30 NY
+  const n = 400;
+  const s5 = { t: Array.from({ length: n }, (_, i) => t0 - 86400 * 4 + i * 300), c: Array.from({ length: n }, (_, i) => 100 + Math.sin(i / 5) * 3 + i * 0.01), g: -18000 }; // prettier-ignore
+  it("regOnly tira pré/pós", () => {
+    expect(regOnly({ t: [1, 2, 3], c: [1, 2, 3], s: ["pre", "reg", "post"], g: 0 }).t).toEqual([2]);
+  });
+  it("valores e alinhamento usam a mesma conta", () => {
+    const fr = rsiFramesOf(s5, null, s5.t.at(-1) + 600, { regular: false });
+    const v = frameValues(fr);
+    expect(v.m1).toBeNull();
+    const al = alignM5(fr.m5, [...fr.m5.closed.t.slice(-3), 999]);
+    expect(al.at(-1)).toBeNull();
+    expect(al.at(-2)).toBeCloseTo(v.m5, 6);
+  });
+});

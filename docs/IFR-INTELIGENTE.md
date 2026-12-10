@@ -184,3 +184,7 @@ Estados: NORMAL, ATENÇÃO (exaustão ≥ 25, risco ≥ 50 ou conflito), DETERIO
 ## Validação histórica
 
 Ver `docs/ESTUDO-IFR-INTELIGENTE.md` (gerado por `scripts/rsi-study.mjs`, regras registradas antes dos números; custo pela tabela do BTG). Rodada v2 de 10/12/2026 (55 pregões, 20 ativos, 31.384 eventos): **nenhum evento aprovado**; camadas A/B/C/D comparadas; normalização não antecipou queda contra o lado (−0,02% em 60 min, sorteio descontado). Parâmetros acima não mudam pelo resultado; LONG/SHORT segue observacional.
+
+## Motor único (10/12/2026)
+
+Watchlist (colunas IFR 14 "5m" e IFR 4 camadas), gráfico da janela do ativo (IFR de 5 min) e esta seção usam `rsiFramesOf` de `assets/rsi-calc.js`: barras fechadas do pregão regular, 5 pregões de aquecimento. No gráfico, pré/pós e a barra em formação ficam sem ponto. Conferido em 10/12/2026: SPY 5m = 36 na Watchlist e no gráfico.
