@@ -66,8 +66,11 @@ drawerBody.innerHTML = assetPanelHtml("SPY", l); mountAssetPanel("SPY", l); wind
         return { a: ch.data.labels[ch.scales.x.min], z: ch.data.labels[ch.scales.x.max], step: tk[1].value - tk[0].value, d: ch.data.datasets[0].data.slice(), scale: visualViewport.scale }; // prettier-ignore
       });
     const full = await st();
-    const want = { pre: ["04:00", "09:25"], reg: ["09:30", "15:55"], post: ["16:00", "19:55"] };
-    for (const [k, [a, z]] of Object.entries(want)) {
+    // cada sessão mostra a rentabilidade dela no chip
+    for (const k of ["pre", "reg", "post"]) expect(await p.textContent(`[data-ap-sess="${k}"]`)).toMatch(/%/);
+    // multi-seleção (10/12/2026): pré → pré + pregão → só pregão → pregão + pós → só pós (pré + pós não junta)
+    const want = [["pre", "04:00", "09:25"], ["reg", "04:00", "15:55"], ["pre", "09:30", "15:55"], ["post", "09:30", "19:55"], ["reg", "16:00", "19:55"], ["pre", "04:00", "09:25"]]; // prettier-ignore
+    for (const [k, a, z] of want) {
       await p.click(`[data-ap-sess="${k}"]`);
       const r = await st();
       expect([r.a, r.z]).toEqual([a, z]);

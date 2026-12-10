@@ -2081,6 +2081,18 @@ button.desk-m {
   color: var(--text);
   font-weight: 600;
 }
+.ap-sess button b {
+  margin-left: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.ap-sess-tot {
+  align-self: center;
+  font-size: 0.85rem;
+  color: var(--text-2);
+}
+.ap-sess-tot b {
+  font-variant-numeric: tabular-nums;
+}
 /* painel do ativo: a tela não amplia com pinça (o zoom fica só no gráfico) */
 .drawer:has(#apChart),
 .drawer:has(#apChart) .drawer-bg,
