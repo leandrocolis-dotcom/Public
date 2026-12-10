@@ -10,12 +10,20 @@ export const SW_LOG = { cache: "pendulo-notif", path: "./__notif-log" };
 /** Notícia? (fica fora do histórico de trading da aba Sinais; entra na central do sino) */
 export const isNews = (n) => /^📰|^news/.test(n?.title ?? "") || /tab=news/.test(n?.url ?? "");
 
+/**
+ * Aviso de manutenção do app (versão nova, preços/caixa/foto do BTG atualizados, copiado…): aparece na tela,
+ * mas não entra no sino (pedido do usuário, 10/12/2026). O sino fica só com ativos, regime, IFR e afins.
+ */
+const APP_NOISE =
+  /^(Pêndulo atualizado|Preços e cache do site|Baixando a versão|Foto nova do BTG|Carteira atualizada|Posições e caixa atualizados|Caixa atualizado|Copiado:|Ajustes descartados|Você saiu da nuvem)|cotações de fechamento/i;
+export const isAppNoise = (n) => APP_NOISE.test(n?.title ?? "");
+
 /** Junta, tira repetidos (mesmo título e corpo em até 1 h) e ordena do mais novo para o mais antigo. */
 export function mergeLog(...lists) {
   const out = [];
   for (const n of lists
     .flat()
-    .filter((x) => x?.title)
+    .filter((x) => x?.title && !isAppNoise(x))
     .sort((a, b) => b.at - a.at))
     if (
       !out.some((o) => o.title === n.title && o.body === n.body && Math.abs(o.at - n.at) < 3600e3)
@@ -25,6 +33,7 @@ export function mergeLog(...lists) {
 }
 
 export function logNotif(n) {
+  if (isAppNoise(n)) return;
   store.set(KEY, mergeLog(store.get(KEY, []), [{ at: Date.now(), ...n }]));
 }
 

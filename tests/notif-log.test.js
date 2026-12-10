@@ -1,8 +1,30 @@
 import { describe, expect, it } from "vitest";
-import { isNews, linkFor, mergeLog } from "../assets/notif-log.js";
+import { isAppNoise, isNews, linkFor, mergeLog } from "../assets/notif-log.js";
 import { alertsFor } from "../scripts/lib/push-alerts.mjs";
 
 describe("histórico de avisos", () => {
+  it("tira do sino os avisos de manutenção do app e mantém ativos, regime e IFR", () => {
+    const noise = [
+      "Preços e cache do site atualizados.",
+      "Baixando a versão mais recente do site…",
+      "Foto nova do BTG de 10/12 09:15.",
+      "Posições e caixa atualizados da IBKR.",
+      "Pêndulo atualizado às 10:02.",
+      "Carteira atualizada a partir de outro aparelho.",
+      "Base com as cotações de fechamento",
+    ];
+    for (const title of noise) expect(isAppNoise({ title })).toBe(true);
+    const keep = [
+      "⚠ Retomada de tendência",
+      "🧭 Regime mudou para Risco",
+      "▲ Entrada · SPY",
+      "📰 Carteira · SPY",
+      "ℹ TQQQ · Movimento comprador",
+    ];
+    for (const title of keep) expect(isAppNoise({ title })).toBe(false);
+    const l = mergeLog([{ at: 1, title: noise[0], src: "toast" }], [{ at: 2, title: keep[0] }]);
+    expect(l.map((n) => n.title)).toEqual([keep[0]]);
+  });
   it("guarda notícias (central do sino), tira repetidos e ordena do mais novo", () => {
     const l = mergeLog(
       [{ at: 1, title: "▲ Entrada · SPY", body: "x" }],
