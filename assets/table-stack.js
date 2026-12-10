@@ -1,11 +1,10 @@
 // Tabelas largas no celular (10/12/2026, pedido do usuário: nada de tela distorcida ou rolando de lado).
 // Tabela de dados dentro de um contêiner com rolagem lateral que não cabe na largura do celular vira
 // blocos: cada linha um cartão, o 1º campo como título e os demais com o nome da coluna ao lado.
-// O CSS (`table.tstk`) só age até 700 px; no computador a tabela segue igual.
+// Vale em qualquer largura (tablet, janela estreita); tabela que cabe segue igual.
 
 const WRAP = ".tw, .table-wrap, .tbl-scroll, .tbl-wrap";
 const SKIP = ".pf-t, .desk-tbl, .al-table, .al-lad-t, .nostk, .tt-cal";
-const NARROW = 700;
 
 /** Nomes das colunas a partir das linhas do cabeçalho, abrindo `colspan` (a última linha manda). */
 export function headerLabels(rows) {
@@ -55,11 +54,13 @@ function labelTable(table) {
 /** Marca as tabelas largas de `root` para virarem blocos no celular. */
 export function stackTables(root) {
   if (!root || typeof window === "undefined") return;
-  const narrow = window.innerWidth <= NARROW;
+  const w = window.innerWidth;
   for (const table of root.querySelectorAll("table")) {
     const wrap = table.closest(WRAP);
     if (!wrap || table.matches(SKIP)) continue;
-    if (!narrow) continue; // a marca fica; o CSS só vale até 700 px
+    if (table.classList.contains("tstk") && +table.dataset.tstkW !== w) {
+      table.classList.remove("tstk"); // a janela mudou de largura: mede de novo sem os blocos
+    }
     if (table.classList.contains("tstk")) {
       labelTable(table); // linhas novas (filtro, ordenação, atualização) ganham o nome da coluna
       continue;
@@ -67,6 +68,7 @@ export function stackTables(root) {
     if (table.scrollWidth <= wrap.clientWidth + 2) continue;
     if (labelTable(table)) {
       table.classList.add("tstk");
+      table.dataset.tstkW = String(w);
       sortPicker(table);
     }
   }
