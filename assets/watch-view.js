@@ -19,6 +19,7 @@ import { strongTrend } from "./strong-trend.js";
 import { slopeOf } from "./slope.js";
 import { rsiDaily } from "./watch-rsi.js";
 import { frameValues, rsiFramesOf } from "./rsi-calc.js";
+import { RSI_GROUPS, listGroups, rsiListApply } from "./rsi-watch.js";
 import { rsiRead } from "./rsi-scores.js";
 import { usSession } from "./sessions.js";
 import { RSI4_PREF, RSI4_TF, RSI4_ZONES, passRsi4, rsi4Picks, rsiEntry } from "./watch-rsi4.js";
@@ -249,6 +250,37 @@ function rsi4For(items) {
     }
   }
   return out;
+}
+/** Menu "Avisos do IFR" da lista: marca os tipos de aviso que ESTA lista pode disparar (prefs.rsiLists). */
+let rsiMenuOpen = false;
+function rsiMenuHtml(L, p) {
+  const sel = listGroups(p.rsiLists, L.id);
+  const items = RSI_GROUPS.map((g) => `<label class="wl-dd-it"><input type="checkbox" data-rsil="${g.id}" data-rsil-list="${esc(L.id)}"${sel.includes(g.id) ? " checked" : ""}> ${esc(g.label)}</label>`).join(""); // prettier-ignore
+  const tip =
+    "Escolha quais avisos do IFR inteligente esta lista dispara (notificação do sistema, só com o app aberto e no pregão regular). Marque quantos quiser; nenhum marcado = a lista não avisa. Um ativo em várias listas avisa a união dos tipos. A chave geral 'Avisos' em Carteira › Alocação › IFR inteligente silencia tudo.";
+  return `<details class="wl-dd"${rsiMenuOpen ? " open" : ""} data-keep><summary title="${esc(tip)}">🔔 Avisos do IFR <b data-rsil-n>${sel.length ? `(${sel.length})` : "(nenhum)"}</b></summary><div class="wl-dd-box" role="group" aria-label="Tipos de aviso do IFR desta lista">${items}</div></details>`; // prettier-ignore
+}
+if (typeof document !== "undefined") {
+  document.addEventListener("change", (e) => {
+    const c = e.target.closest?.("[data-rsil]");
+    if (!c) return;
+    state.prefs.rsiLists = rsiListApply(
+      state.prefs.rsiLists,
+      c.dataset.rsilList,
+      c.dataset.rsil,
+      c.checked,
+    );
+    savePrefs();
+    const n = listGroups(state.prefs.rsiLists, c.dataset.rsilList).length;
+    const el = c.closest(".wl-dd")?.querySelector("[data-rsil-n]");
+    if (el) el.textContent = n ? `(${n})` : "(nenhum)";
+  });
+  document.addEventListener("click", (e) => {
+    if (e.target.closest?.(".wl-dd")) return;
+    const d = document.querySelector(".wl-dd[open]");
+    if (d) d.open = false; // toque fora fecha o menu (o evento toggle atualiza o estado guardado)
+  });
+  document.addEventListener("toggle", (e) => { if (e.target?.classList?.contains("wl-dd")) rsiMenuOpen = e.target.open; }, true); // prettier-ignore
 }
 const RSI4_TIP =
   "IFR nas 4 camadas do gráfico: 1m (IFR 9), 5m, 15m e 60m (IFR 14), só barras fechadas do pregão regular. Acima de 70 = sobrecompra (vermelho), abaixo de 30 = sobrevenda (verde). ✅ = bom ponto de entrada pelo IFR inteligente: regime e momento a favor da alta, sem exaustão/divergência contra, e 5m abaixo de 70. Leitura em modo sombra (regra sem validação estatística aprovada), não é ordem.";
@@ -501,7 +533,7 @@ export function viewWatch() {
   return `<div class="wl-tabs" role="tablist" aria-label="Watchlists">${tabs}<button class="wl-tab wl-new" data-w-act="new" title="Criar uma nova watchlist">＋ Nova lista</button></div>
     <div class="card wl-card">
       <div class="wl-head"><h2>${esc(L.name)}</h2>
-        <span class="wl-head-acts"><button class="btn small ghost" data-w-act="rename">Renomear</button><button class="btn small ghost" data-w-act="drop">Excluir lista</button></span></div>
+        <span class="wl-head-acts">${rsiMenuHtml(L, p)}<button class="btn small ghost" data-w-act="rename">Renomear</button><button class="btn small ghost" data-w-act="drop">Excluir lista</button></span></div>
       <details class="wl-paste"${(pasteOpen ?? !items.length) ? " open" : ""}><summary>Colar ativos ${it("Tickers soltos ou a tabela da watchlist do Investing.com.")}</summary>
         <textarea id="wlInput" rows="4" placeholder="AAPL, MSFT, NVDA, VOO, PETR4&#10;ou copie a tabela da watchlist do Investing (Name, Symbol, Last…) e cole aqui">${esc(draft)}</textarea>
         <div class="wl-acts"><button class="btn" data-w-act="preview">Ler colagem</button>${it(`Códigos dos EUA como no Yahoo; ações da B3 sem sufixo viram .SA (PETR4 → PETR4.SA); VIX → ^VIX, SPX → ^GSPC. Sem limite de ativos por lista (listas grandes demoram mais a carregar); até ${MAX_LISTS} listas.`)}</div>

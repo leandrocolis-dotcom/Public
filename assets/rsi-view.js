@@ -16,14 +16,19 @@ import { hooks, savePrefs, state } from "./state.js";
 import {
   rsiActiveSyms,
   rsiMayNotify,
+  listSymMap,
+  rsiListMayNotify,
   rsiWatchApply,
   rsiWatchCfg,
   rsiWatchList,
 } from "./rsi-watch.js";
+import { rsiEntry } from "./watch-rsi4.js";
+import { watchLists } from "./watchlist.js";
 
 const STATE_KEY = "pendulo.rsiState"; // estado dos avisos (só no aparelho: evita gravação a cada cotação na nuvem)
 const LOG_KEY = "pendulo.rsiLog"; // eventos registrados para validação posterior
-const MAX_SYMS = 40;
+const MAX_SYMS = 120;
+const CHUNK = 40; // lote de ativos por pedido de barras
 const rerender = () => hooks.render();
 const offshore = (s) => !/\.SA$|[\^=]/.test(s);
 
@@ -35,8 +40,11 @@ const portSyms = () =>
 
 /** Ativos acompanhados: só os LIGADOS em "Ativos acompanhados no IFR" (carteira ligada por padrão + extras). */
 export function rsiSymbols() {
-  return rsiActiveSyms(portSyms(), state.prefs?.rsiWatch).filter(offshore).slice(0, MAX_SYMS);
+  const tracked = rsiActiveSyms(portSyms(), state.prefs?.rsiWatch).filter(offshore);
+  const fromLists = [...listMap().keys()].filter(offshore); // listas da Watchlist com avisos do IFR ligados
+  return [...new Set([...tracked, ...fromLists])].slice(0, MAX_SYMS);
 }
+const listMap = () => listSymMap(watchLists(state.prefs), state.prefs?.rsiLists);
 
 /** Controle "Ativos acompanhados no IFR": chave por ativo, adicionar ticker, atalhos e chave geral de avisos. */
 function watchCtlHtml() {
@@ -71,13 +79,21 @@ if (typeof document !== "undefined") {
 
 function seriesFor(syms, win) {
   if (!syms.length) return { series: {}, loading: false, at: null };
-  const e = useBars(barsKey({ symbols: syms, win }), { bg: true, onUpdate: rerender });
-  return { series: e.data?.series ?? {}, loading: !e.data && (e.loading || !e.err), err: e.err, at: e.data?.fetched_at }; // prettier-ignore
+  const out = { series: {}, loading: false, err: null, at: null };
+  for (let k = 0; k < syms.length; k += CHUNK) {
+    const e = useBars(barsKey({ symbols: syms.slice(k, k + CHUNK), win }), { bg: true, onUpdate: rerender }); // prettier-ignore
+    Object.assign(out.series, e.data?.series ?? {});
+    out.loading ||= !e.data && (e.loading || !e.err);
+    out.err ||= e.err;
+    out.at = e.data?.fetched_at ?? out.at;
+  }
+  return out;
 }
 
 /** Leituras de todos os ativos acompanhados (sincrono; barras chegam em segundo plano). */
 export function rsiReads(now = Date.now()) {
   const syms = rsiSymbols();
+  const trackedSet = new Set(rsiActiveSyms(portSyms(), state.prefs?.rsiWatch));
   const b5 = seriesFor(syms, "rsi");
   const b1 = seriesFor(syms, "m1");
   const regular = usSession(now) === "open";
@@ -88,7 +104,7 @@ export function rsiReads(now = Date.now()) {
     const frames = s5 ? rsiFramesOf(s5, s1, nowS, { regular }) : null;
     const read = frames ? rsiRead(frames) : { ok: false, reason: b5.loading ? "carregando" : "sem barras", values: {} }; // prettier-ignore
     if (frames) (state.rsiVals ??= {})[sym] = frameValues(frames);
-    return { sym, read };
+    return { sym, read, tracked: trackedSet.has(sym) };
   });
   // resumo para a janela do ativo (painel do IFR): sem importar esta tela de lá
   state.rsiBrief = Object.fromEntries(rows.filter((x) => x.read.ok).map(({ sym, read }) => { const sm = shownState(sym, read); return [sym, { label: sm ? stateLabel(sm.st, read.side) : null, prov: !!sm?.prov, m60: read.mtf?.v?.m60 ?? null, mtf: read.mtf?.kind, pr: read.pr?.label }]; })); // prettier-ignore
@@ -169,6 +185,7 @@ function cardHtml(sym, r) {
 export function rsiSectionHtml(now = Date.now()) {
   const ctl = watchCtlHtml();
   const o = rsiReads(now);
+  o.rows = o.rows.filter((r) => r.tracked); // ativos só de listas da Watchlist avisam, mas não ocupam esta tela
   if (!o.rows.length) return `<details class="card al-rsi" open><summary><b>IFR inteligente</b></summary>${ctl}<p class="dim">Nenhum ativo ligado.</p></details>`; // prettier-ignore
   const sev = (row) => SEV[shownState(row.sym, row.read)?.st] ?? 9;
   const sorted = [...o.rows].sort((a, b) => sev(a) - sev(b) || (b.read.corr?.score ?? -1) - (a.read.corr?.score ?? -1)); // prettier-ignore
@@ -207,15 +224,28 @@ export function trackRsi(now = Date.now()) {
   const st = loadJ(STATE_KEY, {});
   const log = loadJ(LOG_KEY, []);
   let changed = false;
-  for (const { sym, read } of o.rows) {
+  const lmap = listMap();
+  const cfgW = rsiWatchCfg(state.prefs?.rsiWatch);
+  for (const { sym, read, tracked } of o.rows) {
     if (!read.ok || read.stale) continue;
     const { alerts, next } = rsiTransitions(sym, read, st[sym], now);
-    if (JSON.stringify(next) !== JSON.stringify(st[sym])) changed = true;
-    st[sym] = next;
+    // ponto de entrada ✅ (mesma regra da Watchlist): avisa quando passa de "não" para "sim", com cooldown
+    const ent = !!rsiEntry(read)?.ok;
+    const was = st[sym]?.entry;
+    const entAt = ent && was === false && now - (st[sym]?.entryAt ?? 0) >= RSI_ALERT_CFG.cooldownMin * 60_000 ? now : (st[sym]?.entryAt ?? 0); // prettier-ignore
+    const n2 = { ...next, entry: ent, entryAt: entAt };
+    if (JSON.stringify(n2) !== JSON.stringify(st[sym])) changed = true;
+    if (entAt === now && ent && was === false) {
+      const why = rsiEntry(read).why?.join(", ") ?? "";
+      alerts.push({ key: `rsi|${sym}|entry|${read.bar}`, at: now, sym, ev: "entry", lvl: 1, kind: "info", tf: "m5", title: `${sym} — PONTO DE ENTRADA ✅`, why, body: `Bom ponto de entrada pelo IFR inteligente${why ? `: ${why}` : ""}. IFR 5m ${Math.round(read.values?.m5?.v ?? 0)}.`, price: read.price ?? null, notify: true }); // prettier-ignore
+    }
+    st[sym] = n2;
     for (const a of alerts) {
       log.push(a);
       if (a.notify === false) continue; // encerramento: só registro
-      if (!rsiMayNotify(sym, portSyms(), state.prefs?.rsiWatch)) continue; // só ativo ligado e chave geral ligada
+      // ativo acompanhado (carteira/extras): todos os tipos; ativo de lista: só os tipos escolhidos na lista
+      const byTracked = tracked && rsiMayNotify(sym, portSyms(), state.prefs?.rsiWatch);
+      if (!byTracked && !rsiListMayNotify(sym, a.ev, lmap, cfgW.notify)) continue;
       osNotify(`${a.kind === "risco" ? "⚠" : "ℹ"} ${a.title}`, a.body, "./?tab=alloc", { tag: `rsi-${sym}-${a.ev}` }); // prettier-ignore
     }
   }

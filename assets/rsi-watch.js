@@ -48,3 +48,63 @@ export function rsiWatchApply(cfg, act, sym, portSyms = []) {
   else if (act === "notify") c.notify = !c.notify;
   return c;
 }
+
+// ── Avisos por lista da Watchlist (10/12/2026, pedido do usuário) ───────────────────────────────────────────────
+// prefs.rsiLists = { [idDaLista]: ["entry", "reversal", …] }: tipos de aviso do IFR que cada lista pode disparar
+// (vazio/ausente = a lista não avisa). Um ativo em várias listas avisa a união dos tipos. Os ativos "acompanhados"
+// (carteira/extras) seguem avisando TODOS os tipos, como antes. A chave geral `notify` silencia tudo.
+export const RSI_GROUPS = Object.freeze([
+  { id: "entry", label: "Ponto de entrada ✅", evs: ["entry"] },
+  {
+    id: "reversal",
+    label: "Reversão (divergência, failure swing)",
+    evs: ["reversal", "divBull", "divBear", "fs"],
+  },
+  { id: "zone", label: "Sobrecompra / sobrevenda", evs: ["ob", "os", "ext"] },
+  { id: "momentum", label: "Momentum (normalização, retomada, regime)", evs: ["norm", "deter", "accelLoss", "recovery", "resume", "divHidden", "regime", "conflict"] }, // prettier-ignore
+  { id: "risk", label: "Risco de correção", evs: ["exh", "corr", "correcting"] },
+]);
+const GROUP_IDS = RSI_GROUPS.map((g) => g.id);
+
+/** Grupo de um evento do IFR (null = evento sem grupo, ex.: encerramento). */
+export const groupOfEv = (ev) => RSI_GROUPS.find((g) => g.evs.includes(ev))?.id ?? null;
+
+/** Tipos escolhidos de uma lista (só ids válidos, sem repetição). */
+export const listGroups = (rsiLists, listId) => [
+  ...new Set((rsiLists?.[listId] ?? []).filter((g) => GROUP_IDS.includes(g))),
+];
+
+/** ativo → conjunto de tipos, juntando todas as listas que avisam. */
+export function listSymMap(lists, rsiLists) {
+  const m = new Map();
+  for (const l of lists ?? []) {
+    const gs = listGroups(rsiLists, l.id);
+    if (!gs.length) continue;
+    for (const s of l.syms ?? []) {
+      const k = up(s);
+      if (!k) continue;
+      const cur = m.get(k) ?? new Set();
+      for (const g of gs) cur.add(g);
+      m.set(k, cur);
+    }
+  }
+  return m;
+}
+
+/** Aviso de lista: chave geral ligada e o tipo do evento escolhido em alguma lista do ativo. */
+export const rsiListMayNotify = (sym, ev, map, notify = true) => {
+  const g = groupOfEv(ev);
+  return notify !== false && !!g && !!map?.get(up(sym))?.has(g);
+};
+
+/** Liga/desliga um tipo numa lista → novo objeto de prefs.rsiLists. */
+export function rsiListApply(rsiLists, listId, group, on) {
+  if (!GROUP_IDS.includes(group)) return { ...(rsiLists ?? {}) };
+  const cur = new Set(listGroups(rsiLists, listId));
+  if (on) cur.add(group);
+  else cur.delete(group);
+  const out = { ...(rsiLists ?? {}) };
+  if (cur.size) out[listId] = GROUP_IDS.filter((g) => cur.has(g));
+  else delete out[listId];
+  return out;
+}

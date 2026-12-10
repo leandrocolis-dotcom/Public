@@ -1178,6 +1178,66 @@ html.rail-hidden .rail {
   display: flex;
   gap: 6px;
 }
+/* menu "Avisos do IFR" da lista (caixa de seleção múltipla) */
+.wl-dd {
+  position: relative;
+}
+.wl-dd > summary {
+  cursor: pointer;
+  list-style: none;
+  padding: 6px 10px;
+  border: 1px solid var(--line-2, #ccc);
+  border-radius: var(--r, 8px);
+  font-size: 0.82rem;
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.wl-dd > summary::-webkit-details-marker {
+  display: none;
+}
+.wl-dd-box {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 30;
+  min-width: min(300px, 90vw);
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  background: var(--surface-3, #fff);
+  border: 1px solid var(--line-2, #ccc);
+  border-radius: var(--r, 8px);
+  box-shadow: var(--shadow);
+}
+@media (max-width: 700px) {
+  .wl-dd {
+    position: static;
+  }
+  .wl-dd-box {
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    top: 22%;
+    min-width: 0;
+    max-height: 60vh;
+    overflow-y: auto;
+  }
+}
+.wl-dd-it {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 6px;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+.wl-dd-it input {
+  width: 18px;
+  height: 18px;
+}
 .wl-paste {
   margin: 10px 0;
 }

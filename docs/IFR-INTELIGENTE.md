@@ -188,3 +188,7 @@ Ver `docs/ESTUDO-IFR-INTELIGENTE.md` (gerado por `scripts/rsi-study.mjs`, regras
 ## Motor único (10/12/2026)
 
 Watchlist (colunas IFR 14 "5m" e IFR 4 camadas), gráfico da janela do ativo (IFR de 5 min) e esta seção usam `rsiFramesOf` de `assets/rsi-calc.js`: barras fechadas do pregão regular, 5 pregões de aquecimento. No gráfico, pré/pós e a barra em formação ficam sem ponto. Conferido em 10/12/2026: SPY 5m = 36 na Watchlist e no gráfico.
+
+## Avisos por lista (10/12/2026)
+
+Cada lista da Watchlist tem o menu "Avisos do IFR" (`prefs.rsiLists`): ponto de entrada ✅, reversão (divergências, failure swing, possível reversão), sobrecompra/sobrevenda, momentum e risco de correção. Vale só com o app aberto no pregão regular. Ver `assets/rsi-watch.js` (`RSI_GROUPS`).
