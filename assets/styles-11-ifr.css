@@ -330,3 +330,15 @@
 .ifr table.dg tr.dg-hot > td.dg-fix {
   box-shadow: inset 3px 0 0 var(--buy);
 }
+
+/* selo da sessão estendida no preço (fora do pregão): leitura com pré/pós */
+.ifr-ses {
+  margin-left: 4px;
+  padding: 0 5px;
+  border-radius: 6px;
+  border: 1px solid var(--line, currentColor);
+  color: var(--text-2);
+  font-size: 0.72em;
+  font-weight: 600;
+  vertical-align: 1px;
+}

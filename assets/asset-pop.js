@@ -14,7 +14,7 @@ import { it } from "./info-tips.js";
 import { mkt } from "./market.js";
 import { fetchQuotes, hubQuote } from "./quote-hub.js";
 import { meanOrNull as mean } from "./num-util.js";
-import { alignM5, rsiFrame } from "./rsi-calc.js";
+import { alignM5, rsiFramesOf } from "./rsi-calc.js";
 import { usSession } from "./sessions.js";
 
 // 1min: o dia em barras de 1 min (day trade); 1D (janela padrão ao abrir, pedido do usuário em 09/12/2026) e 5D: barras de 5 min (intraday), com o
@@ -490,12 +490,13 @@ function touchTip(ch) {
 /** Painel do IFR 14 embaixo do gráfico (mesmos rótulos). */
 /**
  * IFR de 5 min do gráfico = o MESMO motor do IFR inteligente e da Watchlist (barras fechadas do pregão regular,
- * 5 pregões de aquecimento, `win=rsi`); pré/pós e a barra em formação ficam sem ponto. Sem as barras do motor
+ * 5 pregões de aquecimento, `win=rsix`); no pregão o pré/pós fica sem ponto, fora dele o pós/pré depois do último
+ * fechamento entra na conta (10/12/2026); a barra em formação fica sem ponto. Sem as barras do motor
  * ainda, desenha o cálculo local e troca quando chegam.
  */
 function engineRsi(sym, win, s) {
   if (win === "1min" || !s?.t) return null;
-  const key = barsKey({ symbols: [sym], win: "rsi" });
+  const key = barsKey({ symbols: [sym], win: "rsix" });
   const ser = peekBars(key)?.data?.series?.[sym];
   if (!ser) {
     getBars(key, { bg: true })
@@ -507,7 +508,8 @@ function engineRsi(sym, win, s) {
     return null;
   }
   const now = Date.now();
-  const fr = rsiFrame(ser, "m5", Math.floor(now / 1000), { regular: usSession(now) === "open" });
+  const ses = usSession(now);
+  const fr = rsiFramesOf(ser, null, Math.floor(now / 1000), { regular: ses !== "closed", ext: ses !== "open" })?.m5; // prettier-ignore
   return alignM5(fr, s.t);
 }
 

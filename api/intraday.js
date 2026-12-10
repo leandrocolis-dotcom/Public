@@ -104,6 +104,7 @@ export const BATCH_WIN = {
   trend: ["1mo", "5m"],
   m1: ["2d", "1m"],
   rsi: ["5d", "5m"], // IFR inteligente (assets/rsi-*.js): 5 pregões de 5 min só do regular, com h/l/v
+  rsix: ["5d", "5m"], // idem com pré/pós e a marca de sessão s (o motor usa o regular no pregão e a cauda fora dele)
 };
 /** Lote de 1 min (escada de alta da Watchlist): só as últimas barras (2 h de negócio + folga), resposta enxuta. */
 export const M1_KEEP = 330; // 5 h 30 de barras de 1 min (janela mais longa da escada = 5 h)
@@ -131,7 +132,7 @@ export async function fetchBatch(symbols, win = "short") {
       try {
         const o = await fetchIntraday(
           sym,
-          !["hour", "trend", "rsi"].includes(win),
+          !["hour", "trend", "rsi"].includes(win), // rsix e m1 com pré/pós
           range,
           interval,
           {
@@ -146,8 +147,9 @@ export async function fetchBatch(symbols, win = "short") {
           else missing.push(sym);
           return;
         }
-        if (win === "rsi") {
+        if (win === "rsi" || win === "rsix") {
           series[sym] = { t: b.t, o: b.o?.map((x) => (x > 0 ? r6(x) : null)), h: b.h.map(r6), l: b.l.map(r6), c: b.c.map(r6), v: b.v, g: o.gmtoffset ?? 0 }; // prettier-ignore
+          if (win === "rsix" && b.s) series[sym].s = b.s;
           return;
         }
         const k = win === "m1" ? Math.max(0, b.t.length - M1_KEEP) : 0;

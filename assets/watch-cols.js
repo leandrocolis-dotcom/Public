@@ -85,7 +85,7 @@ export function colNeeds(shown, f = {}) {
     streak, // win=m1 + win=short: escada de alta
     acc: any("acc") || !!f.acc, // win=hour
     sess: any("sess"), // win=short
-    rsi: any("rsi"), // win=rsi (motor do IFR inteligente)
+    rsi: any("rsi"), // win=rsix (motor do IFR inteligente, com pré/pós)
     // análise por ativo (api/analyze): decisão, nota, setor, IFR diário, contexto do Surf, beta da nota 0–10
     analysis: any("surf", "needle", "rsid", "dec", "score", "conf", "sector", "corr") || !!f.corr,
   };

@@ -187,17 +187,17 @@ function strongFor(syms) {
 }
 /**
  * IFR 14 de 5 min pelo motor ÚNICO do IFR inteligente (rsiFramesOf, o mesmo da Alocação e do gráfico do ativo):
- * barras de 5 min de win=rsi, só fechadas e só do pregão regular. Não pede barras de 1 min (a camada de 1 min saiu).
+ * barras de 5 min de win=rsix, só fechadas; no pregão só o regular, fora dele com o pré/pós. Sem barras de 1 min.
  */
 function rsi5For(syms) {
   const own = syms.filter((s) => !/\.SA$|^\^/.test(s));
   const nowS = Math.floor(Date.now() / 1000);
-  const regular = usSession(Date.now()) === "open";
+  const ses = usSession(Date.now());
   const out = {};
   for (let k = 0; k < own.length; k += 40) {
-    const e = bars(own.slice(k, k + 40), "rsi");
+    const e = bars(own.slice(k, k + 40), "rsix");
     for (const [s, s5] of Object.entries(e?.data?.series ?? {})) {
-      const fr = rsiFramesOf(s5, null, nowS, { regular });
+      const fr = rsiFramesOf(s5, null, nowS, { regular: ses !== "closed", ext: ses !== "open" });
       const f = fr?.m5;
       out[s] = f?.ok ? { v: f.value, live: f.live, stale: !!f.stale, at: f.lastEnd } : { why: f?.reason ?? "sem barras" }; // prettier-ignore
     }

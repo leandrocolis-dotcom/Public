@@ -3,7 +3,7 @@
 // nível SOBE (regime: quando troca), com cooldown por ativo+evento; nível que cai a 0 reativa o evento.
 // Pela máquina de estados (norm, deter, correcting, reversal, recovery, resume): avisa quando o estado CONFIRMADO
 // (2 barras fechadas) entra no estado correspondente, com o mesmo cooldown; saída de estado ruim = registro de
-// encerramento (sem notificação). Só com dados frescos do pregão regular e barras fechadas.
+// encerramento (sem notificação). Só com dados frescos e barras fechadas (pregão, pré e pós desde 10/12/2026).
 import { corrLabel, exhLabel, momLabel, regimeLabel } from "./rsi-scores.js";
 import { DIV_LABEL } from "./rsi-divergence.js";
 import { activeScenarios } from "./rsi-scenarios.js";

@@ -23,6 +23,9 @@ Ler o IFR (RSI de Wilder) em vários tempos gráficos (1, 5, 15 e 60 min) e tran
 | `assets/rsi-view.js`       | tela na Carteira › Alocação, seção "IFR inteligente" (cartões)                 |
 | `api/intraday?win=rsi`     | 5 pregões de barras de 5 min só do pregão regular, com `o`/`h`/`l`/`v`         |
 | `api/intraday?win=m1`      | barras de 1 min (com pré/pós), usadas só como complemento                      |
+| `api/intraday?win=rsix`    | idem com pré/pós e marca de sessão `s` (usada desde 10/12/2026, ver abaixo)    |
+
+**Pré e pós (10/12/2026, pedido do usuário).** No pregão o motor usa só o regular (como antes). No pré, no pós e na madrugada usa o regular + a cauda estendida depois do último pregão (pós de ontem + pré de hoje, ou o pós de hoje), para o IFR acompanhar o preço que andou depois do fechamento; barras de 15/60 min do pós começam às 16h e as do pré são alinhadas para trás a partir das 9h30, sem juntar sessões. A tabela marca o preço com "pré"/"pós" e os avisos também saem no pré e no pós. Volume do pré/pós é baixo: a leitura é mais ruidosa que a do pregão.
 
 Todos os `rsi-*.js` menos `rsi-view.js` são puros (sem DOM), com testes em `tests/rsi-engine.test.js` e `tests/rsi-intel.test.js`. O cálculo do IFR é o mesmo `rsi()` do gráfico (`assets/chart-ta.js`, média suavizada de Wilder). O painel do IFR 14 da janela do ativo continua à parte: fica abaixo do preço, com o mesmo eixo de tempo, linhas em 30, 50 e 70 e sombreado leve acima de 70 e abaixo de 30 (`paintRsi` + `rsiZones` em `assets/asset-pop.js`).
 
