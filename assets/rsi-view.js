@@ -177,7 +177,7 @@ function ifrRow(sym, read, tail = null, live = null) {
   const name = state.valuation?.rows?.find((x) => x.sym === sym)?.name;
   // ativo da carteira em queda forte: sobe ao topo e vira "Proteger" (10/12/2026, pedido do usuário)
   const alarm = portSyms().includes(sym) && strongDown(read, sm?.st ?? null);
-  if (alarm) todo = { label: "Proteger: queda forte", tone: "sell", tip: "Você tem este ativo e a tendência virou forte para baixo (tendência ≤ −50 e momento vendedor). Confira o stop na corretora; se não tem stop, considere reduzir." }; // prettier-ignore
+  if (alarm) todo = { label: "Proteger: queda forte", tone: "sell", tip: `Você tem este ativo e a tendência virou forte para baixo (tendência ≤ −50 e momento vendedor). Confira o stop na corretora; se não tem stop, considere reduzir.${div?.dir > 0 && !div.forming ? " A divergência altista indica que a queda perdeu força e pode repicar: proteger com stop, não vender no desespero." : ""}` }; // prettier-ignore
   const rank = read.ok
     ? entryScore({ read, sm, entry, div, live })
     : { score: null, pros: [], cons: [] };

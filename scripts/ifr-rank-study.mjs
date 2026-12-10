@@ -134,8 +134,8 @@ function trades(bars, mode) {
         }
         pos.high = Math.max(pos.high, day.h[i]);
         if (b.atr > 0) {
-          const k = mode === "fix" ? null : undefined;
-          const s = k === null ? { stop: Math.max(pos.stop, pos.high - 2 * b.atr) } : suggestStop({ high: pos.high, atr: b.atr, cur: pos.stop, read: b.read, st: b.st }); // prettier-ignore
+          const kf = mode === "fix" ? 2 : typeof mode === "number" ? mode : null;
+          const s = kf != null ? { stop: Math.max(pos.stop, pos.high - kf * b.atr) } : suggestStop({ high: pos.high, atr: b.atr, cur: pos.stop, read: b.read, st: b.st }); // prettier-ignore
           pos.stop = s.stop;
         }
         if (i === list.length - 1) {
@@ -146,7 +146,7 @@ function trades(bars, mode) {
       }
       const prev = list[i - 1]?.score;
       if (b.score >= 70 && prev != null && prev < 70 && b.atr > 0 && i < list.length - 2) {
-        const k = mode === "fix" ? 2 : suggestStop({ high: day.c[i], atr: b.atr, read: b.read, st: b.st }).k; // prettier-ignore
+        const k = mode === "fix" ? 2 : typeof mode === "number" ? mode : suggestStop({ high: day.c[i], atr: b.atr, read: b.read, st: b.st }).k; // prettier-ignore
         pos = { px: day.c[i], high: day.c[i], stop: day.c[i] - k * b.atr };
       }
     }
@@ -195,6 +195,13 @@ async function main() {
       ((p2[mode] ??= {})[p] = { n: a.length, mean: mean(a), hit: a.length ? a.filter((x) => x > 0).length / a.length : null, usd: a.length ? mean(a) * NOTIONAL : null, stops: tr.filter((t) => (p === "all" || part(t.date) === p) && t.why === "stop").length }); // prettier-ignore
     }
   }
+  // EXPLORATÓRIO (adendo de 10/12/2026, depois de ver P2): stop fixo mais largo, 4 e 6 ATR de 5 min. Mesmo período =
+  // não decide nada; serve para orientar o teste em pregões novos.
+  const wide = {};
+  for (const k of [4, 6]) {
+    const tr = Object.values(all).flatMap((b) => trades(b, k));
+    for (const p of ["dev", "val"]) { const a = tr.filter((t) => part(t.date) === p).map((t) => t.r); (wide[k] ??= {})[p] = { n: a.length, mean: mean(a), hit: a.length ? a.filter((x) => x > 0).length / a.length : null, stops: tr.filter((t) => part(t.date) === p && t.why === "stop").length }; } // prettier-ignore
+  }
   const p2ok = ["dev", "val"].every((p) => p2.int[p].mean > p2.fix[p].mean);
   const res = {
     at: new Date().toISOString(),
@@ -212,7 +219,8 @@ async function main() {
   for (const p of ["dev", "val"]) for (const [band] of BANDS) { const x = p1o[p][band]; L.push(`| ${p} | ${band} | ${x[6].n} | ${pp(x[6].ex)} | ${x[6].hit == null ? "–" : Math.round(x[6].hit * 100) + "%"} | ${pp(x[12].ex)} | ${x[12].hit == null ? "–" : Math.round(x[12].hit * 100) + "%"} |`); } // prettier-ignore
   L.push(``, `**P1 ${p1ok ? "APROVADA" : "REPROVADA"}** pela regra registrada.`, ``, `## P2 — comprar quando a nota cruza 70, stop fixo × stop por intensidade (líquido de custo)`, ``, `| Stop | Parte | operações | média p.p. | US$ em 10 mil | acerto | saídas no stop |`, `|---|---|---|---|---|---|---|`); // prettier-ignore
   for (const m of ["fix", "int"]) for (const p of ["dev", "val", "all"]) { const x = p2[m][p]; L.push(`| ${m === "fix" ? "fixo 2 ATR" : "intensidade"} | ${p} | ${x.n} | ${pp(x.mean)} | ${x.usd == null ? "–" : x.usd.toFixed(2)} | ${x.hit == null ? "–" : Math.round(x.hit * 100) + "%"} | ${x.stops} |`); } // prettier-ignore
-  L.push(``, `**Stop por intensidade ${p2ok ? "APROVADO" : "REPROVADO"}** contra o fixo pela regra registrada (melhor nas duas metades).`, ``, `Não reajustar pesos nem k pelo resultado deste período; validar com pregões novos.`); // prettier-ignore
+  L.push(``, `**Stop por intensidade ${p2ok ? "APROVADO" : "REPROVADO"}** contra o fixo pela regra registrada (melhor nas duas metades).`, ``, `Não reajustar pesos nem k pelo resultado deste período; validar com pregões novos.`, ``, `## Exploratório (adendo, mesmo período: não decide)`, ``, `Stop fixo mais largo, mesmas entradas (nota cruza 70):`, ``, `| Stop | Parte | operações | média p.p. | acerto | saídas no stop |`, `|---|---|---|---|---|---|`); // prettier-ignore
+  for (const k of [4, 6]) for (const p of ["dev", "val"]) { const x = wide[k][p]; L.push(`| fixo ${k} ATR | ${p} | ${x.n} | ${pp(x.mean)} | ${x.hit == null ? "–" : Math.round(x.hit * 100) + "%"} | ${x.stops} |`); } // prettier-ignore
   await writeFile(new URL("docs/ESTUDO-IFR-NOTA.md", ROOT), L.join("\n") + "\n");
   console.log(L.join("\n"));
 }

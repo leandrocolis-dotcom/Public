@@ -33,3 +33,14 @@ Período 2026-09-23 a 2026-12-10 (barras de 5 min do Yahoo, pregão regular), 20
 **Stop por intensidade REPROVADO** contra o fixo pela regra registrada (melhor nas duas metades).
 
 Não reajustar pesos nem k pelo resultado deste período; validar com pregões novos.
+
+## Exploratório (adendo, mesmo período: não decide)
+
+Stop fixo mais largo, mesmas entradas (nota cruza 70):
+
+| Stop       | Parte | operações | média p.p. | acerto | saídas no stop |
+| ---------- | ----- | --------- | ---------- | ------ | -------------- |
+| fixo 4 ATR | dev   | 979       | -0,212     | 29%    | 721            |
+| fixo 4 ATR | val   | 495       | -0,422     | 27%    | 366            |
+| fixo 6 ATR | dev   | 780       | -0,222     | 33%    | 418            |
+| fixo 6 ATR | val   | 395       | -0,386     | 31%    | 198            |
