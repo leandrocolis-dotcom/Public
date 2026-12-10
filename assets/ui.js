@@ -100,7 +100,9 @@ export function subNavHtml(groups, tabs, info, current, prefs = {}) {
       (id) =>
         `<button class="subtab" role="tab" data-tab="${id}" aria-selected="${id === current}">${esc(name[id])}</button>`,
     )
-    .join("")}</nav>${it(info[current])}</div>`;
+    .join(
+      "",
+    )}</nav>${g.id === "wallet" ? `<button class="btn ghost wallet-search" data-action="search" title="Buscar ativo pelo ticker (/)" aria-label="Buscar ativo">${ICONS.search}<span>Buscar ativo</span></button>` : ""}${it(info[current])}</div>`;
 }
 
 // ───────────── painel de aparência ─────────────

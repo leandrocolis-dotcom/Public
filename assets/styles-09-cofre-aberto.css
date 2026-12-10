@@ -801,3 +801,17 @@ html .pp-heat :is(td, th) {
     max-width: 240px;
   }
 }
+
+/* Lupa da Carteira (10/12/2026): abre a mesma busca do cabeçalho. */
+.subnav > .wallet-search {
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+.subnav > .wallet-search svg {
+  width: 18px;
+  height: 18px;
+}
