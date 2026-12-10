@@ -55,3 +55,9 @@ Barra de filtros acima da tabela: busca por ticker, fichas por "O que fazer" com
 - Busca e botão Colunas numa linha; fichas de filtro numa linha que rola de lado, com esmaecimento na borda direita.
 - Linhas de 48 px (alvo de toque); arrasto de linha só com toque longo na alça, para não brigar com a rolagem; a página rola por baixo do dock.
 - A tabela nunca vira blocos (`nostk`): no celular ela rola, não empilha.
+
+## Atualização 10/12/2026 (pedido do usuário): listas, filtros por coluna e stops compactos
+
+- **Listas**: abas "Acompanhados" + cada lista da Watchlist (ex. Alavancados) no topo da tabela do IFR; a lista aberta é calculada pelo mesmo motor (até 120 ativos). A Watchlist saiu das sub-abas (Arquivo) para economizar chamadas.
+- **Filtros = colunas**: cada chip filtra uma coluna visível. "Comprar" = pílula verde em O que fazer; "✅ Entrada" = coluna Entrada (agora ao lado de O que fazer); ▲▲/▲/▼ = coluna Divergência; "Estado ▾" = coluna Estado. Antes o chip "Entrar" mostrava toda pílula verde, mas só uma tinha ✅: a diferença era de regra, agora as duas aparecem separadas.
+- **Stops**: uma linha por ativo (~48 px). Célula "N ⧉ @ US$ x ⧉ −y% ☐ na corretora"; marcar = a ordem está no BTG; desmarcar = saiu. Estados: "subir" (cancele a antiga e coloque a nova), "conferir" (preço passou do stop), "cancelar" (não vale mais). Hard stop com o mesmo desenho dos degraus; o porquê (limite de perda ou ATR) fica no balão.

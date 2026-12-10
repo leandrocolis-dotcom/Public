@@ -198,27 +198,39 @@ const copy = (v, what, d = 2) =>
   `<button class="al-copy" data-action="copy-num" data-copy="${esc(plainNum(v, d))}" title="Copiar ${esc(what)}" aria-label="Copiar ${esc(what)}">⧉</button>`; // prettier-ignore
 const dist = (price, lvl) => (fin(lvl) && price > 0 ? pc(lvl / price - 1) : "–");
 const pctOf = (a, b) => (fin(a) && fin(b) && b > 0 ? pc(a / b - 1) : "–");
-const LAD_TXT = { ok: ["✓ no lugar", "up"], trocar: ["Subir", "wait"], digitar: ["Digitar", "wait"], conferir: ["Conferir no BTG", "down"], cancelar: ["Cancelar no BTG", "wait"], sem: ["", "dim"] }; // prettier-ignore
 const on = (x) => x && ["ativo", "cruzou"].includes(x.state);
 
-/** Célula de uma ordem da escada: "Vender N @ preço", distância, o que garante, situação e o botão. */
-function orderCell(sym, t, cur, price, tol, data) {
+/** Caixa "na corretora": marcada = a ordem está no BTG (registra no livro do app); desmarcar = saiu do BTG. */
+const ckBox = (sym, data, qty, px, checked, label, tone, tip) =>
+  `<label class="st-ck ${tone}" title="${esc(tip)}"><input type="checkbox" data-alloc-ck data-asym="${esc(sym)}" ${data} data-qty="${qty}" data-px="${px}"${checked ? " checked" : ""}><span>${label}</span></label>`; // prettier-ignore
+
+/** Célula de uma ordem da escada, numa linha: "N @ US$ x  −y%  ☐ na corretora". Detalhes no balão. */
+function orderCell(sym, t, cur, price, tol, data, extra = "") {
   const stt = bookStatus(cur, t, price, tol);
-  const [txt, tone] = LAD_TXT[stt] ?? ["–", "dim"];
   const mine = ["ok", "cancelar", "conferir"].includes(stt);
   const px = mine ? cur.price : t.price;
   const qty = mine && stt !== "ok" ? cur.qty : t.qty;
-  const hint = stt === "trocar" && cur ? `cancele ${num(cur.qty, 0)} × ${usd(cur.price)}` : stt === "cancelar" ? `${num(cur.qty, 0)} × ${usd(cur.price)} não vale mais` : ""; // prettier-ignore
-  const btn =
-    stt === "digitar" || stt === "trocar"
-      ? `<button class="btn small" data-alloc="lad" data-asym="${esc(sym)}" ${data} data-qty="${t.qty}" data-px="${px}" title="Registrar que esta ordem foi digitada no BTG">Digitei</button>` // prettier-ignore
-      : stt === "conferir" || stt === "cancelar"
-        ? `<button class="btn small ghost" data-alloc="lad-clear" data-asym="${esc(sym)}" ${data} title="Tirar do livro do app (executou ou você cancelou no BTG)">Tirar</button>` // prettier-ignore
-        : "";
-  const gain = fin(t.gain) ? `<span class="${t.gain < 0 ? "down" : "up"}">${t.gain < 0 ? "" : "+"}${usd(t.gain, 0)}</span>` : ""; // prettier-ignore
-  return { stt, html: `<div class="st-c"><span class="st-o">Vender <b>${num(qty, 0)}</b>${copy(qty, `quantidade de ${sym}`, 0)}</span><span class="st-o">@ <b>${usd(px)}</b>${copy(px, `disparo de ${sym}`, 2)}</span>
-    <small class="dim">${dist(price, px)}${gain ? ` · ${gain}` : ""}</small>
-    <span class="st-s ${tone}">${txt}${hint ? ` <small class="dim">${hint}</small>` : ""}${btn}</span></div>` }; // prettier-ignore
+  const gain = fin(t.gain) ? ` · garante ${t.gain < 0 ? "" : "+"}${usd(t.gain, 0)} sobre o preço médio` : ""; // prettier-ignore
+  const base = `Venda stop de ${num(qty, 0)} ações em ${usd(px)} (${dist(price, px)} do preço)${gain}.${extra ? ` ${extra}` : ""}`; // prettier-ignore
+  const box = {
+    ok: [
+      true,
+      "na corretora",
+      "up",
+      `${base} Já está na corretora. Desmarque se executou ou você cancelou.`,
+    ],
+    digitar: [false, "na corretora", "wait", `${base} Marque quando colocar no BTG.`],
+    trocar: [false, "subir", "wait", `${base} Cancele no BTG a de ${cur ? `${num(cur.qty, 0)} × ${usd(cur.price)}` : "antes"}, coloque esta e marque.`], // prettier-ignore
+    conferir: [
+      true,
+      "conferir",
+      "down",
+      `${base} O preço passou do stop: confira no BTG se executou e desmarque.`,
+    ],
+    cancelar: [true, "cancelar", "down", `${base} Não vale mais: cancele no BTG e desmarque.`],
+  }[stt] ?? [false, "–", "dim", base];
+  const html = `<div class="st-c st-${stt}" title="${esc(box[3])}"><span class="st-o"><b>${num(qty, 0)}</b>${copy(qty, `quantidade de ${sym}`, 0)}@ <b>${usd(px)}</b>${copy(px, `disparo de ${sym}`, 2)}<small class="dim">${dist(price, px)}</small></span>${ckBox(sym, data, stt === "trocar" ? t.qty : qty, stt === "trocar" ? t.price : px, box[0], box[1], box[2], box[3])}</div>`; // prettier-ignore
+  return { stt, html };
 }
 
 /** Células da linha de uma posição (degraus, hard stop, comprar mais, situação). Pura sobre a linha do motor. */
@@ -235,53 +247,52 @@ export function stopCells(r, o) {
         todo++;
         return orderCell(r.sym, { qty: 0 }, cur, r.price, tol, data).html;
       }
-      const why = s.qty <= 0 ? "posição pequena para este degrau" : !fin(L.avg) ? "sem preço médio: tudo no hard stop" : s.armAt ? `Arma em <b>${usd(s.armAt)}</b> <span class="dim">(${pctOf(s.armAt, r.price)})</span><br>${num(s.qty, 0)} no hard stop até lá` : "abaixo do hard stop"; // prettier-ignore
-      return `<div class="st-c dim"><small>${why}</small></div>`;
+      const why = s.qty <= 0 ? ["pequena", "Posição pequena para este degrau."] : !fin(L.avg) ? ["sem PM", "Sem preço médio: tudo no hard stop."] : s.armAt ? [`arma em ${usd(s.armAt)}`, `Arma quando o preço passar de ${usd(s.armAt)} (${pctOf(s.armAt, r.price)}); até lá ${num(s.qty, 0)} ações ficam no hard stop.`] : ["–", "Abaixo do hard stop."]; // prettier-ignore
+      return `<div class="st-c dim" title="${esc(why[1])}"><small>${why[0]}</small></div>`;
     }
     if (s.passed && !cur) {
       todo++;
-      return `<div class="st-c wait"><span class="st-o">Vender <b>${num(s.qty, 0)}</b>${copy(s.qty, `quantidade de ${r.sym}`, 0)} limitada perto de <b>${usd(r.price)}</b></span><small>preço já abaixo do degrau (${usd(s.price)}): um stop dispararia na hora</small></div>`; // prettier-ignore
+      return `<div class="st-c wait" title="${esc(`O preço já está abaixo do degrau (${usd(s.price)}): um stop dispararia na hora. Venda ${num(s.qty, 0)} com ordem limitada perto de ${usd(r.price)}.`)}"><span class="st-o"><b>${num(s.qty, 0)}</b>${copy(s.qty, `quantidade de ${r.sym}`, 0)}limitada ~<b>${usd(r.price)}</b></span></div>`; // prettier-ignore
     }
     const x = orderCell(r.sym, s, cur, r.price, tol, data);
     if (x.stt !== "ok") todo++;
     return x.html;
   });
   const ls = r.loss ?? {};
-  const hardSub = fin(ls.stop) && ls.stop >= r.lv.cat ? `limite ${pc(ls.L, 0)}` : `${plainNum(o.params?.kcat ?? 5, 2)} ATR`; // prettier-ignore
+  const hardWhy = fin(ls.stop) && ls.stop >= r.lv.cat ? `Hard stop = limite de perda de ${pc(ls.L, 0)} do principal.` : `Hard stop = ${plainNum(o.params?.kcat ?? 5, 2)} ATR abaixo da máxima.`; // prettier-ignore
   const rescue = o.actions?.find((a) => a.sym === r.sym && a.rescue)?.rescue;
   let hard;
   if (ls.breached && L.hard.qty > 0) {
     todo++;
-    hard = `<div class="st-c down"><b>Limite de perda atingido</b><small>zere agora ou use o stop de resgate${rescue ? ` em ${usd(rescue.price)}` : ""}</small>${rescue ? `<button class="btn small" data-alloc="rescue" data-asym="${esc(r.sym)}" data-qty="${rescue.qty}" data-px="${rescue.price}" data-base="${rescue.base}" title="Digitei no BTG um stop de ${rescue.qty} ações em US$ ${rescue.price}">Digitei o resgate</button>` : ""}</div>`; // prettier-ignore
+    hard = rescue
+      ? `<div class="st-c st-conferir" title="${esc(`Limite de perda atingido: zere agora ou use o stop de resgate de ${num(rescue.qty, 0)} em ${usd(rescue.price)}.`)}"><span class="st-o down"><b>${num(rescue.qty, 0)}</b>${copy(rescue.qty, `quantidade de ${r.sym}`, 0)}@ <b>${usd(rescue.price)}</b>${copy(rescue.price, `resgate de ${r.sym}`, 2)}</span><label class="st-ck down"><input type="checkbox" data-alloc-ck="rescue" data-asym="${esc(r.sym)}" data-qty="${rescue.qty}" data-px="${rescue.price}" data-base="${rescue.base}"><span>resgate</span></label></div>` // prettier-ignore
+      : '<div class="st-c down" title="Limite de perda atingido: zere a posição."><b>zerar</b></div>';
   } else {
     const cur = on(r.st.stop) ? r.st.stop : null;
-    const x = orderCell(r.sym, { ...L.hard }, cur, r.price, tol, 'data-n="hard"');
-    x.html = x.html.replace(
-      '<div class="st-c">',
-      `<div class="st-c"><small class="dim">${hardSub}</small>`,
-    );
+    const tight = L.hard.tight ? "⚠ A menos de 1 ATR: o ruído pode disparar." : "";
+    const x = orderCell(r.sym, { ...L.hard }, cur, r.price, tol, 'data-n="hard"', `${hardWhy} ${tight}`.trim()); // prettier-ignore
     if (L.hard.qty > 0 || x.stt === "cancelar") {
-      hard = L.hard.tight ? x.html.replace("</div>", ' <small class="wait">⚠ a menos de 1 ATR: o ruído pode disparar</small></div>') : x.html; // prettier-ignore
+      hard = tight ? x.html.replace('<small class="dim">', '<small class="wait">⚠ ') : x.html;
       if (x.stt !== "ok") todo++;
-    } else hard = `<div class="st-c dim"><small>sem quantidade: os degraus cobrem a posição</small></div>`; // prettier-ignore
+    } else hard = `<div class="st-c dim" title="Sem quantidade: os degraus cobrem a posição."><small>degraus cobrem</small></div>`; // prettier-ignore
   }
   const ad = r.add;
   const add = !ad
     ? '<span class="dim">–</span>'
     : ad.ok
-      ? `<div class="st-c"><span class="st-o">Comprar <b>${num(ad.qty, 0)}</b>${copy(ad.qty, `quantidade de compra de ${r.sym}`, 0)} @ <b>${usd(ad.price)}</b>${copy(ad.price, `limite de compra de ${r.sym}`, 2)}</span><small class="dim">${ad.now ? "no preço de agora" : `recuo de ${plainNum(o.params?.addK ?? 1, 2)} ATR`}${fin(ad.newAvg) ? ` · PM novo ${usd(ad.newAvg)}` : ""}</small></div>` // prettier-ignore
-      : `<div class="st-c dim"><small>não agora: ${esc(ad.why.join(", "))}</small></div>`;
+      ? `<div class="st-c" title="${esc(`Compra limitada ${ad.now ? "no preço de agora" : `no recuo de ${plainNum(o.params?.addK ?? 1, 2)} ATR`}${fin(ad.newAvg) ? `; PM novo ${usd(ad.newAvg)}` : ""}.`)}"><span class="st-o"><b>${num(ad.qty, 0)}</b>${copy(ad.qty, `quantidade de compra de ${r.sym}`, 0)}@ <b>${usd(ad.price)}</b>${copy(ad.price, `limite de compra de ${r.sym}`, 2)}</span></div>` // prettier-ignore
+      : `<div class="st-c dim" title="${esc(`Não agora: ${ad.why.join(", ")}.`)}"><small>não agora</small></div>`;
   // situação = só a escada de stops (os estágios S1/S2/S3 da antiga Alocação saíram da tela em 10/12/2026)
   const noBook = !on(r.st.stop) && !Object.values(r.st.lad ?? {}).some(on);
   const whole = Math.floor(r.qty + 1e-9) >= 1;
   const breached = !!ls.breached && L.hard.qty > 0;
   const sit = breached
-    ? '<b class="down">Limite de perda atingido</b><small>zere ou use o stop de resgate</small>'
+    ? '<b class="down" title="Limite de perda atingido: zere ou use o stop de resgate">⛔ Limite</b>'
     : noBook
-      ? whole ? '<b class="down">Sem stop no BTG</b><small>digite pelo menos o hard stop</small>' : '<span class="dim">fração: o BTG não aceita stop</span>' // prettier-ignore
+      ? whole ? '<b class="down" title="Nenhuma ordem marcada como na corretora: coloque pelo menos o hard stop">Sem stop</b>' : '<span class="dim" title="Fração: o BTG não aceita stop">fração</span>' // prettier-ignore
       : todo
-        ? `<b class="wait">${todo} para ajustar</b>`
-        : '<b class="up">✓ tudo no lugar</b>';
+        ? `<b class="wait" title="Ordens para colocar, subir ou conferir no BTG">${todo} a ajustar</b>`
+        : '<b class="up" title="Todas as ordens na corretora">✓ ok</b>';
   const rank = breached ? 0 : noBook && whole ? 1 : todo ? 2 : 3;
   return { d1: steps[0], d2: steps[1], d3: steps[2], hard, add, sit, todo, rank, ls };
 }
@@ -300,9 +311,9 @@ export const STOP_COLS = [
   { id: "px", th: "Preço", num: true, val: (x) => x.r.price, td: (x) => usd(x.r.price) },
   { id: "pm", th: "PM", num: true, tip: "Preço médio e o resultado da posição contra ele.", val: (x) => (fin(x.r.ladder?.avg) && x.r.ladder.avg > 0 ? x.r.price / x.r.ladder.avg - 1 : null), td: (x) => (fin(x.r.ladder?.avg) ? `${usd(x.r.ladder.avg)} <small class="${x.r.price >= x.r.ladder.avg ? "up" : "down"}">${pctOf(x.r.price, x.r.ladder.avg)}</small>` : "–") }, // prettier-ignore
   { id: "loss", th: "Perda máx.", tip: TIP.loss, val: (x) => x.c?.ls?.L ?? null, td: (x) => `<label class="st-loss"><input type="number" min="1" max="90" step="1" inputmode="decimal" data-alloc-loss data-asym="${esc(x.id)}" value="${x.c?.ls?.own ? esc(plainNum(x.c.ls.L * 100, 1)) : ""}" placeholder="${esc(plainNum((x.o.params?.lossMax ?? 0.15) * 100, 1))}" aria-label="Perda máxima do principal de ${esc(x.id)} em %">%</label>` }, // prettier-ignore
-  { id: "d1", th: "Degrau 1", tip: "Venda stop GTC: 20% da posição a 1,5 ATR da máxima. Só arma com lucro sobre o preço médio + custos.", td: (x) => x.c?.d1 ?? "–" }, // prettier-ignore
-  { id: "d2", th: "Degrau 2", tip: "Venda stop GTC: 30% da posição a 2,5 ATR da máxima.", td: (x) => x.c?.d2 ?? "–" }, // prettier-ignore
-  { id: "d3", th: "Degrau 3", tip: "Venda stop GTC: 50% da posição a 3,5 ATR da máxima.", td: (x) => x.c?.d3 ?? "–" }, // prettier-ignore
+  { id: "d1", th: "Degrau 1", tip: "Venda stop: 20% da posição a 1,5 ATR da máxima. Só arma com lucro sobre o preço médio + custos.", td: (x) => x.c?.d1 ?? "–" }, // prettier-ignore
+  { id: "d2", th: "Degrau 2", tip: "Venda stop: 30% da posição a 2,5 ATR da máxima.", td: (x) => x.c?.d2 ?? "–" }, // prettier-ignore
+  { id: "d3", th: "Degrau 3", tip: "Venda stop: 50% da posição a 3,5 ATR da máxima.", td: (x) => x.c?.d3 ?? "–" }, // prettier-ignore
   { id: "hard", th: "Hard stop", tip: "Stop de catástrofe para o que não está nos degraus: o mais alto entre o limite de perda do principal e 5 ATR da máxima.", td: (x) => x.c?.hard ?? "–" }, // prettier-ignore
   { id: "add", th: "Comprar mais", hide: true, tip: "Compra limitada no recuo, só com tendência sã, folga de exposição e caixa.", td: (x) => x.c?.add ?? "–" }, // prettier-ignore
 ];
@@ -314,7 +325,7 @@ export function stopsHtml(o) {
     .map((r) => ({ id: r.sym, r, o, c: stopCells(r, o) }));
   rows.sort((a, b) => (a.c?.rank ?? 9) - (b.c?.rank ?? 9));
   const lossAll = `<label class="st-loss">Perda máx. do principal (carteira) <input type="number" min="1" max="90" step="1" inputmode="decimal" data-alloc-par="lossMax" value="${esc(plainNum((o.params?.lossMax ?? 0.15) * 100, 1))}">%</label>`; // prettier-ignore
-  return `<section class="card ifr-sec" data-keep><header class="ifr-h"><h3>Stops</h3><span class="dim">venda stop · GTC · quantidade inteira · cancele e digite de novo quando subir</span></header>
+  return `<section class="card ifr-sec" data-keep><header class="ifr-h"><h3>Stops</h3><span class="dim">venda stop · quantidade inteira · marque ☑ quando a ordem estiver na corretora</span></header>
     ${gridHtml({ key: "stops", cols: STOP_COLS, rows, tools: lossAll, empty: "Sem posições do exterior." })}</section>`; // prettier-ignore
 }
 
@@ -353,28 +364,27 @@ export function initAlloc() {
     const now = Date.now();
     const date = nyClock(now).date;
     const kind = b.dataset.alloc;
-    if (kind === "lad") {
-      const price = Number(b.dataset.px);
-      const qty = Number(b.dataset.qty);
-      const n = b.dataset.n;
-      if (!(price > 0) || !(qty > 0) || !n) return;
-      return mutate(sym, (st) => n === "hard" ? userAction(st, "stop-set", { price, qty }, now, date) : userAction(st, "ladder-set", { n, price, qty }, now, date)); // prettier-ignore
-    }
-    if (kind === "rescue") {
-      const price = Number(b.dataset.px);
-      const qty = Number(b.dataset.qty);
-      const base = Number(b.dataset.base);
-      if (!(price > 0) || !(qty > 0) || !(base > 0)) return;
-      return mutate(sym, (st) => userAction(st, "rescue", { price, qty, base }, now, date));
-    }
-    if (kind === "lad-clear") {
-      const n = b.dataset.n;
-      return mutate(sym, (st) => n === "hard" ? userAction(st, "stop-clear", {}, now, date) : userAction(st, "ladder-clear", { n }, now, date)); // prettier-ignore
-    }
     if (["stop-hit", "stop-ok", "stop-cancel", "drop"].includes(kind))
       return mutate(sym, (st) => userAction(st, kind, {}, now, date));
   });
   document.addEventListener("change", (e) => {
+    const ck = e.target.closest?.("input[data-alloc-ck]");
+    if (ck) {
+      const { asym: sym, n } = ck.dataset;
+      const price = Number(ck.dataset.px);
+      const qty = Number(ck.dataset.qty);
+      const now = Date.now();
+      const date = nyClock(now).date;
+      if (ck.dataset.allocCk === "rescue") {
+        const base = Number(ck.dataset.base);
+        if (!ck.checked || !(price > 0) || !(qty > 0) || !(base > 0)) return;
+        return mutate(sym, (st) => userAction(st, "rescue", { price, qty, base }, now, date));
+      }
+      if (!n) return;
+      if (!ck.checked) return mutate(sym, (st) => n === "hard" ? userAction(st, "stop-clear", {}, now, date) : userAction(st, "ladder-clear", { n }, now, date)); // prettier-ignore
+      if (!(price > 0) || !(qty > 0)) return;
+      return mutate(sym, (st) => n === "hard" ? userAction(st, "stop-set", { price, qty }, now, date) : userAction(st, "ladder-set", { n, price, qty }, now, date)); // prettier-ignore
+    }
     const lf = e.target.closest?.("input[data-alloc-loss]");
     if (lf) {
       const x = Number(lf.value);

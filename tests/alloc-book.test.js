@@ -69,15 +69,17 @@ describe("comprar mais", () => {
 });
 
 describe("quadro da posição", () => {
-  it("mostra degraus, hard stop e botões com os números", () => {
+  it("mostra degraus, hard stop e a caixa 'na corretora' com os números", () => {
     const r = row();
     r.ladder = ladderOf(r, 58, P);
     r.add = { ok: false, price: 60, qty: 0, why: ["sem caixa"] };
     const c = stopCells(r, { actions: [], params: P });
     const h = [c.d1, c.d2, c.d3, c.hard, c.add].join("");
-    expect(h).toContain('data-alloc="lad" data-asym="TQQQ" data-n="1" data-qty="20" data-px="59"');
+    expect(h).toContain('data-alloc-ck data-asym="TQQQ" data-n="1" data-qty="20" data-px="59"');
     expect(h).toContain('data-n="hard" data-qty="80" data-px="52"');
-    expect(h).toContain("Arma em");
-    expect(h).toContain("não agora: sem caixa");
+    expect(h).toContain("na corretora");
+    expect(h).not.toContain("GTC");
+    expect(h).toContain("arma em");
+    expect(h).toContain("Não agora: sem caixa");
   });
 });
