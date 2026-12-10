@@ -404,3 +404,42 @@
     flex: none;
   }
 }
+
+/* carteira em queda forte: no topo, faixa rosada (10/12/2026) */
+.ifr table.dg tr.dg-alarm > td {
+  background: color-mix(in srgb, var(--sell) 10%, var(--surface));
+}
+.ifr table.dg tr.dg-alarm > td.dg-fix {
+  box-shadow: inset 3px 0 0 var(--sell);
+}
+/* "Como ler as colunas" recolhido */
+.ifr-leg {
+  margin: 6px 0;
+  font-size: 0.86rem;
+}
+.ifr-leg summary {
+  cursor: pointer;
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+}
+.ifr-leg dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 12px;
+  margin: 6px 0;
+}
+.ifr-leg dt {
+  font-weight: 600;
+}
+.ifr-leg dd {
+  margin: 0;
+}
+@media (max-width: 700px) {
+  .ifr-leg dl {
+    grid-template-columns: 1fr;
+  }
+  .ifr-leg dd {
+    margin-bottom: 6px;
+  }
+}
