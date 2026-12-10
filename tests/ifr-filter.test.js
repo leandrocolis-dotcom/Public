@@ -1,0 +1,37 @@
+import { describe, expect, it } from "vitest";
+import { divKey, ifrActive, ifrPass, normIfrF, toggleIn } from "../assets/ifr-filter.js";
+
+const row = (o = {}) => ({ sym: "TQQQ", todo: { tone: "buy" }, entry: false, div: null, sm: { st: "NORMAL" }, ...o }); // prettier-ignore
+
+describe("filtros da tabela do IFR", () => {
+  it("formato antigo { q, tone } vira o novo com padrões", () => {
+    expect(normIfrF({ q: "tq", tone: "sell" })).toEqual({ q: "tq", tone: "sell", list: "track", entry: false, div: [], st: [] }); // prettier-ignore
+    expect(normIfrF(null).tone).toBe("all");
+    expect(normIfrF({ tone: "xx" }).tone).toBe("all");
+  });
+  it("divergência: forte, altista, baixista e em formação", () => {
+    expect(divKey({ dir: 1, hot: true })).toBe("hot");
+    expect(divKey({ dir: 1 })).toBe("up");
+    expect(divKey({ dir: -1 })).toBe("down");
+    expect(divKey({ dir: 1, forming: true })).toBe("none");
+    expect(divKey(null)).toBe("none");
+  });
+  it("cada filtro bate com a sua coluna e valem juntos", () => {
+    const f = normIfrF({ tone: "buy", entry: true });
+    expect(ifrPass(row(), f)).toBe(false); // Comprar sem ✅ não passa no filtro ✅ Entrada
+    expect(ifrPass(row({ entry: true }), f)).toBe(true);
+    expect(ifrPass(row({ entry: true }), f, "entry")).toBe(true);
+    const g = toggleIn(normIfrF({}), "div", "hot");
+    expect(ifrPass(row({ div: { dir: 1, hot: true } }), g)).toBe(true);
+    expect(ifrPass(row({ div: { dir: -1 } }), g)).toBe(false);
+    const h = toggleIn(normIfrF({}), "st", "EXAUSTAO");
+    expect(ifrPass(row(), h)).toBe(false);
+    expect(ifrPass(row({ sm: { st: "EXAUSTAO" } }), h)).toBe(true);
+    expect(toggleIn(h, "st", "EXAUSTAO").st).toEqual([]);
+    expect(ifrActive({ ...g, tone: "sell", entry: true })).toBe(3);
+  });
+  it("busca por ticker", () => {
+    expect(ifrPass(row(), normIfrF({ q: "tq" }))).toBe(true);
+    expect(ifrPass(row(), normIfrF({ q: "spy" }))).toBe(false);
+  });
+});

@@ -225,44 +225,62 @@
   color: var(--text-2);
 }
 
-/* stops: célula de ordem "Vender N @ preço" */
+/* stops: célula de ordem numa linha "N @ US$ x  −y%  ☐ na corretora" (compacta, 10/12/2026) */
 .st-c {
-  display: grid;
-  gap: 2px;
-  min-width: 170px;
-  white-space: normal;
-  line-height: 1.25;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 2px 8px;
+  white-space: nowrap;
+  line-height: 1.2;
 }
 .st-o {
   display: inline-flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: 0 3px;
   font-variant-numeric: tabular-nums;
 }
-.st-c .al-copy {
-  min-width: 28px;
-  min-height: 28px;
-  font-size: 0.85rem;
-  padding: 0;
+.st-o small {
+  margin-left: 4px;
 }
-.st-s {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 8px;
-  font-size: 0.82rem;
-  font-weight: 600;
+.ifr .st-c,
+.ifr .st-c * {
+  white-space: nowrap;
+}
+.st-c .al-copy {
+  min-width: 24px;
+  min-height: 24px;
+  font-size: 0.8rem;
+  padding: 0;
 }
 .st-c small,
 .st-sit small {
   font-size: 0.76rem;
 }
+.st-ck {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.st-ck input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--buy);
+  cursor: pointer;
+}
+.st-ck.down input {
+  accent-color: var(--sell);
+}
+.st-c.st-ok .st-o {
+  color: var(--text-2);
+}
 .st-sit {
-  display: grid;
-  gap: 2px;
-  min-width: 120px;
-  white-space: normal;
+  white-space: nowrap;
 }
 .st-loss {
   display: inline-flex;
@@ -270,14 +288,40 @@
   gap: 6px;
 }
 .st-loss input {
-  width: 64px;
-  min-height: 36px;
+  width: 56px;
+  min-height: 30px;
   text-align: right;
 }
 .ifr table.dg[data-dnd="stops"] td {
-  vertical-align: top;
-  padding-top: 10px;
-  padding-bottom: 10px;
+  padding-top: 4px;
+  padding-bottom: 4px;
+}
+
+/* IFR: abas de lista e filtros por coluna */
+.ifr-lists,
+.ifr-f {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.ifr-lists .btn,
+.ifr-lists .ifr-assets {
+  margin-left: auto;
+}
+.ifr-f {
+  gap: 6px 14px;
+}
+.ifr-fg {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.ifr-fg > b {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--text-3);
 }
 
 @media (max-width: 700px) {
@@ -329,4 +373,22 @@
 }
 .ifr table.dg tr.dg-hot > td.dg-fix {
   box-shadow: inset 3px 0 0 var(--buy);
+}
+.ifr-lists .ifr-assets[open] {
+  flex-basis: 100%;
+}
+@media (max-width: 700px) {
+  /* celular: cada grupo de filtro numa linha só, rolando de lado (economiza altura) */
+  .ifr-f {
+    display: grid;
+    gap: 6px;
+  }
+  .ifr-fg {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .ifr-fg .dg-chip {
+    flex: none;
+  }
 }

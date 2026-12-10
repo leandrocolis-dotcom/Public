@@ -128,7 +128,8 @@ export const TAB_INFO = {
  * sub-abas, mas continuam na seção de origem (título, ?tab=, comandos e avisos seguem valendo). A Visão geral do
  * Onshore fica à vista: é o monitor do IBOV pedido pelo usuário.
  */
-export const ARCHIVE = ["rates", "brmacro", "brrates", "brnews", "brcal", "brflow"];
+// "watch" (10/12/2026, pedido do usuário): Watchlist desativada para economizar chamadas; as listas aparecem na aba IFR.
+export const ARCHIVE = ["rates", "brmacro", "brrates", "brnews", "brcal", "brflow", "watch"];
 /** Abas visíveis numa lista de sub-abas: sem as do Arquivo, salvo a que está aberta. */
 export const visibleTabs = (list, current = null) =>
   list.filter((id) => !ARCHIVE.includes(id) || id === current);
@@ -182,6 +183,9 @@ if ((storedPrefs.prefsV ?? 0) < 6) Object.assign(storedPrefs, { tab: "home", pre
 if (storedPrefs.tab === "brwatch") storedPrefs.tab = "watch"; // Watchlist só na Carteira desde 07/12/2026
 // Aba salva que não existe mais (ex.: Pares, removida em 11/2026) volta para o Início.
 if (TAB_ALIAS[storedPrefs.tab]) storedPrefs.tab = TAB_ALIAS[storedPrefs.tab];
+// Watchlist no Arquivo desde 10/12/2026: quem estava nela abre na aba IFR (as listas estão lá); ?tab=watch ainda abre.
+if (storedPrefs.tab === "watch") storedPrefs.tab = "alloc";
+if (storedPrefs.groupLast?.wallet === "watch") storedPrefs.groupLast = { ...storedPrefs.groupLast, wallet: "portfolio" }; // prettier-ignore
 if (storedPrefs.tab && !TABS.some(([id]) => id === storedPrefs.tab)) storedPrefs.tab = "home";
 
 export const state = {

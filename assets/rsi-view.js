@@ -15,6 +15,9 @@ import { usSession } from "./sessions.js";
 import { osNotify } from "./signal-center.js";
 import { hooks, savePrefs, state } from "./state.js";
 import {
+  RSI_GROUPS,
+  listGroups,
+  rsiListApply,
   rsiActiveSyms,
   rsiMayNotify,
   listSymMap,
@@ -25,6 +28,7 @@ import {
 } from "./rsi-watch.js";
 import { rsiEntry } from "./watch-rsi4.js";
 import { watchLists } from "./watchlist.js";
+import { DIV_OPTS, divKey, ifrActive, ifrPass, matchQ, normIfrF, toggleIn } from "./ifr-filter.js";
 
 const STATE_KEY = "pendulo.rsiState"; // estado dos avisos (só no aparelho: evita gravação a cada cotação na nuvem)
 const LOG_KEY = "pendulo.rsiLog"; // eventos registrados para validação posterior
@@ -39,11 +43,19 @@ const portSyms = () =>
     .map((r) => r.sym)
     .filter(offshore);
 
-/** Ativos acompanhados: só os LIGADOS em "Ativos acompanhados no IFR" (carteira ligada por padrão + extras). */
+/** Lista da Watchlist escolhida na tabela do IFR (null = "Acompanhados"). */
+const selList = () => {
+  const id = normIfrF(state.prefs?.ifrF).list;
+  return id === "track" ? null : (watchLists(state.prefs).find((l) => l.id === id) ?? null);
+};
+const upSyms = (l) => (l?.syms ?? []).map((s) => String(s).toUpperCase()).filter(offshore);
+
+/** Ativos calculados: acompanhados + lista aberta na tabela + listas com avisos do IFR ligados (até MAX_SYMS). */
 export function rsiSymbols() {
   const tracked = rsiActiveSyms(portSyms(), state.prefs?.rsiWatch).filter(offshore);
+  const shown = upSyms(selList()); // lista aberta na tabela do IFR
   const fromLists = [...listMap().keys()].filter(offshore); // listas da Watchlist com avisos do IFR ligados
-  return [...new Set([...tracked, ...fromLists])].slice(0, MAX_SYMS);
+  return [...new Set([...tracked, ...shown, ...fromLists])].slice(0, MAX_SYMS);
 }
 const listMap = () => listSymMap(watchLists(state.prefs), state.prefs?.rsiLists);
 
@@ -120,7 +132,8 @@ const risk = (x) => (!Number.isFinite(x) ? "dim" : x >= 70 ? "down" : x >= 50 ? 
 const SEV = { REVERSAO: 0, EXAUSTAO: 1, CORRECAO: 2, DETERIORACAO: 3, ATENCAO: 4, NORMALIZACAO: 5, RECUPERACAO: 6, RETOMADA: 7, NORMAL: 8 }; // prettier-ignore
 const TONE_CLS = { buy: "up", sell: "down", wait: "wait", hold: "dim" };
 const TONE_RANK = { sell: 0, buy: 1, wait: 2, hold: 3 }; // prioridade padrão: proteger, entrar, aguardar, manter
-const TONES = [["all", "Todos"], ["buy", "Entrar"], ["sell", "Proteger"], ["wait", "Aguardar"], ["hold", "Manter"]]; // prettier-ignore
+// chips = cor da pílula da coluna "O que fazer" (verde comprar, rosado proteger, âmbar aguardar, cinza manter)
+const TONES = [["all", "Todos"], ["buy", "Comprar"], ["sell", "Proteger"], ["wait", "Aguardar"], ["hold", "Manter"]]; // prettier-ignore
 
 /** Estado mostrado: o confirmado pela máquina (gravado pelo trackRsi) se é da barra atual; senão o candidato, marcado provisório. */
 function shownState(sym, read) {
@@ -171,6 +184,7 @@ function divCell(r) {
 export const IFR_COLS = [
   { id: "sym", th: "Ativo", val: (r) => r.sym, td: (r) => `<button class="dg-tk" data-sym="${esc(r.sym)}" title="Abrir o gráfico">${esc(r.sym)}</button>${nameTip(r.name)}` }, // prettier-ignore
   { id: "todo", th: "O que fazer", tip: "Leitura do IFR inteligente em uma ação: entrar, proteger (stop/realizar), aguardar ou manter.", val: (r) => TONE_RANK[r.todo.tone] ?? 9, td: (r) => `<span class="dg-todo ${TONE_CLS[r.todo.tone] ?? "dim"}" title="${esc(r.todo.tip ?? "")}">${esc(r.todo.label)}</span>` }, // prettier-ignore
+  { id: "entry", th: "Entrada", tip: "✅ = bom ponto de entrada (IFR 5 min abaixo de 70 com o filtro de compra favorável; filtro ✅ Entrada).", val: (r) => (r.entry ? 1 : 0), td: (r) => (r.entry ? "✅" : '<span class="dim">–</span>') }, // prettier-ignore
   { id: "div", th: "Divergência", tip: "Só com pivôs confirmados. ▲▲ verde = altista forte ou confirmada no 5 e no 15 min (✓✓): força confirmando a tendência para comprar. ▼ rosado = baixista.", val: (r) => r.div?.score ?? null, td: divCell }, // prettier-ignore
   { id: "px", th: "Preço", num: true, val: (r) => r.read.price ?? null, td: (r) => (Number.isFinite(r.read.price) ? `US$ ${r.read.price.toFixed(2)}` : "–") }, // prettier-ignore
   { id: "st", th: "Estado", tip: "Estado da máquina do IFR; * = ainda sem 2 barras de 5 min de confirmação.", val: (r) => SEV[r.sm?.st] ?? 9, td: (r) => (r.sm ? `<span class="${STATES[r.sm.st]?.tone ?? "dim"}" title="${esc(r.sm.why ?? STATES[r.sm.st]?.entry ?? "")}">${esc(STATES[r.sm.st]?.label ?? "–")}${r.sm.prov ? "*" : ""}</span>` : '<span class="dim">–</span>') }, // prettier-ignore
@@ -183,39 +197,104 @@ export const IFR_COLS = [
   { id: "reg", th: "Tendência", num: true, tip: "−100 a +100 pelos 5/15/60 min.", val: (r) => r.read.reg?.score ?? null, td: (r) => `<span class="${tone(r.read.reg?.score)}">${sgn(r.read.reg?.score)}</span>` }, // prettier-ignore
   { id: "exh", th: "Exaustão", num: true, tip: "0 a 100: o movimento está cansando (≥ 70 = alto).", val: (r) => r.read.exh?.score ?? null, td: (r) => `<span class="${risk(r.read.exh?.score)}">${n0(r.read.exh?.score)}</span>` }, // prettier-ignore
   { id: "corr", th: "Correção", num: true, tip: "Risco de correção 0 a 100 (letra = estágio A–G).", val: (r) => r.read.corr?.score ?? null, td: (r) => `<span class="${risk(r.read.corr?.score)}">${n0(r.read.corr?.score)}${r.read.corr && r.read.corr.key !== "-" ? ` <small>${esc(r.read.corr.key)}</small>` : ""}</span>` }, // prettier-ignore
-  { id: "entry", th: "Entrada", tip: "✅ = bom ponto de entrada (mesma regra da Watchlist).", val: (r) => (r.entry ? 1 : 0), td: (r) => (r.entry ? "✅" : '<span class="dim">–</span>') }, // prettier-ignore
   { id: "comp", th: "Composto", num: true, hide: true, tip: "−100 a +100: soma ponderada das partes.", val: (r) => r.read.comp?.score ?? null, td: (r) => `<span class="${tone(r.read.comp?.score)}">${sgn(r.read.comp?.score)}</span>` }, // prettier-ignore
 ];
 
-const ifrF = () => state.prefs.ifrF ?? { q: "", tone: "all" };
-const matchQ = (sym, q) => !q || sym.includes(q.trim().toUpperCase());
+const ifrF = () => normIfrF(state.prefs.ifrF);
+const setF = (f) => {
+  state.prefs.ifrF = f;
+  savePrefs();
+  hooks.render();
+};
+let openMenu = null; // "st" | "rsil" | null: menu de filtro aberto (sobrevive ao redesenho)
 
-/** Tabela "IFR inteligente": uma linha por ativo acompanhado; filtro por ticker e por ação. */
+const chip = (on, attrs, label, n, cls = "") =>
+  `<button type="button" class="dg-chip${on ? " on" : ""}${cls ? ` ${cls}` : ""}" ${attrs} aria-pressed="${on}">${label}${n == null ? "" : ` <small>${n}</small>`}</button>`; // prettier-ignore
+
+/** Abas de lista: Acompanhados + cada lista da Watchlist (as mesmas de prefs.watchlists). */
+function listTabsHtml(f, lists, nTrack) {
+  const tab = (id, label, n) => chip(f.list === id, `data-ifr-list="${esc(id)}"`, esc(label), n);
+  const cur = lists.find((l) => l.id === f.list);
+  const bell = cur ? listGroups(state.prefs.rsiLists, cur.id).length : 0;
+  const side = cur
+    ? `<button type="button" class="btn small ghost${openMenu === "rsil" ? " on" : ""}" data-ifr-menu="rsil" aria-expanded="${openMenu === "rsil"}" title="Avisos do IFR desta lista (app aberto, pregão regular)">🔔 Avisos ${bell ? `(${bell})` : "(nenhum)"}</button>` // prettier-ignore
+    : `<details class="ifr-assets" data-ifr-dd="assets"><summary class="btn small ghost">Escolher ativos</summary>${watchCtlHtml()}</details>`; // prettier-ignore
+  const menu =
+    cur && openMenu === "rsil"
+      ? `<div class="dg-menu" role="group" aria-label="Avisos do IFR da lista ${esc(cur.name)}">${RSI_GROUPS.map((g) => `<label><input type="checkbox" data-ifr-rsil="${g.id}" data-list="${esc(cur.id)}"${listGroups(state.prefs.rsiLists, cur.id).includes(g.id) ? " checked" : ""}> ${esc(g.label)}</label>`).join("")}<small class="dim">Nenhum marcado = a lista não avisa. A chave geral fica em Acompanhados › Escolher ativos.</small></div>` // prettier-ignore
+      : "";
+  return `<div class="ifr-lists" role="tablist" aria-label="Lista" data-no-swipe>${tab("track", "Acompanhados", nTrack)}${lists.map((l) => tab(l.id, l.name, upSyms(l).length)).join("")}${side}</div>${menu}`; // prettier-ignore
+}
+
+/** Filtros, um grupo por coluna: O que fazer, Entrada, Divergência e Estado. Contagem = o que ficaria com o filtro. */
+function filtersHtml(f, all) {
+  const cnt = (skip, ok) => all.filter((r) => ifrPass(r, f, skip) && ok(r)).length;
+  const tones = TONES.map(([t, l]) => chip(f.tone === t, `data-ifr-tone="${t}"`, l, cnt("tone", (r) => t === "all" || r.todo.tone === t), TONE_CLS[t] ?? "")).join(""); // prettier-ignore
+  const ent = chip(f.entry, 'data-ifr-entry title="Só os ✅ da coluna Entrada"', "✅ Entrada", cnt("entry", (r) => r.entry), "up"); // prettier-ignore
+  const divs = DIV_OPTS.map(([k, l]) => chip(f.div.includes(k), `data-ifr-div="${k}"`, l, cnt("div", (r) => divKey(r.div) === k), k === "down" ? "down" : "up")).join(""); // prettier-ignore
+  const sts = Object.keys(STATES).map((k) => [k, cnt("st", (r) => r.sm?.st === k)]).filter(([k, n]) => n || f.st.includes(k)); // prettier-ignore
+  const stBtn = `<button type="button" class="btn small ghost${openMenu === "st" || f.st.length ? " on" : ""}" data-ifr-menu="st" aria-expanded="${openMenu === "st"}">Estado${f.st.length ? ` (${f.st.length})` : ""} ▾</button>`; // prettier-ignore
+  const stMenu =
+    openMenu === "st"
+      ? `<div class="dg-menu" role="group" aria-label="Filtrar pela coluna Estado">${sts.map(([k, n]) => `<label><input type="checkbox" data-ifr-st="${k}"${f.st.includes(k) ? " checked" : ""}> <span class="${STATES[k].tone}">${esc(STATES[k].label)}</span> <small class="dim">${n}</small></label>`).join("") || '<span class="dim">Sem estado calculado ainda.</span>'}</div>` // prettier-ignore
+      : "";
+  const clear = ifrActive(f) ? '<button type="button" class="btn small ghost" data-ifr-clear>Limpar filtros</button>' : ""; // prettier-ignore
+  return `<div class="ifr-f" data-no-swipe>
+    <span class="ifr-fg" role="group" aria-label="Filtrar pela coluna O que fazer"><b>O que fazer</b>${tones}</span>
+    <span class="ifr-fg" role="group" aria-label="Filtrar pelas colunas Entrada e Divergência"><b>Sinal</b>${ent}${divs}</span>
+    <span class="ifr-fg">${stBtn}${clear}</span></div>${stMenu}`;
+}
+
+/** Tabela "IFR inteligente": Acompanhados ou uma lista da Watchlist; filtros por coluna. */
 export function rsiTableHtml(now = Date.now()) {
   const o = rsiReads(now);
-  const all = o.rows.filter((r) => r.tracked).map(({ sym, read }) => ifrRow(sym, read)); // listas da Watchlist só avisam
   const f = ifrF();
+  const lists = watchLists(state.prefs).filter((l) => l.syms?.length);
+  if (f.list !== "track" && !lists.some((l) => l.id === f.list)) f.list = "track";
+  const L = lists.find((l) => l.id === f.list);
+  const inList = L ? new Set(upSyms(L)) : null;
+  const nTrack = o.rows.filter((r) => r.tracked).length;
+  const all = o.rows.filter((r) => (inList ? inList.has(r.sym) : r.tracked)).map(({ sym, read }) => ifrRow(sym, read)); // prettier-ignore
   // ordem padrão (antes de arrastar): proteger, entrar, aguardar, manter; no empate, estado mais grave
   all.sort((a, b) => (TONE_RANK[a.todo.tone] ?? 9) - (TONE_RANK[b.todo.tone] ?? 9) || (SEV[a.sm?.st] ?? 9) - (SEV[b.sm?.st] ?? 9)); // prettier-ignore
-  const rows = all.filter(
-    (r) => matchQ(r.sym, f.q) && (f.tone === "all" || r.todo.tone === f.tone),
-  );
-  const cnt = (t) => (t === "all" ? all.length : all.filter((r) => r.todo.tone === t).length);
-  const chips = TONES.map(([t, l]) => `<button class="dg-chip${f.tone === t ? " on" : ""} ${TONE_CLS[t] ?? ""}" data-ifr-tone="${t}" aria-pressed="${f.tone === t}">${l} <small>${cnt(t)}</small></button>`).join(""); // prettier-ignore
-  const tools = `<input type="search" class="dg-q" data-ifr-q placeholder="Buscar ticker" value="${esc(f.q ?? "")}" aria-label="Buscar ticker" autocapitalize="characters"><span class="dg-chips" role="group" aria-label="Filtrar pelo que fazer">${chips}</span>`; // prettier-ignore
+  const rows = all.filter((r) => ifrPass(r, f));
+  const cut = inList && inList.size > all.length ? ` · ${all.length} de ${inList.size} (limite de ${MAX_SYMS} ativos calculados)` : ""; // prettier-ignore
+  const tools = `<input type="search" class="dg-q" data-ifr-q placeholder="Buscar ticker" value="${esc(f.q)}" aria-label="Buscar ticker" autocapitalize="characters">`; // prettier-ignore
   const when = o.at ? new Date(o.at).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" }) : "–"; // prettier-ignore
-  return `<section class="card ifr-sec" data-keep><header class="ifr-h"><h3>IFR inteligente</h3><span class="dim">${o.regular ? "pregão aberto" : "pregão fechado: última leitura"} · barras de ${when}</span>
-    <details class="ifr-assets"><summary class="btn small ghost">Ativos (${all.length})</summary>${watchCtlHtml()}</details></header>
-    ${gridHtml({ key: "ifr", cols: IFR_COLS, rows, tools, empty: all.length ? "Nenhum ativo com esse filtro." : o.loading ? "Carregando as barras…" : "Nenhum ativo ligado: use Ativos para escolher." })}
+  const empty = all.length ? "Nenhum ativo com esse filtro." : o.loading ? "Carregando as barras…" : L ? "Lista sem ativos dos EUA." : "Nenhum ativo ligado: use Escolher ativos."; // prettier-ignore
+  return `<section class="card ifr-sec" data-keep><header class="ifr-h"><h3>IFR inteligente</h3><span class="dim">${o.regular ? "pregão aberto" : "pregão fechado: última leitura"} · barras de ${when}${cut}</span></header>
+    ${listTabsHtml(f, lists, nTrack)}
+    ${filtersHtml(f, all)}
+    ${gridHtml({ key: "ifr", cols: IFR_COLS, rows, tools, empty })}
   </section>`; // prettier-ignore
 }
 
 if (typeof document !== "undefined") {
   initGrid({ ifr: IFR_COLS });
   document.addEventListener("click", (e) => {
-    const b = e.target.closest?.("[data-ifr-tone]");
+    const b = e.target.closest?.("[data-ifr-tone],[data-ifr-list],[data-ifr-entry],[data-ifr-div],[data-ifr-menu],[data-ifr-clear]"); // prettier-ignore
     if (!b) return;
-    state.prefs.ifrF = { ...ifrF(), tone: b.dataset.ifrTone };
+    const f = ifrF();
+    const d = b.dataset;
+    if (d.ifrMenu) {
+      openMenu = openMenu === d.ifrMenu ? null : d.ifrMenu;
+      return hooks.render();
+    }
+    if (d.ifrList) {
+      openMenu = null;
+      return setF({ ...f, list: d.ifrList });
+    }
+    if (d.ifrTone) return setF({ ...f, tone: d.ifrTone });
+    if ("ifrEntry" in d) return setF({ ...f, entry: !f.entry });
+    if (d.ifrDiv) return setF(toggleIn(f, "div", d.ifrDiv));
+    if ("ifrClear" in d) return setF({ ...f, tone: "all", entry: false, div: [], st: [] });
+  });
+  document.addEventListener("change", (e) => {
+    const st = e.target.closest?.("input[data-ifr-st]");
+    if (st) return setF(toggleIn(ifrF(), "st", st.dataset.ifrSt));
+    const c = e.target.closest?.("input[data-ifr-rsil]");
+    if (!c) return;
+    state.prefs.rsiLists = rsiListApply(state.prefs.rsiLists, c.dataset.list, c.dataset.ifrRsil, c.checked); // prettier-ignore
     savePrefs();
     hooks.render();
   });
