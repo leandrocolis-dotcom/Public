@@ -103,6 +103,7 @@ export const BATCH_WIN = {
   hour: ["1mo", "60m"],
   trend: ["1mo", "5m"],
   m1: ["2d", "1m"],
+  rsi: ["5d", "5m"], // IFR inteligente (assets/rsi-*.js): 5 pregões de 5 min só do regular, com h/l/v
 };
 /** Lote de 1 min (escada de alta da Watchlist): só as últimas barras (2 h de negócio + folga), resposta enxuta. */
 export const M1_KEEP = 330; // 5 h 30 de barras de 1 min (janela mais longa da escada = 5 h)
@@ -128,15 +129,25 @@ export async function fetchBatch(symbols, win = "short") {
   await Promise.all(
     symbols.map(async (sym) => {
       try {
-        const o = await fetchIntraday(sym, win !== "hour" && win !== "trend", range, interval, {
-          timeout: 6000,
-          deadline,
-        });
+        const o = await fetchIntraday(
+          sym,
+          !["hour", "trend", "rsi"].includes(win),
+          range,
+          interval,
+          {
+            timeout: 6000,
+            deadline,
+          },
+        );
         const b = o.bars;
         if (win === "trend") {
           const x = compactForTrend(b);
           if (x) series[sym] = x;
           else missing.push(sym);
+          return;
+        }
+        if (win === "rsi") {
+          series[sym] = { t: b.t, h: b.h.map(r6), l: b.l.map(r6), c: b.c.map(r6), v: b.v, g: o.gmtoffset ?? 0 }; // prettier-ignore
           return;
         }
         const k = win === "m1" ? Math.max(0, b.t.length - M1_KEEP) : 0;

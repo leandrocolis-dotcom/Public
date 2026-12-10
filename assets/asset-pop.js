@@ -391,6 +391,27 @@ function taFor(sym, mode, labels, close, ref, d) {
   return ta.plugin;
 }
 
+/** Sombreado leve de sobrecompra (>70) e sobrevenda (<30) atrás da linha do IFR. */
+function rsiZones(p) {
+  return {
+    id: "rsiZones",
+    beforeDatasetsDraw(ch) {
+      const { ctx, chartArea: a, scales } = ch;
+      if (!a || !scales.y) return;
+      const band = (from, to, col) => {
+        const y1 = scales.y.getPixelForValue(from);
+        const y2 = scales.y.getPixelForValue(to);
+        ctx.save();
+        ctx.fillStyle = alpha(col, 0.12);
+        ctx.fillRect(a.left, Math.min(y1, y2), a.right - a.left, Math.abs(y2 - y1));
+        ctx.restore();
+      };
+      band(100, 70, p.sell);
+      band(30, 0, p.buy);
+    },
+  };
+}
+
 /** Painel do IFR 14 embaixo do gráfico (mesmos rótulos). */
 function paintRsi(labels, close, from = 0) {
   const box = document.getElementById("apRsiBox");
@@ -405,13 +426,15 @@ function paintRsi(labels, close, from = 0) {
     data: { labels, datasets: [
       { label: "IFR 14", data: r, borderColor: TOUCH, borderWidth: 1.3, pointRadius: 0 },
       { label: "70", data: r.map(() => 70), borderColor: p.sell, borderWidth: 1, borderDash: [3, 4], pointRadius: 0 },
+      { label: "50", data: r.map(() => 50), borderColor: p.line2, borderWidth: 1, pointRadius: 0 },
       { label: "30", data: r.map(() => 30), borderColor: p.buy, borderWidth: 1, borderDash: [3, 4], pointRadius: 0 },
     ] }, // prettier-ignore
+    plugins: [rsiZones(p)],
     options: {
       plugins: { legend: { display: false }, tooltip: { filter: (it) => it.datasetIndex === 0 } },
       scales: {
         x: { display: false },
-        y: { position: "right", min: 0, max: 100, afterFit: (ax) => (ax.width = axisW()), afterBuildTicks: (ax) => (ax.ticks = [{ value: 30 }, { value: 70 }]) }, // prettier-ignore
+        y: { position: "right", min: 0, max: 100, afterFit: (ax) => (ax.width = axisW()), afterBuildTicks: (ax) => (ax.ticks = [{ value: 30 }, { value: 50 }, { value: 70 }]) }, // prettier-ignore
       },
     },
   });

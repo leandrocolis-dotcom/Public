@@ -2,6 +2,7 @@
 import { initWatch } from "./watch-view.js";
 import { initPnl, trackPnl } from "./pnl-view.js";
 import { initAlloc, trackAlloc } from "./alloc-view.js";
+import { trackRsi } from "./rsi-view.js";
 import { speedNow } from "./home-view.js";
 import { initFixedIncome } from "./fixed-income-view.js";
 import { initPendTouch } from "./pend-touch.js";
@@ -641,6 +642,7 @@ function rebuild({ fromFeed = false } = {}) {
     state.signals = computeSignals();
     trackPnl();
     trackAlloc();
+    trackRsi();
     if (fromFeed) auditMaybe();
     else audit();
   }

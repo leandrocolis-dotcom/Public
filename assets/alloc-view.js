@@ -27,6 +27,7 @@ import { fin } from "./num-util.js";
 import { nyClock, usSession } from "./sessions.js";
 import { osNotify } from "./signal-center.js";
 import { hooks, state } from "./state.js";
+import { rsiSectionHtml } from "./rsi-view.js";
 
 export const ALLOC_KEY = "pendulo.alloc";
 const DISCLAIMER = "Material educacional; não constitui recomendação de investimento.";
@@ -665,6 +666,7 @@ export function viewAlloc() {
     ${cards.length ? `<h3 class="al-h">O que fazer agora (${cards.length})</h3>${cards.join("")}` : ""}
     ${calm ? `<div class="card al-calm"><b>✓ Não operar.</b><span>Nenhum estágio atingido, exposição dentro da faixa e todo stop no lugar. ${o.loading ? "Ainda carregando o histórico de algum ativo." : "Nada a fazer agora."}</span></div>` : ""}
     ${tableHtml(o)}
+    ${rsiSectionHtml(now)}
     <div class="card al-dets"><h3>Detalhes por ativo</h3>${o.rows.map((r) => detailHtml(r)).join("")}</div>
     ${GUIDE}
     ${settingsHtml(o.params)}
