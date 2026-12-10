@@ -567,3 +567,76 @@
   width: 5.5em;
   min-height: 40px;
 }
+
+/* celular: botão de texto longo ("Prefiro o stop de resgate…") quebra linha em vez de alargar o cartão (10/12/2026) */
+.al-btns .btn {
+  white-space: normal;
+  text-align: left;
+  height: auto;
+}
+.al > .card,
+.al-act > * {
+  min-width: 0;
+}
+
+/* Escada de stops no celular (10/12/2026): a tabela de 6 colunas (≈ 730 px) obrigava a rolar de lado; cada degrau
+   vira um bloco: nome; Qtd · Preço · Distância lado a lado; Garante e Situação (com os botões) embaixo. */
+@media (max-width: 640px) {
+  .al-lad .tbl-wrap {
+    overflow: visible;
+  }
+  .al-lad-t,
+  .al-lad-t tbody {
+    display: block;
+    width: 100%;
+  }
+  .al-lad-t thead {
+    display: none;
+  }
+  .al-lad-t tr {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px 10px;
+    padding: 10px 2px;
+    border-bottom: 1px solid var(--line);
+  }
+  html .al-lad-t :is(td, th) {
+    display: block;
+    height: auto;
+    padding: 0;
+    border: 0;
+    background: none;
+    white-space: normal;
+    min-width: 0;
+  }
+  .al-lad-t tr > th {
+    grid-column: 1 / -1;
+  }
+  .al-lad-t td[colspan],
+  .al-lad-t td:nth-of-type(4),
+  .al-lad-t td:nth-of-type(5) {
+    grid-column: 1 / -1;
+  }
+  .al-lad-t td:not([colspan]):nth-of-type(-n + 4)::before {
+    display: block;
+    font-size: 0.72rem;
+    color: var(--text-3);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .al-lad-t td:not([colspan]):nth-of-type(1)::before {
+    content: "Qtd";
+  }
+  .al-lad-t td:not([colspan]):nth-of-type(2)::before {
+    content: "Preço";
+  }
+  .al-lad-t td:not([colspan]):nth-of-type(3)::before {
+    content: "Distância";
+  }
+  .al-lad-t td:not([colspan]):nth-of-type(4)::before {
+    content: "Garante";
+  }
+  .al-lad-t td:nth-of-type(4):empty {
+    display: none;
+  }
+}

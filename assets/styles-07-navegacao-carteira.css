@@ -267,7 +267,7 @@ html[data-nav="bottom"] main {
   }
   .pf-t {
     display: grid;
-    grid-template-columns: var(--pf-gc, minmax(0, 1fr) repeat(3, minmax(max-content, 1fr)) 28px);
+    grid-template-columns: var(--pf-gc, minmax(64px, 1fr) repeat(3, minmax(max-content, 1fr)) 28px);
     column-gap: 8px;
     width: 100%;
   }
@@ -1010,10 +1010,6 @@ html[data-nav="bottom"] main {
   }
   .dp td.n .nm {
     line-height: 1.25;
-  }
-  .dp .ts {
-    white-space: nowrap;
-    text-overflow: ellipsis;
   }
   /* prévia do regime no celular: o par de tickers sai (fica no toque da linha) e o nome ganha a largura */
   .regime-preview td.v.dim {
@@ -2273,5 +2269,54 @@ html:root body #view[data-swipe-in="left"] {
   }
   .tab-peek {
     display: none;
+  }
+}
+
+/* Posições no celular (10/12/2026): o "US$" de cada célula sai (o cabeçalho diz "Valor US$") e o ativo
+   ganha um mínimo de 64 px; o rótulo "Ativo · preço" quebra em vez de invadir a coluna Valor. */
+@media (max-width: 700px) {
+  .pf-t .pf-cur {
+    display: none;
+  }
+  .pf-t th.c-sym {
+    white-space: normal;
+    line-height: 1.25;
+  }
+  .pf-t td.c-sym {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+}
+@media (max-width: 700px) {
+  /* acima de mil dólares os centavos saem no celular; números um degrau menores para caberem quatro colunas */
+  .pf-t .pf-dec {
+    display: none;
+  }
+  .pf-t td.num .c2 {
+    font-size: 12.5px;
+  }
+  .pf-t td.c-sym {
+    white-space: normal;
+  }
+  .pf-t {
+    column-gap: 6px;
+  }
+  /* a linha é subgrade: o vão vem da tabela (o 14 px antigo da linha somava 70 px e empurrava a última coluna para fora) */
+  .pf-t tr,
+  .pf-t thead tr {
+    column-gap: inherit;
+  }
+}
+@media (max-width: 700px) {
+  .pf-t th.num {
+    white-space: normal;
+    line-height: 1.25;
+  }
+}
+@media (min-width: 701px) {
+  /* "Sinais ?" passava 33 px da coluna estreita dos ícones */
+  .pf-t th.c-sig {
+    min-width: max-content;
+    width: 1%;
   }
 }

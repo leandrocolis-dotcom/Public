@@ -428,7 +428,7 @@ export function brazilTable(v, hide = []) {
   const off = new Set(hide);
   const hideCls = [...off].map((k) => ` hide-${k}`).join("");
   const mCols = ["val", "tot"].filter((k) => !off.has(k)).length;
-  const mGrid = `minmax(0, 1fr)${" minmax(max-content, 1fr)".repeat(mCols)}`;
+  const mGrid = `minmax(64px, 1fr)${" auto".repeat(mCols)}`;
   const rows = v.items
     .map((i) => `<tr>
       <td class="c-sym"><span class="tk pf-prod">${esc(i.name)}</span> <button class="pf-edit" data-action="btg-item-edit" data-idx="${i.idx}" title="Editar produto" aria-label="Editar ${esc(i.name)}">✎</button><small class="c2s nm">${esc(i.kind)}${i.due ? ` · vence ${esc(i.due)}` : ""}</small></td>

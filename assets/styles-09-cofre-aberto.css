@@ -662,3 +662,25 @@ html.ap-full-on body {
   line-height: 1;
   box-shadow: 0 2px 10px rgb(0 0 0 / 0.35);
 }
+
+/* Tabelas que viram grade no celular (Carteira): o espaçamento e a altura de 44 px das células do Cofre Aberto
+   desmontavam a grade (cabeçalho em caixas, ativo espremido e números empurrados para fora; 10/12/2026). */
+@media (max-width: 700px) {
+  html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
+    :is(.pf-t, .desk-tbl)
+    :is(td, th) {
+    height: auto;
+    padding: 0;
+    background: none;
+    border-bottom: 0;
+  }
+}
+@media (max-width: 600px) {
+  html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
+    .mc-grid
+    .tw
+    td {
+    height: auto;
+    padding: 0;
+  }
+}

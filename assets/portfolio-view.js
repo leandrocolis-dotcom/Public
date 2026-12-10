@@ -24,6 +24,11 @@ const usd = (x, d = 2) =>
   Number.isFinite(x) ? `${x < 0 ? "−" : ""}US$ ${num(Math.abs(x), d)}` : "–";
 const usdSigned = (x) =>
   Number.isFinite(x) ? `${x > 0 ? "+" : x < 0 ? "−" : ""}US$ ${num(Math.abs(x), 2)}` : "–";
+/** Na tabela, o "US$" vai num span: no celular ele some (o cabeçalho diz "US$") e sobra lugar para o ativo. */
+const cur = (s) =>
+  s
+    .replace("US$ ", '<span class="pf-cur">US$ </span>')
+    .replace(/(\d{1,3}(?:,\d{3})+)(\.\d+)$/, '$1<span class="pf-dec">$2</span>');
 const KIND = {
   entry: { label: "Entrada", tone: "buy", icon: "▲" },
   exit: { label: "Saída", tone: "sell", icon: "▼" },
@@ -240,9 +245,9 @@ export function viewPortfolio(ctx) {
         <td class="c-sym"><span class="tk">${esc(r.sym)}</span>${copySymBtn(r.sym)}${nameTip(r.name)}${r.leveraged ? ` <span class="pf-lev" title="ETF alavancado ou inverso">alav</span>` : ""} <button class="pf-edit" data-action="hold-edit" data-hold-sym="${esc(r.sym)}" title="Editar posição" aria-label="Editar posição de ${esc(r.sym)}">✎</button><small class="c2s nm">${esc(r.name ?? "")}</small><small class="c2s m-px"><span${tickAttr(`${r.sym}:m`, r.price)}>${num(r.price, 2)}</span>${approx(r)}</small></td>
         <td class="num c-qty">${two(`${qtyTxt(r.qty)}${copyBtn(r.qty, "quantidade", r.sym, 6)}`, `${num(r.avg, 2)}${copyBtn(r.avg, "preço médio", r.sym, 4)}`)}</td>
         <td class="num c-px">${two(`<span${tickAttr(r.sym, r.price)}>${num(r.price, 2)}</span>${approx(r)}`, ext)}</td>
-        <td class="num c-val">${two(usd(r.value, 0), share(acct ? r.value / acct : r.weight))}</td>
-        <td class="num c-day">${two(usdSigned(r.dayPL), pct(r.dayPLPct, 2), cls(r.dayPLPct))}</td>
-        <td class="num c-tot">${two(usdSigned(r.netPL), pct(r.netPLPct, 1), cls(r.netPLPct))}</td>
+        <td class="num c-val">${two(cur(usd(r.value, 0)), share(acct ? r.value / acct : r.weight))}</td>
+        <td class="num c-day">${two(cur(usdSigned(r.dayPL)), pct(r.dayPLPct, 2), cls(r.dayPLPct))}</td>
+        <td class="num c-tot">${two(cur(usdSigned(r.netPL)), pct(r.netPLPct, 1), cls(r.netPLPct))}</td>
         <td class="c-sig">${sigCell(r.sym, sg, !!ctx.sigOpen?.[r.sym], sh)}</td></tr>`;
     })
     .join("");
@@ -250,7 +255,7 @@ export function viewPortfolio(ctx) {
   const hideCls = [...hide].map((k) => ` hide-${k}`).join("");
   // celular: ativo + colunas de número visíveis + sinais, numa grade única (cabeçalho e linhas alinhados)
   const mCols = ["val", "day", "tot"].filter((k) => !hide.has(k)).length;
-  const mGrid = `minmax(0, 1fr)${" minmax(max-content, 1fr)".repeat(mCols)}${hide.has("sig") ? "" : " 28px"}`;
+  const mGrid = `minmax(64px, 1fr)${" auto".repeat(mCols)}${hide.has("sig") ? "" : " 28px"}`;
   const colMenu = open.cols
     ? `<div class="pf-cols" role="group" aria-label="Colunas visíveis">${PF_COLS.map(([k, l]) => `<button class="pf-col" data-pf-col="${k}" aria-pressed="${!hide.has(k)}">${hide.has(k) ? "○" : "●"} ${l}</button>`).join("")}</div>`
     : ""; // prettier-ignore
@@ -264,8 +269,8 @@ export function viewPortfolio(ctx) {
         <div class="pf-sec">
         <div class="pf-bar"><span class="lab">${btg ? "🌎 Internacional" : "Posições"} · ${v.rows.length}</span><span class="pf-acts"><button class="btn small${open.cols ? " on" : ""}" data-pf-open="cols" aria-expanded="${!!open.cols}">Colunas</button><button class="btn small" data-action="hold-add">+ Ativo</button><button class="btn small" data-an-act="analyze-portfolio">Analisar</button>${toSettings.replace('class="btn"', `class="btn small" title="${btg ? "Importar do Investing: vale por cima da foto do BTG até a próxima leitura com as posições do exterior" : "Importar a carteira do Investing"}"`)}</span></div>
         ${colMenu}
-        <div class="tw pf-tw2"><table class="pf-t${hideCls}" data-sortable="pf2" data-tt-filter style="--pf-gc: ${mGrid}"><thead><tr><th class="c-sym">Ativo<span class="pf-mo"> · preço</span></th><th class="num c-qty">Qtd · PM</th><th class="num c-px">Preço</th><th class="num c-val">Valor<span class="pf-dk"> · peso${hq("weight")}</span></th><th class="num c-day">Dia</th><th class="num c-tot">Total</th><th class="c-sig">Sinais${hq("sigs")}</th></tr></thead><tbody>${rows}</tbody>
-        <tfoot>${btg ? `<tr><td class="c-sym" title="Caixa disponível para investir">Caixa <button class="pf-edit" data-action="btg-cash-edit" title="Editar caixa" aria-label="Editar caixa em dólar">✎</button></td><td class="c-qty"></td><td class="c-px"></td><td class="num c-val">${two(usd(btg.v.cashUsd, 0), share(acct ? btg.v.cashUsd / acct : NaN))}</td><td class="num c-day"></td><td class="num c-tot"></td><td class="c-sig"></td></tr>` : ""}<tr><td class="c-sym"><b>Total</b></td><td class="c-qty"></td><td class="c-px"></td><td class="num c-val">${two(`<b>${usd(acct ?? v.total, 0)}</b>`, "100%")}</td><td class="num c-day">${two(usdSigned(v.dayPL), pct(v.dayPLPct, 2), cls(v.dayPL))}</td><td class="num c-tot">${two(usdSigned(v.netPL), pct(v.netPLPct, 1), cls(v.netPL))}</td><td class="c-sig"></td></tr></tfoot></table></div>
+        <div class="tw pf-tw2"><table class="pf-t${hideCls}" data-sortable="pf2" data-tt-filter style="--pf-gc: ${mGrid}"><thead><tr><th class="c-sym">Ativo<span class="pf-mo"> · preço</span></th><th class="num c-qty">Qtd · PM</th><th class="num c-px">Preço</th><th class="num c-val">Valor<span class="pf-mo"> US$</span><span class="pf-dk"> · peso${hq("weight")}</span></th><th class="num c-day">Dia</th><th class="num c-tot">Total</th><th class="c-sig">Sinais${hq("sigs")}</th></tr></thead><tbody>${rows}</tbody>
+        <tfoot>${btg ? `<tr><td class="c-sym" title="Caixa disponível para investir">Caixa <button class="pf-edit" data-action="btg-cash-edit" title="Editar caixa" aria-label="Editar caixa em dólar">✎</button></td><td class="c-qty"></td><td class="c-px"></td><td class="num c-val">${two(cur(usd(btg.v.cashUsd, 0)), share(acct ? btg.v.cashUsd / acct : NaN))}</td><td class="num c-day"></td><td class="num c-tot"></td><td class="c-sig"></td></tr>` : ""}<tr><td class="c-sym"><b>Total</b></td><td class="c-qty"></td><td class="c-px"></td><td class="num c-val">${two(`<b>${cur(usd(acct ?? v.total, 0))}</b>`, "100%")}</td><td class="num c-day">${two(cur(usdSigned(v.dayPL)), pct(v.dayPLPct, 2), cls(v.dayPL))}</td><td class="num c-tot">${two(cur(usdSigned(v.netPL)), pct(v.netPLPct, 1), cls(v.netPL))}</td><td class="c-sig"></td></tr></tfoot></table></div>
         <p class="pf-note">${btg ? "Foto do BTG × preço ao vivo" : `Importada em ${fmtDT(new Date(pf.importedAt))}`} ${it(`${btg ? "Quantidades da foto do BTG × preço ao vivo (* = preço da foto). " : ""}Toque num ativo para detalhes · ✎ edita${btg ? " (ajuste manual, se a leitura do BTG falhar)" : ""} · ≈ estimado fora do pregão.`)}${hq("pfHelp")}</p>
         </div>
         ${

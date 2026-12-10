@@ -2053,3 +2053,22 @@ button.desk-m {
 .drawer:has(#apChart) .drawer-box {
   touch-action: pan-x pan-y;
 }
+
+/* Painéis de mercado (10/12/2026): nome e horário da linha quebram em vez de sumir em reticências
+   ("fechado · qua 09/12 18:26", "Bolsa × caixa (Tesouro Selic)"); par de tickers longo quebra na barra. */
+.dp td.n .nm,
+.dp .ts,
+.dp td.n {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+}
+.dp td.v.dim {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+/* coluna de variação com texto ("abaixo de 90") quebra em vez de vazar na largura fixa */
+.dp td.c {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
