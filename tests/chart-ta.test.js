@@ -8,6 +8,7 @@ import {
   indOn,
   measure,
   rsi,
+  rsiReading,
   smaOf,
 } from "../assets/chart-ta.js";
 import { clampOffset } from "../assets/drawer-drag.js";
@@ -96,5 +97,35 @@ describe("janela central móvel", () => {
   it("não some da tela: sobra pelo menos 96 px; o topo nunca sobe além da tela", () => {
     expect(clampOffset(5000, 5000, box, view)).toEqual({ dx: 904, dy: 654 });
     expect(clampOffset(-5000, -5000, box, view)).toEqual({ dx: -904, dy: -150 });
+  });
+});
+
+describe("leitura do IFR (rsiReading)", () => {
+  it("classifica as quatro zonas com a frase certa", () => {
+    expect(rsiReading(74)).toEqual({
+      zone: "sobrecompra",
+      text: "IFR 74: sobrecompra — alta forte, mas esticada; risco maior de pausa/correção.",
+    });
+    expect(rsiReading(62).zone).toBe("alta");
+    expect(rsiReading(62).text).toBe("IFR 62: neutro com viés de alta — compradores no controle.");
+    expect(rsiReading(41).zone).toBe("baixa");
+    expect(rsiReading(41).text).toContain("vendedores no controle");
+    expect(rsiReading(25).zone).toBe("sobrevenda");
+    expect(rsiReading(25).text).toContain("pode haver repique");
+  });
+
+  it("fronteiras seguem o número mostrado (arredondado)", () => {
+    expect(rsiReading(70).zone).toBe("sobrecompra");
+    expect(rsiReading(69.6).zone).toBe("sobrecompra");
+    expect(rsiReading(69.4).zone).toBe("alta");
+    expect(rsiReading(50).zone).toBe("alta");
+    expect(rsiReading(49.4).zone).toBe("baixa");
+    expect(rsiReading(30).zone).toBe("sobrevenda");
+    expect(rsiReading(30.6).zone).toBe("baixa");
+  });
+
+  it("sem valor não lê nada", () => {
+    expect(rsiReading(null)).toEqual({ zone: null, text: "" });
+    expect(rsiReading(NaN).zone).toBeNull();
   });
 });

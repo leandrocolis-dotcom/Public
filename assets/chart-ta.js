@@ -69,6 +69,23 @@ export const measure = (p0, p1, i0, i1) => ({
   bars: Math.abs(i1 - i0),
 });
 
+/**
+ * Leitura em português do último IFR (pura): zona e uma frase curta para quem não lê o número.
+ * ≥ 70 sobrecompra · 50–70 neutro com viés de alta · 30–50 neutro com viés de baixa · ≤ 30 sobrevenda.
+ */
+export function rsiReading(v) {
+  if (!Number.isFinite(v)) return { zone: null, text: "" };
+  const r = Math.round(v); // a zona segue o número mostrado (69,6 aparece "70" → sobrecompra)
+  const n = `IFR ${num(r, 0)}`;
+  if (r >= 70)
+    return { zone: "sobrecompra", text: `${n}: sobrecompra — alta forte, mas esticada; risco maior de pausa/correção.` }; // prettier-ignore
+  if (r <= 30)
+    return { zone: "sobrevenda", text: `${n}: sobrevenda — queda forte, mas esticada; pode haver repique.` }; // prettier-ignore
+  if (r >= 50)
+    return { zone: "alta", text: `${n}: neutro com viés de alta — compradores no controle.` };
+  return { zone: "baixa", text: `${n}: neutro com viés de baixa — vendedores no controle.` };
+}
+
 /** Indicadores que existem e os ligados por padrão. */
 export const INDICATORS = [
   ["ma20", "MM20"],

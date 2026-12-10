@@ -1992,9 +1992,37 @@ button.desk-m {
   height: 360px;
 }
 .ap-rsi {
-  height: 96px;
+  height: 120px;
   margin-top: 4px;
   border-top: 1px solid var(--line);
+}
+/* leitura do último IFR embaixo do painel (rsiReading em chart-ta.js) */
+.ap-rsi-read {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin-top: 6px;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+.ap-rsi-read[hidden] {
+  display: none;
+}
+.ap-rsi-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--text-3);
+  transform: translateY(-1px);
+}
+.ap-rsi-read[data-z="sobrecompra"] .ap-rsi-dot {
+  background: var(--sell);
+}
+.ap-rsi-read[data-z="sobrevenda"] .ap-rsi-dot {
+  background: var(--buy);
 }
 .ap-plot[data-tool]:not([data-tool="cross"]) canvas {
   cursor: crosshair;

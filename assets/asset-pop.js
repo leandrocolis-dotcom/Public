@@ -9,7 +9,8 @@ import { barsKey, getBars, peekBars } from "./bars-hub.js";
 import { alpha, pal } from "./theme.js";
 import { savePrefs, state } from "./state.js";
 import { bindChartFull } from "./chart-full.js";
-import { INDICATORS, TOOLS, addDrawing, bollinger, drawingsFor, indOn, rsi, shortLab, smaOf, taPlugin } from "./chart-ta.js"; // prettier-ignore
+import { INDICATORS, TOOLS, addDrawing, bollinger, drawingsFor, indOn, rsi, rsiReading, shortLab, smaOf, taPlugin } from "./chart-ta.js"; // prettier-ignore
+import { it } from "./info-tips.js";
 import { mkt } from "./market.js";
 import { fetchQuotes, hubQuote } from "./quote-hub.js";
 import { meanOrNull as mean } from "./num-util.js";
@@ -188,6 +189,7 @@ export function assetPanelHtml(sym, local, fb = null, head = "") {
         <div class="chart-box ap-rsi" id="apRsiBox"${on.rsi ? "" : " hidden"}><canvas id="apRsi"></canvas></div>
       </div>
     </div>
+    <div class="ap-rsi-read" id="apRsiRead" data-keep${on.rsi ? "" : " hidden"}></div>
     <p class="note" id="apNote">Com médias de 50 e 200 dias.</p>
     <div class="ap-sec ap-ranges">
       ${rangeBar(live.dl == null && q.fb ? "Faixa do último pregão" : "Faixa do dia", q.dl, q.dh, price, d)}
@@ -391,25 +393,58 @@ function taFor(sym, mode, labels, close, ref, d) {
   return ta.plugin;
 }
 
-/** Sombreado leve de sobrecompra (>70) e sobrevenda (<30) atrás da linha do IFR. */
+/**
+ * Zonas do IFR atrás da linha: sobrecompra (70–100) em vermelho, sobrevenda (0–30) em verde, com rótulos
+ * curtos dentro das zonas. Painel baixo (< 90 px, celular deitado/tela cheia) fica só com os rótulos curtos.
+ */
 function rsiZones(p) {
   return {
     id: "rsiZones",
     beforeDatasetsDraw(ch) {
       const { ctx, chartArea: a, scales } = ch;
       if (!a || !scales.y) return;
+      const y = (v) => scales.y.getPixelForValue(v);
       const band = (from, to, col) => {
-        const y1 = scales.y.getPixelForValue(from);
-        const y2 = scales.y.getPixelForValue(to);
-        ctx.save();
-        ctx.fillStyle = alpha(col, 0.12);
-        ctx.fillRect(a.left, Math.min(y1, y2), a.right - a.left, Math.abs(y2 - y1));
-        ctx.restore();
+        ctx.fillStyle = alpha(col, 0.16);
+        ctx.fillRect(a.left, Math.min(y(from), y(to)), a.right - a.left, Math.abs(y(to) - y(from)));
       };
+      ctx.save();
       band(100, 70, p.sell);
       band(30, 0, p.buy);
+      const h = a.bottom - a.top;
+      const w = a.right - a.left;
+      const short = h < 90;
+      ctx.font = `600 ${short ? 10 : 11}px ${p.ui || "system-ui, sans-serif"}`;
+      ctx.textBaseline = "middle";
+      ctx.textAlign = "left";
+      const x = a.left + 6;
+      ctx.fillStyle = p.sell;
+      ctx.fillText("Sobrecompra >70", x, y(85));
+      ctx.fillStyle = p.buy;
+      ctx.fillText("Sobrevenda <30", x, y(15));
+      if (!short) {
+        ctx.fillStyle = p.text3;
+        ctx.fillText("Neutra", x, y(60));
+        ctx.textAlign = "right";
+        ctx.textBaseline = "bottom";
+        ctx.fillText(w >= 260 ? "50 · alta acima / baixa abaixo" : "50", a.right - 6, y(50) - 2);
+      }
+      ctx.restore();
     },
   };
+}
+
+/** Frase do último IFR embaixo do painel (zona + leitura curta). */
+function paintRsiRead(r, on) {
+  const el = document.getElementById("apRsiRead");
+  if (!el) return;
+  let last = null;
+  for (let i = r.length - 1; i >= 0 && last == null; i--) if (Number.isFinite(r[i])) last = r[i];
+  const rd = on ? rsiReading(last) : { zone: null, text: "" };
+  el.hidden = !rd.zone;
+  if (!rd.zone) return;
+  el.dataset.z = rd.zone;
+  el.innerHTML = `<span class="ap-rsi-dot" aria-hidden="true"></span><span>${esc(rd.text)}</span>${it("IFR 14 (índice de força relativa, 0 a 100) mede a força das altas contra as quedas nas últimas 14 barras da janela. Acima de 70 = sobrecompra; abaixo de 30 = sobrevenda; acima de 50 os compradores dominam, abaixo de 50 os vendedores. Zona extrema mostra movimento forte e esticado, não um sinal de virada por si só.")}`; // prettier-ignore
 }
 
 /** Painel do IFR 14 embaixo do gráfico (mesmos rótulos). */
@@ -418,15 +453,16 @@ function paintRsi(labels, close, from = 0) {
   if (!box) return;
   const on = indOn(state.prefs).rsi;
   box.hidden = !on;
-  if (!on) return;
+  if (!on) return paintRsiRead([], false);
   const r = rsi(close).slice(from);
+  paintRsiRead(r, true);
   const p = pal();
   drawerChart("apRsi", {
     type: "line",
     data: { labels, datasets: [
       { label: "IFR 14", data: r, borderColor: TOUCH, borderWidth: 1.3, pointRadius: 0 },
       { label: "70", data: r.map(() => 70), borderColor: p.sell, borderWidth: 1, borderDash: [3, 4], pointRadius: 0 },
-      { label: "50", data: r.map(() => 50), borderColor: p.line2, borderWidth: 1, pointRadius: 0 },
+      { label: "50", data: r.map(() => 50), borderColor: p.text3, borderWidth: 1, borderDash: [3, 4], pointRadius: 0 },
       { label: "30", data: r.map(() => 30), borderColor: p.buy, borderWidth: 1, borderDash: [3, 4], pointRadius: 0 },
     ] }, // prettier-ignore
     plugins: [rsiZones(p)],
