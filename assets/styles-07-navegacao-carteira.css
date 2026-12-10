@@ -2374,3 +2374,16 @@ html:root body #view[data-swipe-in="left"] {
     text-align: right;
   }
 }
+/* ⧉ de copiar qtd/PM na 2ª linha do celular: alvo de toque ~32 px sem mexer no alinhamento */
+@media (max-width: 700px) {
+  .pf-t .m-px .pf-copy {
+    position: relative;
+    padding: 0 0 0 4px;
+    font-size: 12px;
+  }
+  .pf-t .m-px .pf-copy::after {
+    content: "";
+    position: absolute;
+    inset: -10px -10px;
+  }
+}
