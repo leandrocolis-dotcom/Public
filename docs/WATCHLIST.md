@@ -84,3 +84,14 @@ Chips acima da tabela: **Quadrante** (Liderando, Ganhando força, Perdendo forç
 - Filtro "IFR": uma faixa por camada (< 30 sobrevenda, 30–50, 50–70, > 70 sobrecompra, ≥ 50, < 50); as escolhidas valem juntas; camada sem valor não passa.
 - ✅ = bom ponto de entrada de compra: `rsiFilter` do IFR inteligente "favorável" (regime/momento a favor, sem exaustão, divergência ou failure swing contra) e 5m < 70. Filtro "Só entrada ✅". Ordena com ✅ primeiro.
 - `assets/watch-rsi4.js` (puro, `tests/watch-rsi4.test.js`). Modo sombra: a regra não tem validação estatística aprovada; não gera ordem nem aviso.
+
+## Tela leve, menu de colunas agrupado e arrasto (10/12/2026, pedido do usuário)
+
+Substitui as seções "Colunas", "IFR 14" e "IFR 4 camadas" acima (ficam como histórico).
+
+- **IFR 4 camadas saiu** (coluna e filtros por faixa/“Só entrada ✅”). `assets/watch-rsi4.js` fica só porque o `trackRsi` usa `rsiEntry` no aviso `entry` das listas.
+- **IFR 14 = motor do IFR inteligente**: a coluna "IFR 14" mostra o IFR 14 de 5 min de `rsiFramesOf(...).m5` (barras `win=rsi`, só fechadas do pregão regular; `*` = barra aberta), o MESMO número da Alocação › IFR inteligente e do gráfico do ativo. Antes, o número grande era o IFR **diário** (conta própria), daí a diferença. O diário virou a coluna opcional "IFR diário" (`rsid`). Conferido no navegador em 10/12/2026: 6 de 6 ativos iguais a 1 casa.
+- **⚙ Colunas** = menu suspenso com um grupo por linha (Principal, Subindo 1 min…5 h, IFR 14, Tendência do dia, Análise), opções lado a lado para ticar; tocar no nome do grupo liga/desliga o grupo inteiro; "Voltar ao padrão". **Filtros** foi para um menu suspenso igual (estrelas, subindo em, aceleração, correlação, agulhas, laterais).
+- **Arrastar o título** da coluna muda a ordem (mouse: clicar e arrastar; dedo: segurar ~0,35 s). No computador a tabela rola de lado com o ativo fixo (`nostk`); no celular estreito segue virando blocos.
+- **Coluna escondida não busca dados** (`colNeeds`): padrão = Surf, Preço, Dia %, IFR 14 → só `win=trend`, `win=rsi`, cotação e análise. Saíram da carga padrão `win=m1`, `win=short` (rotação calculada e descartada desde que as colunas de quadrante saíram; o seletor Hoje/5 dias/8 sem/3 meses também saiu) e `win=hour`. Lista de 60 ativos (10/12, pós-mercado): tempo de CPU travada 3,6 s → 1,1 s em 25 s; pedidos à API 28 → 24.
+- `assets/watch-cols.js` (puro: `COL_GROUPS`, `colsLayout`, `setCols`, `dropCol`, `colNeeds`; `tests/watch-cols.test.js`). `prefs.watchCols.v = 3`; preferência antiga mantém a ordem e volta a visibilidade ao padrão leve.
