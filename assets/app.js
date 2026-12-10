@@ -73,6 +73,7 @@ import { openFlowAsset } from "./flow-view.js";
 import { readLog } from "./notif-log.js";
 import { showNote } from "./notif-center.js";
 import { enhanceTables, initTableTools, reloadTables } from "./table-tools.js";
+import { initTableStack, stackTables } from "./table-stack.js";
 import { initSettingsSync, syncCloud, watchCloud } from "./cloud-sync.js";
 import { FIELDS } from "./settings-sync.js";
 import { pushStatus, refreshPush } from "./push.js";
@@ -150,7 +151,7 @@ function renderFreshness() {
   document.getElementById("freshness").innerHTML =
     `<span class="pill ${f.level}${f.level === "ok" && sess === "closed" ? " closed" : ""}">${esc(sealLabel(f, sess, { mode: state.mode, live: !!state.live }))}</span>${
       at
-        ? `<span>Cotação de <b>${fmtDT(at)}</b><span class="fresh-tz"> (Brasília)</span> · ${ago(at)}</span>`
+        ? `<span><span class="fresh-lb">Cotação de </span><b>${fmtDT(at)}</b><span class="fresh-tz"> (Brasília)</span> · ${ago(at)}</span>`
         : ""
     }<span class="muted">${esc(src)}</span>${routineChip()}${state.mode === "off" && sess === "open" ? `<span class="pill warn" title="Preços de pré/pós-mercado e futuros como proxy">Off market</span>` : ""}<span id="countdown" class="muted"></span>`;
 
@@ -357,6 +358,8 @@ function render(opts) {
   if (enter) window.scrollTo({ top: 0, behavior: "instant" });
   enhance(view, { tab: viewKey, enter });
   enhanceTables(view);
+  stackTables(view);
+  initTableStack();
   initCardFold();
   foldCards(view, state.prefs.tab);
   flashTicks(view);

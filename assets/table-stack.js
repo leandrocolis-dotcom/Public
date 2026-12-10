@@ -1,0 +1,86 @@
+// Tabelas largas no celular (10/12/2026, pedido do usuário: nada de tela distorcida ou rolando de lado).
+// Tabela de dados dentro de um contêiner com rolagem lateral que não cabe na largura do celular vira
+// blocos: cada linha um cartão, o 1º campo como título e os demais com o nome da coluna ao lado.
+// O CSS (`table.tstk`) só age até 700 px; no computador a tabela segue igual.
+
+const WRAP = ".tw, .table-wrap, .tbl-scroll, .tbl-wrap";
+const SKIP = ".pf-t, .desk-tbl, .al-table, .al-lad-t, .nostk, .tt-cal";
+const NARROW = 700;
+
+/** Nomes das colunas a partir das linhas do cabeçalho, abrindo `colspan` (a última linha manda). */
+export function headerLabels(rows) {
+  const out = [];
+  for (const row of rows) {
+    let i = 0;
+    for (const { text, span } of row) {
+      for (let k = 0; k < Math.max(1, span || 1); k++) {
+        if (text || !out[i]) out[i] = text;
+        i++;
+      }
+    }
+  }
+  return out.map((t) => t ?? "");
+}
+
+/** Texto do cabeçalho sem o "i" das explicações nem setas de ordenação. */
+function thText(th) {
+  const c = th.cloneNode(true);
+  for (const x of c.querySelectorAll(".it, .pd-i, .tt-arrow, button, svg")) x.remove();
+  return c.textContent
+    .replace(/[▲▼↑↓⇅]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function labelTable(table) {
+  const head = table.tHead;
+  if (!head) return false;
+  const labels = headerLabels(
+    [...head.rows].map((r) => [...r.cells].map((th) => ({ text: thText(th), span: th.colSpan }))),
+  );
+  for (const tb of [...table.tBodies, table.tFoot].filter(Boolean)) {
+    for (const tr of tb.rows) {
+      let i = 0;
+      for (const td of tr.cells) {
+        const l = td.colSpan > 1 ? "" : labels[i];
+        if (l && td.dataset.l !== l) td.dataset.l = l;
+        if (td.colSpan > 1) td.classList.add("tstk-full");
+        i += td.colSpan || 1;
+      }
+    }
+  }
+  return true;
+}
+
+/** Marca as tabelas largas de `root` para virarem blocos no celular. */
+export function stackTables(root) {
+  if (!root || typeof window === "undefined") return;
+  const narrow = window.innerWidth <= NARROW;
+  for (const table of root.querySelectorAll("table")) {
+    const wrap = table.closest(WRAP);
+    if (!wrap || table.matches(SKIP)) continue;
+    if (!narrow) continue; // a marca fica; o CSS só vale até 700 px
+    if (table.classList.contains("tstk")) {
+      labelTable(table); // linhas novas (filtro, ordenação, atualização) ganham o nome da coluna
+      continue;
+    }
+    if (table.scrollWidth <= wrap.clientWidth + 2) continue;
+    if (labelTable(table)) table.classList.add("tstk");
+  }
+}
+
+let obs = null;
+let raf = 0;
+/** Refaz a marcação quando a tela muda de tamanho ou a aba redesenha uma tabela depois do render. */
+export function initTableStack() {
+  if (obs || typeof window === "undefined") return;
+  const view = document.getElementById("view");
+  if (!view) return;
+  const run = () => {
+    cancelAnimationFrame(raf);
+    raf = requestAnimationFrame(() => stackTables(view));
+  };
+  obs = new MutationObserver(run);
+  obs.observe(view, { childList: true, subtree: true });
+  window.addEventListener("resize", run, { passive: true });
+}
