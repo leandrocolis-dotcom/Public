@@ -2361,3 +2361,15 @@ html:root body #view[data-swipe-in="left"] {
     display: none;
   }
 }
+/* cabeçalho da 1ª coluna no celular: "Ativo" à esquerda e "Preço · PM" alinhado sobre o preço ao vivo */
+@media (max-width: 700px) {
+  .pf-t th.c-sym {
+    display: flex;
+    align-items: flex-end;
+    gap: 6px;
+  }
+  .pf-t th.c-sym .pf-mo-px {
+    margin-left: auto;
+    text-align: right;
+  }
+}
