@@ -6,3 +6,6 @@ Keep context low: Grep before Read, targeted reads only.
 
 # Rules
 Concise responses. No overengineering. No unrequested extras.
+
+# Teste antes de deploy (regra fixa do usuário, 11/12/2026)
+Toda funcionalidade criada, corrigida ou alterada passa pela habilidade `feature-qa` (`.claude/skills/feature-qa/SKILL.md`) e pelo agente `feature-qa` (`.claude/agents/feature-qa.md`) ANTES do merge/deploy e antes de dizer "pronto": critério = pedido literal do usuário; foto do usuário = Caso 0 reproduzido antes e depois; matriz PC (mouse) × celular (toque) × larguras × telas × estados de horário × dados × full stack, em local e em produção. Só dizer "Concluído" com tudo verificado; senão "Publicado, falta confirmar X no seu aparelho" ou "Não concluído".
