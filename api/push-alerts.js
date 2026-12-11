@@ -104,6 +104,10 @@ function allocFor(u, quotes) {
  * Avisos do IFR com o app fechado (11/12/2026): barras de 5 min com pré/pós (win=rsix) dos ativos que cada usuário
  * acompanha ou avisa por lista (prefs da nuvem `u.cp`); mesma conta do trackRsi do app. Fora do pré/pregão/pós: nada.
  */
+/** Algum lote traz a barra de 5 min que começa em `t0` (segundos)? */
+export const hasBarAt = (bars, t0) =>
+  bars.some((b) => Object.values(b?.series ?? {}).some((s) => s?.t?.includes(t0)));
+
 export async function rsiAlertsAll(users, get, nowS = Date.now() / 1000) {
   const ses = usSession();
   if (ses === "closed") return {};
@@ -119,10 +123,16 @@ export async function rsiAlertsAll(users, get, nowS = Date.now() / 1000) {
   const lots = [];
   for (let i = 0; i < syms.length; i += 40) lots.push(syms.slice(i, i + 40));
   const enc = (l) => encodeURIComponent(l.join(","));
-  const [q, ...bars] = await Promise.all([
-    get(`api/quotes?only=1&extra=${enc(syms)}`),
-    ...lots.map((l) => get(`api/intraday?symbols=${enc(l)}&win=rsix`)),
-  ]);
+  const fetchBars = (tag = "") =>
+    Promise.all(lots.map((l) => get(`api/intraday?symbols=${enc(l)}&win=rsix${tag}`)));
+  let [q, bars] = await Promise.all([get(`api/quotes?only=1&extra=${enc(syms)}`), fetchBars()]);
+  // barra recém-fechada ainda não publicada (nenhum ativo tem a barra que fechou na virada): busca de novo
+  // 15 s depois, furando o cache, em vez de deixar o aviso para o minuto seguinte
+  if (sec < 20 && !hasBarAt(bars, Math.floor(nowS / 300) * 300 - 300)) {
+    await new Promise((r) => setTimeout(r, 15e3));
+    bars = await fetchBars("&r=1");
+  }
+  if (sec < 20) nowS = Date.now() / 1000;
   const series = Object.assign({}, ...bars.map((b) => b?.series ?? {}));
   const out = {};
   for (const u of users) {
