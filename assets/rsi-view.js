@@ -31,6 +31,7 @@ import {
 import { rsiEntry } from "./watch-rsi4.js";
 import { watchLists } from "./watchlist.js";
 import { RANK_LABEL, entryScore, strongDown } from "./ifr-rank.js";
+import { TR_OPTS, TR_RANK, shortTrend } from "./ifr-trend.js";
 import { DIV_OPTS, divKey, ifrPass, matchQ, normIfrF, toggleIn } from "./ifr-filter.js";
 
 const STATE_KEY = "pendulo.rsiState"; // estado dos avisos (só no aparelho: evita gravação a cada cotação na nuvem)
@@ -141,7 +142,14 @@ export function rsiReads(now = Date.now()) {
       const hi = Math.max(...cl.h.slice(j), live?.px ?? 0);
       (state.rsiStop ??= {})[sym] = { hi, atr: read.ctx?.atr ?? null, read, st: shownState(sym, read)?.st ?? null }; // prettier-ignore
     }
-    return { sym, read, live, tracked: trackedSet.has(sym), tail: ext ? tailInfo(s5) : null };
+    return {
+      sym,
+      read,
+      live,
+      tracked: trackedSet.has(sym),
+      tail: ext ? tailInfo(s5) : null,
+      tr: s5 ? shortTrend(s5) : null,
+    };
   });
   // resumo para a janela do ativo (painel do IFR): sem importar esta tela de lá
   state.rsiBrief = Object.fromEntries(rows.filter((x) => x.read.ok).map(({ sym, read }) => { const sm = shownState(sym, read); return [sym, { label: sm ? stateLabel(sm.st, read.side) : null, prov: !!sm?.prov, m60: read.mtf?.v?.m60 ?? null, mtf: read.mtf?.kind, pr: read.pr?.label }]; })); // prettier-ignore
@@ -252,6 +260,7 @@ function divCell(r) {
 
 /** Balões dos cabeçalhos: o que é, como ler e como combina com as outras colunas. */
 const TIP = {
+  tr: "SINAL PRINCIPAL. Tendência das últimas 3 h de pregão de hoje (36 barras de 5 min): ▲ Alta / ▼ Baixa = tendência estatística (t ≥ 2 e razão de variância ≥ 1,1); ↔ vai e volta; – sem tendência. Única leitura que bateu a entrada sorteada no teste de 55 pregões (+0,2% por operação, melhor deixando correr até ~2% sem stop curto), mas ainda sem pagar o custo com folga: use como filtro, não como garantia. Lê só a partir de ~12h30 de NY.",
   todo: 'A leitura toda em uma ação. Verde = comprar, rosado = proteger (subir stop, realizar ou reduzir), âmbar = aguardar, cinza = manter. Ativo da carteira em queda forte aparece no topo como "Proteger: queda forte".',
   rank: "0 a 100, maior = melhor para COMPRAR agora (50 = neutro). Soma ponderada: tendência 20, momento 15, exaustão baixa 12, movimento comprador 10, correção baixa 10, divergência 10, IFR 5m entre 50 e 68 8, estado 8, ✅ 4, preço agora 3. ≥ 70 = boa entrada; ≤ 35 = fuja da compra. A tabela já vem ordenada por ela. Pesos à mão, sem estudo estatístico.",
   entry:
@@ -278,6 +287,7 @@ function rankCell(r) {
 /** Colunas da tabela do IFR: a 1ª (ativo) fica fixa; as demais se movem, escondem e ordenam. */
 export const IFR_COLS = [
   { id: "sym", th: "Ativo", val: (r) => r.sym, td: (r) => `<button class="dg-tk" data-sym="${esc(r.sym)}" title="Abrir o gráfico">${esc(r.sym)}</button>${nameTip(r.name)}` }, // prettier-ignore
+  { id: "tr", th: "Tendência curta", tip: TIP.tr, val: (r) => TR_RANK[r.tr?.key] ?? 4, td: trCell }, // prettier-ignore
   { id: "todo", th: "O que fazer", tip: TIP.todo, val: (r) => TONE_RANK[r.todo.tone] ?? 9, td: (r) => `<span class="dg-todo ${TONE_CLS[r.todo.tone] ?? "dim"}" title="${esc((r.todo.tip ?? "") + (r.todo.pending ? ` Mudando para "${r.todo.pending}": confirma no fechamento da próxima barra.` : ""))}">${esc(r.todo.label)}${r.todo.pending ? " ⋯" : ""}</span>` }, // prettier-ignore
   { id: "rank", th: "Nota de entrada", num: true, tip: TIP.rank, val: (r) => r.rank?.score ?? null, td: rankCell }, // prettier-ignore
   { id: "entry", th: "Entrada", tip: TIP.entry, val: (r) => (r.entry ? 1 : 0), td: (r) => (r.entry ? "✅" : '<span class="dim">–</span>') }, // prettier-ignore
@@ -327,7 +337,15 @@ function listTabsHtml(f, lists, nTrack) {
  * O que fazer, Entrada, Divergência e Estado ganham "▾"; o menu abre embaixo da barra da tabela. Contagem = o que
  * ficaria com a opção (os outros filtros valendo).
  */
-const FLT_COLS = { todo: "tone", entry: "entry", div: "div", st: "st" };
+function trCell(r) {
+  const x = r.tr;
+  if (!x || x.key === "wait") return `<span class="dim" title="Precisa de 3 h de pregão de hoje">⏳${x?.need ? ` faltam ${x.need * 5} min` : ""}</span>`; // prettier-ignore
+  const t = Number.isFinite(x.t) ? ` <small>t ${x.t.toFixed(1)}</small>` : "";
+  if (x.key === "up") return `<b class="dg-todo up">▲ Alta</b>${t}`;
+  if (x.key === "down") return `<b class="dg-todo down">▼ Baixa</b>${t}`;
+  return `<span class="dim">${x.key === "rev" ? "↔ Vai e volta" : "– Sem tendência"}</span>`;
+}
+const FLT_COLS = { tr: "tr", todo: "tone", entry: "entry", div: "div", st: "st" };
 function fltBtn(f, id) {
   const k = FLT_COLS[id];
   if (!k) return "";
@@ -345,6 +363,9 @@ function fltMenu(f, all) {
   if (id === "todo") {
     title = "O que fazer";
     opts = TONES.filter(([t]) => t !== "all").map(([t, l]) => box(`data-ifr-chk="tones" value="${t}"`, f.tones.includes(t), l, cnt("tone", (r) => r.todo.tone === t), TONE_CLS[t] ?? "")).join(""); // prettier-ignore
+  } else if (id === "tr") {
+    title = "Tendência curta";
+    opts = TR_OPTS.map(([k, l]) => box(`data-ifr-chk="tr" value="${k}"`, f.tr.includes(k), l, cnt("tr", (r) => (r.tr?.key ?? "wait") === k), k === "up" ? "up" : k === "down" ? "down" : "dim")).join(""); // prettier-ignore
   } else if (id === "entry") {
     title = "Entrada";
     opts = box('data-ifr-chk="entry" value="1"', f.entry, "✅ Só bom ponto de entrada", cnt("entry", (r) => r.entry), "up"); // prettier-ignore
@@ -369,8 +390,9 @@ function filtersHtml(f) {
       `Divergência: ${[...DIV_OPTS, ["none", "sem"]].find(([x]) => x === k)?.[1] ?? k}`,
     ]),
     ...f.st.map((k) => [`st:${k}`, `Estado: ${STATES[k]?.label ?? k}`]),
+    ...f.tr.map((k) => [`tr:${k}`, `Tendência: ${TR_OPTS.find(([x]) => x === k)?.[1] ?? k}`]),
   ];
-  if (!pills.length) return `<p class="ifr-fhint dim">Filtre pelo ▾ ao lado do título das colunas O que fazer, Entrada, Divergência e Estado.</p>`; // prettier-ignore
+  if (!pills.length) return `<p class="ifr-fhint dim">Filtre pelo ▾ ao lado do título das colunas Tendência curta, O que fazer, Entrada, Divergência e Estado.</p>`; // prettier-ignore
   return `<div class="ifr-f" data-no-swipe>${pills.map(([v, l]) => `<button type="button" class="dg-chip on" data-ifr-unset="${esc(v)}" title="Tirar este filtro">${esc(l)} ×</button>`).join("")}<button type="button" class="btn small ghost" data-ifr-clear>Limpar filtros</button></div>`; // prettier-ignore
 }
 
@@ -390,9 +412,9 @@ export function rsiTableHtml(now = Date.now()) {
   const L = lists.find((l) => l.id === f.list);
   const inList = L ? new Set(upSyms(L)) : null;
   const nTrack = o.rows.filter((r) => r.tracked).length;
-  const all = o.rows.filter((r) => (inList ? inList.has(r.sym) : r.tracked)).map(({ sym, read, tail, live }) => ifrRow(sym, read, tail, live)); // prettier-ignore
+  const all = o.rows.filter((r) => (inList ? inList.has(r.sym) : r.tracked)).map(({ sym, read, tail, live, tr }) => ({ ...ifrRow(sym, read, tail, live), tr })); // prettier-ignore
   // ordem padrão (antes de arrastar): carteira em queda forte no topo; depois a melhor nota de entrada
-  all.sort((a, b) => b.alarm - a.alarm || (b.rank.score ?? -1) - (a.rank.score ?? -1) || (SEV[a.sm?.st] ?? 9) - (SEV[b.sm?.st] ?? 9)); // prettier-ignore
+  all.sort((a, b) => b.alarm - a.alarm || (TR_RANK[a.tr?.key] ?? 4) - (TR_RANK[b.tr?.key] ?? 4) || (b.rank.score ?? -1) - (a.rank.score ?? -1) || (SEV[a.sm?.st] ?? 9) - (SEV[b.sm?.st] ?? 9)); // prettier-ignore
   const rows = all.filter((r) => ifrPass(r, f));
   const cut = inList && inList.size > all.length ? ` · ${all.length} de ${inList.size} (limite de ${MAX_SYMS} ativos calculados)` : ""; // prettier-ignore
   const tools = `<input type="search" class="dg-q" data-ifr-q placeholder="Buscar ticker" value="${esc(f.q)}" aria-label="Buscar ticker" autocapitalize="characters">`; // prettier-ignore
@@ -437,7 +459,7 @@ if (typeof document !== "undefined") {
         k === "entry" ? { ...f, entry: false } : { ...f, [k === "tone" ? "tones" : k]: [] },
       );
     }
-    if ("ifrClear" in d) return setF({ ...f, tones: [], entry: false, div: [], st: [] });
+    if ("ifrClear" in d) return setF({ ...f, tones: [], entry: false, div: [], st: [], tr: [] });
   });
   document.addEventListener("change", (e) => {
     const ck = e.target.closest?.("input[data-ifr-chk]");

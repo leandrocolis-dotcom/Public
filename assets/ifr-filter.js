@@ -20,6 +20,7 @@ export function normIfrF(f) {
     entry: !!x.entry,
     div: arr(x.div),
     st: arr(x.st),
+    tr: arr(x.tr), // tendência curta (11/12/2026)
   };
 }
 
@@ -43,6 +44,7 @@ export function ifrPass(r, f, skip = null) {
   if (skip !== "entry" && f.entry && !r.entry) return false;
   if (skip !== "div" && f.div.length && !f.div.includes(divKey(r.div))) return false;
   if (skip !== "st" && f.st.length && !f.st.includes(r.sm?.st)) return false;
+  if (skip !== "tr" && f.tr?.length && !f.tr.includes(r.tr?.key ?? "wait")) return false;
   return true;
 }
 
@@ -55,4 +57,5 @@ export function toggleIn(f, key, val) {
 }
 
 /** Quantos filtros além da lista e da busca estão ligados. */
-export const ifrActive = (f) => f.tones.length + (f.entry ? 1 : 0) + f.div.length + f.st.length;
+export const ifrActive = (f) =>
+  f.tones.length + (f.entry ? 1 : 0) + f.div.length + f.st.length + (f.tr?.length ?? 0);
