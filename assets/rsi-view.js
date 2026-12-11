@@ -378,6 +378,17 @@ function fltBtn(f, id) {
   const open = openMenu === `col:${id}`;
   return ` <button type="button" class="dg-flt${n ? " on" : ""}" data-no-sort data-ifr-menu="col:${id}" aria-expanded="${open}" aria-label="Filtrar esta coluna" title="Filtrar esta coluna (várias escolhas)">▾${n ? `<small>${n}</small>` : ""}</button>`; // prettier-ignore
 }
+let menuPos = null; // posição do filtro aberto (fica ao marcar opções)
+function placeMenu(at) {
+  const m = document.querySelector(".ifr-fmenu");
+  if (!m) return;
+  const w = Math.min(m.offsetWidth, innerWidth - 16);
+  m.style.left = `${Math.max(8, Math.min(at.left, innerWidth - w - 8))}px`;
+  const below = at.bottom + 6;
+  m.style.top = `${below + m.offsetHeight > innerHeight - 8 ? Math.max(8, at.top - m.offsetHeight - 6) : below}px`;
+  m.style.visibility = "visible";
+  menuPos = { left: m.style.left, top: m.style.top };
+}
 function fltMenu(f, all) {
   const id = openMenu?.startsWith("col:") ? openMenu.slice(4) : null;
   if (!id || !FLT_COLS[id]) return "";
@@ -408,7 +419,7 @@ function fltMenu(f, all) {
     const sts = Object.keys(STATES).map((k) => [k, cnt("st", (r) => r.sm?.st === k)]).filter(([k, n]) => n || f.st.includes(k)); // prettier-ignore
     opts = sts.map(([k, n]) => box(`data-ifr-chk="st" value="${k}"`, f.st.includes(k), esc(STATES[k].label), n, STATES[k].tone)).join("") || '<span class="dim">Sem estado calculado ainda.</span>'; // prettier-ignore
   }
-  return `<div class="dg-menu ifr-fmenu" role="group" aria-label="Filtrar pela coluna ${title}"><b>${title}</b>${opts}<span class="ifr-fmenu-ft"><button type="button" class="btn small ghost" data-ifr-colclear="${id}">Limpar coluna</button><button type="button" class="btn small" data-ifr-menu="${openMenu}">Fechar</button></span></div>`; // prettier-ignore
+  return `<div class="dg-menu ifr-fmenu pop" style="${menuPos ? `left:${menuPos.left};top:${menuPos.top}` : "visibility:hidden"}" role="group" aria-label="Filtrar pela coluna ${title}"><b>${title}</b>${opts}<span class="ifr-fmenu-ft"><button type="button" class="btn small ghost" data-ifr-colclear="${id}">Limpar coluna</button><button type="button" class="btn small" data-ifr-menu="${openMenu}">Fechar</button></span></div>`; // prettier-ignore
 }
 
 /** Resumo dos filtros ligados (pílulas que removem) + Limpar filtros. */
@@ -482,7 +493,12 @@ if (typeof document !== "undefined") {
     const d = b.dataset;
     if (d.ifrMenu) {
       openMenu = openMenu === d.ifrMenu ? null : d.ifrMenu;
-      return hooks.render();
+      menuPos = null;
+      const at = b.getBoundingClientRect();
+      hooks.render();
+      // filtro da coluna abre colado no botão (antes ficava acima da tabela e a tela pulava)
+      if (openMenu?.startsWith("col:")) requestAnimationFrame(() => placeMenu(at));
+      return;
     }
     if (d.ifrList) {
       openMenu = null;
