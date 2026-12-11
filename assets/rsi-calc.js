@@ -18,6 +18,7 @@ export const RSI_CFG = Object.freeze({
     m60: Object.freeze({ min: 60, n: 14 }),
   }),
   extra: 6, // barras fechadas além do aquecimento (n + 1) para inclinação de 5 barras
+  settleS: 15, // o Yahoo publica o negócio 3–15 s depois: barra só é final se a busca foi ≥ 15 s após o fim dela
   staleBars: 3, // no pregão, última barra mais velha que 3 barras do tempo gráfico = desatualizado
 });
 
@@ -83,12 +84,15 @@ export function withEnds(b, span) {
  * IFR de um tempo gráfico. nowS = agora (s). Separa o valor intrabar do confirmado (última barra FECHADA).
  * Devolve { ok, reason, tf, n, closed: {t,h,l,c,v,r} (só fechadas), live, value, last (t da última fechada), stale }.
  */
-export function rsiFrame(bars, tfKey, nowS, { regular = true, cfg = RSI_CFG } = {}) {
+export function rsiFrame(bars, tfKey, nowS, { regular = true, cfg = RSI_CFG, asOf = null } = {}) {
   const { min, n } = cfg.tf[tfKey];
   let full = tfKey === "m1" || tfKey === "m5" ? withEnds(bars, min) : resample(bars, min);
   if (tfKey === "m60") full = withOlderHours(full, bars?.h60);
   let k = full.t.length;
-  while (k > 0 && full.end[k - 1] > nowS) k--; // barras ainda abertas ficam fora do confirmado
+  // fechada = terminou ANTES de os dados serem buscados (asOf), não só antes do relógio: barra que fechou depois da
+  // busca veio parcial e daria um IFR provisório como confirmado (11/12/2026: 60,44 → 60,69 na barra das 12h30)
+  const cut = Number.isFinite(asOf) ? Math.min(nowS, asOf - (cfg.settleS ?? 0)) : nowS;
+  while (k > 0 && full.end[k - 1] > cut) k--; // barras ainda abertas ficam fora do confirmado
   const cl = { t: full.t.slice(0, k), o: full.o.slice(0, k), h: full.h.slice(0, k), l: full.l.slice(0, k), c: full.c.slice(0, k), v: full.v.slice(0, k) }; // prettier-ignore
   const base = { tf: tfKey, n, min, g: bars?.g ?? 0 };
   if (cl.c.length < n + 1 + cfg.extra)
@@ -205,11 +209,14 @@ export function rsiFramesOf(s5, s1, nowS, { regular = true, ext = false } = {}) 
   if (!s5?.t?.length) return null;
   const b5 = ext ? withTail(s5) : regPart(s5);
   const r1 = s1 ? (ext ? withTail(s1) : regOnly(s1)) : null;
+  // `at` (ms) = hora da busca, gravada pela central de barras; sem ela vale o relógio
+  const asOf = (x) => (Number.isFinite(x?.at) ? Math.floor(x.at / 1000) : null);
+  const o5 = { regular, asOf: asOf(s5) };
   return {
-    m1: r1?.t?.length ? rsiFrame(r1, "m1", nowS, { regular }) : null,
-    m5: rsiFrame(b5, "m5", nowS, { regular }),
-    m15: rsiFrame(b5, "m15", nowS, { regular }),
-    m60: rsiFrame(b5, "m60", nowS, { regular }),
+    m1: r1?.t?.length ? rsiFrame(r1, "m1", nowS, { regular, asOf: asOf(s1) }) : null,
+    m5: rsiFrame(b5, "m5", nowS, o5),
+    m15: rsiFrame(b5, "m15", nowS, o5),
+    m60: rsiFrame(b5, "m60", nowS, o5),
   };
 }
 
