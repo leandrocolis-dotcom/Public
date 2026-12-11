@@ -31,7 +31,7 @@ import {
 import { rsiEntry } from "./watch-rsi4.js";
 import { watchLists } from "./watchlist.js";
 import { RANK_LABEL, entryScore, strongDown } from "./ifr-rank.js";
-import { DIV_OPTS, divKey, ifrActive, ifrPass, matchQ, normIfrF, toggleIn } from "./ifr-filter.js";
+import { DIV_OPTS, divKey, ifrPass, matchQ, normIfrF, toggleIn } from "./ifr-filter.js";
 
 const STATE_KEY = "pendulo.rsiState"; // estado dos avisos (só no aparelho: evita gravação a cada cotação na nuvem)
 const LOG_KEY = "pendulo.rsiLog"; // eventos registrados para validação posterior
@@ -302,7 +302,7 @@ const setF = (f) => {
   savePrefs();
   hooks.render();
 };
-let openMenu = null; // "st" | "rsil" | null: menu de filtro aberto (sobrevive ao redesenho)
+let openMenu = null; // "col:<coluna>" | "rsil" | null: menu de filtro aberto (sobrevive ao redesenho)
 
 const chip = (on, attrs, label, n, cls = "") =>
   `<button type="button" class="dg-chip${on ? " on" : ""}${cls ? ` ${cls}` : ""}" ${attrs} aria-pressed="${on}">${label}${n == null ? "" : ` <small>${n}</small>`}</button>`; // prettier-ignore
@@ -322,23 +322,56 @@ function listTabsHtml(f, lists, nTrack) {
   return `<div class="ifr-lists" role="tablist" aria-label="Lista" data-no-swipe>${lists.slice(0, 1).map((l) => tab(l.id, l.name, upSyms(l).length)).join("")}${tab("track", "Acompanhados", nTrack)}${lists.slice(1).map((l) => tab(l.id, l.name, upSyms(l).length)).join("")}${side}</div>${menu}`; // prettier-ignore
 }
 
-/** Filtros, um grupo por coluna: O que fazer, Entrada, Divergência e Estado. Contagem = o que ficaria com o filtro. */
-function filtersHtml(f, all) {
+/**
+ * Filtros nos cabeçalhos (11/12/2026, pedido do usuário: menu suspenso ao lado do título, várias escolhas):
+ * O que fazer, Entrada, Divergência e Estado ganham "▾"; o menu abre embaixo da barra da tabela. Contagem = o que
+ * ficaria com a opção (os outros filtros valendo).
+ */
+const FLT_COLS = { todo: "tone", entry: "entry", div: "div", st: "st" };
+function fltBtn(f, id) {
+  const k = FLT_COLS[id];
+  if (!k) return "";
+  const n = k === "tone" ? f.tones.length : k === "entry" ? (f.entry ? 1 : 0) : f[k].length;
+  const open = openMenu === `col:${id}`;
+  return ` <button type="button" class="dg-flt${n ? " on" : ""}" data-no-sort data-ifr-menu="col:${id}" aria-expanded="${open}" aria-label="Filtrar esta coluna" title="Filtrar esta coluna (várias escolhas)">▾${n ? `<small>${n}</small>` : ""}</button>`; // prettier-ignore
+}
+function fltMenu(f, all) {
+  const id = openMenu?.startsWith("col:") ? openMenu.slice(4) : null;
+  if (!id || !FLT_COLS[id]) return "";
   const cnt = (skip, ok) => all.filter((r) => ifrPass(r, f, skip) && ok(r)).length;
-  const tones = TONES.map(([t, l]) => chip(f.tone === t, `data-ifr-tone="${t}"`, l, cnt("tone", (r) => t === "all" || r.todo.tone === t), TONE_CLS[t] ?? "")).join(""); // prettier-ignore
-  const ent = chip(f.entry, 'data-ifr-entry title="Só os ✅ da coluna Entrada"', "✅ Entrada", cnt("entry", (r) => r.entry), "up"); // prettier-ignore
-  const divs = DIV_OPTS.map(([k, l]) => chip(f.div.includes(k), `data-ifr-div="${k}"`, l, cnt("div", (r) => divKey(r.div) === k), k === "down" ? "down" : "up")).join(""); // prettier-ignore
-  const sts = Object.keys(STATES).map((k) => [k, cnt("st", (r) => r.sm?.st === k)]).filter(([k, n]) => n || f.st.includes(k)); // prettier-ignore
-  const stBtn = `<button type="button" class="btn small ghost${openMenu === "st" || f.st.length ? " on" : ""}" data-ifr-menu="st" aria-expanded="${openMenu === "st"}">Estado${f.st.length ? ` (${f.st.length})` : ""} ▾</button>`; // prettier-ignore
-  const stMenu =
-    openMenu === "st"
-      ? `<div class="dg-menu" role="group" aria-label="Filtrar pela coluna Estado">${sts.map(([k, n]) => `<label><input type="checkbox" data-ifr-st="${k}"${f.st.includes(k) ? " checked" : ""}> <span class="${STATES[k].tone}">${esc(STATES[k].label)}</span> <small class="dim">${n}</small></label>`).join("") || '<span class="dim">Sem estado calculado ainda.</span>'}</div>` // prettier-ignore
-      : "";
-  const clear = ifrActive(f) ? '<button type="button" class="btn small ghost" data-ifr-clear>Limpar filtros</button>' : ""; // prettier-ignore
-  return `<div class="ifr-f" data-no-swipe>
-    <span class="ifr-fg" role="group" aria-label="Filtrar pela coluna O que fazer"><b>O que fazer</b>${tones}</span>
-    <span class="ifr-fg" role="group" aria-label="Filtrar pelas colunas Entrada e Divergência"><b>Sinal</b>${ent}${divs}</span>
-    <span class="ifr-fg">${stBtn}${clear}</span></div>${stMenu}`;
+  const box = (attr, on, label, n, cls = "") => `<label><input type="checkbox" ${attr}${on ? " checked" : ""}> <span class="${cls}">${label}</span> <small class="dim">${n}</small></label>`; // prettier-ignore
+  let opts = "";
+  let title = "";
+  if (id === "todo") {
+    title = "O que fazer";
+    opts = TONES.filter(([t]) => t !== "all").map(([t, l]) => box(`data-ifr-chk="tones" value="${t}"`, f.tones.includes(t), l, cnt("tone", (r) => r.todo.tone === t), TONE_CLS[t] ?? "")).join(""); // prettier-ignore
+  } else if (id === "entry") {
+    title = "Entrada";
+    opts = box('data-ifr-chk="entry" value="1"', f.entry, "✅ Só bom ponto de entrada", cnt("entry", (r) => r.entry), "up"); // prettier-ignore
+  } else if (id === "div") {
+    title = "Divergência";
+    opts = [...DIV_OPTS, ["none", "Sem divergência"]].map(([k, l]) => box(`data-ifr-chk="div" value="${k}"`, f.div.includes(k), l, cnt("div", (r) => divKey(r.div) === k), k === "down" ? "down" : k === "none" ? "dim" : "up")).join(""); // prettier-ignore
+  } else {
+    title = "Estado";
+    const sts = Object.keys(STATES).map((k) => [k, cnt("st", (r) => r.sm?.st === k)]).filter(([k, n]) => n || f.st.includes(k)); // prettier-ignore
+    opts = sts.map(([k, n]) => box(`data-ifr-chk="st" value="${k}"`, f.st.includes(k), esc(STATES[k].label), n, STATES[k].tone)).join("") || '<span class="dim">Sem estado calculado ainda.</span>'; // prettier-ignore
+  }
+  return `<div class="dg-menu ifr-fmenu" role="group" aria-label="Filtrar pela coluna ${title}"><b>${title}</b>${opts}<span class="ifr-fmenu-ft"><button type="button" class="btn small ghost" data-ifr-colclear="${id}">Limpar coluna</button><button type="button" class="btn small" data-ifr-menu="${openMenu}">Fechar</button></span></div>`; // prettier-ignore
+}
+
+/** Resumo dos filtros ligados (pílulas que removem) + Limpar filtros. */
+function filtersHtml(f) {
+  const pills = [
+    ...f.tones.map((t) => [`tones:${t}`, `O que fazer: ${TONES.find(([k]) => k === t)?.[1] ?? t}`]),
+    ...(f.entry ? [["entry:1", "✅ Entrada"]] : []),
+    ...f.div.map((k) => [
+      `div:${k}`,
+      `Divergência: ${[...DIV_OPTS, ["none", "sem"]].find(([x]) => x === k)?.[1] ?? k}`,
+    ]),
+    ...f.st.map((k) => [`st:${k}`, `Estado: ${STATES[k]?.label ?? k}`]),
+  ];
+  if (!pills.length) return `<p class="ifr-fhint dim">Filtre pelo ▾ ao lado do título das colunas O que fazer, Entrada, Divergência e Estado.</p>`; // prettier-ignore
+  return `<div class="ifr-f" data-no-swipe>${pills.map(([v, l]) => `<button type="button" class="dg-chip on" data-ifr-unset="${esc(v)}" title="Tirar este filtro">${esc(l)} ×</button>`).join("")}<button type="button" class="btn small ghost" data-ifr-clear>Limpar filtros</button></div>`; // prettier-ignore
 }
 
 /** "Como ler" recolhido: as mesmas explicações dos balões, para o celular (sem mouse). */
@@ -367,9 +400,9 @@ export function rsiTableHtml(now = Date.now()) {
   const empty = all.length ? "Nenhum ativo com esse filtro." : o.loading ? "Carregando as barras…" : L ? "Lista sem ativos dos EUA." : "Nenhum ativo ligado: use Escolher ativos."; // prettier-ignore
   return `<section class="card ifr-sec" data-keep><header class="ifr-h"><h3>IFR inteligente</h3><span class="dim">${HDR_SES[o.ses] ?? "pregão fechado: última leitura com o pós"} · barras de ${when}${cut}</span></header>
     ${listTabsHtml(f, lists, nTrack)}
-    ${filtersHtml(f, all)}
+    ${filtersHtml(f)}
     ${legendHtml()}
-    ${gridHtml({ key: "ifr", cols: IFR_COLS, rows, tools, empty })}
+    ${gridHtml({ key: "ifr", cols: IFR_COLS, rows, tools, empty, thExtra: (id) => fltBtn(f, id), after: fltMenu(f, all) })}
   </section>`; // prettier-ignore
 }
 
@@ -382,7 +415,7 @@ if (typeof document !== "undefined") {
     lay.order.splice(i + 1, 0, "rank");
   }
   document.addEventListener("click", (e) => {
-    const b = e.target.closest?.("[data-ifr-tone],[data-ifr-list],[data-ifr-entry],[data-ifr-div],[data-ifr-menu],[data-ifr-clear]"); // prettier-ignore
+    const b = e.target.closest?.("[data-ifr-list],[data-ifr-menu],[data-ifr-clear],[data-ifr-unset],[data-ifr-colclear]"); // prettier-ignore
     if (!b) return;
     const f = ifrF();
     const d = b.dataset;
@@ -394,14 +427,24 @@ if (typeof document !== "undefined") {
       openMenu = null;
       return setF({ ...f, list: d.ifrList });
     }
-    if (d.ifrTone) return setF({ ...f, tone: d.ifrTone });
-    if ("ifrEntry" in d) return setF({ ...f, entry: !f.entry });
-    if (d.ifrDiv) return setF(toggleIn(f, "div", d.ifrDiv));
-    if ("ifrClear" in d) return setF({ ...f, tone: "all", entry: false, div: [], st: [] });
+    if (d.ifrUnset) {
+      const [k, v] = d.ifrUnset.split(":");
+      return setF(k === "entry" ? { ...f, entry: false } : toggleIn(f, k, v));
+    }
+    if (d.ifrColclear) {
+      const k = FLT_COLS[d.ifrColclear];
+      return setF(
+        k === "entry" ? { ...f, entry: false } : { ...f, [k === "tone" ? "tones" : k]: [] },
+      );
+    }
+    if ("ifrClear" in d) return setF({ ...f, tones: [], entry: false, div: [], st: [] });
   });
   document.addEventListener("change", (e) => {
-    const st = e.target.closest?.("input[data-ifr-st]");
-    if (st) return setF(toggleIn(ifrF(), "st", st.dataset.ifrSt));
+    const ck = e.target.closest?.("input[data-ifr-chk]");
+    if (ck) {
+      const f = ifrF();
+      return setF(ck.dataset.ifrChk === "entry" ? { ...f, entry: ck.checked } : toggleIn(f, ck.dataset.ifrChk, ck.value)); // prettier-ignore
+    }
     const c = e.target.closest?.("input[data-ifr-rsil]");
     if (!c) return;
     state.prefs.rsiLists = rsiListApply(state.prefs.rsiLists, c.dataset.list, c.dataset.ifrRsil, c.checked); // prettier-ignore

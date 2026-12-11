@@ -93,17 +93,23 @@ export function missingExtras(extra, series) {
 // ───────────── manchetes do dia ─────────────
 
 /** Relevância de mercado da manchete: palavras de mercado + assuntos + bônus por ser de impacto. */
-export function headlineScore(it) {
+export function headlineScore(it, market = false) {
   const subj = (it.tags ?? []).filter((t) => !["other", "opinion", "noise"].includes(t)).length;
-  return marketScore(it.title ?? "") + 2 * subj + (it.impact ? 3 : 0) + (it.hits?.length ? 1 : 0);
+  // market = só relevância de mercado (cartão Notícias da Visão geral, 11/12/2026): sem bônus de citar a carteira
+  return (
+    marketScore(it.title ?? "") +
+    2 * subj +
+    (it.impact ? 3 : 0) +
+    (!market && it.hits?.length ? 1 : 0)
+  );
 }
 
 /** As n manchetes mais relevantes das últimas 24 h (empate: a mais nova), mostradas da mais nova à mais antiga. */
-export function topHeadlines(items, nowSec = Date.now() / 1000, n = 10) {
+export function topHeadlines(items, nowSec = Date.now() / 1000, n = 10, market = false) {
   return (items ?? [])
     .filter((it) => it.title && (!it.t || nowSec - it.t <= 24 * 3600))
     .filter((it) => !(it.tags ?? []).some((t) => t === "opinion" || t === "noise"))
-    .map((it) => ({ it, s: headlineScore(it) }))
+    .map((it) => ({ it, s: headlineScore(it, market) }))
     .filter((x) => x.s > 0)
     .sort((a, b) => b.s - a.s || (b.it.t ?? 0) - (a.it.t ?? 0))
     .slice(0, n)
@@ -118,8 +124,8 @@ let hlIdx = 0;
 let hlKey = "";
 
 /** Faixa de manchetes (uma por vez; o timer de initHeadlines troca a cada 5 s). */
-export function headlinesHtml(items) {
-  const list = topHeadlines(items);
+export function headlinesHtml(items, { market = false, tag = "Manchetes" } = {}) {
+  const list = topHeadlines(items, Date.now() / 1000, 10, market);
   if (!list.length) return "";
   const key = list.map((x) => x.id).join();
   if (key !== hlKey) {
@@ -134,7 +140,7 @@ export function headlinesHtml(items) {
         `<button class="hl-item${i === hlIdx ? " on" : ""}" data-news-pop="${esc(it.link ?? "")}" title="${esc(it.source ?? "")}"><span class="hl-t">${esc(hhmm(it.t))}</span><span class="hl-x">${esc(ptTitle(it))}</span><span class="hl-s">${esc(it.source ?? "")}</span></button>`,
     )
     .join("");
-  return `<div class="hl-tape" data-hl aria-live="polite"><span class="hl-tag">Manchetes</span><div class="hl-box">${body}</div><span class="hl-n" data-hl-n>${hlIdx + 1}/${list.length}</span></div>`;
+  return `<div class="hl-tape" data-hl aria-live="polite"><span class="hl-tag">${esc(tag)}</span><div class="hl-box">${body}</div><span class="hl-n" data-hl-n>${hlIdx + 1}/${list.length}</span></div>`;
 }
 
 let hlStarted = false;

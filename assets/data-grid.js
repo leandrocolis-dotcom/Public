@@ -44,14 +44,24 @@ const arrow = (lay, id) => (lay.sort.key === id ? (lay.sort.dir === "asc" ? " �
  * HTML da tabela + barra "Colunas". cols = [{ id, th, tip?, val?(r), td(r), cls?, hide? }] (a 1ª é fixa);
  * rows = [{ id, ... }]. `tools` = HTML extra à esquerda da barra (filtros da tela).
  */
-export function gridHtml({ key, cols, rows, tools = "", empty = "Nada para mostrar.", cap = "" }) {
+export function gridHtml({
+  key,
+  cols,
+  rows,
+  tools = "",
+  empty = "Nada para mostrar.",
+  cap = "",
+  thExtra = null,
+  after = "",
+}) {
+  // prettier-ignore
   const lay = gridLayout(cols, layOf(key));
   const byId = new Map(cols.map((c) => [c.id, c]));
   const shown = [cols[0], ...lay.order.filter((id) => !lay.hide.has(id)).map((id) => byId.get(id))];
   const list = gridRows(cols, rows, lay);
   const th = (c, i) => {
     const sort = c.val ? ` data-dg-sort="${esc(c.id)}" aria-sort="${lay.sort.key === c.id ? (lay.sort.dir === "asc" ? "ascending" : "descending") : "none"}"` : ""; // prettier-ignore
-    return `<th class="${c.num ? "num" : ""}${i === 0 ? " dg-fix" : ""}"${i ? ` data-col-id="${esc(c.id)}"` : ""}${sort}${c.tip ? ` title="${esc(c.tip)}"` : ""}>${c.th}${arrow(lay, c.id)}</th>`; // prettier-ignore
+    return `<th class="${c.num ? "num" : ""}${i === 0 ? " dg-fix" : ""}"${i ? ` data-col-id="${esc(c.id)}"` : ""}${sort}${c.tip ? ` title="${esc(c.tip)}"` : ""}>${c.th}${arrow(lay, c.id)}${thExtra?.(c.id) ?? ""}</th>`; // prettier-ignore
   };
   const tr = (r) =>
     `<tr data-row-id="${esc(r.id)}"${r.tone ? ` class="${r.tone}"` : ""}>${shown.map((c, i) => `<td class="${[c.num ? "num" : "", i === 0 ? "dg-fix" : "", c.cls?.(r) ?? ""].filter(Boolean).join(" ")}">${i === 0 ? '<span class="dnd-grip" data-dnd-row aria-label="Arrastar linha" title="Arraste para mudar a ordem">⋮⋮</span>' : ""}${c.td(r)}</td>`).join("")}</tr>`; // prettier-ignore
@@ -60,7 +70,7 @@ export function gridHtml({ key, cols, rows, tools = "", empty = "Nada para mostr
     ? `<div class="dg-menu" role="group" aria-label="Colunas visíveis">${lay.order.map((id) => `<label><input type="checkbox" data-dg-hide="${esc(key)}" value="${esc(id)}"${lay.hide.has(id) ? "" : " checked"}> ${byId.get(id).th}</label>`).join("")}<button class="btn small ghost" data-dg-reset="${esc(key)}">Voltar ao padrão</button><small class="dim">Arraste o cabeçalho para mudar a ordem; arraste ⋮⋮ para mover a linha.</small></div>` // prettier-ignore
     : "";
   const ord = lay.sort.key === "manual" ? (lay.rows.length ? "ordem arrastada" : "ordem padrão") : `por ${byId.get(lay.sort.key)?.th ?? lay.sort.key}`; // prettier-ignore
-  return `<div class="dg-bar">${tools}<span class="dg-ord dim">${esc(ord.replace(/<[^>]+>/g, ""))}</span>${lay.rows.length || lay.sort.key !== "manual" ? `<button class="btn small ghost" data-dg-unsort="${esc(key)}" title="Volta à ordem padrão (prioridade)">↺</button>` : ""}<button class="btn small${open.has(key) ? " on" : ""}" data-dg-cols="${esc(key)}" aria-expanded="${open.has(key)}">⚙ Colunas (${n} de ${lay.order.length})</button></div>${menu}
+  return `<div class="dg-bar">${tools}<span class="dg-ord dim">${esc(ord.replace(/<[^>]+>/g, ""))}</span>${lay.rows.length || lay.sort.key !== "manual" ? `<button class="btn small ghost" data-dg-unsort="${esc(key)}" title="Volta à ordem padrão (prioridade)">↺</button>` : ""}<button class="btn small${open.has(key) ? " on" : ""}" data-dg-cols="${esc(key)}" aria-expanded="${open.has(key)}">⚙ Colunas (${n} de ${lay.order.length})</button></div>${menu}${after}
   <div class="dg-scroll" data-no-swipe><table class="dg nostk" data-dnd="${esc(key)}">${cap ? `<caption class="dim">${cap}</caption>` : ""}<thead><tr>${shown.map(th).join("")}</tr></thead>
   <tbody>${list.length ? list.map(tr).join("") : `<tr><td colspan="${shown.length}" class="dim">${esc(empty)}</td></tr>`}</tbody></table></div>`; // prettier-ignore
 }
@@ -80,7 +90,7 @@ export function initGrid(cols) {
   bound = true;
   document.addEventListener("click", (e) => {
     const s = e.target.closest?.("th[data-dg-sort]");
-    if (s) {
+    if (s && !e.target.closest("[data-no-sort]")) {
       const key = s.closest("table")?.dataset.dnd;
       const lay = layOf(key);
       return saveLay(key, { ...lay, sort: nextSort(lay.sort?.key === "manual" ? null : lay.sort, s.dataset.dgSort) }); // prettier-ignore

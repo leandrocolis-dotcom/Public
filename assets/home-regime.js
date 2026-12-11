@@ -205,3 +205,36 @@ export function measuredAt(sec) {
   const p = Object.fromEntries(AT_FMT.formatToParts(new Date(sec * 1000)).map((x) => [x.type, x.value])); // prettier-ignore
   return `${p.weekday.replace(".", "")} ${p.day}/${p.month} ${p.hour}:${p.minute}`;
 }
+
+/**
+ * VIX para a escala da Início (assets/vix-scale.js) na janela do pêndulo `hk`: valor agora (horas estendidas da
+ * Cboe quando mais novo que o pregão), referência da janela (1h/3h/5h: barras de 5 min; 1D: fechamento anterior;
+ * 5D/1M/3M: fechamentos) e ontem/1 sem/1 mês. null sem cotação.
+ */
+export function vixWindow(flow, quotes, hk, nowMs = Date.now(), dashH = {}, hours = {}) {
+  const q = quotes?.["^VIX"];
+  const ext = Number.isFinite(q?.gp) && (q.gt ?? 0) > (q.t ?? 0);
+  const v = ext ? q.gp : (q?.p ?? flow?.close?.["^VIX"]?.at(-1));
+  if (!Number.isFinite(v)) return null;
+  const cl = flow?.close?.["^VIX"] ?? [];
+  const back = (n) => (cl.length > n ? cl[cl.length - 1 - n] : null);
+  const pc = Number.isFinite(q?.pc) ? q.pc : back(0);
+  let ref = null;
+  if (hours[hk]) {
+    const e = useBars(barsKey({ symbols: REGIME_SYMS, win: "short" }), { bg: true, onUpdate: () => hooks.render() }); // prettier-ignore
+    const s = e?.data?.series?.["^VIX"];
+    const t0 = nowMs / 1000 - hours[hk] * 3600;
+    if (s?.t?.length) {
+      let i = -1;
+      for (let k = 0; k < s.t.length && s.t[k] <= t0; k++) i = k;
+      ref = i >= 0 ? s.c[i] : null;
+    }
+  } else if (hk === "1d") ref = pc;
+  else if (dashH[hk]) ref = back(dashH[hk]);
+  return {
+    v,
+    ref,
+    src: ext ? "Cboe · horas estendidas" : "Cboe",
+    fixed: { ontem: pc, sem: back(5), mes: back(21) },
+  };
+}

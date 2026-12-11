@@ -21,6 +21,7 @@ import {
   revStripHtml,
 } from "./reversal-view.js";
 import { fgHtml } from "./fear-greed.js";
+import { vixHtml } from "./vix-scale.js";
 import { fetchJSON } from "./net.js";
 import { it } from "./info-tips.js";
 
@@ -33,6 +34,7 @@ import {
   regimeMovesNow,
   speedHtml,
   speedNow,
+  vixWindow,
   weekendLayer,
 } from "./home-regime.js";
 import { dRow, dGroup, sgnPts, toneOf, pendReadHtml, pendDetailHtml } from "./home-detail.js";
@@ -497,7 +499,8 @@ function heroHtml(c, ses, rg, trend, pb, hk = "1d") {
     </div>
     <div class="hm-hero-g ${read ? "" : "idle"}">${pendulumSvg(read?.angle ?? null, word?.[1] ?? "mid", read?.zone.key, read?.ghost ?? null, revOverlay(rev, read?.score))}${pendReadHtml(read, hk)}${revStripHtml(rev)}${nasdaqRevHtml(rev)}${day ? extTapeHtml(c.quotes, c.now) : ""}${day ? nextHourHtml({ score: read0?.score, move1h: regimeMove(c.flow, c.quotes, c.now), quotes: c.quotes, flow: c.flow, nowMs: c.now }) : ""}${(() => {
       const m = useFearGreed();
-      return fgHtml(m.d, { err: m.err });
+      const vx = vixWindow(c.flow, c.quotes, hk, c.now, DASH_H, PEND_HOURS);
+      return fgHtml(m.d, { err: m.err }) + vixHtml(vx?.v, { ref: vx?.ref, win: PEND_WIN[hk]?.btn ?? "1D", fixed: vx?.fixed, src: vx?.src }); // prettier-ignore
     })()}</div>
     ${pendDetailHtml(read, rev)}
   </section>`;

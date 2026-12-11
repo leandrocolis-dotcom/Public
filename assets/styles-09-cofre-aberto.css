@@ -1002,3 +1002,46 @@ html[data-theme] .btn.ghost[data-scr="dir"] {
   white-space: nowrap;
   font-size: clamp(1.05rem, 1.6vw, 1.45rem);
 }
+
+/* Escala do VIX na Início (assets/vix-scale.js): mesma linha do Medo & Ganância; régua 10–40, medo à esquerda
+   (VIX 30 = 33%, 25 = 50%, 20 = 67%, 15 = 83%) */
+.hm-vixbar {
+  background: linear-gradient(
+    90deg,
+    var(--sell) 0 33%,
+    color-mix(in srgb, var(--sell) 45%, transparent) 33% 50%,
+    color-mix(in srgb, var(--wait) 55%, transparent) 50% 67%,
+    color-mix(in srgb, var(--buy) 45%, transparent) 67% 83%,
+    var(--buy) 83% 100%
+  );
+}
+
+/* Cartão "Notícias do mercado hoje" (Visão geral, 11/12/2026): a manchete gira a cada 5 s dentro do cartão */
+.dash-bar .sb-news {
+  flex: 2 1 280px;
+  min-width: 0;
+  grid-column: 1 / -1;
+}
+.sb-news .hl-tape {
+  margin: 2px 0 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.sb-news .hl-tag:empty {
+  display: none;
+}
+.sb-news .hl-box {
+  height: 3em;
+}
+.sb-news .hl-item {
+  align-items: flex-start;
+}
+.sb-news .hl-x {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  white-space: normal;
+  line-height: 1.45;
+}

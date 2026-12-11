@@ -445,3 +445,46 @@
     margin-bottom: 6px;
   }
 }
+
+/* filtro no cabeçalho (11/12/2026): ▾ discreto ao lado do título; menu de várias escolhas embaixo da barra */
+.dg-flt {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: 4px;
+  min-width: 22px;
+  min-height: 22px;
+  padding: 0 4px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: none;
+  color: var(--text-3);
+  font: inherit;
+  cursor: pointer;
+  vertical-align: middle;
+}
+.dg-flt:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+.dg-flt.on {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.dg-flt small {
+  font-size: 0.7em;
+}
+.ifr-fmenu {
+  display: grid;
+  gap: 6px;
+  max-width: 340px;
+}
+.ifr-fmenu-ft {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+}
+.ifr-fhint {
+  margin: 0 0 6px;
+  font-size: 0.78rem;
+}
