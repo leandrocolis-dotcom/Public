@@ -154,6 +154,25 @@ const edgeSnap = {
   },
 };
 
+/**
+ * O gráfico do ativo é refeito a cada atualização (15 s); o novo nascia sem balão e ele sumia com o mouse
+ * parado em cima. Guarda a última posição do mouse no canvas e repete o movimento no gráfico novo.
+ */
+function keepHover(el, c) {
+  if (!el) return;
+  if (!el.dataset.keepHover) {
+    el.dataset.keepHover = "1";
+    el.addEventListener("mousemove", (e) => (el._hov = { x: e.clientX, y: e.clientY }));
+    el.addEventListener("mouseleave", () => (el._hov = null));
+  }
+  const h = el._hov;
+  if (!c || !h) return;
+  requestAnimationFrame(() => {
+    if (el._hov === h)
+      el.dispatchEvent(new MouseEvent("mousemove", { clientX: h.x, clientY: h.y, bubbles: true }));
+  });
+}
+
 export function drawerChart(id, cfg) {
   cfg.plugins = [edgeSnap, ...(cfg.plugins ?? [])];
   const el = document.getElementById(id);
@@ -166,6 +185,7 @@ export function drawerChart(id, cfg) {
   // sem animação no painel: ele entra deslizando e o iOS às vezes não termina o primeiro quadro
   cfg.options = { animation: false, ...cfg.options };
   const c = mkChart(el, cfg);
+  keepHover(el, c);
   if (c) {
     state.charts.pop();
     drawerCharts.push(c);
