@@ -19,6 +19,8 @@ export const MIN_GAP = 30_000;
 /** Nova tentativa depois de um erro. */
 export const ERR_RETRY = 60_000;
 const MAX_ENTRIES = 60;
+/** Busca "carregando" há mais que isso = morta (rede pendurou): a próxima leitura busca de novo. */
+export const STUCK_MS = 60_000;
 const IDLE = 30 * 60_000;
 
 /**
@@ -76,6 +78,11 @@ function entryOf(key, now) {
     prune(now);
   }
   e.used = now;
+  // busca pendurada não pode travar a chave para sempre (as barras param de chegar e o gráfico congela)
+  if (e.loading && e.started && now - e.started > STUCK_MS) {
+    e.loading = false;
+    e.exp = 0;
+  }
   return e;
 }
 
@@ -86,22 +93,28 @@ function prune(now) {
 
 function load(key, e, bg, url = key) {
   e.loading = true;
-  e.promise = fetchJSON(url, { bg, fresh: true }) // a central tem a própria validade
+  const started = Date.now();
+  e.started = started;
+  const p = fetchJSON(url, { bg, fresh: true }); // a central tem a própria validade
+  e.promise = p
     .then(
       (d) => {
         const now = Date.now();
+        if (e.started !== started) return d; // busca abandonada por travar: uma mais nova já assumiu
         Object.assign(e, { data: d, err: null, at: now });
         e.exp = expiryOf({ now, fetchedAt: Date.parse(d?.fetched_at ?? ""), barMin: barMinOf(key) }); // prettier-ignore
         return d;
       },
       (err) => {
         const now = Date.now();
+        if (e.started !== started) throw err;
         Object.assign(e, { err: String(err?.message ?? err).slice(0, 80), at: now });
         e.exp = expiryOf({ now, ok: false });
         throw err;
       },
     )
     .finally(() => {
+      if (e.started !== started) return;
       e.loading = false;
       const ls = [...e.listeners];
       e.listeners.clear();
@@ -133,7 +146,8 @@ export function useBars(key, { bg = false, onUpdate = null, now = Date.now() } =
 export function seriesAnywhere(sym, win, now = Date.now()) {
   const tag = `win=${win}`;
   for (const [key, e] of barsCache) {
-    if (!key.includes(tag) || !(now < e.exp || e.loading)) continue;
+    // só lote ainda válido: um lote vencido ou "carregando" com barras antigas faria a curva parar no passado
+    if (!key.includes(tag) || !(now < e.exp)) continue;
     const s = e.data?.series?.[sym];
     if (s) return s;
   }

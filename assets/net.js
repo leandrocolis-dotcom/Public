@@ -55,25 +55,38 @@ export function stableLots(all, need, size) {
   return out;
 }
 
-async function fetchJSONRaw(url, { retries = 1, wait = 1500 } = {}) {
+/**
+ * Tempo máximo de um pedido (11/12/2026: o IFR do gráfico do SOXL parou às 11h30). Sem limite, um pedido que a rede
+ * deixa pendurado (celular trocando de rede, aba dormindo) nunca termina: a central de barras fica "carregando" para
+ * sempre, nunca busca de novo, e a vaga da fila de fundo não volta. Com o limite, o pedido cai e a próxima busca roda.
+ */
+export const FETCH_TIMEOUT = 20_000;
+
+async function fetchJSONRaw(url, { retries = 1, wait = 1500, timeout = FETCH_TIMEOUT } = {}) {
   let r;
   for (let i = 0; ; i++) {
+    const ac = typeof AbortController === "function" ? new AbortController() : null;
+    const timer = ac ? setTimeout(() => ac.abort(new Error("tempo esgotado")), timeout) : null;
     try {
-      r = await fetch(url, { cache: "no-cache" });
+      // corrida contra o relógio: vale mesmo se a rede ignorar o cancelamento; o corpo entra no mesmo limite
+      const late = new Promise((_, no) =>
+        setTimeout(() => no(new Error("tempo esgotado")), timeout),
+      );
+      r = await Promise.race([
+        fetch(url, { cache: "no-cache", ...(ac ? { signal: ac.signal } : {}) }).then(async (x) => ({ ok: x.ok, status: x.status, body: await x.json().catch(() => null) })), // prettier-ignore
+        late,
+      ]);
     } catch (e) {
+      clearTimeout(timer);
       if (i >= retries) throw e; // rede caiu: tenta de novo uma vez
       await new Promise((ok) => setTimeout(ok, wait));
       continue;
     }
+    clearTimeout(timer);
     if (!RETRY.has(r.status) || i >= retries) break;
     await new Promise((ok) => setTimeout(ok, wait));
   }
-  let body = null;
-  try {
-    body = await r.json();
-  } catch {
-    /* corpo não-JSON */
-  }
+  const body = r.body; // corpo não-JSON = null
   if (!r.ok)
     throw new Error(
       body?.error ?? (r.status === 504 ? "fonte demorou demais (504)" : `HTTP ${r.status}`),
