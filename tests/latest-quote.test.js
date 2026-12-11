@@ -6,8 +6,11 @@ describe("latestQuote (fim do gráfico com pré/pós/noite)", () => {
   it("pós mais novo que o regular vence", () => expect(latestQuote(q).p).toBe(87.27));
   it("noite mais nova vence o pós", () =>
     expect(latestQuote(q, { xp: 88.1, at: 3000_000 }).p).toBe(88.1));
-  it("pc segue o fechamento oficial", () =>
-    expect(latestQuote(q, { xp: 88.1, at: 3000_000 }).pc).toBe(76.64));
+  it("pós: pc segue o fechamento oficial", () => expect(latestQuote(q).pc).toBe(76.64));
+  it("noite: referência = último fechamento regular", () =>
+    expect(latestQuote(q, { xp: 88.1, at: 3000_000, regP: 86.27 }).pc).toBe(86.27));
+  it("pré: referência = último fechamento regular", () =>
+    expect(latestQuote({ ...q, xk: "pre" }).pc).toBe(86.27));
   it("sem extendido = regular", () => expect(latestQuote({ p: 5, t: 10, pc: 4 }).p).toBe(5));
 });
 

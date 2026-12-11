@@ -275,11 +275,14 @@ export const quoteOf = (sym) =>
  */
 export function latestQuote(q, n = null) {
   if (!q && !n) return null;
-  let best = q?.p > 0 ? { p: q.p, t: q.t ?? 0 } : null;
-  if (q?.xp > 0 && q?.xt > 0 && (!best || q.xt > best.t)) best = { p: q.xp, t: q.xt };
+  // no pré e na noite o pc do Yahoo ainda é de dois pregões atrás: a referência é o último fechamento regular
+  const reg = q?.p > 0 ? q.p : (n?.regP ?? null);
+  let best = q?.p > 0 ? { p: q.p, t: q.t ?? 0, pc: q.pc ?? null } : null;
+  if (q?.xp > 0 && q?.xt > 0 && (!best || q.xt > best.t))
+    best = { p: q.xp, t: q.xt, pc: q.xk === "pre" ? reg : (q.pc ?? null) };
   if (n?.xp > 0 && n?.at > 0 && (!best || n.at / 1000 > best.t))
-    best = { p: n.xp, t: Math.floor(n.at / 1000) };
-  return best ? { ...q, p: best.p, t: best.t, pc: q?.pc ?? n?.regP ?? null } : q;
+    best = { p: n.xp, t: Math.floor(n.at / 1000), pc: n.regP ?? reg };
+  return best ? { ...q, p: best.p, t: best.t, pc: best.pc } : q;
 }
 
 // sessão noturna do ativo aberto (fora da carteira o canal não traz): api/quotes?night=, no máximo 1x/min
