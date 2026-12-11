@@ -13,7 +13,10 @@ import { fetchJSON } from "./net.js";
 import { nyClock, usSession } from "./sessions.js";
 import { it } from "./info-tips.js";
 
-let memo = { bars: null, quotes: null, flow: null, min: null, val: null };
+let memo = { bars: null, quotes: null, flow: null, min: null, val: null, at: 0 };
+/** Só o preço ao vivo mudou: refaz o radar no máximo a cada QUOTE_GAP (o radar lê barras de 5 min; refazer a cada
+ * pacote de ~15 s custava ~120 ms no celular e travava a tela). */
+const QUOTE_GAP = 30_000;
 
 /** Radar de agora (memo por barras, cotações e minuto). null sem barras ou sem histórico. */
 export function liveReversal(flow, quotes, nowMs = Date.now()) {
@@ -22,14 +25,18 @@ export function liveReversal(flow, quotes, nowMs = Date.now()) {
   const bars = e?.data?.series;
   if (!bars) return null;
   const min = Math.floor(nowMs / 60000);
-  if (memo.bars !== bars || memo.quotes !== quotes || memo.flow !== flow || memo.min !== min) {
+  const onlyPrice = memo.bars === bars && memo.min === min && nowMs - memo.at < QUOTE_GAP;
+  if (
+    !onlyPrice &&
+    (memo.bars !== bars || memo.quotes !== quotes || memo.flow !== flow || memo.min !== min)
+  ) {
     let val = null;
     try {
       val = regimeReversal({ daily: { dates: flow.dates, close: flow.close }, series: bars, quotes, nowSec: nowMs / 1000 }); // prettier-ignore
     } catch {
       val = null;
     }
-    memo = { bars, quotes, flow, min, val };
+    memo = { bars, quotes, flow, min, val, at: nowMs };
   }
   return memo.val;
 }
@@ -167,6 +174,7 @@ export function revDetailHtml(r) {
   </div>`;
 }
 
+let nqMemo = { bars: null, min: null, r: null };
 /**
  * Nasdaq no pêndulo (30/11/2026, pedido do usuário: carteira concentrada em tech): risco de reversão da tendência
  * da última hora do Nasdaq 100 (^NDX) no pregão e do futuro (NQ=F) fora dele (assets/reversal-risk.js, barras de
@@ -179,7 +187,11 @@ export function nasdaqRevHtml(rev, nowMs = Date.now()) {
   const open = usSession(nowMs) === "open";
   const sym = open ? "^NDX" : "NQ=F";
   const e = useBars(barsKey({ symbol: sym, prepost: true }), { bg: true, onUpdate: () => hooks.render() }); // prettier-ignore
-  const r = reversalRisk(e?.data?.bars, nowMs);
+  const bars = e?.data?.bars;
+  const min = Math.floor(nowMs / 60000);
+  if (nqMemo.bars !== bars || nqMemo.min !== min)
+    nqMemo = { bars, min, r: reversalRisk(bars, nowMs) };
+  const r = nqMemo.r;
   const line = reversalLine(open ? "Nasdaq 100" : "Futuro do Nasdaq (NQ)", r);
   if (!line) return "";
   const agree = r?.dir && rev && (rev.stage === "watch" || rev.stage === "confirmed") && rev.dir === -r.dir && ["medio", "alto", "confirmado"].includes(r.level); // prettier-ignore

@@ -295,13 +295,18 @@ var EARLY_POST_END = 17 * 60;
 var FUT_CLOSED = /* @__PURE__ */ new Set(["2026-04-03", "2026-12-25", "2027-01-01", "2027-03-26", "2027-12-24"]);
 var FUT_HALT = 13 * 60;
 var FUT_EARLY = 13 * 60 + 15;
+var clockMemo = { m: NaN, v: null };
 function nyClock(ms) {
+  const m = Math.floor(ms / 6e4);
+  if (m === clockMemo.m) return clockMemo.v;
   const p = Object.fromEntries(ET.formatToParts(new Date(ms)).map((x) => [x.type, x.value]));
-  return {
+  const v = {
     date: `${p.year}-${p.month}-${p.day}`,
     wd: p.weekday,
     min: Number(p.hour) * 60 + Number(p.minute)
   };
+  clockMemo = { m, v };
+  return v;
 }
 function sessionInfo(date) {
   const wd = (/* @__PURE__ */ new Date(`${date}T12:00:00Z`)).getUTCDay();
