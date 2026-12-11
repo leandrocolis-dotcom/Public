@@ -20,7 +20,6 @@ import { suggestStop } from "./ifr-stop.js";
 import { initGrid, gridHtml } from "./data-grid.js";
 
 export const ALLOC_KEY = "pendulo.alloc";
-const DISCLAIMER = "Material educacional; não constitui recomendação de investimento.";
 
 // ───────── texto do balão da perda máxima ─────────
 export const TIP = {
@@ -352,7 +351,7 @@ export function viewAlloc() {
   return `<section class="al ifr">
     ${rsiTableHtml(now)}
     ${stops}
-    <p class="al-foot dim" data-keep>${o?.regular ? "Preços ao vivo do pregão" : "Preços fora do pregão (pré/pós ou último fechamento)"}${dateOf ? ` · foto do BTG ${esc(new Date(dateOf).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }))}` : ""}. O app não envia ordens: você digita no BTG. Stop não garante o preço (em gap executa pior). ${DISCLAIMER}</p>
+    <p class="al-foot dim" data-keep>${o?.regular ? "Preços ao vivo do pregão" : "Preços fora do pregão (pré/pós ou último fechamento)"}${dateOf ? ` · foto do BTG ${esc(new Date(dateOf).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }))}` : ""}. O app não envia ordens: você digita no BTG. Stop não garante o preço (em gap executa pior).</p>
   </section>`; // prettier-ignore
 }
 
