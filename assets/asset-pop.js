@@ -539,19 +539,23 @@ function touchTip(ch) {
 function engineRsi(sym, win, s) {
   if (win === "1min" || !s?.t) return null;
   const key = barsKey({ symbols: [sym], win: "rsix" });
-  const ser = peekBars(key)?.data?.series?.[sym] ?? seriesAnywhere(sym, "rsix");
-  if (!ser) {
+  const now = Date.now();
+  const own = peekBars(key);
+  // barras vencidas (a cada barra de 5 min) = busca de novo e redesenha; antes a curva parava na 1ª carga
+  const fresh = own && now < own.exp ? own.data?.series?.[sym] : null;
+  const ser = fresh ?? seriesAnywhere(sym, "rsix", now);
+  if (!ser || (!fresh && own && !own.loading)) {
     getBars(key, { bg: true })
       .then(() => {
         if (current?.sym === sym && current?.win === win && peekBars(key)?.data?.series?.[sym])
           paintRsi(s.labels, s.close, 0, engineRsi(sym, win, s));
       }) // prettier-ignore
       .catch(() => {});
-    return null;
   }
-  const now = Date.now();
+  const use = ser ?? own?.data?.series?.[sym];
+  if (!use) return null;
   const ses = usSession(now);
-  const fr = rsiFramesOf(ser, null, Math.floor(now / 1000), { regular: ses !== "closed", ext: ses !== "open" })?.m5; // prettier-ignore
+  const fr = rsiFramesOf(use, null, Math.floor(now / 1000), { regular: ses !== "closed", ext: ses !== "open" })?.m5; // prettier-ignore
   return alignM5(fr, s.t);
 }
 
