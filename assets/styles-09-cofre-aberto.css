@@ -532,8 +532,9 @@ html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-
   color: var(--accent, inherit);
   border-color: currentColor;
 }
-/* o quadro sempre contém o botão (sem isso, quadro baixo deixava o "+" pendurado para fora da borda) */
-.fold-q {
+/* o quadro sempre contém o botão (sem isso, quadro baixo deixava o "+" pendurado para fora da borda);
+   :where = prioridade zero, para não apagar a grade/flex própria do quadro (.pf-kpis virava uma coluna só) */
+:where(.fold-q) {
   display: flow-root;
 }
 /* recolhido: título e botão na mesma linha, centralizados, com altura do botão */

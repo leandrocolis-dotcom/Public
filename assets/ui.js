@@ -130,11 +130,20 @@ function themeCard(t, current) {
 const seg = (attr, cur, opts) =>
   `<span class="seg" role="group">${opts.map(([v, l]) => `<button data-${attr}="${v}" aria-pressed="${String(v) === String(cur)}">${esc(l)}</button>`).join("")}</span>`;
 
+/** Família "Cofre": recebe o refinamento institucional (styles-13); os demais ficam recolhidos. */
+const COFRE = new Set(["cofre", "marfim", "onix", "safira"]);
+
 export function appearanceHtml(ui = state.ui) {
   return `<h2>Aparência</h2>
     <h3>Tema</h3>
-    <div class="themes">${THEMES.map((t) => themeCard(t, ui.theme)).join("")}
+    <div class="themes">${THEMES.filter((t) => COFRE.has(t.id))
+      .map((t) => themeCard(t, ui.theme))
+      .join("")}
       <button class="theme-card" data-ui-theme="auto" aria-pressed="${ui.theme === "auto"}"><span class="pv" style="background:linear-gradient(115deg,#070a12 50%,#f3f0e9 50%)"></span><span><b>Automático</b><br><small>Segue o seu sistema</small></span></button></div>
+    <details class="themes-old"${COFRE.has(ui.theme) || ui.theme === "auto" ? "" : " open"}><summary>Temas clássicos (sem o acabamento institucional)</summary>
+      <div class="themes">${THEMES.filter((t) => !COFRE.has(t.id))
+        .map((t) => themeCard(t, ui.theme))
+        .join("")}</div></details>
     <h3>Leitura</h3>
     <div class="opt-row"><span>Daltonismo<small>Azul = alta, laranja = baixa (sem verde/vermelho)</small></span><button class="switch" role="switch" aria-checked="${ui.cb}" data-ui="cb" aria-label="Modo para daltonismo"></button></div>
     <div class="opt-row"><span>Tamanho do texto</span>${seg("ui-fs", ui.fs, FONT_SIZES)}</div>

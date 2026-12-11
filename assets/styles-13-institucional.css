@@ -117,3 +117,78 @@ html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-
   font-size: max(11px, 0.72rem);
   color: var(--text-3);
 }
+
+/* Fase 3: ícones de uma família só — traço 1,6 e tamanho fixo nos ícones de interface; emoji de títulos e botões
+   em apresentação de texto (monocromática) quando a fonte tiver o glifo. Dado em célula de tabela não muda. */
+html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
+  :is(.tab, .btn, .icon-btn, .dock button)
+  svg {
+  stroke-width: 1.6;
+}
+html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
+  :is(.btn, .seg button, h2, h3, summary) {
+  font-variant-emoji: text;
+}
+
+/* Fase 4: estados de interação coerentes (passar, pressionado, foco, desativado, carregando). */
+html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
+  .seg
+  button {
+  transition:
+    background-color 120ms var(--ease),
+    color 120ms var(--ease);
+}
+html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
+  .seg
+  button:not([aria-pressed="true"]):hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
+  :is(.btn, .seg button, .theme-card):active:not(:disabled) {
+  transform: translateY(1px);
+}
+html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
+  :is(input, select, textarea):hover:not(:disabled, :focus) {
+  border-color: var(--text-3);
+}
+html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
+  :is(input, select, textarea):disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
+  [aria-busy="true"] {
+  cursor: progress;
+  opacity: 0.7;
+}
+html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
+  #view
+  a:not(.btn):hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  html :is(.btn, .seg button, .theme-card):active {
+    transform: none;
+  }
+}
+
+/* Fase 5 (telas): números de topo da Carteira em grade alinhada; temas clássicos recolhidos nas Configurações. */
+html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
+  .pf-k
+  > b {
+  letter-spacing: -0.01em;
+}
+.themes-old {
+  margin-top: 12px;
+}
+.themes-old > summary {
+  cursor: pointer;
+  color: var(--text-2);
+  font-size: 0.85rem;
+  padding: 8px 0;
+}
+.themes-old > .themes {
+  margin-top: 8px;
+}

@@ -4,6 +4,17 @@
 // As contas são puras (testadas); a camada de desenho é um plugin do Chart.js.
 import { num, pct } from "./format.js";
 
+/** Fonte mono do app (Geist Mono do tema) nos rótulos desenhados no canvas; fora do navegador cai na do sistema. */
+const SYS_MONO = "ui-monospace, SFMono-Regular, Menlo, monospace";
+function monoFam() {
+  try {
+    const v = getComputedStyle(document.documentElement).getPropertyValue("--mono").trim();
+    return v ? `${v}, ${SYS_MONO}` : SYS_MONO;
+  } catch {
+    return SYS_MONO;
+  }
+}
+
 // ───────────── contas (puras) ─────────────
 
 /** Média móvel simples (null até ter k pontos). */
@@ -178,7 +189,7 @@ export function taPlugin(ctx) {
   let pend = null; // 1º ponto de um desenho de 2 cliques: { i, y }
   const fmt = (v) => num(v, ctx.decimals);
   const tag = (c, a, y, text, bg, fg) => {
-    c.font = "600 11px ui-monospace, SFMono-Regular, Menlo, monospace";
+    c.font = `600 11px ${monoFam()}`;
     const w = Math.max(c.measureText(text).width + 12, a.w);
     const yy = Math.min(Math.max(y, a.top + 9), a.bottom - 9);
     c.fillStyle = bg;
@@ -326,7 +337,7 @@ export function taPlugin(ctx) {
         tag(c, ax, ptr.y, fmt(p.y), col.text, col.bg);
         // data na base (a linha vertical já vem do "pickLine")
         const lab = shortLab(ctx.labels[p.i]);
-        c.font = "600 11px ui-monospace, SFMono-Regular, Menlo, monospace";
+        c.font = `600 11px ${monoFam()}`;
         const w = c.measureText(lab).width + 12;
         const x = Math.min(Math.max(X(p.i) - w / 2, a.left), a.right - w);
         c.fillStyle = col.text;
@@ -355,7 +366,7 @@ export function costLabel(avg, last, fmt) {
 }
 function costChip(c, a, avg, last, y, above, fmt, col, ax) {
   const text = costLabel(avg, last, fmt);
-  c.font = "500 11px ui-monospace, SFMono-Regular, Menlo, monospace";
+  c.font = `500 11px ${monoFam()}`;
   const chip = (x, yy, label) => {
     const w = c.measureText(label).width + 14;
     c.fillStyle = col.surface;
@@ -374,7 +385,7 @@ function costChip(c, a, avg, last, y, above, fmt, col, ax) {
   if (y != null) {
     chip(a.left + 8, y, text);
     // régua lateral: contornada (o último preço é preenchido; o custo sussurra)
-    c.font = "600 11px ui-monospace, SFMono-Regular, Menlo, monospace";
+    c.font = `600 11px ${monoFam()}`;
     // régua estreita (celular): sem o "PM" para não passar da borda; o chip à esquerda já diz que é o custo
     const lab = c.measureText(`PM ${fmt(avg)}`).width + 12 <= ax.w ? `PM ${fmt(avg)}` : fmt(avg);
     const tw = Math.max(c.measureText(lab).width + 12, ax.w);
@@ -391,7 +402,7 @@ function costChip(c, a, avg, last, y, above, fmt, col, ax) {
     return;
   }
   const label = `${above ? "▲" : "▼"} ${text}`;
-  c.font = "500 11px ui-monospace, SFMono-Regular, Menlo, monospace";
+  c.font = `500 11px ${monoFam()}`;
   const lw = c.measureText(label).width + 14;
   chip(a.right - lw - 8, above ? a.top + 14 : a.bottom - 14, label);
 }
@@ -420,7 +431,7 @@ function lineTrend(c, a, x0, y0, x1, y1, color, preview = false) {
 }
 
 function fib(c, a, x0, pa, pb, Y, color) {
-  c.font = "11px ui-monospace, SFMono-Regular, Menlo, monospace";
+  c.font = `11px ${monoFam()}`;
   c.textBaseline = "bottom";
   c.textAlign = "left";
   for (const { lv, v } of fibLevels(pa, pb)) {
