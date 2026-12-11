@@ -129,6 +129,10 @@ jobs:
         if: steps.gate.outputs.run == 'true'
         continue-on-error: true
         run: node scripts/rsi-silent-study.mjs
+      - name: Estudo do swing de 2 a 5 pregões (IFR 2 diário)
+        if: steps.gate.outputs.run == 'true'
+        continue-on-error: true
+        run: node scripts/ifr2-swing-study.mjs
       - name: Diário da tendência curta da Watchlist
         if: steps.gate.outputs.run == 'true'
         continue-on-error: true

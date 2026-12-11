@@ -122,6 +122,39 @@ function validSymbols(raw) {
   return out;
 }
 const r6 = (x) => Number(x.toPrecision(7));
+// Aquecimento do IFR de 60 min (11/12/2026, research do IFR): 5 pregões dão ~33 barras de 60 min e a semente do
+// Wilder ainda pesava ~26% no valor de hoje. Junto do win=rsix vão as barras de 60 min do pregão REGULAR dos dias
+// ANTERIORES à janela de 5 min (1 mês do Yahoo, alinhadas às 9h30), só para aquecer o IFR de 60 min (rsiFrame m60).
+// Cache de 20 min por ativo (os dias anteriores não mudam no pregão).
+const H60_TTL = 20 * 60_000;
+const h60Memo = new Map();
+async function olderHours(sym, b, deadline) {
+  const first = b.t?.[0];
+  if (!Number.isFinite(first)) return null;
+  let hit = h60Memo.get(sym);
+  if (!hit || Date.now() - hit.at > H60_TTL) {
+    try {
+      const o = await fetchIntraday(sym, false, "1mo", "60m", { timeout: 5000, deadline });
+      hit = { at: Date.now(), bars: o.bars };
+      h60Memo.set(sym, hit);
+    } catch {
+      return null; // sem as barras antigas o IFR de 60 min segue como antes (marcado em aquecimento)
+    }
+  }
+  const h = hit.bars;
+  const k = h.t.findIndex((t) => t >= first);
+  const n = k < 0 ? h.t.length : k;
+  if (n <= 0) return null;
+  const sl = (a) => a.slice(0, n).map((x) => (x > 0 ? r6(x) : null));
+  return {
+    t: h.t.slice(0, n),
+    o: sl(h.o ?? h.c),
+    h: sl(h.h),
+    l: sl(h.l),
+    c: sl(h.c),
+    v: h.v.slice(0, n),
+  };
+}
 export async function fetchBatch(symbols, win = "short") {
   const [range, interval] = BATCH_WIN[win] ?? BATCH_WIN.short;
   const deadline = deadlineIn(8500);
@@ -150,6 +183,10 @@ export async function fetchBatch(symbols, win = "short") {
         if (win === "rsi" || win === "rsix") {
           series[sym] = { t: b.t, o: b.o?.map((x) => (x > 0 ? r6(x) : null)), h: b.h.map(r6), l: b.l.map(r6), c: b.c.map(r6), v: b.v, g: o.gmtoffset ?? 0 }; // prettier-ignore
           if (win === "rsix" && b.s) series[sym].s = b.s;
+          if (win === "rsix") {
+            const h60 = await olderHours(sym, b, deadline);
+            if (h60) series[sym].h60 = h60;
+          }
           return;
         }
         const k = win === "m1" ? Math.max(0, b.t.length - M1_KEEP) : 0;

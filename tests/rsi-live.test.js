@@ -27,12 +27,17 @@ describe("IFR com o preço ao vivo (10/12/2026)", () => {
     expect(liveMove(100, [1, 2], 0.4)).toBeNull();
   });
 
-  it("caso NVDA: 'Comprar: alta confirmada' com o preço caindo agora vira 'Aguardar: preço caindo agora'", () => {
+  it("divergência forte NÃO vira compra sozinha (11/12/2026, research: só alerta)", () => {
     const free = screenTodo(read, null, false, hot, null);
-    expect(free).toMatchObject({ label: "Comprar: alta confirmada", tone: "buy" });
+    expect(free.label).not.toBe("Comprar: alta confirmada");
+  });
+
+  it("caso NVDA: compra com o preço caindo agora vira 'Aguardar: preço caindo agora'", () => {
+    const free = screenTodo(read, null, true, hot, null);
+    expect(free).toMatchObject({ tone: "buy" });
     const live = liveMove(99, [100, 100, 100, 100], 0.3);
-    const t = screenTodo(read, null, false, hot, live);
-    expect(t).toMatchObject({ label: "Aguardar: preço caindo agora", tone: "wait", blocked: "Comprar: alta confirmada" }); // prettier-ignore
+    const t = screenTodo(read, null, true, hot, live);
+    expect(t).toMatchObject({ label: "Aguardar: preço caindo agora", tone: "wait", blocked: free.label }); // prettier-ignore
     expect(t.tip).toMatch(/caiu −1\.0%/);
   });
 
@@ -63,10 +68,11 @@ describe("regras de 11/12/2026: histerese e sem compra tardia", () => {
     const { screenTodo } = await import("../assets/rsi-live.js");
     const read = { ok: true, side: 1 };
     const div = { hot: true, label: "x", what: "y" };
-    expect(screenTodo(read, null, false, div, { late: true, up30: 0.012 }).label).toBe(
+    // compra vinda do ✅ (a divergência não compra mais sozinha)
+    expect(screenTodo(read, null, true, div, { late: true, up30: 0.012 }).label).toBe(
       "Aguardar: esticado, espere recuo",
     );
-    expect(screenTodo(read, null, false, div, { late: false }).tone).toBe("buy");
+    expect(screenTodo(read, null, true, div, { late: false }).tone).toBe("buy");
   });
   it("steadyTodo só troca após 2 barras; proteger troca na hora", async () => {
     const { steadyTodo } = await import("../assets/rsi-live.js");

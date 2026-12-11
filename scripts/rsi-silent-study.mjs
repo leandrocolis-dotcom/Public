@@ -43,6 +43,8 @@ import { candidateState, stepState } from "../assets/rsi-state.js";
 import { divSignal } from "../assets/rsi-divergence.js";
 import { rsiEntry } from "../assets/watch-rsi4.js";
 import { liveMove, screenTodo } from "../assets/rsi-live.js";
+import { decide, rsiBand } from "../assets/ifr-decide.js";
+import { shortTrend } from "../assets/ifr-trend.js";
 import { roundTrip } from "../assets/broker-costs.js";
 import { SYMS } from "./rsi-study.mjs";
 
@@ -199,7 +201,7 @@ const r2 = (x, d = 2) => (Number.isFinite(x) ? Number(x.toFixed(d)) : null);
 const r5 = (x) => (Number.isFinite(x) ? Number(x.toFixed(5)) : null);
 
 /** O que a tela mostraria na barra: leitura, estado, ✅, divergência e "O que fazer" com e sem trava. */
-export function screenAt(read, frames, sm) {
+export function screenAt(read, frames, sm, win = null) {
   let st = null;
   if (read.ok) {
     if (sm?.st && read.bar != null && sm.lastBar != null && read.bar - sm.lastBar <= 600)
@@ -209,10 +211,15 @@ export function screenAt(read, frames, sm) {
   const entry = !!rsiEntry(read)?.ok;
   const div = read.ok ? divSignal(read) : null;
   const live = read.ok ? liveMove(read.price, frames?.m5?.closed?.c, read.ctx?.atr ?? null) : null;
-  return { st, entry, div, todo: screenTodo(read, st, entry, div, live), todo0: screenTodo(read, st, entry, div, null) }; // prettier-ignore
+  const todo = screenTodo(read, st, entry, div, live);
+  // decisão única da tela (11/12/2026, ifr-decide.js): faixa do IFR, tendência curta e nota coerente; sem pêndulo
+  // (secundário, não reconstruído aqui) e como quem não tem o ativo
+  const dec = decide({ read, sm: st ? { st } : null, entry, div, live, tr: win ? shortTrend(win) : null, band: frames ? rsiBand(frames) : null, mkt: null, held: false, warm60: !!frames?.m60?.warming }, todo); // prettier-ignore
+  return { st, entry, div, todo, todo0: screenTodo(read, st, entry, div, null), dec }; // prettier-ignore
 }
 
-export const COLS = ["sym", "hm", "ses", "px", "todo", "tone", "todo0", "tone0", "chg", "st", "side", "mom", "reg", "exh", "exhSide", "corr", "comp", "entry", "divT", "divHot", "divMtf", "m5", "m15", "m60", "atr", "pre15", "pre30", "r15", "r30", "r60", "r120", "rEod", "up", "dn", "tUp", "tDn", "tPkUp", "tPkDn"]; // prettier-ignore
+export const COLS = ["sym", "hm", "ses", "px", "todo", "tone", "todo0", "tone0", "chg", "st", "side", "mom", "reg", "exh", "exhSide", "corr", "comp", "entry", "divT", "divHot", "divMtf", "m5", "m15", "m60", "atr", "pre15", "pre30", "r15", "r30", "r60", "r120", "rEod", "up", "dn", "tUp", "tDn", "tPkUp", "tPkDn", "todoD", "toneD", "rank"]; // prettier-ignore
+// todoD/toneD/rank (11/12/2026): decisão única da tela; registros antigos não têm (ficam vazios)
 
 /** Anda um ativo pelas datas de `days`; grava registros e somas de referência só das datas em `want`. */
 export function walk(sym, days, want) {
@@ -246,7 +253,7 @@ export function walk(sym, days, want) {
       const frames = rsiFramesOf(win, null, nowS, { regular: true, ext: ses !== "reg" });
       const read = frames ? rsiRead(frames) : { ok: false };
       if (read.ok && !read.stale) sm = stepState(sm, read, nowS * 1000).next;
-      const sc = screenAt(read, frames, sm);
+      const sc = screenAt(read, frames, sm, win);
       const atr = read.ctx?.atr ?? null;
       const oc = keep ? outcome(day, i, atr) : null;
       if (keep) {
@@ -258,11 +265,12 @@ export function walk(sym, days, want) {
           a[1] += 1;
         }
       }
-      const cur = { todo: sc.todo.label, todo0: sc.todo0.label, entry: sc.entry, hot: !!sc.div?.hot, st: sc.st }; // prettier-ignore
+      const cur = { todo: sc.todo.label, todo0: sc.todo0.label, todoD: sc.dec.todo.label, entry: sc.entry, hot: !!sc.div?.hot, st: sc.st }; // prettier-ignore
       let chg = "";
       if (prev && read.ok) {
         if (cur.todo !== prev.todo) chg += "T";
         if (cur.todo0 !== prev.todo0) chg += "U";
+        if (cur.todoD !== prev.todoD) chg += "D";
         if (cur.entry && !prev.entry) chg += "E";
         if (cur.hot && !prev.hot) chg += "H";
         if (cur.st && cur.st !== prev.st) chg += "S";
@@ -313,6 +321,9 @@ export function walk(sym, days, want) {
         tDn: oc.tDn,
         tPkUp: oc.tPkUp,
         tPkDn: oc.tPkDn, // prettier-ignore
+        todoD: sc.dec.todo.label,
+        toneD: sc.dec.todo.tone,
+        rank: sc.dec.rank.score,
       };
       rec.rows.push(COLS.map((c) => row[c]));
     }
@@ -354,6 +365,7 @@ export function groupsOf(x) {
   const sd = x.side || 1;
   if (x.chg.includes("T")) g.push([`todo:${x.todo}`, TONE_DIR[x.tone] ?? 0]);
   if (x.chg.includes("U")) g.push([`todo0:${x.todo0}`, TONE_DIR[x.tone0] ?? 0]);
+  if (x.chg.includes("D") && x.todoD) g.push([`todoD:${x.todoD}`, TONE_DIR[x.toneD] ?? 0]);
   if (x.chg.includes("T") && x.tone0 === "buy" && x.tone !== "buy") g.push(["trava:bloqueou", 1]);
   if (x.chg.includes("E")) g.push(["entry", 1]);
   if (x.chg.includes("H")) g.push(["hot", 1]);
@@ -496,7 +508,11 @@ export function summarize(journal) {
 async function loadJournal() {
   try {
     const j = JSON.parse(await readFile(JOURNAL, "utf8"));
-    if (j?.v === 1 && j.days) return j;
+    if (j?.v === 1 && j.days) {
+      // colunas novas só no FIM: registros antigos seguem válidos (campos novos vazios)
+      if (j.cols.length < COLS.length && j.cols.every((c, i) => c === COLS[i])) j.cols = COLS;
+      return j;
+    }
   } catch {
     /* novo */
   }

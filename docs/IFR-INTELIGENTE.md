@@ -195,3 +195,10 @@ Watchlist (colunas IFR 14 "5m" e IFR 4 camadas), gráfico da janela do ativo (IF
 ## Avisos por lista (10/12/2026)
 
 Cada lista da Watchlist tem o menu "Avisos do IFR" (`prefs.rsiLists`): ponto de entrada ✅, reversão (divergências, failure swing, possível reversão), sobrecompra/sobrevenda, momentum e risco de correção. Vale só com o app aberto no pregão regular. Ver `assets/rsi-watch.js` (`RSI_GROUPS`).
+
+## Research do IFR aplicado (11/12/2026)
+
+- **Duas janelas na tela**: "O que fazer (agora)" e "Nota de entrada" = minutos a horas (day trade); "Swing 2–5 dias" = decide no fechamento (a partir de 15h45 NY) e dura de 2 a 5 pregões.
+- **Decisão única** (`assets/ifr-decide.js`): O que fazer e Nota juntam fase, tendência curta, faixa do IFR (Cardwell/Brown), preço ao vivo e, como dado secundário, o pêndulo. Compra só com nota ≥ 55 (≥ 70 em faixa de baixa), nunca contra a tendência curta de baixa; proteger só para quem tem o ativo; divergência só alerta.
+- **IFR 60 min aquecido** com barras horárias antigas (`h60`), antes 33 barras deixavam ~26% de peso na semente do Wilder.
+- **Evidência**: o research mostra que o IFR em 1–15 min não paga custo e que só a reversão diária (IFR 2) tem vantagem fora da amostra; nos nossos dados o swing de IFR 2 foi **reprovado** (docs/ESTUDO-SWING-IFR2.md) e as compras antigas do IFR perderam para o sorteio em todos os horários. Tudo segue em modo sombra; a decisão nova é medida pelo estudo silencioso com pregões novos.

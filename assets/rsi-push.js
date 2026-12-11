@@ -10,7 +10,10 @@ import { rsiRead } from "./rsi-scores.js";
 import { RSI_ALERT_CFG, entryAlert, rsiTransitions } from "./rsi-alerts.js";
 import { rsiEntry } from "./watch-rsi4.js";
 import { strongDown } from "./ifr-rank.js";
-import { liveMove } from "./rsi-live.js";
+import { liveMove, screenTodo } from "./rsi-live.js";
+import { decide, rsiBand } from "./ifr-decide.js";
+import { divSignal } from "./rsi-divergence.js";
+import { shortTrend } from "./ifr-trend.js";
 import { listSymMap, rsiActiveSyms, rsiListMayNotify, rsiMayNotify, rsiWatchCfg } from "./rsi-watch.js"; // prettier-ignore
 import { watchLists } from "./watchlist.js";
 
@@ -68,10 +71,20 @@ export function rsiPushSym(sym, s5, { nowS, regular, held = false, px = null }) 
     st = n2;
     if (!fresh) continue;
     const live = Number.isFinite(px) ? liveMove(px, fr.m5?.closed?.c, read.ctx?.atr ?? null) : null; // prettier-ignore
+    // compra só avisa se a decisão da tela (ifr-decide.js) também é comprar; o pêndulo (secundário) fica de fora aqui
+    let buyOk = null;
+    const decBuy = () => {
+      if (buyOk != null) return buyOk;
+      const sm = n2._sm?.st ? { st: n2._sm.st } : null;
+      const div = divSignal(read);
+      buyOk = decide({ read, sm, entry: ent, div, live, tr: shortTrend(s), band: rsiBand(fr), mkt: null, held, warm60: !!fr.m60?.warming }, screenTodo(read, sm?.st ?? null, ent, div, live)).todo.tone === "buy"; // prettier-ignore
+      return buyOk;
+    };
     for (const a of alerts) {
       if (a.notify === false) continue;
       const buy = a.buy || a.ev === "entry" || a.advice?.tone === "buy";
       if (buy && (live?.falling || live?.late)) continue;
+      if (buy && !decBuy()) continue;
       out.push({ ev: a.ev, key: a.key, title: a.title, body: a.body, kind: a.kind, urgent: !!a.mine, mine: !!a.mine }); // prettier-ignore
     }
   }
