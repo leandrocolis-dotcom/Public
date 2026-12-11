@@ -50,3 +50,11 @@ describe("latestQuote com noite vinda da central", () => {
     expect([r.p, r.pc]).toEqual([88.27, 86.27]);
   });
 });
+
+describe("referência oficial da noite (regP)", () => {
+  it("usa regP mesmo se o p do canal for outro", () => {
+    const night = { at: 3000_000, q: { QQQ: { xp: 625.29, regP: 632.6 } } };
+    const r = latestQuote(overlayNight({ p: 625.7, t: 2500, pc: 653.69 }, "QQQ", night));
+    expect([r.p, r.pc]).toEqual([625.29, 632.6]);
+  });
+});

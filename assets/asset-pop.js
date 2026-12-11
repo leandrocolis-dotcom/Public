@@ -276,7 +276,7 @@ export const quoteOf = (sym) =>
 export function latestQuote(q, n = null) {
   if (!q && !n) return null;
   // no pré e na noite o pc do Yahoo ainda é de dois pregões atrás: a referência é o último fechamento regular
-  const reg = q?.p > 0 ? q.p : (n?.regP ?? null);
+  const reg = n?.regP > 0 ? n.regP : q?.xr > 0 ? q.xr : q?.p > 0 ? q.p : null;
   let best = q?.p > 0 ? { p: q.p, t: q.t ?? 0, pc: q.pc ?? null } : null;
   if (q?.xp > 0 && q?.xt > 0 && (!best || q.xt > best.t))
     best = { p: q.xp, t: q.xt, pc: q.xk === "pre" || q.xk === "night" ? reg : (q.pc ?? null) };

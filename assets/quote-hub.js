@@ -34,8 +34,15 @@ export function overlayNight(q, sym, night = hub.night) {
   if (!q || !(n?.xp > 0) || !(night.at > 0)) return q;
   const xt = Math.floor(night.at / 1000);
   if (Number.isFinite(q.xt) && q.xt >= xt) return q;
-  const reg = q.p > 0 ? q.p : n.regP;
-  return { ...q, xk: "night", xp: n.xp, xt, xc: reg > 0 ? n.xp / reg - 1 : null };
+  const reg = n.regP > 0 ? n.regP : q.p; // regP = último fechamento regular oficial (o p do canal à noite pode ser outro)
+  return {
+    ...q,
+    xk: "night",
+    xp: n.xp,
+    xt,
+    xr: reg > 0 ? reg : null,
+    xc: reg > 0 ? n.xp / reg - 1 : null,
+  };
 }
 let touchFn = null;
 let touchTimer = null;
