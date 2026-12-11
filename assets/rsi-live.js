@@ -50,14 +50,14 @@ export function liveMove(px, closes, atr = null, cfg = LIVE_CFG) {
 }
 
 /**
- * "O que fazer" da tela do IFR: rsiTodo + divergência altista forte/confirmada (vira "Comprar: alta confirmada")
- * + trava do preço ao vivo: compra com o preço caindo agora vira "Aguardar: preço caindo agora". Venda/proteção
+ * "O que fazer" da tela do IFR: rsiTodo + trava do preço ao vivo: compra com o preço caindo agora vira "Aguardar: preço caindo agora". Venda/proteção
  * nunca é travada (proteger não espera). `live` = liveMove(...) ou null (sem trava).
  */
 export function screenTodo(read, st, entry = false, div = null, live = null) {
   let todo = rsiTodo(read, st, entry);
-  if (div?.hot && (read?.side ?? 0) >= 0 && todo.tone !== "sell")
-    todo = { label: "Comprar: alta confirmada", tone: "buy", tip: `${div.label}: ${div.what}. Compre com stop abaixo do fundo recente.` }; // prettier-ignore
+  // divergência NÃO promove compra (11/12/2026, research do IFR: sem validação científica; vira só alerta e peso
+  // pequeno na nota, ifr-decide.js). `div` segue no parâmetro por compatibilidade.
+  void div;
   if (todo.tone === "buy" && live?.falling) {
     const pct = `${(live.d * 100).toFixed(1).replace("-", "−")}%`;
     todo = { label: "Aguardar: preço caindo agora", tone: "wait", tip: `O IFR indica "${todo.label}", mas o preço caiu ${pct} nos últimos ~15 min (agora US$ ${live.px.toFixed(2)}). Espere parar de cair antes de comprar.`, blocked: todo.label }; // prettier-ignore

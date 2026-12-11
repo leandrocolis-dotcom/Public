@@ -51,6 +51,12 @@ function reading(flow, quotes, ses) {
   return weekendLayer(memo.val, flow, quotes);
 }
 
+/** Nota do pêndulo (−100 a +100) agora, a mesma da pílula (aba IFR usa como dado secundário). null sem dados. */
+export function pendScore(flow, quotes, ses) {
+  const r = reading(flow, quotes, ses);
+  return Number.isFinite(r?.score) ? r.score : null;
+}
+
 let el = null;
 let hooks = { onOpen: () => {}, onClose: () => {}, onMove: () => {} };
 

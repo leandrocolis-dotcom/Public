@@ -2,24 +2,33 @@
 // Soma ponderada das leituras que o motor já mede, cada uma levada a −1..+1 (a favor da COMPRA):
 // Tendência, Momento, Movimento (lado), distância do neutro, Exaustão e Correção (quanto menor, melhor),
 // IFR 5 min na faixa boa (50–68), Divergência, Estado, ✅ Entrada e preço ao vivo. Nota 0–100 (50 = neutro).
-// Modo sombra: pesos escolhidos à mão, SEM estudo estatístico; serve para ordenar a tela, não autoriza operação.
+// Modo sombra: pesos escolhidos à mão (v2 em 11/12/2026, ver RANK_W), SEM estudo estatístico; serve para ordenar a tela, não autoriza operação.
 
+// v2 (11/12/2026, research do IFR): entram a tendência curta (única leitura com vantagem sobre o sorteio nos nossos
+// estudos), a faixa do IFR de Cardwell/Brown e o pêndulo do mercado (secundário, peso pequeno); a divergência cai
+// de 10 para 4 (sem validação científica). Total 100.
 export const RANK_W = Object.freeze({
-  reg: 20, // tendência 5/15/60 min
-  mom: 15, // força agora
-  side: 10, // movimento comprador × vendedor
-  exh: 12, // exaustão baixa
-  corr: 10, // risco de correção baixo
-  rsi5: 8, // IFR 5 min com espaço para subir
-  div: 10, // divergência confirmada
-  st: 8, // estado da máquina
-  entry: 4, // ✅ ponto de entrada
-  live: 3, // preço de agora subindo/caindo
+  tr: 12, // tendência curta das últimas 3 h (estudo: única com vantagem)
+  reg: 16, // tendência 5/15/60 min
+  mom: 12, // força agora
+  band: 9, // faixa do IFR 15 min (alta/baixa; recuo na alta vale cheio)
+  side: 8, // movimento comprador × vendedor
+  exh: 10, // exaustão baixa
+  corr: 8, // risco de correção baixo
+  rsi5: 6, // IFR 5 min com espaço para subir
+  st: 6, // estado da máquina
+  div: 4, // divergência confirmada (só alerta)
+  mkt: 4, // pêndulo do mercado (secundário)
+  entry: 3, // ✅ ponto de entrada
+  live: 2, // preço de agora subindo/caindo
 });
 
 const clamp = (x) => Math.max(-1, Math.min(1, x));
 const fin = (x) => Number.isFinite(x);
 const ST_PTS = { RETOMADA: 1, RECUPERACAO: 0.7, NORMAL: 0.2, NORMALIZACAO: 0, ATENCAO: -0.4, DETERIORACAO: -0.7, CORRECAO: -0.6, EXAUSTAO: -0.8, REVERSAO: -1 }; // prettier-ignore
+
+const TR_PTS = { up: 1, down: -1, rev: -0.3 };
+const BAND_PTS = { up: 0.6, down: -1, trans: -0.2, flat: 0 };
 
 /** Partes da nota (−1..+1 cada) a partir da linha da tabela { read, sm, entry, div, live }. */
 export function rankParts(r) {
@@ -44,6 +53,9 @@ export function rankParts(r) {
     st: ST_PTS[r.sm?.st] ?? 0,
     entry: r.entry ? 1 : 0,
     live: r.live?.falling ? -1 : r.live?.rising ? 1 : 0,
+    tr: TR_PTS[r.tr?.key] ?? 0,
+    band: !r.band ? 0 : r.band.pull ? 1 : r.band.rally ? -1 : (BAND_PTS[r.band.key] ?? 0),
+    mkt: fin(r.mkt) ? clamp(r.mkt / 60) : 0,
   };
 }
 
@@ -74,7 +86,7 @@ export function entryScore(r, w = RANK_W) {
   };
 }
 
-export const RANK_LABEL = { reg: "tendência", mom: "momento", side: "movimento", exh: "exaustão", corr: "correção", rsi5: "IFR 5m", div: "divergência", st: "estado", entry: "entrada ✅", live: "preço agora" }; // prettier-ignore
+export const RANK_LABEL = { tr: "tendência curta", band: "faixa do IFR", mkt: "pêndulo do mercado", reg: "tendência", mom: "momento", side: "movimento", exh: "exaustão", corr: "correção", rsi5: "IFR 5m", div: "divergência", st: "estado", entry: "entrada ✅", live: "preço agora" }; // prettier-ignore
 
 /**
  * Queda forte num ativo da CARTEIRA: movimento vendedor com tendência ≤ −50 e momento ≤ −30, ou estado de

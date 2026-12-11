@@ -488,3 +488,13 @@
   margin: 0 0 6px;
   font-size: 0.78rem;
 }
+
+/* Janelas de decisão (11/12/2026): O que fazer/Nota = agora; Swing = 2–5 pregões */
+.ifr-wins {
+  flex-basis: 100%;
+  font-size: 0.82rem;
+  color: var(--text-2);
+}
+.ifr-r2 {
+  white-space: nowrap;
+}

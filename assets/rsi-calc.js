@@ -85,7 +85,8 @@ export function withEnds(b, span) {
  */
 export function rsiFrame(bars, tfKey, nowS, { regular = true, cfg = RSI_CFG } = {}) {
   const { min, n } = cfg.tf[tfKey];
-  const full = tfKey === "m1" || tfKey === "m5" ? withEnds(bars, min) : resample(bars, min);
+  let full = tfKey === "m1" || tfKey === "m5" ? withEnds(bars, min) : resample(bars, min);
+  if (tfKey === "m60") full = withOlderHours(full, bars?.h60);
   let k = full.t.length;
   while (k > 0 && full.end[k - 1] > nowS) k--; // barras ainda abertas ficam fora do confirmado
   const cl = { t: full.t.slice(0, k), o: full.o.slice(0, k), h: full.h.slice(0, k), l: full.l.slice(0, k), c: full.c.slice(0, k), v: full.v.slice(0, k) }; // prettier-ignore
@@ -98,6 +99,7 @@ export function rsiFrame(bars, tfKey, nowS, { regular = true, cfg = RSI_CFG } = 
   const stale = regular && nowS - lastEnd > cfg.staleBars * min * 60;
   return {
     ...base,
+    warming: cl.c.length < WARM_K * n, // semente do Wilder ainda pesa (> ~3% com menos de 4n barras)
     ok: true,
     reason: stale ? "desatualizado" : null,
     stale,
@@ -106,6 +108,33 @@ export function rsiFrame(bars, tfKey, nowS, { regular = true, cfg = RSI_CFG } = 
     live: rAll.at(-1),
     last: cl.t.at(-1),
     lastEnd,
+  };
+}
+
+// Aquecimento do Wilder (research do IFR, 11/12/2026): o peso da média inicial cai como (1 − 1/n)^k; com 4n barras
+// fica em ~3% (n = 14: 56 barras). Abaixo disso o valor depende de onde a série começou.
+export const WARM_K = 4;
+
+/**
+ * Barras de 60 min do pregão regular de dias ANTERIORES (h60, de api/intraday win=rsix) antes das montadas das
+ * barras de 5 min: aquecem o IFR de 60 min (5 pregões = ~33 barras, pouco para n = 14). Só entram as mais velhas
+ * que a 1ª barra montada; sem h60 volta igual.
+ */
+export function withOlderHours(full, h60) {
+  if (!h60?.t?.length) return full;
+  const first = full.t.length ? full.t[0] : Infinity;
+  const k = h60.t.filter((t) => t < first).length;
+  if (!k) return full;
+  const cut = (a, f = (x) => x) => (a ?? []).slice(0, k).map(f);
+  return {
+    t: [...cut(h60.t), ...full.t],
+    o: [...cut(h60.o), ...full.o],
+    h: [...cut(h60.h), ...full.h],
+    l: [...cut(h60.l), ...full.l],
+    c: [...cut(h60.c), ...full.c],
+    v: [...cut(h60.v), ...full.v],
+    end: [...cut(h60.t, (t) => t + 3600), ...full.end],
+    parts: [...cut(h60.t, () => 12), ...(full.parts ?? full.t.map(() => 1))],
   };
 }
 
@@ -132,6 +161,7 @@ const FIELDS = ["t", "o", "h", "l", "c", "v", "s"];
 const pick = (b, idx) => {
   const o = { g: b.g };
   for (const f of FIELDS) if (b[f]) o[f] = idx.map((i) => b[f][i]);
+  if (b.h60) o.h60 = b.h60; // barras antigas de 60 min (aquecimento do IFR de 60 min) seguem junto
   return o;
 };
 
