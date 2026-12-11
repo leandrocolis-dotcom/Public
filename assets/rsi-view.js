@@ -35,7 +35,7 @@ import { TR_OPTS, TR_RANK, shortTrend } from "./ifr-trend.js";
 import { BAND_LABEL, decide, rsiBand } from "./ifr-decide.js";
 import { SWING_RANK, SWING_TIP, swingCell, swingFor } from "./ifr-swing-view.js";
 import { pendScore } from "./pend-float.js";
-import { DIV_OPTS, RSI_WINS, SIDE_OPTS, ZONE_OPTS, divKey, ifrPass, matchQ, normIfrF, sideKey, toggleIn, zoneKey } from "./ifr-filter.js"; // prettier-ignore
+import { DIV_OPTS, RNG_VAL, RSI_WINS, SIDE_OPTS, ZONE_OPTS, divKey, ifrPass, matchQ, normIfrF, setRng, sideKey, toggleIn, zoneKey } from "./ifr-filter.js"; // prettier-ignore
 
 const STATE_KEY = "pendulo.rsiState"; // estado dos avisos (só no aparelho: evita gravação a cada cotação na nuvem)
 const LOG_KEY = "pendulo.rsiLog"; // eventos registrados para validação posterior
@@ -414,10 +414,11 @@ function trCell(r) {
 const FLT_COLS = { tr: "tr", todo: "tone", entry: "entry", div: "div", st: "st", side: "side", m1: "m1", m5: "m5", m15: "m15", m60: "m60" }; // prettier-ignore
 const WIN_TITLE = { m1: "IFR 1m", m5: "IFR 5m", m15: "IFR 15m", m60: "IFR 60m" };
 const ZONE_CLS = { lo: "up", ob: "down", na: "dim" };
+const RNG_TITLE = { rank: "Nota de entrada", px: "Preço", mom: "Momento", reg: "Tendência", exh: "Exaustão", corr: "Correção", comp: "Composto" }; // prettier-ignore
 function fltBtn(f, id) {
   const k = FLT_COLS[id];
-  if (!k) return "";
-  const n = k === "tone" ? f.tones.length : k === "entry" ? (f.entry ? 1 : 0) : f[k].length;
+  if (!k && !RNG_VAL[id]) return "";
+  const n = (!k ? 0 : k === "tone" ? f.tones.length : k === "entry" ? (f.entry ? 1 : 0) : f[k].length) + (f.rng[id] ? 1 : 0); // prettier-ignore
   const open = openMenu === `col:${id}`;
   return ` <button type="button" class="dg-flt${n ? " on" : ""}" data-no-sort data-ifr-menu="col:${id}" aria-expanded="${open}" aria-label="Filtrar esta coluna" title="Filtrar esta coluna (várias escolhas)">▾${n ? `<small>${n}</small>` : ""}</button>`; // prettier-ignore
 }
@@ -434,12 +435,14 @@ function placeMenu(at) {
 }
 function fltMenu(f, all) {
   const id = openMenu?.startsWith("col:") ? openMenu.slice(4) : null;
-  if (!id || !FLT_COLS[id]) return "";
+  if (!id || (!FLT_COLS[id] && !RNG_VAL[id])) return "";
   const cnt = (skip, ok) => all.filter((r) => ifrPass(r, f, skip) && ok(r)).length;
   const box = (attr, on, label, n, cls = "") => `<label><input type="checkbox" ${attr}${on ? " checked" : ""}> <span class="${cls}">${label}</span> <small class="dim">${n}</small></label>`; // prettier-ignore
   let opts = "";
   let title = "";
-  if (id === "todo") {
+  if (RNG_TITLE[id]) {
+    title = RNG_TITLE[id];
+  } else if (id === "todo") {
     title = "O que fazer";
     opts = TONES.filter(([t]) => t !== "all").map(([t, l]) => box(`data-ifr-chk="tones" value="${t}"`, f.tones.includes(t), l, cnt("tone", (r) => r.todo.tone === t), TONE_CLS[t] ?? "")).join(""); // prettier-ignore
   } else if (id === "tr") {
@@ -462,6 +465,13 @@ function fltMenu(f, all) {
     const sts = Object.keys(STATES).map((k) => [k, cnt("st", (r) => r.sm?.st === k)]).filter(([k, n]) => n || f.st.includes(k)); // prettier-ignore
     opts = sts.map(([k, n]) => box(`data-ifr-chk="st" value="${k}"`, f.st.includes(k), esc(STATES[k].label), n, STATES[k].tone)).join("") || '<span class="dim">Sem estado calculado ainda.</span>'; // prettier-ignore
   }
+  if (RNG_VAL[id]) {
+    const [lo, hi] = f.rng[id] ?? [null, null];
+    const vs = all.map((r) => RNG_VAL[id](r)).filter(Number.isFinite);
+    const span = vs.length ? `<small class="dim">nesta lista: ${Math.round(Math.min(...vs) * 100) / 100} a ${Math.round(Math.max(...vs) * 100) / 100}</small>` : ""; // prettier-ignore
+    const inp = (side, v, ph) => `<input type="number" step="any" inputmode="decimal" class="ifr-rng" data-ifr-rng="${id}" data-side="${side}" value="${v ?? ""}" placeholder="${ph}" aria-label="${ph}">`; // prettier-ignore
+    opts += `<span class="ifr-rngrow">Faixa: de ${inp(0, lo, "mín.")} até ${inp(1, hi, "máx.")} <small class="dim">${all.filter((r) => ifrPass(r, f)).length} ficam</small> ${span}</span>`; // prettier-ignore
+  }
   return `<div class="dg-menu ifr-fmenu pop" style="${menuPos ? `left:${menuPos.left};top:${menuPos.top}` : "visibility:hidden"}" role="group" aria-label="Filtrar pela coluna ${title}"><b>${title}</b>${opts}<span class="ifr-fmenu-ft"><button type="button" class="btn small ghost" data-ifr-colclear="${id}">Limpar coluna</button><button type="button" class="btn small" data-ifr-menu="${openMenu}">Fechar</button></span></div>`; // prettier-ignore
 }
 
@@ -483,8 +493,9 @@ function filtersHtml(f) {
         `${WIN_TITLE[w]}: ${ZONE_OPTS.find(([x]) => x === k)?.[1] ?? k}`,
       ]),
     ),
+    ...Object.entries(f.rng).map(([c, [lo, hi]]) => [`rng:${c}`, `${RNG_TITLE[c] ?? WIN_TITLE[c] ?? c}: ${lo ?? "…"} a ${hi ?? "…"}`]), // prettier-ignore
   ];
-  if (!pills.length) return `<p class="ifr-fhint dim">Filtre pelo ▾ ao lado do título das colunas Tendência curta, O que fazer, Entrada, Divergência, Estado, Movimento e IFR 1m/5m/15m/60m.</p>`; // prettier-ignore
+  if (!pills.length) return `<p class="ifr-fhint dim">Filtre pelo ▾ ao lado do título das colunas Tendência curta, O que fazer, Entrada, Divergência, Estado, Movimento, IFR 1m/5m/15m/60m, Nota, Preço, Momento, Tendência, Exaustão, Correção e Composto (faixa mín./máx.). Depois ordene por qualquer coluna clicando no título.</p>`; // prettier-ignore
   return `<div class="ifr-f" data-no-swipe>${pills.map(([v, l]) => `<button type="button" class="dg-chip on" data-ifr-unset="${esc(v)}" title="Tirar este filtro">${esc(l)} ×</button>`).join("")}<button type="button" class="btn small ghost" data-ifr-clear>Limpar filtros</button></div>`; // prettier-ignore
 }
 
@@ -549,17 +560,25 @@ if (typeof document !== "undefined") {
     }
     if (d.ifrUnset) {
       const [k, v] = d.ifrUnset.split(":");
+      if (k === "rng") return setF(setRng(setRng(f, v, 0, ""), v, 1, ""));
       return setF(k === "entry" ? { ...f, entry: false } : toggleIn(f, k, v));
     }
     if (d.ifrColclear) {
-      const k = FLT_COLS[d.ifrColclear];
+      const id = d.ifrColclear;
+      const k = FLT_COLS[id];
+      const rng = { ...f.rng };
+      delete rng[id];
+      const g = { ...f, rng };
+      if (!k) return setF(g);
       return setF(
-        k === "entry" ? { ...f, entry: false } : { ...f, [k === "tone" ? "tones" : k]: [] },
+        k === "entry" ? { ...g, entry: false } : { ...g, [k === "tone" ? "tones" : k]: [] },
       );
     }
-    if ("ifrClear" in d) return setF({ ...f, tones: [], entry: false, div: [], st: [], tr: [], side: [], m1: [], m5: [], m15: [], m60: [] }); // prettier-ignore
+    if ("ifrClear" in d) return setF({ ...f, tones: [], entry: false, div: [], st: [], tr: [], side: [], m1: [], m5: [], m15: [], m60: [], rng: {} }); // prettier-ignore
   });
   document.addEventListener("change", (e) => {
+    const rg = e.target.closest?.("input[data-ifr-rng]");
+    if (rg) return setF(setRng(ifrF(), rg.dataset.ifrRng, +rg.dataset.side, rg.value));
     const ck = e.target.closest?.("input[data-ifr-chk]");
     if (ck) {
       const f = ifrF();
