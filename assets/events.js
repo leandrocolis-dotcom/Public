@@ -1,4 +1,5 @@
 import { fetchQuotes } from "./quote-hub.js";
+import { lagChip, lagNow } from "./latency.js";
 import { ratesChange, ratesClick } from "./rates-view.js";
 import { perfClick } from "./perf-view.js";
 import { notifOn, setNotif } from "./notif-prefs.js";
@@ -532,6 +533,7 @@ export function initEvents(h) {
       editHoldings(removeHolding(state.portfolio.holdings, d.holdSym));
       toast(`${d.holdSym} removido da carteira.`, "ok");
     } else if (d.action === "routine-info") toast(t.title, "warn");
+    else if (d.action === "lag-info") toast(lagChip(lagNow()).tip, "info", 12000);
     else if (d.action === "reload")
       manualReload(load, { resetCaches }).then(() => loadFundamentals());
     else if (d.action === "open-manual") openManual();

@@ -1,5 +1,6 @@
 // Pêndulo: orquestra carga de dados, renderização e atualização automática. Os cálculos ficam nos motores (engine.js etc.).
 import { initWatch } from "./watch-view.js";
+import { lagChip, lagNow, noteLag } from "./latency.js";
 import { initPnl, trackPnl } from "./pnl-view.js";
 import { initAlloc, trackAlloc } from "./alloc-view.js";
 import { trackRsi } from "./rsi-view.js";
@@ -141,6 +142,12 @@ function routineChip() {
   return `<button type="button" class="pill warn" data-action="routine-info" title="${esc(r.text)}" aria-label="${esc(r.text)}">⏱ ${r.count} com atraso</button>`;
 }
 
+/** ⏱ latência média dos preços (assets/latency.js); clique mostra o detalhe. */
+function lagHtml() {
+  const c = lagChip(lagNow());
+  return `<button type="button" id="lagChip" class="lag-chip ${c.tone}" data-action="lag-info" title="${esc(c.tip)}" aria-label="${esc(c.tip)}">⏱ ${c.text}</button>`;
+}
+
 function renderFreshness() {
   const f = state.snap?.freshness;
   if (!f) return; // dados ainda carregando (render pedido antes do load)
@@ -154,7 +161,7 @@ function renderFreshness() {
       at
         ? `<span><span class="fresh-lb">Cotação de </span><b>${fmtDT(at)}</b><span class="fresh-tz"> (Brasília)</span> · ${ago(at)}</span>`
         : ""
-    }<span class="muted">${esc(src)}</span>${routineChip()}${state.mode === "off" && sess === "open" ? `<span class="pill warn" title="Preços de pré/pós-mercado e futuros como proxy">Off market</span>` : ""}<span id="countdown" class="muted"></span>`;
+    }${lagHtml()}<span class="muted">${esc(src)}</span>${routineChip()}${state.mode === "off" && sess === "open" ? `<span class="pill warn" title="Preços de pré/pós-mercado e futuros como proxy">Off market</span>` : ""}<span id="countdown" class="muted"></span>`;
 
   // Avisos sempre visíveis enquanto houver problema (o intradiário é sensível a atraso).
   const msgs = [];
@@ -512,6 +519,7 @@ async function load({ notify = false } = {}) {
   else problems.push(`mapa de fluxo: ${flowR.reason.message}`);
   if (liveR.status === "fulfilled" && liveR.value?.count > 0) {
     // a busca passa pelo cache da borda (até 60 s): se o canal já trouxe preço mais novo, ele prevalece
+    noteLag(liveR.value.quotes, liveR.value.fetched_at);
     state.liveRaw = mergeLive(liveR.value, state.liveRaw) ?? liveR.value;
     state.liveError = null;
   } else {
@@ -823,6 +831,7 @@ function applyFeed(data) {
   if (state.loading || !state.base) return;
   const next = mergeLive(state.liveRaw, data);
   if (!next) return;
+  noteLag(data?.quotes, data?.fetched_at);
   const changed = liveChanged(state.liveRaw, next, data);
   state.liveRaw = next;
   state.liveError = null;

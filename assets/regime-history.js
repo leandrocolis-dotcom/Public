@@ -120,10 +120,12 @@ export function regimeAt(t, daily, series, refIdx = null) {
   const refT =
     refIdx == null && daily.dates[idx] < ref ? nyEpoch(ref, sessionInfo(ref).closeMin) : null;
   const close = {};
+  const key = [idx, refT];
   for (const sym of [...LEGS, "^VIX", "^VIX3M"]) {
     const d = daily.close[sym];
     if (!d) continue;
     const p = priceAt(sym, t, series);
+    key.push(sym, d[idx], p?.p);
     const arr = d.slice(0, idx + 1);
     if (refT) {
       const r = barAt(series[sym], refT) ?? priceAt(sym, refT, series);
@@ -134,19 +136,26 @@ export function regimeAt(t, daily, series, refIdx = null) {
     else arr.push(arr.at(-1));
     close[sym] = arr;
   }
-  let rg = null;
-  try {
-    rg = regime(close, 1);
-  } catch {
-    rg = null;
+  // mesma entrada (fechamentos de referência + preço de cada ativo) = mesma nota: fora do pregão os pontos da
+  // trilha de 3 h caem todos na mesma última barra e a nota saía igual 36 vezes por minuto (~300 ms no celular)
+  const k = key.join("|");
+  let hit = atMemo.get(k);
+  if (hit === undefined) {
+    let rg = null;
+    try {
+      rg = regime(close, 1);
+    } catch {
+      rg = null;
+    }
+    hit = rg?.strength
+      ? { score: rg.strength.score, blocks: Object.fromEntries((rg.blocks ?? []).map((b) => [b.id, b.score])) } // prettier-ignore
+      : null;
+    if (atMemo.size > 500) atMemo.clear();
+    atMemo.set(k, hit);
   }
-  if (!rg?.strength) return null;
-  return {
-    t,
-    score: rg.strength.score,
-    blocks: Object.fromEntries((rg.blocks ?? []).map((b) => [b.id, b.score])),
-  };
+  return hit ? { t, score: hit.score, blocks: { ...hit.blocks } } : null;
 }
+const atMemo = new Map();
 
 /** Nota no fechamento de cada um dos últimos `n` pregões (janela de 1 mês). */
 export function dailyHistory(daily, n = 22) {

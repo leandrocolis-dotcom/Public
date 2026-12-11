@@ -49,13 +49,19 @@ const FUT_HALT = 13 * 60; // 13:00: parada nos feriados da NYSE em que a CME neg
 const FUT_EARLY = 13 * 60 + 15; // 13:15: fechamento nos dias encurtados
 
 /** Data (AAAA-MM-DD), dia da semana ("Mon"…) e minuto do dia em Nova York. */
+let clockMemo = { m: NaN, v: null };
 export function nyClock(ms) {
+  // o relógio só muda de minuto em minuto: guarda pelo minuto (formatToParts é caro e roda centenas de vezes por desenho)
+  const m = Math.floor(ms / 60000);
+  if (m === clockMemo.m) return clockMemo.v;
   const p = Object.fromEntries(ET.formatToParts(new Date(ms)).map((x) => [x.type, x.value]));
-  return {
+  const v = {
     date: `${p.year}-${p.month}-${p.day}`,
     wd: p.weekday,
     min: Number(p.hour) * 60 + Number(p.minute),
   };
+  clockMemo = { m, v };
+  return v;
 }
 
 /** Situação da bolsa dos EUA numa data (AAAA-MM-DD): { open, closeMin, reason }. */

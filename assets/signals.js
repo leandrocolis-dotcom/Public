@@ -7,7 +7,24 @@ function std(xs) {
   const m = mean(xs);
   return Math.sqrt(xs.reduce((a, b) => a + (b - m) ** 2, 0) / (xs.length - 1));
 }
-const sma = (s, i, w) => (i - w + 1 < 0 ? null : mean(s.slice(i - w + 1, i + 1)));
+// Somas acumuladas por série (a abertura calculava cada média do zero em cada pregão: ~220 ms com a MM200). Refeitas
+// se a série mudou de tamanho ou de último valor (preço ao vivo grava no fim).
+const prefixMemo = new WeakMap();
+function prefixOf(s) {
+  const hit = prefixMemo.get(s);
+  if (hit && hit.n === s.length && hit.last === s[s.length - 1]) return hit.p;
+  const p = new Float64Array(s.length + 1);
+  for (let k = 0; k < s.length; k++) p[k + 1] = p[k] + s[k];
+  prefixMemo.set(s, { n: s.length, last: s[s.length - 1], p });
+  return p;
+}
+const sma = (s, i, w) => {
+  if (i - w + 1 < 0) return null;
+  // série com buraco (NaN/null) cai na conta antiga, que propaga o NaN igual
+  const p = prefixOf(s);
+  const v = (p[i + 1] - p[i - w + 1]) / w;
+  return Number.isFinite(v) ? v : mean(s.slice(i - w + 1, i + 1));
+};
 
 /** RSI simples de 14 (mesma definição do Pêndulo) no índice i. */
 export function rsiAt(s, i) {

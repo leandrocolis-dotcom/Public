@@ -299,15 +299,44 @@ export function reversalTrack(pts, o = REV) {
   return { ...now, since, confSince, failed };
 }
 
+// Pontos já fechados da trilha não mudam com o preço ao vivo (só a última barra é completada): guardados por
+// instante enquanto as barras-base, a data de referência e os fechamentos diários forem os mesmos. Antes cada
+// pacote de preço (a cada ~15 s) refazia os 36 pontos (~80% do custo do pacote no celular).
+const trailMemo = { key: null, pts: new Map() };
+
+/** Até onde a trilha não depende do preço ao vivo: antes do início da última barra de QUALQUER ativo-base. */
+const stableUntil = (base) => {
+  let m = Infinity;
+  for (const s of Object.values(base ?? {})) if (s?.t?.length) m = Math.min(m, s.t.at(-1));
+  return m;
+};
+
 /** Trilha da nota a cada STEP s nas últimas SPAN s, com a referência fixa na de agora e o preço do SPY. */
-export function reversalTrail({ daily, series, nowSec, o = REV }) {
+export function reversalTrail({ daily, series, nowSec, o = REV, base = null }) {
   if (!daily?.dates?.length || !series) return [];
   const refIdx = lastLE(daily.dates, usRefDate(nowSec));
   if (refIdx < 30) return [];
+  const until = base ? stableUntil(base) : -Infinity;
+  if (base) {
+    // o pacote ao vivo troca o objeto dos fechamentos; vale o conteúdo até a referência (impressão digital)
+    const fp = Object.values(daily.close ?? {})
+      .map((c) => c?.[refIdx] ?? "")
+      .join();
+    const key = [refIdx, daily.dates[refIdx], o.SPAN, o.STEP, fp].join("|");
+    if (trailMemo.base !== base || trailMemo.key !== key)
+      Object.assign(trailMemo, { base, key, pts: new Map() });
+  }
   const pts = [];
   const add = (t) => {
+    if (t < until && trailMemo.pts.has(t)) {
+      const hit = trailMemo.pts.get(t);
+      if (hit) pts.push(hit);
+      return;
+    }
     const p = regimeAt(t, daily, series, refIdx);
-    if (p) pts.push({ ...p, px: priceAt("SPY", t, series)?.p ?? null });
+    const pt = p ? { ...p, px: priceAt("SPY", t, series)?.p ?? null } : null;
+    if (t < until) trailMemo.pts.set(t, pt);
+    if (pt) pts.push(pt);
   };
   const first = series.SPY?.t?.[0] ?? nowSec - o.SPAN;
   for (let t = Math.ceil(Math.max(nowSec - o.SPAN, first) / o.STEP) * o.STEP; t < nowSec - 60; t += o.STEP) add(t); // prettier-ignore
@@ -325,7 +354,7 @@ export function regimeReversal({
 }) {
   if (!series) return null;
   const ser = quotes ? withLiveBars(series, quotes) : series;
-  const pts = reversalTrail({ daily, series: ser, nowSec, o });
+  const pts = reversalTrail({ daily, series: ser, nowSec, o, base: quotes ? series : null });
   const tr = reversalTrack(pts, o);
   // virada rápida (assets/fast-turn.js): zigue-zague na nota crua, sai ~20 min depois da virada do SPY, contra
   // 55–90 min do radar e da troca de faixa (docs/ESTUDO-VIRADA-RAPIDA.md)
