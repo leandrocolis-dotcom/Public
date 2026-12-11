@@ -104,7 +104,7 @@ T(MID + 160, y + 74, "Escolher ativos", lab, T1)
 R(MID + 410, y + 60, MID + 560, y + 120, 10, outline=LINE, w=2)
 T(MID + 430, y + 74, "Estado", lab, T1)
 
-for tx, ty in [(X0 + 352, y + 82), (MID + 525, y + 82)]:
+for tx, ty in [(X0 + 292, y + 82), (MID + 525, y + 82)]:
     d.polygon([(tx * S, ty * S), ((tx + 14) * S, ty * S), ((tx + 7) * S, (ty + 9) * S)], fill=T1)
 
 # 6 filtros no celular
