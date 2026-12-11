@@ -127,6 +127,20 @@ export function useBars(key, { bg = false, onUpdate = null, now = Date.now() } =
 }
 
 /**
+ * Série de um ativo já baixada em QUALQUER lote válido da mesma janela (ex.: a aba IFR já trouxe o ativo num lote
+ * de 40): a janela do ativo e a Watchlist reaproveitam em vez de baixar de novo. null = ninguém tem.
+ */
+export function seriesAnywhere(sym, win, now = Date.now()) {
+  const tag = `win=${win}`;
+  for (const [key, e] of barsCache) {
+    if (!key.includes(tag) || !(now < e.exp || e.loading)) continue;
+    const s = e.data?.series?.[sym];
+    if (s) return s;
+  }
+  return null;
+}
+
+/**
  * Para quem espera: promessa com as barras válidas (do cache, da busca em andamento ou de uma nova).
  * force = ignora a validade (não repete uma busca em andamento). Rejeita no erro; as barras anteriores
  * continuam em peekBars(key).data.

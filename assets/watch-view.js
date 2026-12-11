@@ -11,7 +11,7 @@ import { sessionInfo } from "./ta-signals.js";
 import { quoteOf } from "./asset-pop.js";
 import { fetchQuotes, want } from "./quote-hub.js";
 import { mkt } from "./market.js";
-import { barsKey, useBars } from "./bars-hub.js";
+import { barsKey, seriesAnywhere, useBars } from "./bars-hub.js";
 import { accelAt, accelSignal } from "./accel.js";
 import { strongTrend } from "./strong-trend.js";
 import { slopeOf } from "./slope.js";
@@ -194,9 +194,16 @@ function rsi5For(syms) {
   const nowS = Math.floor(Date.now() / 1000);
   const ses = usSession(Date.now());
   const out = {};
-  for (let k = 0; k < own.length; k += 40) {
-    const e = bars(own.slice(k, k + 40), "rsix");
-    for (const [s, s5] of Object.entries(e?.data?.series ?? {})) {
+  // ativo que a aba IFR (ou outro lote) já baixou não é pedido de novo
+  const have = Object.fromEntries(
+    own.map((s) => [s, seriesAnywhere(s, "rsix")]).filter((x) => x[1]),
+  );
+  const need = own.filter((s) => !have[s]);
+  const got = { ...have };
+  for (let k = 0; k < need.length; k += 40)
+    Object.assign(got, bars(need.slice(k, k + 40), "rsix")?.data?.series ?? {});
+  {
+    for (const [s, s5] of Object.entries(got)) {
       const fr = rsiFramesOf(s5, null, nowS, { regular: ses !== "closed", ext: ses !== "open" });
       const f = fr?.m5;
       out[s] = f?.ok ? { v: f.value, live: f.live, stale: !!f.stale, at: f.lastEnd } : { why: f?.reason ?? "sem barras" }; // prettier-ignore
