@@ -771,7 +771,18 @@ function bandSets(c, from) {
   ]; // prettier-ignore
 }
 
-function draw(sym, data, win, extra) {
+/** Série diária com o último preço (pré/pós/noite) como ponto de hoje, se mais novo que o último fechamento. Pura. */
+export function withLatestDay(data, q) {
+  if (!(q?.p > 0 && q?.t > 0) || !data?.dates?.length) return data;
+  const day = new Date((q.t - 5 * 3600) * 1000).toISOString().slice(0, 10);
+  const last = String(data.dates.at(-1)).slice(0, 10);
+  if (day < last) return data;
+  if (day === last) return { ...data, close: [...data.close.slice(0, -1), q.p] };
+  return { ...data, dates: [...data.dates, day], close: [...data.close, q.p] };
+}
+
+function draw(sym, raw, win, extra) {
+  const data = withLatestDay(raw, chartQuote(sym));
   const n = WINDOWS.find(([l]) => l === win)[1];
   const c = data.close;
   const from = Math.max(0, c.length - n);

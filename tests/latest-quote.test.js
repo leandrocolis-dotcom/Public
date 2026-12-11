@@ -10,3 +10,17 @@ describe("latestQuote (fim do gráfico com pré/pós/noite)", () => {
     expect(latestQuote(q, { xp: 88.1, at: 3000_000 }).pc).toBe(76.64));
   it("sem extendido = regular", () => expect(latestQuote({ p: 5, t: 10, pc: 4 }).p).toBe(5));
 });
+
+import { withLatestDay } from "../assets/asset-pop.js";
+describe("withLatestDay (gráficos diários)", () => {
+  const d = { dates: ["2026-12-09", "2026-12-10"], close: [80, 86.27] };
+  it("noite de 11/12 entra como ponto novo", () => {
+    const r = withLatestDay(d, { p: 88.27, t: Date.parse("2026-12-11T07:54:00Z") / 1000 });
+    expect(r.dates.at(-1)).toBe("2026-12-11");
+    expect(r.close.at(-1)).toBe(88.27);
+  });
+  it("pós do mesmo dia troca o último ponto", () => {
+    const r = withLatestDay(d, { p: 87.27, t: Date.parse("2026-12-10T23:00:00Z") / 1000 });
+    expect(r.close).toEqual([80, 87.27]);
+  });
+});

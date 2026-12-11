@@ -162,7 +162,7 @@ const big = (x) =>
   !Number.isFinite(x) ? "–" : x >= 1e12 ? `${num(x / 1e12, 2)} tri` : x >= 1e9 ? `${num(x / 1e9, 2)} bi` : x >= 1e6 ? `${num(x / 1e6, 1)} mi` : num(x, 0); // prettier-ignore
 
 const TYPE_PT = { EQUITY: "Ação", ETF: "ETF", INDEX: "Índice", MUTUALFUND: "Fundo", CRYPTOCURRENCY: "Cripto", CURRENCY: "Moeda", FUTURE: "Futuro" }; // prettier-ignore
-const STATE_PT = { REGULAR: "pregão aberto", PRE: "pré-mercado", PREPRE: "pré-mercado", POST: "pós-mercado", POSTPOST: "pós-mercado", CLOSED: "mercado fechado" }; // prettier-ignore
+const STATE_PT = { REGULAR: "pregão aberto", PRE: "pré-mercado", PREPRE: "sessão noturna", POST: "pós-mercado", POSTPOST: "sessão noturna", CLOSED: "mercado fechado" }; // prettier-ignore
 
 /** Cabeçalho e grade de estatísticas a partir do perfil (api/profile). Puro, para testar. */
 export function pageHeadHtml(sym, p, hint = {}, opts = {}) {
