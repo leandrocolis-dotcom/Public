@@ -14,6 +14,15 @@ function monoFam() {
     return SYS_MONO;
   }
 }
+const SYS_UI = "ui-sans-serif, system-ui, sans-serif";
+function uiFam() {
+  try {
+    const v = getComputedStyle(document.documentElement).getPropertyValue("--ui").trim();
+    return v ? `${v}, ${SYS_UI}` : SYS_UI;
+  } catch {
+    return SYS_UI;
+  }
+}
 
 // ───────────── contas (puras) ─────────────
 
@@ -471,7 +480,7 @@ function ruler(c, a, r, X, Y, col, labels) {
   c.setLineDash([]);
   const t1 = `${m.chg === null ? "–" : pct(m.chg, 2)}  ${m.diff >= 0 ? "+" : "−"}${num(Math.abs(m.diff), 2)}`;
   const t2 = `${m.bars} barras · ${shortLab(labels[r.a.i])} → ${shortLab(labels[r.b.i])}`;
-  c.font = "600 12px ui-monospace, SFMono-Regular, Menlo, monospace";
+  c.font = `600 12px ${monoFam()}`;
   const w = Math.max(c.measureText(t1).width, c.measureText(t2).width * 0.92) + 16;
   let bx = Math.max(x0, x1) + 8;
   if (bx + w > a.right) bx = Math.min(x0, x1) - w - 8;
@@ -488,7 +497,7 @@ function ruler(c, a, r, X, Y, col, labels) {
   c.textAlign = "left";
   c.textBaseline = "top";
   c.fillText(t1, bx + 8, by + 5);
-  c.font = "11px ui-sans-serif, system-ui, sans-serif";
+  c.font = `11px ${uiFam()}`;
   c.fillStyle = col.text2;
   c.fillText(t2, bx + 8, by + 21);
 }
