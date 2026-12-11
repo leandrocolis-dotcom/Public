@@ -390,15 +390,17 @@
   flex-basis: 100%;
 }
 @media (max-width: 700px) {
-  /* celular: cada grupo de filtro numa linha só, rolando de lado (economiza altura) */
+  /* celular: cada grupo quebra linha (Fio Quieto: nada escondido fora da tela); rótulo numa linha só */
   .ifr-f {
     display: grid;
-    gap: 6px;
+    gap: 8px;
   }
   .ifr-fg {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scrollbar-width: none;
+    flex-wrap: wrap;
+  }
+  .ifr-fg > b {
+    flex-basis: 100%;
+    white-space: nowrap;
   }
   .ifr-fg .dg-chip {
     flex: none;
