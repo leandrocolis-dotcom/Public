@@ -110,6 +110,8 @@ export function rsiFrame(bars, tfKey, nowS, { regular = true, cfg = RSI_CFG, asO
     closed: { ...cl, r },
     value: r.at(-1),
     live: rAll.at(-1),
+    // barras ainda abertas (sem confirmação) com o IFR provisório de cada uma
+    open: { t: full.t.slice(k), r: full.t.length > k ? rAll.slice(k) : [] },
     last: cl.t.at(-1),
     lastEnd,
   };
@@ -245,7 +247,8 @@ export function chartM5(s5, times, nowS, { regular = true, ext = false } = {}) {
     const r = fr?.closed?.r;
     if (fr?.ok && r?.length) fr.closed.t.forEach((t, i) => out.set(t, r[i]));
   };
-  put(rsiFramesOf(s5, null, nowS, { regular, ext })?.m5);
+  const base = rsiFramesOf(s5, null, nowS, { regular, ext })?.m5;
+  put(base);
   if (s5.s) {
     const lastReg = s5.s.lastIndexOf("reg");
     const first = times[0];
@@ -263,5 +266,19 @@ export function chartM5(s5, times, nowS, { regular = true, ext = false } = {}) {
     }
   }
   const v = times.map((t) => out.get(t) ?? null);
-  return v.some((x) => x != null) ? v : null;
+  if (!v.some((x) => x != null)) return null;
+  // barra em formação + preço de agora: IFR com o último preço real (`live`), PROVISÓRIO (muda até a barra
+  // fechar); linha separada a partir do último ponto fechado, para o gráfico chegar ao último minuto
+  const lastT = base?.ok ? base.closed.t.at(-1) : null;
+  const live = base?.ok ? base.live : null;
+  v.prov =
+    lastT != null && Number.isFinite(live) && times.at(-1) > lastT
+      ? times.map((t, i) => {
+          if (t === lastT) return v[i];
+          if (t < lastT) return null;
+          const j = base.open.t.indexOf(t);
+          return j >= 0 ? base.open.r[j] : live; // ponto do preço ao vivo (fora da grade de 5 min) = último
+        })
+      : null;
+  return v;
 }

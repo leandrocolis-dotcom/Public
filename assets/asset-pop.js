@@ -497,11 +497,19 @@ function paintRsiRead(r, on) {
   el.innerHTML = `<span class="ap-rsi-dot" aria-hidden="true"></span><span>${esc(rd.text)}</span>${it(`IFR 14 (índice de força relativa, 0 a 100) nas barras de ${tf} da janela: força das altas contra as quedas nas últimas 14 barras. Acima de 70 = sobrecompra; abaixo de 30 = sobrevenda; acima de 50 os compradores dominam. A tendência de 60 min vem do IFR inteligente (Carteira › Alocação), quando o ativo é acompanhado; "a confirmar" = ainda sem 2 barras de confirmação. Não é sinal de compra ou venda.`)}`; // prettier-ignore
 }
 
+/** Balão do IFR: a linha confirmada; onde ela não tem ponto (barra em formação/agora), a provisória. */
+export function rsiTipPick(it) {
+  const v = (k) => it.chart?.data?.datasets?.[k]?.data?.[it.dataIndex];
+  if (it.datasetIndex === 0) return v(0) != null;
+  return it.datasetIndex === 1 && v(0) == null && v(1) != null;
+}
+
 /** Título do balão do IFR: a hora (ou data) da barra, para não parecer o valor de agora. */
 function rsiTipTitle(items) {
   const l = String(items?.[0]?.label ?? "");
   const hm = l.match(/(\d{1,2}:\d{2})/);
-  return hm ? `IFR 14 às ${hm[1]}` : `IFR 14 em ${shortLab(l)}`;
+  const prov = items?.[0]?.datasetIndex === 1 ? " (provisório, barra aberta)" : "";
+  return (hm ? `IFR 14 às ${hm[1]}` : `IFR 14 em ${shortLab(l)}`) + prov;
 }
 
 // No toque o balão cobre boa parte do gráfico: aparece ao tocar, fica 3 s e some (tocar de novo mostra outra vez).
@@ -573,6 +581,8 @@ function paintRsi(labels, close, from = 0, eng = null) {
       type: "line",
       data: { labels, datasets: [
       { label: "IFR 14", data: r, borderColor: TOUCH, borderWidth: 1.3, pointRadius: 0 },
+      // barra em formação + agora: IFR com o último preço, provisório até a barra fechar (tracejado)
+      { label: "IFR 14 (provisório)", data: r.prov ?? r.map(() => null), borderColor: TOUCH, borderWidth: 1.3, borderDash: [3, 3], pointRadius: 0 },
       { label: "70", data: r.map(() => 70), borderColor: p.sell, borderWidth: 1, borderDash: [3, 4], pointRadius: 0 },
       { label: "50", data: r.map(() => 50), borderColor: p.text3, borderWidth: 1, borderDash: [3, 4], pointRadius: 0 },
       { label: "30", data: r.map(() => 30), borderColor: p.buy, borderWidth: 1, borderDash: [3, 4], pointRadius: 0 },
@@ -581,7 +591,7 @@ function paintRsi(labels, close, from = 0, eng = null) {
       options: {
         plugins: {
           legend: { display: false },
-          tooltip: { filter: (it) => it.datasetIndex === 0, callbacks: { title: rsiTipTitle } },
+          tooltip: { filter: rsiTipPick, callbacks: { title: rsiTipTitle } },
         },
         scales: {
           x: { display: false },
