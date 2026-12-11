@@ -475,14 +475,27 @@
   font-size: 0.7em;
 }
 .ifr-fmenu {
-  display: grid;
-  gap: 6px;
-  max-width: 340px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  align-items: center;
+}
+.ifr-fmenu > b {
+  margin-right: 4px;
+}
+.ifr-fmenu label small {
+  flex-basis: auto;
+}
+.ifr-fmenu.pop {
+  position: fixed;
+  z-index: 60;
+  max-width: min(680px, calc(100vw - 16px));
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.35);
 }
 .ifr-fmenu-ft {
   display: flex;
   gap: 8px;
-  margin-top: 4px;
+  margin-left: auto;
 }
 .ifr-fhint {
   margin: 0 0 6px;
