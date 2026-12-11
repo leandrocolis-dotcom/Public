@@ -29,7 +29,7 @@ import {
   rsiWatchList,
 } from "./rsi-watch.js";
 import { rsiEntry } from "./watch-rsi4.js";
-import { watchLists } from "./watchlist.js";
+import { parseWatchlist, watchLists } from "./watchlist.js";
 import { RANK_LABEL, strongDown } from "./ifr-rank.js";
 import { TR_OPTS, TR_RANK, shortTrend } from "./ifr-trend.js";
 import { BAND_LABEL, decide, rsiBand } from "./ifr-decide.js";
@@ -77,6 +77,48 @@ function watchCtlHtml() {
   <ul class="rsi-w-list">${items || '<li class="dim">Nenhum ativo na carteira.</li>'}</ul>
   <form class="rsi-w-add" data-rsiw-form><input name="sym" placeholder="Adicionar ticker" autocapitalize="characters" aria-label="Adicionar ticker"><button type="submit">Adicionar</button></form>
   <p class="rsi-w-btns"><button type="button" data-rsiw="only-port">Só a carteira</button> <button type="button" data-rsiw="all-off">Desligar todos</button></p></div>`; // prettier-ignore
+}
+
+/** Editor de uma lista da Watchlist dentro da aba IFR (11/12/2026, pedido do usuário: adicionar e tirar ativos). */
+function listEditHtml(l) {
+  const items = (l.syms ?? []).map((x) => `<li class="rsi-w-it"><span>${esc(x)}</span><button type="button" class="rsi-w-x" data-ifr-lsym="${esc(x)}" data-list="${esc(l.id)}" aria-label="Tirar ${esc(x)}">×</button></li>`).join(""); // prettier-ignore
+  return `<div class="rsi-watch" data-keep><p><b>Ativos da lista ${esc(l.name)}</b></p>
+  <ul class="rsi-w-list">${items || '<li class="dim">Lista vazia.</li>'}</ul>
+  <form class="rsi-w-add" data-ifr-lform="${esc(l.id)}"><input name="sym" placeholder="Tickers (ex.: NVDA, TSLA)" autocapitalize="characters" aria-label="Adicionar tickers"><button type="submit">Adicionar</button></form></div>`; // prettier-ignore
+}
+
+/** Tira (`rm`) ou acrescenta (`add` = lista de tickers) na lista `id` de prefs.watchlists. */
+export function editList(lists, id, { rm, add } = {}) {
+  return (lists ?? []).map((l) => {
+    if (l.id !== id) return l;
+    let syms = (l.syms ?? []).filter((x) => x !== rm);
+    for (const x of add ?? []) if (!syms.includes(x)) syms = [...syms, x];
+    return { ...l, syms };
+  });
+}
+
+const ddOpen = new Set(); // quadros "Adicionar / tirar" abertos (sobrevivem ao redesenho)
+if (typeof document !== "undefined")
+  document.addEventListener("toggle", (e) => { const d = e.target?.dataset?.ifrDd; if (d) e.target.open ? ddOpen.add(d) : ddOpen.delete(d); }, true); // prettier-ignore
+
+function setList(id, op) {
+  state.prefs.watchlists = editList(state.prefs.watchlists, id, op);
+  savePrefs();
+  hooks.render();
+}
+
+if (typeof document !== "undefined") {
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest?.("[data-ifr-lsym]");
+    if (b) setList(b.dataset.list, { rm: b.dataset.ifrLsym });
+  });
+  document.addEventListener("submit", (e) => {
+    const f = e.target.closest?.("[data-ifr-lform]");
+    if (!f) return;
+    e.preventDefault();
+    const add = parseWatchlist(f.elements.sym.value).items.map((x) => x.sym);
+    if (add.length) setList(f.dataset.ifrLform, { add });
+  });
 }
 
 function setWatch(act, sym) {
@@ -347,12 +389,13 @@ function listTabsHtml(f, lists, nTrack) {
   const bell = cur ? listGroups(state.prefs.rsiLists, cur.id).length : 0;
   const side = cur
     ? `<button type="button" class="btn small ghost${openMenu === "rsil" ? " on" : ""}" data-ifr-menu="rsil" aria-expanded="${openMenu === "rsil"}" title="Avisos do IFR desta lista (app aberto, pregão regular)">🔔 Avisos ${bell ? `(${bell})` : "(nenhum)"}</button>` // prettier-ignore
-    : `<details class="ifr-assets" data-ifr-dd="assets"><summary class="btn small ghost">Escolher ativos</summary>${watchCtlHtml()}</details>`; // prettier-ignore
+    : `<details class="ifr-assets" data-ifr-dd="assets"${ddOpen.has("assets") ? " open" : ""}><summary class="btn small ghost">✎ Adicionar / tirar ativos</summary>${watchCtlHtml()}</details>`; // prettier-ignore
+  const edit = cur ? `<details class="ifr-assets" data-ifr-dd="ledit"${ddOpen.has("ledit") ? " open" : ""}><summary class="btn small ghost">✎ Adicionar / tirar ativos</summary>${listEditHtml(cur)}</details>` : ""; // prettier-ignore
   const menu =
     cur && openMenu === "rsil"
       ? `<div class="dg-menu" role="group" aria-label="Avisos do IFR da lista ${esc(cur.name)}">${RSI_GROUPS.map((g) => `<label><input type="checkbox" data-ifr-rsil="${g.id}" data-list="${esc(cur.id)}"${listGroups(state.prefs.rsiLists, cur.id).includes(g.id) ? " checked" : ""}> ${esc(g.label)}</label>`).join("")}<small class="dim">Nenhum marcado = a lista não avisa. A chave geral fica em Acompanhados › Escolher ativos.</small></div>` // prettier-ignore
       : "";
-  return `<div class="ifr-lists" role="tablist" aria-label="Lista" data-no-swipe>${lists.slice(0, 1).map((l) => tab(l.id, l.name, upSyms(l).length)).join("")}${tab("track", "Acompanhados", nTrack)}${lists.slice(1).map((l) => tab(l.id, l.name, upSyms(l).length)).join("")}${side}</div>${menu}`; // prettier-ignore
+  return `<div class="ifr-lists" role="tablist" aria-label="Lista" data-no-swipe>${lists.slice(0, 1).map((l) => tab(l.id, l.name, upSyms(l).length)).join("")}${tab("track", "Acompanhados", nTrack)}${lists.slice(1).map((l) => tab(l.id, l.name, upSyms(l).length)).join("")}${edit}${side}</div>${menu}`; // prettier-ignore
 }
 
 /**
