@@ -1,0 +1,88 @@
+/* ───────── Refinamento institucional (11/12/2026, pedido do usuário: visual de banco privado) ─────────
+   Só apresentação, só nos temas Cofre. Contorno fino (1 px), raio menor e único, sem sombra flutuante,
+   números tabulares em toda tabela e campo, cabeçalho de tabela em versalete discreto, linha com realce
+   suave no passar do mouse. Não muda tamanho de célula (o reset do celular em styles-09 segue valendo). */
+html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"]) {
+  --r-sm: 6px;
+  --r: 8px;
+  --r-lg: 10px;
+  --shadow: none;
+}
+html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
+  :is(td, .num, .kpi .val, .pf-k > b, input, select, .hm-kv) {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
+  :is(.card, .pf-panel, .pf-sec, .pf-kpis) {
+  box-shadow: none;
+  border-radius: var(--r-lg);
+}
+/* Botões: contorno de 1 px, peso 500, estados claros. */
+html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
+  .btn {
+  border-width: 1px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  transition:
+    background-color 120ms var(--ease),
+    border-color 120ms var(--ease),
+    color 120ms var(--ease);
+}
+html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
+  .btn.primary:hover {
+  filter: brightness(1.08);
+}
+html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
+  .btn.danger {
+  border-color: var(--sell);
+  color: var(--sell);
+  background: transparent;
+}
+html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
+  .btn.danger:hover {
+  background: var(--sell-soft);
+}
+html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
+  .btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  filter: none;
+}
+/* Campos: mesma borda, mesmo raio, foco pela cor de destaque. */
+html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
+  :is(input:not([type="checkbox"], [type="radio"], [type="range"]), select, textarea) {
+  border: 1px solid var(--line-2);
+  border-radius: var(--r);
+  background: var(--surface);
+}
+html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
+  :is(input, select, textarea):focus-visible {
+  border-color: var(--accent);
+}
+/* Tabelas: cabeçalho em versalete, divisória fina, realce de linha. */
+html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
+  table:not(.tstk)
+  thead
+  th {
+  font-size: max(11px, 0.7rem);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-3);
+  border-bottom: 1px solid var(--line-2);
+}
+html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
+  table:not(.tstk)
+  tbody
+  td {
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+}
+@media (hover: hover) {
+  html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
+    table:not(.tstk)
+    tbody
+    tr:hover
+    > td {
+    background-color: color-mix(in srgb, var(--surface-2) 80%, transparent);
+  }
+}
