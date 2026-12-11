@@ -984,3 +984,21 @@ html[data-theme] .btn.ghost[data-scr="dir"] {
   min-height: 36px;
   padding: 0 12px;
 }
+
+/* Fio Quieto 3: números da Início nunca quebram no meio; cartão estreito vira 2 colunas (pela largura do cartão) */
+.hm-kband:not(.hm-empty-band) {
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+}
+.hm-kband .hm-kc + .hm-kc {
+  border-left: 0;
+}
+.hm-kband .hm-kc {
+  border-top: 1px solid var(--line);
+}
+.hm-kband .hm-kv {
+  overflow-wrap: normal;
+  white-space: nowrap;
+  font-size: clamp(1.05rem, 1.6vw, 1.45rem);
+}
