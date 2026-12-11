@@ -99,10 +99,8 @@ begin
   from jsonb_array_elements(pos) e
   left join lateral (select h from jsonb_array_elements(cur) h where h->>'sym' = e->>'sym' limit 1) c on true;
 
-  -- posição digitada à mão fora do BTG continua; o que saiu do BTG sai da carteira
-  select coalesce(jsonb_agg(h), '[]'::jsonb) into manual from jsonb_array_elements(cur) h
-  where not (h->>'sym' = any(new_syms)) and not (h->>'sym' = any(coalesce(old.syms, '{}')))
-    and old.user_id is not null and old.as_of is not null;
+  -- leitura do BTG SUBSTITUI a carteira inteira (pedido do usuário, 11/12/2026): ajuste à mão/BTG Trader vale só até a próxima leitura
+  manual := '[]'::jsonb;
 
   insert into public.pendulo_portfolio (user_id, holdings, source, imported_at, updated_at)
   values (p_user, fresh || manual, 'BTG', now(), now())
