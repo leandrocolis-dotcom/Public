@@ -333,8 +333,16 @@ const MARKET_RES = MARKET_WORDS.map((w) =>
 ); // prettier-ignore
 
 /** Pontuação de relevância de mercado da manchete (0 = provavelmente não é notícia de mercado). */
+const scoreMemo = new Map();
 export function marketScore(title) {
-  return MARKET_RES.reduce((n, re) => n + (re.test(title) ? 1 : 0), 0);
+  // ~150 expressões por manchete a cada desenho da Início: guarda por título (as manchetes mudam pouco)
+  let v = scoreMemo.get(title);
+  if (v === undefined) {
+    v = MARKET_RES.reduce((n, re) => n + (re.test(title) ? 1 : 0), 0);
+    if (scoreMemo.size > 3000) scoreMemo.clear();
+    scoreMemo.set(title, v);
+  }
+  return v;
 }
 
 // ───────────── tags (assunto) e ruído ─────────────
