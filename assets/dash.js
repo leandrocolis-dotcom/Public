@@ -2,7 +2,6 @@
 // risco, cripto, setores) + leitura de regime. Só HTML (sem gráficos pesados): rápido de desenhar e de atualizar.
 import { hq } from "./help.js";
 import { esc, numLocale, onDecimalSep } from "./format.js";
-import { valueCards } from "./fa.js";
 import { tickAttr } from "./flash.js";
 import { tapeHeld } from "./marquee.js";
 import { Z_ALERT, moved, newsBadge, outlierBadge, zMove } from "./asset-news.js";
@@ -769,11 +768,6 @@ export function viewDash(ctx) {
   const pf = v
     ? `<button class="sb-item" data-tab="portfolio"><span class="l">Carteira</span><b>US$ ${nf(0).format(v.total)}</b><span class="${tone(v.dayPL ?? 0)}">${v.dayPLPct == null ? "" : `${sgn(v.dayPLPct)}${nf(2).format(Math.abs(v.dayPLPct) * 100)}% hoje`}</span></button>`
     : `<button class="sb-item" data-tab="portfolio"><span class="l">Carteira</span><b>Importar</b><span class="dim">cole do Investing</span></button>`;
-  const vc = ctx.fund ? valueCards(ctx.fund, ctx.prices) : [];
-  const vby = Object.fromEntries(vc.map((c) => [c.id, c.label]));
-  const valueItem = vc.length
-    ? `<div class="sb-item"><span class="l">Valor</span><b>SPY ${esc((vby.SPY ?? "–").toLowerCase())}</b><span class="dim">Treasuries ${esc((vby.TLT ?? "–").toLowerCase())} · HY ${esc((vby.HYG ?? "–").toLowerCase())}</span></div>`
-    : "";
   const hBtns = Object.keys(DASH_H)
     .map((k) => `<button data-dash-h="${k}" aria-pressed="${k === hk}">${k.toUpperCase()}</button>`)
     .join("");
@@ -827,13 +821,11 @@ export function viewDash(ctx) {
       <div class="sb-item verdict ${vtone}"><span class="l">${preview ? `Prévia do regime · ${esc(preview)}` : `Regime ${hk.toUpperCase()}`} ${hq("regime", { on: rg.on, n: rg.n, intensity: rg.strength?.intensity })}</span><b>${esc(rg.verdict)}${rg.strength ? ` · ${esc(rg.strength.level)}` : ""}</b><span class="dim">${rg.strength ? `intensidade ${rg.strength.intensity}/100 · ` : ""}${rg.on}/${rg.n} razões de risco em alta${preview ? " · futuros e pré/pós" : ""}</span></div>
       ${pf}
       ${flowBarItem(fsum)}
-      ${valueItem}
       ${outItem}
-      <button class="sb-item" data-tab="news"><span class="l">Notícias</span><b>${ctx.newsHits ?? 0}</b><span class="dim">sobre a carteira</span></button>
+      <div class="sb-item sb-news"><span class="l"><button type="button" class="linkish" data-tab="news">Notícias do mercado hoje →</button></span>${headlinesHtml(ctx.news, { market: true, tag: "" }) || `<span class="dim">sem manchetes de mercado nas últimas 24 h</span>`}</div>
       <span class="seg dash-h" role="group" aria-label="Horizonte">${hBtns}</span>
     </div>
     <div class="tape${tapeHeld() ? " held" : ""}" data-tape title="Clique para pausar ou retomar"><div class="tape-track"><div class="tape-grp">${tapeItems}</div><div class="tape-grp" aria-hidden="true" inert>${tapeItems}</div></div></div>
-    ${headlinesHtml(ctx.news)}
 ${grid}    <p class="dn-note">Clique em qualquer linha para o gráfico. Preços do Yahoo (ao vivo, ~15 min de atraso em algumas bolsas); juros fora dos EUA de fontes oficiais com 1-2 dias de defasagem. Arraste um quadro pelo título para mudar de lugar; "–" recolhe. <button class="linkish" data-dash-reset>Restaurar layout</button> Material educacional.</p>
   </div>`;
 }
