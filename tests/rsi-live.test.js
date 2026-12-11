@@ -51,3 +51,37 @@ describe("ordem das seções do dock", () => {
     expect(orderGroups(G, ["x", "ifr"]).map((g) => g.id)).toEqual(["ifr", "home", "market", "wallet"]); // prettier-ignore
   });
 });
+
+describe("regras de 11/12/2026: histerese e sem compra tardia", () => {
+  it("liveMove marca esticado com alta ≥ 1 ATR em 30 min", async () => {
+    const { liveMove } = await import("../assets/rsi-live.js");
+    const closes = [100, 100.2, 100.4, 100.6, 100.8, 101];
+    expect(liveMove(101.2, closes, 1).late).toBe(true);
+    expect(liveMove(100.5, closes, 1).late).toBe(false);
+  });
+  it("screenTodo troca compra por espera quando esticado; venda não é travada", async () => {
+    const { screenTodo } = await import("../assets/rsi-live.js");
+    const read = { ok: true, side: 1 };
+    const div = { hot: true, label: "x", what: "y" };
+    expect(screenTodo(read, null, false, div, { late: true, up30: 0.012 }).label).toBe(
+      "Aguardar: esticado, espere recuo",
+    );
+    expect(screenTodo(read, null, false, div, { late: false }).tone).toBe("buy");
+  });
+  it("steadyTodo só troca após 2 barras; proteger troca na hora", async () => {
+    const { steadyTodo } = await import("../assets/rsi-live.js");
+    const A = { label: "Manter", tone: "hold" },
+      B = { label: "Comprar", tone: "buy" },
+      S = { label: "Proteger", tone: "sell" };
+    let r = steadyTodo(null, A, 0);
+    r = steadyTodo(r.mem, B, 300);
+    expect(r.todo.label).toBe("Manter");
+    expect(r.todo.pending).toBe("Comprar");
+    r = steadyTodo(r.mem, B, 300);
+    expect(r.todo.label).toBe("Manter");
+    r = steadyTodo(r.mem, B, 600);
+    expect(r.todo.label).toBe("Comprar");
+    r = steadyTodo(r.mem, S, 900);
+    expect(r.todo.label).toBe("Proteger");
+  });
+});
