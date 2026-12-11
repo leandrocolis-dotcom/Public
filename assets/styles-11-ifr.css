@@ -511,3 +511,15 @@
 .ifr-r2 {
   white-space: nowrap;
 }
+/* faixa numérica no filtro da coluna (11/12/2026) */
+.ifr-rngrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+}
+.ifr-rng {
+  width: 84px;
+  min-height: 36px;
+}

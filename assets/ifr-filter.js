@@ -26,10 +26,53 @@ export function normIfrF(f) {
     m5: arr(x.m5),
     m15: arr(x.m15),
     m60: arr(x.m60),
+    rng: normRng(x.rng), // faixas numéricas por coluna (11/12/2026): { coluna: [mín, máx] }, null = sem limite
   };
 }
 
 export const RSI_WINS = ["m1", "m5", "m15", "m60"];
+
+/** Valor numérico de cada coluna que aceita filtro por faixa (mínimo/máximo). */
+const ifrV = (k) => (r) => r.read?.values?.[k]?.v;
+export const RNG_VAL = {
+  rank: (r) => r.rank?.score,
+  px: (r) => r.live?.px ?? r.read?.price,
+  m1: ifrV("m1"),
+  m5: ifrV("m5"),
+  m15: ifrV("m15"),
+  m60: ifrV("m60"),
+  mom: (r) => r.read?.mom?.score,
+  reg: (r) => r.read?.reg?.score,
+  exh: (r) => r.read?.exh?.score,
+  corr: (r) => r.read?.corr?.score,
+  comp: (r) => r.read?.comp?.score,
+};
+const numOrNull = (v) => (v === "" || v == null || !Number.isFinite(Number(v)) ? null : Number(v));
+function normRng(x) {
+  const o = {};
+  if (!x || typeof x !== "object") return o;
+  for (const [k, v] of Object.entries(x)) {
+    if (!RNG_VAL[k] || !Array.isArray(v)) continue;
+    const lo = numOrNull(v[0]);
+    const hi = numOrNull(v[1]);
+    if (lo != null || hi != null) o[k] = [lo, hi];
+  }
+  return o;
+}
+/** Grava o limite (`side` 0 = mín., 1 = máx.) da coluna; vazio tira o limite. */
+export function setRng(f, col, side, val) {
+  const cur = f.rng?.[col] ?? [null, null];
+  const next = [...cur];
+  next[side] = numOrNull(val);
+  return { ...f, rng: normRng({ ...f.rng, [col]: next }) };
+}
+/** Dentro da faixa? Sem valor não passa quando há limite. */
+export function inRng(r, col, lim) {
+  if (!lim) return true;
+  const v = RNG_VAL[col]?.(r);
+  if (!Number.isFinite(v)) return false;
+  return (lim[0] == null || v >= lim[0]) && (lim[1] == null || v <= lim[1]);
+}
 export const SIDE_OPTS = [
   ["up", "▲ comprador"],
   ["down", "▼ vendedor"],
@@ -74,6 +117,8 @@ export function ifrPass(r, f, skip = null) {
   if (skip !== "side" && f.side?.length && !f.side.includes(sideKey(r))) return false;
   for (const k of RSI_WINS)
     if (skip !== k && f[k]?.length && !f[k].includes(zoneKey(r, k))) return false;
+  for (const [col, lim] of Object.entries(f.rng ?? {}))
+    if (skip !== col && skip !== `rng:${col}` && !inRng(r, col, lim)) return false;
   return true;
 }
 
@@ -93,4 +138,5 @@ export const ifrActive = (f) =>
   f.st.length +
   (f.tr?.length ?? 0) +
   (f.side?.length ?? 0) +
-  RSI_WINS.reduce((s, k) => s + (f[k]?.length ?? 0), 0);
+  RSI_WINS.reduce((s, k) => s + (f[k]?.length ?? 0), 0) +
+  Object.keys(f.rng ?? {}).length;
