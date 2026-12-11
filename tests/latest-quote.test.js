@@ -27,3 +27,19 @@ describe("withLatestDay (gráficos diários)", () => {
     expect(r.close).toEqual([80, 87.27]);
   });
 });
+
+import { overlayNight } from "../assets/quote-hub.js";
+describe("overlayNight (tabelas na madrugada)", () => {
+  const night = { at: 3000_000, q: { TECS: { xp: 88.27, regP: 86.27 } } };
+  it("entra como estendido noite", () => {
+    const r = overlayNight(
+      { p: 86.27, t: 1000, pc: 76.64, xp: 87.27, xt: 2000, xk: "post" },
+      "TECS",
+      night,
+    );
+    expect([r.xk, r.xp, r.xt]).toEqual(["night", 88.27, 3000]);
+  });
+  it("pós mais novo fica", () =>
+    expect(overlayNight({ p: 1, xp: 2, xt: 4000 }, "TECS", night).xp).toBe(2));
+  it("sem noite = igual", () => expect(overlayNight({ p: 1 }, "QQQ", night)).toEqual({ p: 1 }));
+});

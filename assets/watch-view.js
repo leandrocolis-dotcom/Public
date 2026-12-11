@@ -8,7 +8,7 @@ import { betaOf, corrOf, loadReturns } from "./correl.js";
 import { traderDecision } from "./decision.js";
 import { quantOf } from "./quant-view.js";
 import { sessionInfo } from "./ta-signals.js";
-import { quoteOf } from "./asset-pop.js";
+import { latestQuote, quoteOf } from "./asset-pop.js";
 import { fetchQuotes, want } from "./quote-hub.js";
 import { mkt } from "./market.js";
 import { barsKey, seriesAnywhere, useBars } from "./bars-hub.js";
@@ -495,7 +495,7 @@ export function viewWatch() {
   const rows = shown
     .map((it, rank) => {
       const r = an.items[it.sym];
-      const q = quoteFor(it.sym);
+      const q = latestQuote(quoteFor(it.sym)); // pré/pós/noite mais novo que o regular (igual à janela do ativo)
       const price = q?.p > 0 ? q.p : (r?.price ?? null);
       const day = q?.p > 0 && q?.pc > 0 ? q.p / q.pc - 1 : null; // variação do dia = p / pc (igual em todas as telas)
       const dec = needDec && r ? traderDecision(price > 0 ? { ...r, price } : r, { regime: state.snap?.regime, spy: state.prices?.series?.SPY, quantOf }, { gate: true }) : null; // prettier-ignore

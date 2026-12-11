@@ -214,7 +214,7 @@ function ifrRow(sym, read, tail = null, live = null) {
 }
 
 const HDR_SES = { open: "pregão aberto", pre: "pré-mercado: leitura com o pós e o pré", post: "pós-mercado: leitura com o pós" }; // prettier-ignore
-const SES_TXT = { pre: "pré", post: "pós" };
+const SES_TXT = { pre: "pré", post: "pós", night: "noite" };
 /** Selo da sessão estendida no preço (fora do pregão): "pós · 14" = 14 barras de 5 min do pós já na conta do IFR. */
 function sesTag(tail) {
   if (!tail?.ses || !SES_TXT[tail.ses]) return "";

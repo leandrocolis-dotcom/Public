@@ -8,7 +8,7 @@ import { barsKey, refreshBars } from "./bars-hub.js";
 import { fmtTime } from "./format.js";
 import { mergeQuotes, quoteTime, staleHeld } from "./live-feed.js";
 import { fetchJSON } from "./net.js";
-import { absorb } from "./quote-hub.js";
+import { absorb, demandSyms, hub } from "./quote-hub.js";
 import { REGIME_SYMS } from "./regime-history.js";
 import { overnightOpen, symOpen } from "./sessions.js";
 import { state } from "./state.js";
@@ -61,8 +61,12 @@ export function makeLiveRefresh({ rebuild, render, scheduleRender, toast }) {
   // a carteira pede a cada minuto em api/quotes?night= e aplica por cima do pós.
   let nightBusy = false;
   async function refreshNight() {
-    const held = heldSyms().filter((x) => /^[A-Z]{1,5}(-[A-Z])?$/.test(x));
-    if (!overnightOpen() || !held.length) {
+    // carteira + ativos das telas abertas (Watchlist, IFR...), até 50 em lotes de 25 (limite da API)
+    const ok = (x) => /^[A-Z]{1,5}(-[A-Z])?$/.test(x);
+    const held = heldSyms().filter(ok);
+    const syms = demandSyms(Date.now(), held).filter(ok).slice(0, 50);
+    if (!overnightOpen() || !syms.length) {
+      hub.night = null;
       if (state.night) {
         state.night = null;
         if (state.base) rebuild();
@@ -72,8 +76,12 @@ export function makeLiveRefresh({ rebuild, render, scheduleRender, toast }) {
     if (nightBusy || document.hidden) return;
     nightBusy = true;
     try {
-      const r = await fetchJSON(`api/quotes?night=${encodeURIComponent(held.join(","))}`);
-      state.night = { at: Date.parse(r.fetched_at) || Date.now(), q: r.night ?? {} };
+      const lots = [syms.slice(0, 25), syms.slice(25)].filter((l) => l.length);
+      const rs = await Promise.all(lots.map((l) => fetchJSON(`api/quotes?night=${encodeURIComponent(l.join(","))}`))); // prettier-ignore
+      const q = Object.assign({}, ...rs.map((r) => r.night ?? {}));
+      const at = Date.parse(rs[0]?.fetched_at) || Date.now();
+      hub.night = { at, q };
+      state.night = { at, q: Object.fromEntries(held.filter((s) => q[s]).map((s) => [s, q[s]])) };
       if (state.base) {
         rebuild();
         scheduleRender();

@@ -13,7 +13,7 @@ import { bindChartFull } from "./chart-full.js";
 import { INDICATORS, TOOLS, addDrawing, bollinger, drawingsFor, indOn, rsi, rsiLine, shortLab, smaOf, taPlugin } from "./chart-ta.js"; // prettier-ignore
 import { it } from "./info-tips.js";
 import { mkt } from "./market.js";
-import { fetchQuotes, hubQuote } from "./quote-hub.js";
+import { fetchQuotes, hubQuote, overlayNight } from "./quote-hub.js";
 import { meanOrNull as mean } from "./num-util.js";
 import { alignM5, rsiFramesOf } from "./rsi-calc.js";
 import { overnightOpen, usSession } from "./sessions.js";
@@ -267,7 +267,7 @@ function paintReturns1D(sym) {
  * central de cotações). Preço, variação do dia, janela 1D e linha "Fechamento anterior" saem todos dela.
  */
 export const quoteOf = (sym) =>
-  state.live?.quotes?.[sym] ?? mkt.quotes?.[sym] ?? hubQuote(sym) ?? null;
+  overlayNight(state.live?.quotes?.[sym] ?? mkt.quotes?.[sym], sym) ?? hubQuote(sym) ?? null;
 
 /**
  * Preço mais novo para o FIM do gráfico: regular, pré/pós (xp/xt) ou sessão noturna 20h–4h NY (night), o que for

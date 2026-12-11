@@ -16,7 +16,27 @@ export const TTL = 60_000;
 export const LIVE_FRESH = 90_000;
 const WANT_FOR = 5 * 60_000;
 
-export const hub = { quotes: {}, at: {}, err: {}, inflight: new Set(), wants: new Map() };
+export const hub = {
+  quotes: {},
+  at: {},
+  err: {},
+  inflight: new Set(),
+  wants: new Map(),
+  night: null,
+};
+
+/**
+ * Sessão noturna 20h–4h de NY (api/quotes?night=): entra como estendido "night" (xp/xt/xk) por cima da
+ * cotação, se mais novo que ela. night = { at: ms, q: { SYM: { xp, regP } } }. Pura.
+ */
+export function overlayNight(q, sym, night = hub.night) {
+  const n = night?.q?.[sym];
+  if (!q || !(n?.xp > 0) || !(night.at > 0)) return q;
+  const xt = Math.floor(night.at / 1000);
+  if (Number.isFinite(q.xt) && q.xt >= xt) return q;
+  const reg = q.p > 0 ? q.p : n.regP;
+  return { ...q, xk: "night", xp: n.xp, xt, xc: reg > 0 ? n.xp / reg - 1 : null };
+}
 let touchFn = null;
 let touchTimer = null;
 let touchedKey = "";
@@ -26,7 +46,7 @@ export function liveQuote(sym, now = Date.now(), live = state.live) {
   const q = live?.quotes?.[sym];
   if (!q) return null;
   const at = Date.parse(live.fetched_at ?? 0);
-  return Number.isFinite(at) && now - at < LIVE_FRESH ? q : null;
+  return Number.isFinite(at) && now - at < LIVE_FRESH ? overlayNight(q, sym) : null;
 }
 
 /**
@@ -50,7 +70,7 @@ export function absorb(quotes, now = Date.now()) {
 }
 
 /** Cotação da central (buscada por alguma tela), ou null. */
-export const hubQuote = (sym) => hub.quotes[sym] ?? null;
+export const hubQuote = (sym) => overlayNight(hub.quotes[sym], sym) ?? null;
 
 /** Erros recentes por ativo (últimos 10 min). */
 export const hubErrors = (now = Date.now()) =>
