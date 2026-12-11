@@ -21,7 +21,33 @@ export function normIfrF(f) {
     div: arr(x.div),
     st: arr(x.st),
     tr: arr(x.tr), // tendência curta (11/12/2026)
+    side: arr(x.side), // Movimento: up / down / none (11/12/2026)
+    m1: arr(x.m1), // faixas do IFR por janela: lo (< 30), mid (30–50), hi (50–70), ob (> 70), na
+    m5: arr(x.m5),
+    m15: arr(x.m15),
+    m60: arr(x.m60),
   };
+}
+
+export const RSI_WINS = ["m1", "m5", "m15", "m60"];
+export const SIDE_OPTS = [
+  ["up", "▲ comprador"],
+  ["down", "▼ vendedor"],
+  ["none", "– sem lado"],
+];
+export const ZONE_OPTS = [
+  ["lo", "< 30 sobrevenda"],
+  ["mid", "30–50"],
+  ["hi", "50–70"],
+  ["ob", "> 70 sobrecompra"],
+  ["na", "– sem valor"],
+];
+export const sideKey = (r) => (r.read?.side > 0 ? "up" : r.read?.side < 0 ? "down" : "none");
+/** Faixa do IFR da janela k (m1/m5/m15/m60). */
+export function zoneKey(r, k) {
+  const v = r.read?.values?.[k]?.v;
+  if (!Number.isFinite(v)) return "na";
+  return v < 30 ? "lo" : v < 50 ? "mid" : v <= 70 ? "hi" : "ob";
 }
 
 /** Classe da divergência mostrada na coluna: hot (▲▲ forte/✓✓), up (▲), down (▼) ou none (sem / em formação). */
@@ -45,6 +71,9 @@ export function ifrPass(r, f, skip = null) {
   if (skip !== "div" && f.div.length && !f.div.includes(divKey(r.div))) return false;
   if (skip !== "st" && f.st.length && !f.st.includes(r.sm?.st)) return false;
   if (skip !== "tr" && f.tr?.length && !f.tr.includes(r.tr?.key ?? "wait")) return false;
+  if (skip !== "side" && f.side?.length && !f.side.includes(sideKey(r))) return false;
+  for (const k of RSI_WINS)
+    if (skip !== k && f[k]?.length && !f[k].includes(zoneKey(r, k))) return false;
   return true;
 }
 
@@ -58,4 +87,10 @@ export function toggleIn(f, key, val) {
 
 /** Quantos filtros além da lista e da busca estão ligados. */
 export const ifrActive = (f) =>
-  f.tones.length + (f.entry ? 1 : 0) + f.div.length + f.st.length + (f.tr?.length ?? 0);
+  f.tones.length +
+  (f.entry ? 1 : 0) +
+  f.div.length +
+  f.st.length +
+  (f.tr?.length ?? 0) +
+  (f.side?.length ?? 0) +
+  RSI_WINS.reduce((s, k) => s + (f[k]?.length ?? 0), 0);

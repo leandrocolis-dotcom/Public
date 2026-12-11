@@ -35,7 +35,7 @@ import { TR_OPTS, TR_RANK, shortTrend } from "./ifr-trend.js";
 import { BAND_LABEL, decide, rsiBand } from "./ifr-decide.js";
 import { SWING_RANK, SWING_TIP, swingCell, swingFor } from "./ifr-swing-view.js";
 import { pendScore } from "./pend-float.js";
-import { DIV_OPTS, divKey, ifrPass, matchQ, normIfrF, toggleIn } from "./ifr-filter.js";
+import { DIV_OPTS, RSI_WINS, SIDE_OPTS, ZONE_OPTS, divKey, ifrPass, matchQ, normIfrF, sideKey, toggleIn, zoneKey } from "./ifr-filter.js"; // prettier-ignore
 
 const STATE_KEY = "pendulo.rsiState"; // estado dos avisos (só no aparelho: evita gravação a cada cotação na nuvem)
 const LOG_KEY = "pendulo.rsiLog"; // eventos registrados para validação posterior
@@ -368,7 +368,9 @@ function trCell(r) {
   if (x.key === "down") return `<b class="dg-todo down">▼ Baixa</b>${t}`;
   return `<span class="dim">${x.key === "rev" ? "↔ Vai e volta" : "– Sem tendência"}</span>`;
 }
-const FLT_COLS = { tr: "tr", todo: "tone", entry: "entry", div: "div", st: "st" };
+const FLT_COLS = { tr: "tr", todo: "tone", entry: "entry", div: "div", st: "st", side: "side", m1: "m1", m5: "m5", m15: "m15", m60: "m60" }; // prettier-ignore
+const WIN_TITLE = { m1: "IFR 1m", m5: "IFR 5m", m15: "IFR 15m", m60: "IFR 60m" };
+const ZONE_CLS = { lo: "up", ob: "down", na: "dim" };
 function fltBtn(f, id) {
   const k = FLT_COLS[id];
   if (!k) return "";
@@ -395,6 +397,12 @@ function fltMenu(f, all) {
   } else if (id === "div") {
     title = "Divergência";
     opts = [...DIV_OPTS, ["none", "Sem divergência"]].map(([k, l]) => box(`data-ifr-chk="div" value="${k}"`, f.div.includes(k), l, cnt("div", (r) => divKey(r.div) === k), k === "down" ? "down" : k === "none" ? "dim" : "up")).join(""); // prettier-ignore
+  } else if (id === "side") {
+    title = "Movimento";
+    opts = SIDE_OPTS.map(([k, l]) => box(`data-ifr-chk="side" value="${k}"`, f.side.includes(k), l, cnt("side", (r) => sideKey(r) === k), k === "up" ? "up" : k === "down" ? "down" : "dim")).join(""); // prettier-ignore
+  } else if (WIN_TITLE[id]) {
+    title = WIN_TITLE[id];
+    opts = ZONE_OPTS.map(([k, l]) => box(`data-ifr-chk="${id}" value="${k}"`, f[id].includes(k), l, cnt(id, (r) => zoneKey(r, id) === k), ZONE_CLS[k] ?? "")).join(""); // prettier-ignore
   } else {
     title = "Estado";
     const sts = Object.keys(STATES).map((k) => [k, cnt("st", (r) => r.sm?.st === k)]).filter(([k, n]) => n || f.st.includes(k)); // prettier-ignore
@@ -414,8 +422,15 @@ function filtersHtml(f) {
     ]),
     ...f.st.map((k) => [`st:${k}`, `Estado: ${STATES[k]?.label ?? k}`]),
     ...f.tr.map((k) => [`tr:${k}`, `Tendência: ${TR_OPTS.find(([x]) => x === k)?.[1] ?? k}`]),
+    ...f.side.map((k) => [`side:${k}`, `Movimento: ${SIDE_OPTS.find(([x]) => x === k)?.[1] ?? k}`]),
+    ...RSI_WINS.flatMap((w) =>
+      f[w].map((k) => [
+        `${w}:${k}`,
+        `${WIN_TITLE[w]}: ${ZONE_OPTS.find(([x]) => x === k)?.[1] ?? k}`,
+      ]),
+    ),
   ];
-  if (!pills.length) return `<p class="ifr-fhint dim">Filtre pelo ▾ ao lado do título das colunas Tendência curta, O que fazer, Entrada, Divergência e Estado.</p>`; // prettier-ignore
+  if (!pills.length) return `<p class="ifr-fhint dim">Filtre pelo ▾ ao lado do título das colunas Tendência curta, O que fazer, Entrada, Divergência, Estado, Movimento e IFR 1m/5m/15m/60m.</p>`; // prettier-ignore
   return `<div class="ifr-f" data-no-swipe>${pills.map(([v, l]) => `<button type="button" class="dg-chip on" data-ifr-unset="${esc(v)}" title="Tirar este filtro">${esc(l)} ×</button>`).join("")}<button type="button" class="btn small ghost" data-ifr-clear>Limpar filtros</button></div>`; // prettier-ignore
 }
 
@@ -483,7 +498,7 @@ if (typeof document !== "undefined") {
         k === "entry" ? { ...f, entry: false } : { ...f, [k === "tone" ? "tones" : k]: [] },
       );
     }
-    if ("ifrClear" in d) return setF({ ...f, tones: [], entry: false, div: [], st: [], tr: [] });
+    if ("ifrClear" in d) return setF({ ...f, tones: [], entry: false, div: [], st: [], tr: [], side: [], m1: [], m5: [], m15: [], m60: [] }); // prettier-ignore
   });
   document.addEventListener("change", (e) => {
     const ck = e.target.closest?.("input[data-ifr-chk]");
