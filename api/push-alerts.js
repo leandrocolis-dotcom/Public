@@ -20,6 +20,7 @@ import { topicTitle } from "../assets/notif-topics.js";
 import { quietNow } from "../assets/weekend.js";
 import { btgLoginAlerts } from "../assets/btg-login.js";
 import { allocAlerts } from "../assets/alloc-alerts.js";
+import { rsiPushAlerts, rsiPushSyms } from "../assets/rsi-push.js";
 
 /** Login do conector BTG (caiu / expira em 20 min): `u.broker` = linha de pendulo_broker que a Edge Function manda. */
 const btgFor = (u) => btgLoginAlerts(u.broker, u.prefs ?? {}, new Set(u.sent ?? []));
@@ -99,6 +100,38 @@ function allocFor(u, quotes) {
     .filter((a) => !sent.has(a.key));
 }
 
+/**
+ * Avisos do IFR com o app fechado (11/12/2026): barras de 5 min com pré/pós (win=rsix) dos ativos que cada usuário
+ * acompanha ou avisa por lista (prefs da nuvem `u.cp`); mesma conta do trackRsi do app. Fora do pré/pregão/pós: nada.
+ */
+export async function rsiAlertsAll(users, get, nowS = Date.now() / 1000) {
+  const ses = usSession();
+  if (ses === "closed") return {};
+  const held = (u) =>
+    (u.holdings ?? []).map((h) => String(h.sym).toUpperCase()).filter((s) => !s.includes("."));
+  const want = new Map(users.map((u) => [u.id, u.cp ? rsiPushSyms(u.cp, held(u)).filter((s) => !s.includes(".")) : []])); // prettier-ignore
+  const syms = [...new Set([...want.values()].flat())].slice(0, 120);
+  if (!syms.length) return {};
+  const lots = [];
+  for (let i = 0; i < syms.length; i += 40) lots.push(syms.slice(i, i + 40));
+  const enc = (l) => encodeURIComponent(l.join(","));
+  const [q, ...bars] = await Promise.all([
+    get(`api/quotes?only=1&extra=${enc(syms)}`),
+    ...lots.map((l) => get(`api/intraday?symbols=${enc(l)}&win=rsix`)),
+  ]);
+  const series = Object.assign({}, ...bars.map((b) => b?.series ?? {}));
+  const out = {};
+  for (const u of users) {
+    if (!want.get(u.id)?.length || quietNow(u.prefs ?? {}, nowS)) continue;
+    try {
+      out[u.id] = rsiPushAlerts({ prefs: u.cp, held: held(u), series, quotes: q?.quotes ?? {}, nowS, regular: ses === "open", sent: new Set(u.sent ?? []) }); // prettier-ignore
+    } catch {
+      out[u.id] = [];
+    }
+  }
+  return out;
+}
+
 export async function computeAlerts(body, get) {
   const users = (body.users ?? []).slice(0, 50);
   // only = "mkt" (chamada leve da madrugada, a cada minuto): só o regime do mercado
@@ -150,10 +183,12 @@ export async function computeAlerts(body, get) {
   const scan = Object.fromEntries((scanJ?.rows ?? []).filter((x) => want.has(x.s)).map((x) => [x.s, x])); // prettier-ignore
   const leaders = (await leadersP)?.candidates ?? [];
   const { alerts: mkt, pair } = await marketRegimeAlerts(get, flow).catch(() => ({ alerts: [], pair: null })); // prettier-ignore
+  const rsi = await rsiAlertsAll(users, get).catch(() => ({}));
   const alerts = {};
   for (const u of users)
     alerts[u.id] = [
       ...btgFor(u),
+      ...(rsi[u.id] ?? []),
       ...allocFor(u, quotes?.quotes ?? {}),
       ...alertsFor({
         holdings: u.holdings ?? [],

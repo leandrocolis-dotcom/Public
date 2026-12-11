@@ -140,6 +140,16 @@ async function send(dry: boolean, only: string | null = null) {
       return [r.user_id, Object.keys(st).length ? st : null];
     }),
   );
+  // preferências salvas na nuvem pelo app (campo a campo, "pendulo.prefs|campo"): avisos do IFR com o app fechado
+  const cpBy = new Map(
+    (settings ?? []).map((r: any) => {
+      const cp: Record<string, unknown> = {};
+      for (const [k, c] of Object.entries(r.data ?? {}))
+        if (k.startsWith("pendulo.prefs|") && (c as any)?.v !== undefined)
+          cp[k.slice(14)] = (c as any).v;
+      return [r.user_id, cp];
+    }),
+  );
   const since = new Date(Date.now() - 3 * 864e5).toISOString();
   const users = [];
   for (const [id, devices] of byUser) {
@@ -149,7 +159,7 @@ async function send(dry: boolean, only: string | null = null) {
     // preferências do aparelho atualizado por último (mesma regra de userPrefs em scripts/lib/push-alerts.mjs):
     // um aparelho antigo não desfaz o "silenciar no fim de semana" ligado em outro
     const last = [...devices].sort((a, b) => String(b.updated_at ?? "").localeCompare(String(a.updated_at ?? "")))[0]; // prettier-ignore
-    users.push({ id, holdings, prefs: last?.prefs ?? {}, sent: sent.map((r: any) => r.key), broker: brokerBy.get(id) ?? null, alloc: allocBy.get(id) ?? null }); // prettier-ignore
+    users.push({ id, holdings, prefs: last?.prefs ?? {}, sent: sent.map((r: any) => r.key), broker: brokerBy.get(id) ?? null, alloc: allocBy.get(id) ?? null, cp: cpBy.get(id) ?? null }); // prettier-ignore
   }
   if (!users.length) return { users: byUser.size, sent: 0, log: [] };
   const { alerts, via } = await alertsOf(only ? { users, only } : { users });
