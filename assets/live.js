@@ -55,7 +55,17 @@ function overlay(table, live, key, symOf) {
   const session = nyDate(spy.t);
   const last = table.dates[table.dates.length - 1];
   if (session < last) return { table, applied: [], session, adjusted: [] };
-  const out = structuredClone(table);
+  // cópia só do que muda (datas, séries e volumes): structuredClone da tabela inteira era o maior custo de cada
+  // pacote de preço na Início (~15 s); os demais campos não são alterados aqui (last_real é recopiado abaixo)
+  const copyMap = (m) =>
+    m ? Object.fromEntries(Object.entries(m).map(([k, v]) => [k, v.slice()])) : m;
+  const out = {
+    ...table,
+    dates: table.dates.slice(),
+    [key]: copyMap(table[key]),
+    vol: copyMap(table.vol),
+  };
+  if (!table.vol) delete out.vol;
   const push = (date) => {
     out.dates.push(date);
     for (const s of Object.values(out[key])) s.push(s[s.length - 1]);
