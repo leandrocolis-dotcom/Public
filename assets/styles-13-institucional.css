@@ -86,3 +86,34 @@ html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-
     background-color: color-mix(in srgb, var(--surface-2) 80%, transparent);
   }
 }
+
+/* Fase 2: navegação, títulos, pílulas e janela do ativo. */
+html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
+  .tab {
+  border-radius: var(--r);
+}
+html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
+  .tab[aria-selected="true"] {
+  background: var(--surface-2);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
+  h1.page {
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
+  .pill {
+  border-radius: var(--r-sm);
+  font-weight: 500;
+}
+html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
+  :is(.drawer-box, .nnote, .toast) {
+  border-radius: var(--r-lg);
+  border: 1px solid var(--line-2);
+}
+html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
+  .foot {
+  font-size: max(11px, 0.72rem);
+  color: var(--text-3);
+}
