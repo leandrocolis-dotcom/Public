@@ -6,7 +6,7 @@ import { drawerChart } from "./charts.js";
 import { bindPinch, carryZoom, yBounds } from "./chart-zoom.js";
 import { nextSessSel, selReturn, sessReturns, sessSpan } from "./sess-window.js";
 import { fetchJSON } from "./net.js";
-import { barsKey, getBars, peekBars } from "./bars-hub.js";
+import { barsKey, getBars, peekBars, seriesAnywhere } from "./bars-hub.js";
 import { alpha, pal } from "./theme.js";
 import { savePrefs, state } from "./state.js";
 import { bindChartFull } from "./chart-full.js";
@@ -499,7 +499,7 @@ function touchTip(ch) {
 function engineRsi(sym, win, s) {
   if (win === "1min" || !s?.t) return null;
   const key = barsKey({ symbols: [sym], win: "rsix" });
-  const ser = peekBars(key)?.data?.series?.[sym];
+  const ser = peekBars(key)?.data?.series?.[sym] ?? seriesAnywhere(sym, "rsix");
   if (!ser) {
     getBars(key, { bg: true })
       .then(() => {

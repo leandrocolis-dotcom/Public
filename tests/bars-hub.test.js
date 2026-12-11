@@ -185,3 +185,18 @@ describe("bars-hub: cache", () => {
     expect(calls).toHaveLength(2);
   });
 });
+
+import { barsCache as _bc, seriesAnywhere } from "../assets/bars-hub.js";
+describe("seriesAnywhere", () => {
+  it("reaproveita o ativo de qualquer lote válido da mesma janela", () => {
+    _bc.set("api/intraday?symbols=A,B&win=rsix", {
+      data: { series: { B: { t: [1] } } },
+      exp: 2000,
+      loading: false,
+    });
+    expect(seriesAnywhere("B", "rsix", 1000)).toEqual({ t: [1] });
+    expect(seriesAnywhere("B", "rsix", 3000)).toBeNull();
+    expect(seriesAnywhere("B", "m1", 1000)).toBeNull();
+    _bc.clear();
+  });
+});
