@@ -112,6 +112,10 @@ export async function rsiAlertsAll(users, get, nowS = Date.now() / 1000) {
   const want = new Map(users.map((u) => [u.id, u.cp ? rsiPushSyms(u.cp, held(u)).filter((s) => !s.includes(".")) : []])); // prettier-ignore
   const syms = [...new Set([...want.values()].flat())].slice(0, 120);
   if (!syms.length) return {};
+  // o cron roda no segundo :00 e a barra de 5 min fecha no mesmo instante: espera ~20 s para o Yahoo publicar
+  // a barra recém-fechada (senão o aviso só sairia no minuto seguinte). Só espera parada, sem CPU.
+  const sec = Math.floor(nowS) % 300;
+  if (sec < 20) await new Promise((r) => setTimeout(r, (20 - sec) * 1000));
   const lots = [];
   for (let i = 0; i < syms.length; i += 40) lots.push(syms.slice(i, i + 40));
   const enc = (l) => encodeURIComponent(l.join(","));
