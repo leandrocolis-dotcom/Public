@@ -231,3 +231,37 @@ export function alignM5(frame, times) {
   const m = new Map(frame.closed.t.map((t, i) => [t, r[i]]));
   return times.map((t) => m.get(t) ?? null);
 }
+
+/**
+ * IFR de 5 min para o gráfico do dia INTEIRO, sem buraco no pré/pós: barras do regular com a conta do motor e
+ * cada trecho de pré/pós antes do último pregão com o valor que o motor mostrava naquela hora (regular anterior +
+ * a cauda estendida até ali, `withTail` do recorte). `ext` = fora do pregão (cauda depois do último regular já
+ * entra). Mesmos números do IFR inteligente em cada barra. Puro.
+ */
+export function chartM5(s5, times, nowS, { regular = true, ext = false } = {}) {
+  if (!s5?.t?.length || !times?.length) return null;
+  const out = new Map();
+  const put = (fr) => {
+    const r = fr?.closed?.r;
+    if (fr?.ok && r?.length) fr.closed.t.forEach((t, i) => out.set(t, r[i]));
+  };
+  put(rsiFramesOf(s5, null, nowS, { regular, ext })?.m5);
+  if (s5.s) {
+    const lastReg = s5.s.lastIndexOf("reg");
+    const first = times[0];
+    for (let i = 0; i < lastReg; i++) {
+      // fim de um trecho de pré/pós (a barra seguinte é do regular) que aparece no gráfico
+      if (s5.s[i] === "reg" || s5.s[i + 1] !== "reg" || s5.t[i] < first) continue;
+      const idx = Array.from({ length: i + 1 }, (_, k) => k);
+      const cut = { ...pick(s5, idx), at: s5.at };
+      const fr = rsiFramesOf(cut, null, nowS, { regular: false, ext: true })?.m5;
+      const r = fr?.closed?.r;
+      if (!fr?.ok || !r?.length) continue;
+      fr.closed.t.forEach((t, k) => {
+        if (!out.has(t) && t >= first) out.set(t, r[k]);
+      });
+    }
+  }
+  const v = times.map((t) => out.get(t) ?? null);
+  return v.some((x) => x != null) ? v : null;
+}

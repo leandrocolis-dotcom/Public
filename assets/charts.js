@@ -132,7 +132,30 @@ function destroyDrawerCharts() {
   drawerCharts = [];
 }
 
+/**
+ * Mouse/dedo na régua de preço (à direita) ou na margem esquerda, na altura do gráfico: conta como a borda da
+ * área. Sem isto o Chart.js ignora o evento fora da área e o balão/mira ficavam presos alguns pontos antes do
+ * último (a última barra fica colada na régua). Cliques não mudam (desenho não nasce na régua). Puro.
+ */
+export function edgeX(e, a) {
+  if (!a || !e || !["mousemove", "touchstart", "touchmove"].includes(e.type)) return null;
+  if (!(e.y >= a.top && e.y <= a.bottom)) return null;
+  if (e.x > a.right) return a.right;
+  if (e.x < a.left) return a.left;
+  return null;
+}
+const edgeSnap = {
+  id: "edgeSnap",
+  beforeEvent(chart, args) {
+    const x = edgeX(args.event, chart.chartArea);
+    if (x == null) return;
+    args.event.x = x;
+    args.inChartArea = true;
+  },
+};
+
 export function drawerChart(id, cfg) {
+  cfg.plugins = [edgeSnap, ...(cfg.plugins ?? [])];
   const el = document.getElementById(id);
   // um gráfico por canvas: o anterior (troca de janela) sai e libera memória
   const old = el && typeof Chart !== "undefined" ? Chart.getChart?.(el) : null;
