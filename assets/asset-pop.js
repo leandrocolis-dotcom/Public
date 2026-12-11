@@ -16,7 +16,7 @@ import { mkt } from "./market.js";
 import { fetchQuotes, hubQuote } from "./quote-hub.js";
 import { meanOrNull as mean } from "./num-util.js";
 import { alignM5, rsiFramesOf } from "./rsi-calc.js";
-import { usSession } from "./sessions.js";
+import { overnightOpen, usSession } from "./sessions.js";
 
 // 1min: o dia em barras de 1 min (day trade); 1D (janela padrão ao abrir, pedido do usuário em 09/12/2026) e 5D: barras de 5 min (intraday), com o
 // último preço ao vivo; o resto: fechamentos diários
@@ -240,7 +240,7 @@ function priceHtml(p, pc) {
 function paintPrice(sym, p = null, pc = null) {
   const el = document.getElementById("apPrice");
   if (!el || el.dataset.sym !== sym) return;
-  const q = quoteOf(sym);
+  const q = chartQuote(sym); // pré/pós/noite mais novo que o regular entra no preço grande
   const price = q?.p > 0 ? q.p : p;
   const prev = q?.p > 0 ? (q.pc ?? null) : pc;
   if (price > 0) {
@@ -251,7 +251,7 @@ function paintPrice(sym, p = null, pc = null) {
 
 /** Botões 1min e 1D = a mesma variação do preço grande (cotação). */
 function paintReturns1D(sym) {
-  const q = quoteOf(sym);
+  const q = chartQuote(sym);
   if (!(q?.p > 0 && q?.pc > 0)) return;
   const r = q.p / q.pc - 1;
   for (const el of document.querySelectorAll(
@@ -269,10 +269,47 @@ function paintReturns1D(sym) {
 export const quoteOf = (sym) =>
   state.live?.quotes?.[sym] ?? mkt.quotes?.[sym] ?? hubQuote(sym) ?? null;
 
+/**
+ * Preço mais novo para o FIM do gráfico: regular, pré/pós (xp/xt) ou sessão noturna 20h–4h NY (night), o que for
+ * mais recente; pc segue o fechamento oficial. Pura. q = cotação; n = { xp, at(ms) } da noite.
+ */
+export function latestQuote(q, n = null) {
+  if (!q && !n) return null;
+  let best = q?.p > 0 ? { p: q.p, t: q.t ?? 0 } : null;
+  if (q?.xp > 0 && q?.xt > 0 && (!best || q.xt > best.t)) best = { p: q.xp, t: q.xt };
+  if (n?.xp > 0 && n?.at > 0 && (!best || n.at / 1000 > best.t))
+    best = { p: n.xp, t: Math.floor(n.at / 1000) };
+  return best ? { ...q, p: best.p, t: best.t, pc: q?.pc ?? n?.regP ?? null } : q;
+}
+
+// sessão noturna do ativo aberto (fora da carteira o canal não traz): api/quotes?night=, no máximo 1x/min
+const nightOne = new Map();
+async function loadNight(sym) {
+  if (!overnightOpen() || !/^[A-Z]{1,5}(-[A-Z])?$/.test(sym)) return null;
+  const held = state.night?.q?.[sym];
+  if (held) return { ...held, at: state.night.at };
+  const c = nightOne.get(sym);
+  if (c && Date.now() - c.fetched < 60000) return c.n;
+  try {
+    const r = await fetchJSON(`api/quotes?night=${encodeURIComponent(sym)}`);
+    const v = r.night?.[sym];
+    const n = v?.xp > 0 ? { ...v, at: Date.parse(r.fetched_at) || Date.now() } : null;
+    nightOne.set(sym, { n, fetched: Date.now() });
+    return n;
+  } catch {
+    return c?.n ?? null;
+  }
+}
+const chartQuote = (sym) => {
+  const c = nightOne.get(sym)?.n;
+  const h = state.night?.q?.[sym] ? { ...state.night.q[sym], at: state.night.at } : null;
+  return latestQuote(quoteOf(sym), overnightOpen() ? (h ?? c) : null);
+};
+
 /** Selo live / horário do último preço. */
 function paintLive(sym, lastLabel) {
   const el = document.getElementById("apLive");
-  if (el) el.innerHTML = liveHtml(priceStatus(quoteOf(sym), lastLabel));
+  if (el) el.innerHTML = liveHtml(priceStatus(chartQuote(sym), lastLabel));
 }
 
 /** Legenda do gráfico com cor de cada linha e o "?" das médias. items = [label, cor, chaveDeAjuda?, ctx?]. */
@@ -670,7 +707,7 @@ function pinch() {
 }
 
 function drawIntra(sym, j, win) {
-  const s = intradaySeries(j, INTRA[win], quoteOf(sym));
+  const s = intradaySeries(j, INTRA[win], chartQuote(sym));
   const note = document.getElementById("apNote");
   if (!s) {
     if (note) note.textContent = `Sem barras intraday de ${sym} agora. Tente de novo em instantes.`;
@@ -820,12 +857,14 @@ export function mountAssetPanel(sym, local, extra = {}) {
       const j = await loadIntra(sym, false, iv);
       if (current !== token || token.win !== win || !document.getElementById("apChart")) return;
       drawIntra(sym, j, win);
+      loadNight(sym).then((n) => n && current === token && token.win === win && document.getElementById("apChart") && drawIntra(sym, j, win)); // prettier-ignore
       // dia ao vivo: redesenha a cada minuto com o preço ao vivo; as barras renovam na virada (central de barras)
       tick = setInterval(
         async () => {
           if (current !== token || token.win !== win || !document.getElementById("apChart"))
             return clearInterval(tick);
           if (document.hidden) return;
+          await loadNight(sym);
           drawIntra(sym, await loadIntra(sym, false, iv), win);
         },
         15_000, // preço ao vivo a cada 15 s (barras vêm da central, sem pedido novo fora da virada)
