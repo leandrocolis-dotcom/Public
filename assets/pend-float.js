@@ -57,6 +57,21 @@ export function pendScore(flow, quotes, ses) {
   return Number.isFinite(r?.score) ? r.score : null;
 }
 
+/** Cápsula fixa do pêndulo no cabeçalho (11/12/2026, no lugar da pílula voadora); toque abre a Início. */
+export function pendHeadHtml(flow, quotes, ses) {
+  const r = reading(flow, quotes, ses);
+  if (!r) return "";
+  let move = null;
+  let rev = null;
+  try {
+    move = r.weekend ? null : regimeMove(flow, quotes);
+    rev = r.weekend ? null : liveReversal(flow, quotes);
+  } catch {
+    /* sem barras: cápsula só com a nota */
+  }
+  return `<button type="button" class="hd-cap" data-tab="home" title="Pêndulo do mercado: ${r.label} (${r.depth}). Toque para abrir a Início.">${pendFloatHtml(r, move, rev)}</button>`; // prettier-ignore
+}
+
 let el = null;
 let hooks = { onOpen: () => {}, onClose: () => {}, onMove: () => {} };
 

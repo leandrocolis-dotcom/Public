@@ -1460,3 +1460,57 @@ details > summary {
 .lag-chip.bad {
   color: var(--sell, #e5484d);
 }
+
+/* Cápsulas fixas do cabeçalho (11/12/2026): pêndulo + P&L do exterior, ao lado do ⏱ */
+.hd-cap {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font: inherit;
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+  padding: 1px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--line-2, currentColor);
+  background: var(--surface-2, transparent);
+  color: var(--text);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.hd-cap .pf-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--wait);
+}
+.hd-cap .pf-sc {
+  font-weight: 700;
+}
+.hd-cap .pf-zn,
+.hd-cap small {
+  font-size: 0.72rem;
+  color: var(--text-2);
+}
+.hd-cap .pf-mv {
+  font-size: 0.7rem;
+  font-weight: 600;
+}
+.hd-cap .up,
+.hd-cap.up b,
+.hd-cap.up small {
+  color: var(--buy);
+}
+.hd-cap .dn,
+.hd-cap.dn b,
+.hd-cap.dn small {
+  color: var(--sell);
+}
+.hd-cap .pf-dot.up {
+  background: var(--buy);
+}
+.hd-cap .pf-dot.dn {
+  background: var(--sell);
+}
+.hd-cap.pnl-cap small:first-child {
+  color: var(--text-2);
+}
