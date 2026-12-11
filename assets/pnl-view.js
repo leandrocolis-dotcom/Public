@@ -81,6 +81,17 @@ export function trackPnl(now = Date.now()) {
   }
 }
 
+/** P&L do exterior de hoje (mesma conta da aba P&L) para o cabeçalho: { pnl, pct, eq } ou null. */
+export function pnlHead(now = Date.now()) {
+  const store = loadStore();
+  const { date } = nyClock(now);
+  const { eq } = equityNow(store);
+  const open = sessionInfo(date).open;
+  const live = open && eq ? updateDay(store[date], eq, pnlCfg(store.cfg), now, prevPhoto(state.brokerDaily, date)) : store[date]; // prettier-ignore
+  const st = dayStatus(live);
+  return st && fin(st.pnl) ? { pnl: st.pnl, pct: st.pct, eq: live.last } : null;
+}
+
 function bar(st) {
   // régua de −limite a +meta (limite desligado: a régua desce só até a perda do dia); ponto = P&L agora
   const lo = st.lossOn ? -st.loss : Math.min(-st.target * 0.25, st.pnl);

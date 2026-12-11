@@ -1,7 +1,7 @@
 // Pêndulo: orquestra carga de dados, renderização e atualização automática. Os cálculos ficam nos motores (engine.js etc.).
 import { initWatch } from "./watch-view.js";
 import { lagChip, lagNow, noteLag } from "./latency.js";
-import { initPnl, trackPnl } from "./pnl-view.js";
+import { initPnl, pnlHead, trackPnl } from "./pnl-view.js";
 import { initAlloc, trackAlloc } from "./alloc-view.js";
 import { trackRsi } from "./rsi-view.js";
 import { speedNow } from "./home-view.js";
@@ -18,14 +18,14 @@ import {
   validatePrices,
 } from "./engine.js";
 import { ASSETS } from "./universe.js";
-import { ago, esc, fmtDT, fmtTime, setDecimalSep } from "./format.js";
+import { ago, esc, fmtDT, fmtTime, pctS, setDecimalSep, usdS } from "./format.js";
 import { applyLiveToFlow, applyLiveToPrices, lateQuotes, nyDate } from "./live.js";
 import { valuePortfolio, withNight } from "./portfolio.js";
 import { initUi, orderGroups, reloadUi, renderNav, subNavHtml } from "./ui.js";
 import { enhance, initSpotlight } from "./motion.js";
 import { FLOW_ASSETS } from "./flow-universe.js";
 import { STEPS, nextAuto, usSession } from "./refresh.js";
-import { paintPendFloat } from "./pend-float.js";
+import { pendHeadHtml } from "./pend-float.js";
 import { liveReversal, paintRevBanner } from "./reversal-view.js";
 import { betaProxies, effectiveMode, offQuotes } from "./offmarket.js";
 import { flashTicks } from "./flash.js";
@@ -108,7 +108,7 @@ import { fetchSnapshot, touchDemand } from "./cloud.js";
 import { liveChanged, snapshotUsable } from "./live-feed.js";
 import { demandSyms, setTouch } from "./quote-hub.js";
 import { makeLiveRefresh } from "./live-refresh.js";
-import { routineIssues, sealLabel } from "./status-issues.js";
+import { sealLabel } from "./status-issues.js";
 import { foldCards, initCardFold } from "./card-fold.js";
 
 // separador decimal escolhido em Configurações (padrão: ponto) antes do primeiro desenho
@@ -127,19 +127,14 @@ const ALL_SYMBOLS = [
   ...new Set([...Object.values(ASSETS).map((a) => a.yahoo), ...FLOW_ASSETS.map((a) => a.sym)]),
 ];
 
-/**
- * Contador âmbar no selo de frescor: ativos com preço defasado (pares suprimidos), atrasados (minoria) e sem
- * cotação ao vivo. A lista completa fica na dica (title) e no toque (toast). Ver routineIssues().
- */
-function routineChip() {
-  const r = routineIssues({
-    staleCodes: state.snap?.staleCodes,
-    late: state.late,
-    liveCount: state.live?.count,
-    missing: state.live?.missing,
-  });
-  if (!r.count) return "";
-  return `<button type="button" class="pill warn" data-action="routine-info" title="${esc(r.text)}" aria-label="${esc(r.text)}">⏱ ${r.count} com atraso</button>`;
+/** Cápsulas fixas do cabeçalho: pêndulo + P&L do exterior hoje (US$ e %). */
+function headCaps(sess) {
+  const pend = pendHeadHtml(state.flow, state.live?.quotes, sess);
+  const p = state.valuation ? pnlHead() : null;
+  const pnl = p
+    ? `<button type="button" class="hd-cap pnl-cap ${p.pnl > 0 ? "up" : p.pnl < 0 ? "dn" : ""}" data-tab="pnl" title="P&L de hoje da carteira do exterior (patrimônio agora − foto do BTG do dia anterior). Toque para abrir o P&L."><small>Exterior</small> <b>${usdS(p.pnl, 0)}</b> <small>${pctS(p.pct, 2)}</small></button>` // prettier-ignore
+    : "";
+  return pend + pnl;
 }
 
 /** ⏱ latência média dos preços (assets/latency.js); clique mostra o detalhe. */
@@ -161,7 +156,7 @@ function renderFreshness() {
       at
         ? `<span><span class="fresh-lb">Cotação de </span><b>${fmtDT(at)}</b><span class="fresh-tz"> (Brasília)</span> · ${ago(at)}</span>`
         : ""
-    }${lagHtml()}<span class="muted">${esc(src)}</span>${routineChip()}${state.mode === "off" && sess === "open" ? `<span class="pill warn" title="Preços de pré/pós-mercado e futuros como proxy">Off market</span>` : ""}<span id="countdown" class="muted"></span>`;
+    }${lagHtml()}${headCaps(sess)}<span class="muted">${esc(src)}</span>${state.mode === "off" && sess === "open" ? `<span class="pill warn" title="Preços de pré/pós-mercado e futuros como proxy">Off market</span>` : ""}<span id="countdown" class="muted"></span>`;
 
   // Avisos sempre visíveis enquanto houver problema (o intradiário é sensível a atraso).
   const msgs = [];
@@ -396,25 +391,7 @@ function drawFlowTab({ rotation = true } = {}) {
 /** Fim de todo render: pílula do pêndulo e relógio (também quando a área principal não mudou). */
 function afterRender() {
   wakeMarquee();
-  paintPendFloat({
-    flow: state.flow,
-    quotes: state.live?.quotes,
-    ses: usSession(),
-    prefs: state.prefs,
-    onOpen: () => {
-      state.prefs.tab = "home";
-      savePrefs();
-      render();
-    },
-    onClose: () => {
-      state.prefs.pendFloat = "off";
-      savePrefs();
-    },
-    onMove: (pos) => {
-      state.prefs.pendFloatPos = pos;
-      savePrefs();
-    },
-  });
+
   // faixa de alerta do radar de virada (tendência ⚠ e confirmada ‼), em todas as abas
   let rev = null;
   try {
