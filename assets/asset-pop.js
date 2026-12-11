@@ -279,7 +279,7 @@ export function latestQuote(q, n = null) {
   const reg = q?.p > 0 ? q.p : (n?.regP ?? null);
   let best = q?.p > 0 ? { p: q.p, t: q.t ?? 0, pc: q.pc ?? null } : null;
   if (q?.xp > 0 && q?.xt > 0 && (!best || q.xt > best.t))
-    best = { p: q.xp, t: q.xt, pc: q.xk === "pre" ? reg : (q.pc ?? null) };
+    best = { p: q.xp, t: q.xt, pc: q.xk === "pre" || q.xk === "night" ? reg : (q.pc ?? null) };
   if (n?.xp > 0 && n?.at > 0 && (!best || n.at / 1000 > best.t))
     best = { p: n.xp, t: Math.floor(n.at / 1000), pc: n.regP ?? reg };
   return best ? { ...q, p: best.p, t: best.t, pc: best.pc } : q;

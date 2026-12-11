@@ -43,3 +43,10 @@ describe("overlayNight (tabelas na madrugada)", () => {
     expect(overlayNight({ p: 1, xp: 2, xt: 4000 }, "TECS", night).xp).toBe(2));
   it("sem noite = igual", () => expect(overlayNight({ p: 1 }, "QQQ", night)).toEqual({ p: 1 }));
 });
+
+describe("latestQuote com noite vinda da central", () => {
+  it("xk noite: referência = último fechamento regular", () => {
+    const r = latestQuote({ p: 86.27, t: 1000, pc: 76.64, xk: "night", xp: 88.27, xt: 3000 });
+    expect([r.p, r.pc]).toEqual([88.27, 86.27]);
+  });
+});
