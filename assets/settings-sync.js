@@ -24,7 +24,7 @@ export const WHOLE = [
 ];
 /** Objetos sincronizados campo a campo, com os campos que ficam só no aparelho. */
 export const FIELDS = {
-  "pendulo.prefs": new Set(["tab", "groupLast", "setTab", "prefsV"]),
+  "pendulo.prefs": new Set(["tab", "groupLast", "setTab", "prefsV", "pendFloat", "pendFloatPos"]),
   "pendulo.ui": new Set(["zoom"]),
   // P&L do dia (assets/pnl.js): cfg + um campo por pregão, mesclados um a um (dois aparelhos não se apagam)
   "pendulo.pnl": new Set(),

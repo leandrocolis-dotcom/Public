@@ -158,7 +158,7 @@ export const store = {
 const prefsDefault = {
   tab: "home", groupLast: {}, dashH: "1d", pendH: "1d", dashExtra: {}, setTab: "conta", newsAlerts: "all", sigAlerts: "on",
   autoReload: "auto", flowHorizon: "1d", flowGroup: "all", flowSize: "liq",
-  rotGroup: "regions", rotWin: "8w", brRotWin: "8w", flowStrong: false, prefsV: 6,
+  rotGroup: "regions", rotWin: "8w", brRotWin: "8w", flowStrong: false, prefsV: 7,
   brFlowHorizon: "1d", brFlowGroup: "all", brFlowSize: "liq", brRotGroup: "br_sectors", brFlowStrong: false,
   taSel: null, taMode: "today", taFilter: "all", taClass: "Todas", taSort: "best", taSub: {}, taIntroClosed: true, taWatch: [], calMin: "medium", calCc2: "USD,EUR,GBP,JPY,CNY", calHistCc: "all", calHistKind: "all",
   calView: "eco", earnTheme: "all", earnWin: "30", earnSort: "date", earnSetup: "all", earnOnly: "all",
@@ -180,6 +180,8 @@ if ((storedPrefs.prefsV ?? 0) < 5)
 
 // v6: navegação em 5 seções; todo mundo passa uma vez pelo Início (mapa novo do app).
 if ((storedPrefs.prefsV ?? 0) < 6) Object.assign(storedPrefs, { tab: "home", prefsV: 6 });
+// v7 (11/12/2026): pêndulo flutuante volta a aparecer; "off" vinha de outro aparelho pela nuvem e agora é só do aparelho.
+if ((storedPrefs.prefsV ?? 0) < 7) Object.assign(storedPrefs, { pendFloat: "on", prefsV: 7 });
 if (storedPrefs.tab === "brwatch") storedPrefs.tab = "watch"; // Watchlist só na Carteira desde 07/12/2026
 // Aba salva que não existe mais (ex.: Pares, removida em 11/2026) volta para o Início.
 if (TAB_ALIAS[storedPrefs.tab]) storedPrefs.tab = TAB_ALIAS[storedPrefs.tab];
