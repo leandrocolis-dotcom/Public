@@ -15,7 +15,7 @@ import { it } from "./info-tips.js";
 import { mkt } from "./market.js";
 import { fetchQuotes, hubQuote, overlayNight } from "./quote-hub.js";
 import { meanOrNull as mean } from "./num-util.js";
-import { alignM5, rsiFramesOf } from "./rsi-calc.js";
+import { chartM5 } from "./rsi-calc.js";
 import { overnightOpen, usSession } from "./sessions.js";
 
 // 1min: o dia em barras de 1 min (day trade); 1D (janela padrão ao abrir, pedido do usuário em 09/12/2026) e 5D: barras de 5 min (intraday), com o
@@ -555,8 +555,8 @@ function engineRsi(sym, win, s) {
   const use = ser ?? own?.data?.series?.[sym];
   if (!use) return null;
   const ses = usSession(now);
-  const fr = rsiFramesOf(use, null, Math.floor(now / 1000), { regular: ses !== "closed", ext: ses !== "open" })?.m5; // prettier-ignore
-  return alignM5(fr, s.t);
+  // dia inteiro: regular pelo motor + pré/pós com o valor que o motor mostrava naquela hora (sem buraco no pré)
+  return chartM5(use, s.t, Math.floor(now / 1000), { regular: ses !== "closed", ext: ses !== "open" }); // prettier-ignore
 }
 
 function paintRsi(labels, close, from = 0, eng = null) {
