@@ -148,9 +148,16 @@ export function applyChartTheme(Chart) {
   d.animation = false;
   Object.assign(d.plugins.tooltip, {
     backgroundColor: p.surface3, titleColor: p.text, bodyColor: p.text, borderColor: p.line2, borderWidth: 1,
-    cornerRadius: 10, padding: 10, boxPadding: 4, titleFont: { family: p.ui, weight: "600" }, bodyFont: { family: p.mono, size: 11 },
+    cornerRadius: 6, padding: 10, boxPadding: 4, titleFont: { family: p.ui, weight: "600" }, bodyFont: { family: p.mono, size: 11 },
   }); // prettier-ignore
   d.plugins.legend.labels.color = p.text2;
+  // grade discreta e eixos em algarismos tabulares (refinamento institucional, 11/12/2026)
+  if (d.scale) {
+    if (/^#[0-9a-f]{6}$/i.test(p.line)) d.scale.grid.color = `${p.line}99`;
+    d.scale.ticks.font = { family: p.mono, size: 10 };
+  }
+  d.plugins.legend.labels.boxWidth = 10;
+  d.plugins.legend.labels.boxHeight = 2;
   // título da dica do ponto: data AAAA-MM-DD vira DD/MM/AA
   const cb = d.plugins.tooltip.callbacks;
   if (!brTitled.has(cb)) {
