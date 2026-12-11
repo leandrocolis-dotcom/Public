@@ -68,3 +68,36 @@ describe("IFR do gráfico no dia inteiro (11/12/2026)", () => {
     expect(edgeX({ type: "click", x: 1040, y: 100 }, a)).toBeNull();
   });
 });
+
+describe("IFR do gráfico até o último minuto (barra aberta provisória)", () => {
+  it("depois do último ponto fechado, a linha provisória segue com o IFR do preço de agora", () => {
+    const G2 = -5 * 3600;
+    const at2 = (d, m) => d * 86400 + m * 60 - G2;
+    const b = { g: G2, t: [], o: [], h: [], l: [], c: [], v: [], s: [] };
+    let p = 100;
+    for (let d = 1; d <= 3; d++)
+      for (let m = 570; m < 960; m += 5) {
+        p += Math.sin(m / 13 + d) * 0.2;
+        for (const [k, x] of [
+          ["t", at2(d, m)],
+          ["o", p],
+          ["h", p + 0.1],
+          ["l", p - 0.1],
+          ["c", p],
+          ["v", 1],
+          ["s", "reg"],
+        ])
+          b[k].push(x);
+      }
+    const nowS = at2(3, 957); // 15:57: a barra das 15:55 está aberta
+    const times = [...b.t, at2(3, 957)];
+    const v = chartM5(b, times, nowS);
+    const last = times.indexOf(at2(3, 950));
+    expect(v[last]).not.toBeNull();
+    expect(v.at(-2)).toBeNull(); // barra aberta não entra como confirmada
+    expect(v.prov[last]).toBe(v[last]); // provisória começa no último fechado
+    expect(Number.isFinite(v.prov.at(-2))).toBe(true);
+    expect(v.prov.at(-1)).toBe(v.prov.at(-2)); // ponto de agora = IFR da barra aberta
+    expect(v.prov[last - 1]).toBeNull();
+  });
+});
