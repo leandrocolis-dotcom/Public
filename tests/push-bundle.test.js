@@ -29,6 +29,7 @@ describe("push: get local (sem Vercel)", () => {
     expect(routeOf("api/quotes?only=1&extra=SPY")).toBe("quotes");
     expect(routeOf("api/intraday?leaders=1")).toBe("leaders");
     expect(routeOf("api/intraday?symbols=SPY&win=short")).toBe("intraday");
+    expect(routeOf("api/intraday?symbols=SPY&win=rsix")).toBe("rsix");
     expect(routeOf("api/news")).toBeNull();
     expect(routeOf("data/flow.json")).toBeNull();
   });

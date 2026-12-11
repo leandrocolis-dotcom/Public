@@ -493,9 +493,9 @@ const loadJ = (k, d) => {
 };
 let lastTrack = 0;
 
-/** Avisos com o app aberto: pregão, pré e pós (10/12/2026), com dados frescos; no máximo a cada 60 s. */
+/** Avisos com o app aberto: pregão, pré e pós (10/12/2026), com dados frescos; no máximo a cada 15 s (barra nova avisa logo). */
 export function trackRsi(now = Date.now()) {
-  if (now - lastTrack < 60_000 || typeof localStorage === "undefined") return;
+  if (now - lastTrack < 15_000 || typeof localStorage === "undefined") return;
   lastTrack = now;
   const o = rsiReads(now);
   if (o.ses === "closed" || o.loading) return;

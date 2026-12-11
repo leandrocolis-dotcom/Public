@@ -182,7 +182,9 @@ export default async function handler(req, res) {
     const out = await fetchBatch(syms, w in BATCH_WIN ? w : "short");
     if (all.length > syms.length) out.missing.push(...all.slice(MAX_BATCH)); // excedente aparece como faltando
     const ok = Object.keys(out.series).length > 0;
-    res.setHeader("Cache-Control", ok ? "public, s-maxage=60, stale-while-revalidate=120" : "no-store"); // prettier-ignore
+    // win=rsix/m1 alimentam os avisos do IFR: borda curta (15 s) para a barra recém-fechada chegar logo
+    const edge = w === "rsix" || w === "m1" ? "s-maxage=15, stale-while-revalidate=30" : "s-maxage=60, stale-while-revalidate=120"; // prettier-ignore
+    res.setHeader("Cache-Control", ok ? `public, ${edge}` : "no-store");
     return res.status(ok ? 200 : 502).json(out);
   }
   const symbol = params.get("symbol") ?? "";
