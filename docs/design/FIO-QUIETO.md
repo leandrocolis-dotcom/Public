@@ -38,3 +38,5 @@ obsessivo, até que nada chame atenção além do que importa.
 | Título de quadro com controle                         | o título reserva 72 px à direita; quadro sem título recua a 1ª linha                                                                              | idem                                       |
 | Linhas de chips no celular (Início, Scanner)          | quebram em linhas, nada escondido fora da tela                                                                                                    | idem                                       |
 | Pílula flutuante do pêndulo                           | a tela ganha 88 px de folga no fim no celular                                                                                                     | idem                                       |
+
+Mapa antes × depois da auditoria: `fio-quieto-auditoria.png` (`build-fio-quieto-auditoria.py`).
