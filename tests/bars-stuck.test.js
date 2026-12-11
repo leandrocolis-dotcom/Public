@@ -59,3 +59,21 @@ describe("pedido pendurado", () => {
     expect(seriesAnywhere("A", "rsix", 20)).toBeNull();
   });
 });
+
+import { rsiFrame } from "../assets/rsi-calc.js";
+describe("barra só confirma com dados buscados depois do fechamento", () => {
+  const bars = (k) => {
+    const t = Array.from({ length: k }, (_, i) => 1000 * 300 + i * 300);
+    const c = t.map((_, i) => 10 + Math.sin(i / 3));
+    return { t, o: c, h: c, l: c, c, v: c.map(() => 1), g: 0 };
+  };
+  it("busca antes do fim da última barra = ela fica de fora, mesmo com o relógio já depois", () => {
+    const b = bars(40);
+    const endLast = b.t.at(-1) + 300;
+    const now = endLast + 60;
+    expect(rsiFrame(b, "m5", now, { regular: false }).last).toBe(b.t.at(-1));
+    expect(rsiFrame(b, "m5", now, { regular: false, asOf: endLast - 30 }).last).toBe(b.t.at(-2));
+    expect(rsiFrame(b, "m5", now, { regular: false, asOf: endLast + 5 }).last).toBe(b.t.at(-2)); // < 15 s: não assentou
+    expect(rsiFrame(b, "m5", now, { regular: false, asOf: endLast + 20 }).last).toBe(b.t.at(-1));
+  });
+});

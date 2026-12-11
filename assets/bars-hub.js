@@ -101,6 +101,9 @@ function load(key, e, bg, url = key) {
       (d) => {
         const now = Date.now();
         if (e.started !== started) return d; // busca abandonada por travar: uma mais nova já assumiu
+        // hora da busca em cada série: o motor do IFR só confirma barra que fechou antes dela
+        const at = Date.parse(d?.fetched_at ?? "");
+        if (Number.isFinite(at)) for (const x of Object.values(d?.series ?? {})) if (x && typeof x === "object") x.at = at; // prettier-ignore
         Object.assign(e, { data: d, err: null, at: now });
         e.exp = expiryOf({ now, fetchedAt: Date.parse(d?.fetched_at ?? ""), barMin: barMinOf(key) }); // prettier-ignore
         return d;
