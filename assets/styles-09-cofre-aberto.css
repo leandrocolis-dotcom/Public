@@ -947,3 +947,40 @@ html .pp-heat :is(td, th) {
     padding-bottom: 88px;
   }
 }
+
+/* Fio Quieto 2: pílula de alertas, campos de busca e botões de texto. */
+html .top .audit-pill {
+  flex: 0 0 auto;
+  width: auto;
+  justify-self: start;
+  align-self: center;
+  min-height: 28px !important;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-height: 28px;
+  padding: 3px 10px;
+}
+.dg-q,
+input[type="search"] {
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line-2);
+  background: var(--surface-2);
+  color: var(--text);
+}
+.dg-q:focus-visible,
+input[type="search"]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+html[data-theme] .ifr-assets > summary.btn.ghost,
+html[data-theme] .btn.ghost.small[data-ifr-menu],
+html[data-theme] .btn.ghost[data-scr="dir"] {
+  border-color: var(--line-2);
+  border: 1px solid var(--line-2);
+  border-radius: 10px;
+  min-height: 36px;
+  padding: 0 12px;
+}
