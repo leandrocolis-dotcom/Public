@@ -10,7 +10,7 @@ import { rsiRead } from "./rsi-scores.js";
 import { STATES, candidateState, stateLabel } from "./rsi-state.js";
 import { divSignal } from "./rsi-divergence.js";
 import { RSI_ALERT_CFG, entryAlert, rsiTransitions } from "./rsi-alerts.js";
-import { liveMove, quotePx, screenTodo } from "./rsi-live.js";
+import { liveMove, quotePx, screenTodo, steadyTodo } from "./rsi-live.js";
 import { fetchQuotes, hubQuote, liveQuote } from "./quote-hub.js";
 import { gridHtml, initGrid } from "./data-grid.js";
 import { usSession } from "./sessions.js";
@@ -174,6 +174,13 @@ function ifrRow(sym, read, tail = null, live = null) {
   const entry = !!rsiEntry(read)?.ok;
   const div = read.ok ? divSignal(read) : null;
   let todo = screenTodo(read, sm?.st ?? null, entry, div, live); // rsiTodo + divergência + trava do preço ao vivo
+  if (read.ok) {
+    // histerese: indicação nova só depois de 2 barras fechadas seguidas (memória da sessão, por ativo)
+    const memo = (state.ifrTodoMem ??= {});
+    const r = steadyTodo(memo[sym], todo, read.bar);
+    memo[sym] = r.mem;
+    todo = r.todo;
+  }
   const name = state.valuation?.rows?.find((x) => x.sym === sym)?.name;
   // ativo da carteira em queda forte: sobe ao topo e vira "Proteger" (10/12/2026, pedido do usuário)
   const alarm = portSyms().includes(sym) && strongDown(read, sm?.st ?? null);
@@ -271,7 +278,7 @@ function rankCell(r) {
 /** Colunas da tabela do IFR: a 1ª (ativo) fica fixa; as demais se movem, escondem e ordenam. */
 export const IFR_COLS = [
   { id: "sym", th: "Ativo", val: (r) => r.sym, td: (r) => `<button class="dg-tk" data-sym="${esc(r.sym)}" title="Abrir o gráfico">${esc(r.sym)}</button>${nameTip(r.name)}` }, // prettier-ignore
-  { id: "todo", th: "O que fazer", tip: TIP.todo, val: (r) => TONE_RANK[r.todo.tone] ?? 9, td: (r) => `<span class="dg-todo ${TONE_CLS[r.todo.tone] ?? "dim"}" title="${esc(r.todo.tip ?? "")}">${esc(r.todo.label)}</span>` }, // prettier-ignore
+  { id: "todo", th: "O que fazer", tip: TIP.todo, val: (r) => TONE_RANK[r.todo.tone] ?? 9, td: (r) => `<span class="dg-todo ${TONE_CLS[r.todo.tone] ?? "dim"}" title="${esc((r.todo.tip ?? "") + (r.todo.pending ? ` Mudando para "${r.todo.pending}": confirma no fechamento da próxima barra.` : ""))}">${esc(r.todo.label)}${r.todo.pending ? " ⋯" : ""}</span>` }, // prettier-ignore
   { id: "rank", th: "Nota de entrada", num: true, tip: TIP.rank, val: (r) => r.rank?.score ?? null, td: rankCell }, // prettier-ignore
   { id: "entry", th: "Entrada", tip: TIP.entry, val: (r) => (r.entry ? 1 : 0), td: (r) => (r.entry ? "✅" : '<span class="dim">–</span>') }, // prettier-ignore
   { id: "div", th: "Divergência", tip: TIP.div, val: (r) => r.div?.score ?? null, td: divCell }, // prettier-ignore
@@ -461,7 +468,7 @@ export function trackRsi(now = Date.now()) {
     for (const a of alerts) {
       log.push(a);
       if (a.notify === false) continue; // encerramento: só registro
-      if (live?.falling && (a.ev === "entry" || a.advice?.tone === "buy")) continue; // compra com o preço caindo agora: só registro
+      if ((live?.falling || live?.late) && (a.ev === "entry" || a.advice?.tone === "buy")) continue; // compra com o preço caindo agora ou esticado (≥ 1 ATR em 30 min): só registro
       // ativo acompanhado (carteira/extras): todos os tipos; ativo de lista: só os tipos escolhidos na lista
       if (a.mine) {
         osNotify(`⚠ ${a.title}`, a.body, "./?tab=alloc", { tag: `rsi-${sym}-down`, urgent: true }); // prettier-ignore

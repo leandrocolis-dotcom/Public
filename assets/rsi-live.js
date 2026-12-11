@@ -8,6 +8,9 @@ export const LIVE_CFG = Object.freeze({
   back: 3, // compara com o fechamento de 3 barras de 5 min atrás (~15–20 min)
   atrK: 0.5, // queda/alta relevante = ≥ 0,5 ATR de 5 min …
   minPct: 0.003, // … e nunca menos que 0,3%
+  lateBack: 6, // compra tardia: alta medida contra 6 barras de 5 min atrás (30 min) …
+  lateK: 1, // … de 1 ATR de 5 min ou mais = preço esticado (11/12/2026, pedido do usuário)
+  hold: 2, // "O que fazer" só troca depois de 2 barras fechadas seguidas com a indicação nova
 });
 
 /**
@@ -40,7 +43,10 @@ export function liveMove(px, closes, atr = null, cfg = LIVE_CFG) {
   if (!Number.isFinite(ref) || ref <= 0) return null;
   const step = Math.max(Number.isFinite(atr) && atr > 0 ? cfg.atrK * atr : 0, cfg.minPct * ref);
   const diff = px - ref;
-  return { px, ref, d: diff / ref, falling: diff <= -step, rising: diff >= step };
+  const r30 = n >= cfg.lateBack ? closes[n - cfg.lateBack] : null;
+  const late =
+    Number.isFinite(r30) && Number.isFinite(atr) && atr > 0 && px - r30 >= cfg.lateK * atr;
+  return { px, ref, d: diff / ref, falling: diff <= -step, rising: diff >= step, late, up30: Number.isFinite(r30) ? (px - r30) / r30 : null }; // prettier-ignore
 }
 
 /**
@@ -55,6 +61,26 @@ export function screenTodo(read, st, entry = false, div = null, live = null) {
   if (todo.tone === "buy" && live?.falling) {
     const pct = `${(live.d * 100).toFixed(1).replace("-", "−")}%`;
     todo = { label: "Aguardar: preço caindo agora", tone: "wait", tip: `O IFR indica "${todo.label}", mas o preço caiu ${pct} nos últimos ~15 min (agora US$ ${live.px.toFixed(2)}). Espere parar de cair antes de comprar.`, blocked: todo.label }; // prettier-ignore
+  } else if (todo.tone === "buy" && live?.late) {
+    // sem compra tardia: em alta, a boa entrada é o recuo do IFR a 40–50 (Brown/Cardwell), não o esticamento
+    const pct = `${((live.up30 ?? 0) * 100).toFixed(1)}%`;
+    todo = { label: "Aguardar: esticado, espere recuo", tone: "wait", tip: `O IFR indica "${todo.label}", mas o preço já subiu ${pct} (≥ 1 ATR) em 30 min. Comprar agora é comprar o topo do movimento curto: espere o recuo.`, blocked: todo.label }; // prettier-ignore
   }
   return todo;
+}
+
+/**
+ * Histerese do "O que fazer" (11/12/2026, pedido do usuário; Wilder: sinal vale no fechamento, e cruzar e voltar
+ * é ruído): a indicação nova só aparece depois de `hold` barras fechadas seguidas com ela. Proteger (tone "sell")
+ * troca na hora: proteção não espera. `mem` = { shown, cand, n, bar } do ativo (ou null); devolve
+ * { todo (o que mostrar), mem (novo) }. `bar` = início da última barra fechada (s).
+ */
+export function steadyTodo(mem, todo, bar, cfg = LIVE_CFG) {
+  if (!mem?.shown || todo.tone === "sell" || bar == null) return { todo, mem: { shown: todo, cand: null, n: 0, bar } }; // prettier-ignore
+  if (todo.label === mem.shown.label) return { todo, mem: { shown: todo, cand: null, n: 0, bar } };
+  const same = mem.cand?.label === todo.label;
+  const n = same ? mem.n + (bar !== mem.bar ? 1 : 0) : 1;
+  if (n >= cfg.hold) return { todo, mem: { shown: todo, cand: null, n: 0, bar } };
+  const held = { ...mem.shown, pending: todo.label };
+  return { todo: held, mem: { shown: mem.shown, cand: todo, n, bar } };
 }
