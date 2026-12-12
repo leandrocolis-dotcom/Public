@@ -3,7 +3,7 @@
 // Partes de cálculo puras e testadas: sessionLine, pulseTiles, agendaNext, portfolioBrief, pendulumReading,
 // sparkPath, donutArcs, regimeWord. Direção visual: docs/design/measured-equilibrium-philosophy.md.
 import { esc, num, pct } from "./format.js";
-import { TABS, hooks, state } from "./state.js";
+import { TABS, hooks, savePrefs, state } from "./state.js";
 import { OVER_STEPS } from "./regime-history.js";
 import { marketEdge } from "./signal-center.js";
 import { nyClock, sessionInfo, usSession, OPEN, PRE } from "./sessions.js";
@@ -481,14 +481,40 @@ function heroHtml(c, ses, rg, trend, pb, hk = "1d") {
   const sub = pb
     ? `Sua carteira ${pb.dayPLPct == null ? "aguarda cotações" : `${pb.dayPLPct >= 0 ? "sobe" : "cai"} <b class="${tone(pb.dayPLPct)}">${pct(Math.abs(pb.dayPLPct), 2).replace("+", "")}</b> hoje${pb.vsSpy == null ? "" : `, <b class="${tone(pb.vsSpy)}">${pp(Math.abs(pb.vsSpy)).replace("+", "")}</b> ${pb.vsSpy >= 0 ? "à frente do" : "atrás do"} S&amp;P`}`}.`
     : `<button type="button" class="hm-sub-cta" data-tab="portfolio">Importar carteira</button> para o app medir o seu dia.`;
+  // um só chip de regime, coerente com a faixa do pêndulo; o veredito das razões e a tendência do S&P vão no balão
+  const rgTip = [
+    rg ? `Razões: ${rg.verdict}${rg.strength ? ` · ${rg.strength.level}` : ""} (${rg.on}/${rg.n} a favor do risco)` : "",
+    trend ? `Tendência do S&P 500 (MM200): ${trend.label}` : "",
+  ].filter(Boolean).join(" · "); // prettier-ignore
   const chips = [
     `<span class="hm-chip ${ses.tone}"><i class="hm-dot ${ses.key}"></i>${esc(ses.label)}<em>${esc(ses.hint ?? "")}</em></span>`,
-    rg
-      ? `<button class="hm-chip" data-tab="dash">Regime <b>${esc(rg.verdict)}${rg.strength ? ` · ${esc(rg.strength.level)}` : ""}</b><em>${rg.on}/${rg.n} razões</em></button>`
+    rg || trend
+      ? `<button class="hm-chip" data-tab="dash" title="${esc(rgTip)}">Regime <b class="${word?.[1] ?? ""}">${esc(word?.[0] ?? rg?.verdict ?? "–")}</b>${trend ? `<em class="${trend.bull ? "up" : "dn"}">S&amp;P ${trend.bull ? "▲" : "▼"} MM200</em>` : ""}</button>`
       : "",
-    trend
-      ? `<button class="hm-chip" data-tab="macro">Tendência <b class="${trend.bull ? "up" : "dn"}">${esc(trend.label)}</b></button>`
-      : "",
+  ].join(""); // prettier-ignore
+  // acima da dobra só a nota e a faixa; variação, velocidade e o resto vão para a gaveta "Mais leituras"
+  const live = ses.key !== "closed";
+  const lean = read ? { ...read, moves: null, speed: null, move: null } : read;
+  const moveLine = read?.moves
+    ? movesHtml(read.moves, read.steps)
+    : read?.move == null
+      ? ""
+      : `<span class="hm-pmove ${tone(read.move)}">${read.move > 0 ? "▲" : read.move < 0 ? "▼" : "="} ${Math.abs(Math.round(read.move))} pts na última hora</span>`; // prettier-ignore
+  const m = useFearGreed();
+  const vx = vixWindow(c.flow, c.quotes, hk, c.now, DASH_H, PEND_HOURS);
+  const more = [
+    moveLine,
+    live && read?.speed ? speedHtml(read.speed) : "",
+    day && live ? nextHourHtml({ score: read0?.score, move1h: regimeMove(c.flow, c.quotes, c.now), quotes: c.quotes, flow: c.flow, nowMs: c.now }) : "", // prettier-ignore
+    fgHtml(m.d, { err: m.err }),
+    vixHtml(vx?.v, {
+      ref: vx?.ref,
+      win: PEND_WIN[hk]?.btn ?? "1D",
+      fixed: vx?.fixed,
+      src: vx?.src,
+    }),
+    day ? extTapeHtml(c.quotes, c.now) : "",
+    nasdaqRevHtml(rev),
   ].join("");
   return `<section class="hm-hero card ${A(0)}">
     <div class="hm-hero-t">
@@ -497,13 +523,36 @@ function heroHtml(c, ses, rg, trend, pb, hk = "1d") {
       <p class="hm-sub">${sub}</p>
       <div class="hm-chips">${chips}</div>
     </div>
-    <div class="hm-hero-g ${read ? "" : "idle"}">${pendulumSvg(read?.angle ?? null, word?.[1] ?? "mid", read?.zone.key, read?.ghost ?? null, revOverlay(rev, read?.score))}${pendReadHtml(read, hk)}${revStripHtml(rev)}${nasdaqRevHtml(rev)}${day ? extTapeHtml(c.quotes, c.now) : ""}${day ? nextHourHtml({ score: read0?.score, move1h: regimeMove(c.flow, c.quotes, c.now), quotes: c.quotes, flow: c.flow, nowMs: c.now }) : ""}${(() => {
-      const m = useFearGreed();
-      const vx = vixWindow(c.flow, c.quotes, hk, c.now, DASH_H, PEND_HOURS);
-      return fgHtml(m.d, { err: m.err }) + vixHtml(vx?.v, { ref: vx?.ref, win: PEND_WIN[hk]?.btn ?? "1D", fixed: vx?.fixed, src: vx?.src }); // prettier-ignore
-    })()}</div>
-    ${pendDetailHtml(read, rev)}
+    <div class="hm-hero-g ${read ? "" : "idle"}">${pendulumSvg(read?.angle ?? null, word?.[1] ?? "mid", read?.zone.key, read?.ghost ?? null, revOverlay(rev, read?.score))}${pendReadHtml(lean, hk)}${revStripHtml(rev)}</div>
+    ${more ? `<details class="hm-more" data-home-more${moreOpen() ? " open" : ""}><summary class="hm-dsum">Mais leituras <small>variação, VIX, medo &amp; ganância${live ? ", velocidade" : ""}</small></summary><div class="hm-more-b">${more}</div></details>` : ""}
+    ${foldParts(pendDetailHtml(read, rev))}
   </section>`;
+}
+
+/** Gaveta "Mais leituras": aberta por padrão no computador (≥ 1024 px), fechada no celular; escolha em prefs.homeMore. */
+export function moreOpen(
+  prefs = state.prefs,
+  wide = globalThis.matchMedia?.("(min-width: 1024px)").matches ?? true,
+) {
+  return typeof prefs?.homeMore === "boolean" ? prefs.homeMore : wide;
+}
+globalThis.document?.addEventListener(
+  "toggle",
+  (e) => {
+    if (!e.target.matches?.("[data-home-more]") || state.prefs.homeMore === e.target.open) return;
+    state.prefs.homeMore = e.target.open;
+    savePrefs();
+  },
+  true,
+);
+
+/** "Como a nota se forma" e "Módulos" recolhidos dentro de "Detalhes do regime" (puro sobre o HTML do detalhe). */
+export function foldParts(html) {
+  const a = html.indexOf('<div class="hm-dcol">');
+  const b = html.indexOf("\n    </div>", a);
+  if (a < 0 || b < 0) return html;
+  const end = b + "\n    </div>".length;
+  return `${html.slice(0, a)}<details class="hm-dmods"><summary>Como a nota se forma · módulos</summary>${html.slice(a, end)}</details>${html.slice(end)}`;
 }
 
 // Medo & Ganância (CNN), embaixo do pêndulo: carrega sozinho, a cada 2 min (api/yields?fg=1, cache na borda de 2 min;
@@ -567,10 +616,16 @@ export function portPendHtml(pp) {
     <div class="hm-ppend-b">
       <div class="hm-hero-g">${pendulumSvg(deg, pp.zone.tone, pp.zone.key, ghost)}<p class="hm-pses hm-pleg"><i class="hm-lg-n ${pp.zone.tone ?? ""}"></i>carteira <i class="hm-lg-g"></i>alvo pelo cenário</p></div>
       <div class="hm-pread" title="Postura = 50 × beta líquido da carteira contra o S&amp;P (beta 1 = +50). Alvo = beta pela nota do regime, para carteira comprada: 0,2 na defesa forte, 0,7 no neutro, 1,2 no risco forte. Sinergia (0–100) = 50% alinhamento ao alvo + 30% assimetria (captura de alta − captura de queda, 63 pregões) + 20% alfa de hoje.">
-        ${pp.synergy == null ? "" : `<b class="hm-pscore ${pp.level.key === "ok" ? "up" : pp.level.key === "bad" ? "dn" : "mid"}">${pp.synergy}</b><span class="hm-pzone"><b>Sinergia</b> · ${esc(pp.level.label)}</span>`}
+        <div class="hm-p3">
+          <span><small>Sinergia</small><b class="${pp.synergy == null ? "" : pp.level.key === "ok" ? "up" : pp.level.key === "bad" ? "dn" : "mid"}">${pp.synergy ?? "–"}</b><em>${esc(pp.level?.label ?? "")}</em></span>
+          <span><small>Postura</small><b class="${pp.zone.tone ?? ""}">${sgnPts(pp.raw ?? pp.posture)}</b><em>beta ${br(pp.netBeta)}</em></span>
+          <span><small>Alvo</small><b>${pp.target == null ? "–" : sgnPts(pp.target)}</b><em>${pp.target == null ? "" : `beta ${br(pp.targetBeta)}`}</em></span>
+        </div>
         ${pp.read ? `<span class="hm-pses ${pp.read.key === "ok" ? "" : "hm-pwarn"}">${esc(pp.read.text)}</span>` : ""}
+        <details class="hm-pmore"><summary>Como se forma e comportamento</summary>
         <div class="hm-dgs">${synRows}${expRows}${behRows}</div>
         ${pp.coverage < 0.99 ? `<em class="hm-pses">Beta medido em ${br(pp.coverage * 100, 0)}% da carteira${pp.missing.length ? ` (sem histórico: ${esc(pp.missing.slice(0, 4).join(", "))})` : ""}.</em>` : ""}
+        </details>
       </div>
     </div>
   </section>`;

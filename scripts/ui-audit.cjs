@@ -135,6 +135,8 @@ const VPS = {
               if (!n.textContent.trim()) continue;
               const el = n.parentElement;
               if (!el || !vis(el) || el.closest("svg,canvas,[aria-hidden=true],.sr-only")) continue;
+              const shut = el.closest("details:not([open])");
+              if (shut && !el.closest("summary")?.parentElement?.isSameNode(shut)) continue; // gaveta fechada: o Chromium mede o interior, mas não pinta
               const rg = document.createRange();
               rg.selectNodeContents(n);
               for (const r of rg.getClientRects())

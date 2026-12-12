@@ -1542,3 +1542,126 @@ text.hm-dl {
   font-family: var(--mono);
   font-weight: 700;
 }
+
+/* ── Início enxuta (12/12/2026): acima da dobra só manchete, agulha, nota e janela; o resto em "Mais leituras" ── */
+.hm-hero,
+.hm-hero:has(> .hm-hero-d) {
+  grid-template-areas: "t g" "m g" "d d";
+  align-items: start;
+  row-gap: 14px;
+}
+.hm-hero > .hm-hero-g,
+.hm-hero:has(> .hm-hero-d) > .hm-hero-g {
+  grid-area: g;
+  align-self: center;
+}
+.hm-hero > .hm-more {
+  grid-area: m;
+  align-self: start;
+  min-width: 0;
+}
+.hm-hero > .hm-hero-d {
+  grid-area: d;
+}
+.hm-more-b {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+  min-width: 0;
+}
+.hm-more-b > * {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.hm-hero .hm-hero-d > .hm-dmods.hm-dmods {
+  grid-column: 1 / -1;
+  grid-row: auto;
+}
+.hm-dmods > summary,
+.hm-pmore > summary {
+  cursor: pointer;
+  font-size: max(12px, 0.75rem);
+  color: var(--text-2);
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+}
+.hm-dmods > .hm-dcol {
+  margin-top: 6px;
+}
+/* metadados em volta do pêndulo: legíveis (mín. 12 px, --text-2) */
+.hm-hero .hm-pses,
+.hm-hero .hm-pat,
+.hm-hero .hm-pfeed,
+.hm-hero-g small,
+.hm-more small,
+.hm-hero .hm-dsum small,
+.hm-ppend .hm-pses {
+  font-size: max(12px, 0.75rem);
+  color: var(--text-2);
+}
+/* pêndulo da carteira: 3 números à vista */
+.hm-p3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  width: 100%;
+}
+.hm-p3 > span {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.hm-p3 small,
+.hm-p3 em {
+  font-size: max(12px, 0.75rem);
+  font-style: normal;
+  color: var(--text-2);
+}
+.hm-p3 b {
+  font-family: var(--mono);
+  font-size: clamp(1.2rem, 2.4vw, 1.6rem);
+  font-variant-numeric: tabular-nums;
+}
+.hm-p3 .up {
+  color: var(--buy);
+}
+.hm-p3 .dn {
+  color: var(--sell);
+}
+.hm-p3 .mid {
+  color: var(--wait);
+}
+/* KPIs: auto-fit, 2 colunas no celular sem estourar */
+.hm-kband {
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+}
+@media (max-width: 860px) {
+  .hm-hero,
+  .hm-hero:has(> .hm-hero-d) {
+    grid-template-areas: "t" "g" "m" "d";
+  }
+  .hm-kband {
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  }
+  .hm-kc:nth-child(5) {
+    grid-column: auto;
+  }
+}
+/* ≥ 1200 px (Cofre): cartão do pêndulo empilhado; a gaveta "Mais leituras" entra entre o pêndulo e o detalhe */
+@media (min-width: 1200px) {
+  html[data-theme] #view .hm > .hm-hero.hm-hero {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "t" "g" "m" "d";
+  }
+}
+.hm-hero .hm-hero-d > summary.hm-dsum {
+  grid-column: 1 / -1;
+}
+@media (min-width: 1200px) {
+  html[data-theme] #view .hm > .hm-hero > .hm-hero-d > * {
+    grid-column: 1;
+    grid-row: auto;
+  }
+}
