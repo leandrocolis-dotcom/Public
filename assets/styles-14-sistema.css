@@ -1,0 +1,137 @@
+/* ============================================================================
+   styles-14-sistema.css — camada FINAL do sistema (12/12/2026, auditoria de UX).
+   Regra única do app: texto que não cabe QUEBRA ou CORTA com "…"; nunca cruza
+   o vizinho. Vale para todos os temas. Importada por último em styles.css.
+   Conferência automática: scripts/ui-audit.cjs (campo "overlaps" = 0).
+   ============================================================================ */
+
+/* ── 1. Itens de grade/flex podem encolher (causa nº 1 de texto vazando) ── */
+:where(.pf-t, .desk-tbl, .mc-grid, .pf-kpis, .hm-kband, .fresh, .pf-bar, .card) > * {
+  min-width: 0;
+}
+
+/* ── 2. Células: altura MÍNIMA, nunca fixa (o 44px do Cofre cortava 2 linhas) ── */
+html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
+  :is(td, th) {
+  height: auto;
+}
+html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
+  table:not(.tstk)
+  tbody
+  tr {
+  height: 40px; /* em tabela, altura da linha funciona como mínimo */
+}
+
+/* ── 3. Cabeçalho de tabela: versalete leve e QUEBRA entre palavras ── */
+html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
+  table:not(.tstk):not(.pf-t)
+  thead
+  th {
+  letter-spacing: 0.04em;
+  white-space: normal;
+  overflow-wrap: normal;
+  line-height: 1.25;
+}
+
+/* ── 4. Carteira no celular (tabela vira grade): cabeçalho numa linha, cortado dentro da trilha ── */
+@media (max-width: 700px) {
+  html:is([data-theme]) table.pf-t thead th {
+    letter-spacing: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  html:is([data-theme]) table.pf-t thead th.c-sig {
+    text-overflow: clip;
+  }
+  .pf-t td.c-sym {
+    overflow: hidden;
+  }
+}
+
+/* ── 5. Cabeçalho global no celular: 2 faixas (hora | cápsulas roláveis), nada cortado no meio ── */
+.fresh-caps {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+@media (max-width: 860px) {
+  .fresh {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+  .fresh > span:nth-child(2).fresh-at {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .fresh-lb,
+  .fresh-tz,
+  .fresh .fresh-src,
+  .fresh #countdown {
+    display: none;
+  }
+  .fresh > .fresh-caps {
+    display: flex !important; /* a regra antiga escondia tudo após o 2º item */
+    flex: 1 0 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-mask-image: linear-gradient(90deg, #000 92%, transparent);
+    mask-image: linear-gradient(90deg, #000 92%, transparent);
+  }
+  .fresh > .fresh-caps::-webkit-scrollbar {
+    display: none;
+  }
+  .fresh-caps > * {
+    flex: 0 0 auto;
+  }
+}
+
+/* ── 6. Avisos (toasts): nunca no meio da tela por cima do conteúdo ──
+   computador: canto inferior direito; celular: logo acima do dock. */
+.toasts {
+  top: auto;
+  left: auto;
+  right: 20px;
+  bottom: 20px;
+  transform: none;
+  width: min(420px, calc(100vw - 40px));
+}
+@media (max-width: 860px) {
+  .toasts {
+    right: 12px;
+    left: 12px;
+    width: auto;
+    bottom: calc(84px + env(safe-area-inset-bottom));
+  }
+}
+
+/* ── 7. Chips, pílulas e botões: o rótulo fica DENTRO deles ── */
+:where(.chip, .ap-chip, .hd-cap, .pill) {
+  max-width: 100%;
+  min-width: 0;
+}
+:where(.btn) {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ── 8. Recolher/expandir absoluto no canto: o título reserva o espaço do botão ── */
+:where(.card, .pf-sec, .pf-panel) > :is(h2, h3, .card-h, .pf-bar):first-child {
+  padding-right: 40px;
+}
+
+/* ── 9. Cartões: conteúdo longo nunca alarga o quadro ── */
+:where(.card, .pf-panel, .pf-sec) {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+/* ── 10. Faixa de números (KPIs): grade que se ajusta, valor inteiro ── */
+.pf-kpis {
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+}

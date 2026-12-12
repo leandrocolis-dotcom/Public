@@ -149,14 +149,14 @@ function renderFreshness() {
   const at = f.updatedAt;
   const sess = usSession();
   const src = state.live
-    ? `${state.feedDeferred ? "tempo real" : "ao vivo"} · ${state.live.count}/${state.live.total} cotações`
+    ? `${state.feedDeferred ? "tempo real" : "ao vivo"} · ${state.live.count}${state.live.total ? `/${state.live.total}` : ""} cotações`
     : `arquivo publicado${state.liveError ? " (ao vivo indisponível)" : ""}`;
   document.getElementById("freshness").innerHTML =
     `<span class="pill ${f.level}${f.level === "ok" && sess === "closed" ? " closed" : ""}">${esc(sealLabel(f, sess, { mode: state.mode, live: !!state.live }))}</span>${
       at
-        ? `<span><span class="fresh-lb">Cotação de </span><b>${fmtDT(at)}</b><span class="fresh-tz"> (Brasília)</span> · ${ago(at)}</span>`
+        ? `<span class="fresh-at"><span class="fresh-lb">Cotação de </span><b>${fmtDT(at)}</b><span class="fresh-tz"> (Brasília)</span> · ${ago(at)}</span>`
         : ""
-    }${lagHtml()}${headCaps(sess)}<span class="muted">${esc(src)}</span>${state.mode === "off" && sess === "open" ? `<span class="pill warn" title="Preços de pré/pós-mercado e futuros como proxy">Off market</span>` : ""}<span id="countdown" class="muted"></span>`;
+    }<span class="fresh-caps">${lagHtml()}${headCaps(sess)}</span><span class="muted fresh-src">${esc(src)}</span>${state.mode === "off" && sess === "open" ? `<span class="pill warn" title="Preços de pré/pós-mercado e futuros como proxy">Off market</span>` : ""}<span id="countdown" class="muted"></span>`;
 
   // Avisos sempre visíveis enquanto houver problema (o intradiário é sensível a atraso).
   const msgs = [];
@@ -670,7 +670,7 @@ function finishLoad({ notify, problems, fatal, btn }) {
       );
     else
       toast(
-        `Atualizado às ${fmtTime(new Date())} · ${state.live.count}/${state.live.total} cotações · ` +
+        `Atualizado às ${fmtTime(new Date())} · ${state.live.count}${state.live.total ? `/${state.live.total}` : ""} cotações · ` +
           `S&P de ${f.updatedAt ? fmtDT(f.updatedAt) : "–"} (${f.label})${state.late.length ? ` · ${state.late.length} atrasada(s)` : ""}.`,
         f.level === "ok" ? "ok" : "warn",
       );
