@@ -107,6 +107,16 @@ const HHMM = new Intl.DateTimeFormat("pt-BR", {
 /** "ter. 06/10, 17:00" -> "ter 06/10 17:00" */
 export const fmtStamp = (sec) => STAMP.format(new Date(sec * 1000)).replace(/\.|,/g, "");
 
+/** "fechado · data" igual em todas as linhas do quadro: tira das linhas e põe uma vez no rodapé. */
+function closedFoot(html) {
+  const all = [...html.matchAll(/<small class="ts ts-closed">([^<]*)<\/small>/g)].map((m) => m[1]);
+  if (!all.length || new Set(all).size > 1) return { html, foot: "" };
+  return {
+    html: html.replace(/<small class="ts ts-closed">[^<]*<\/small>/g, ""),
+    foot: `<p class="dp-foot">${all[0]}</p>`,
+  };
+}
+
 /** Linha pequena sob o nome: quando o preço foi negociado (Brasília) e, se houver, o pré/pós-mercado. */
 function stamp(sym) {
   const q = Q[sym === "CURVE" ? "^TNX" : sym];
@@ -118,6 +128,7 @@ function stamp(sym) {
       : q.offSrc === "pre" || q.offSrc === "post" ? `${q.offSrc === "pre" ? "pré" : "pós"} ${hh}`
       : q.offSrc === "live" || /=F$|=X$|-USD$/.test(sym) ? `aberto · ${hh}`
       : `fechado · ${fmtStamp(q.regT ?? q.t)}`; // prettier-ignore
+    if (src.startsWith("fechado")) return `<small class="ts ts-closed">${src}</small>`;
     return `<small class="ts">${src}</small>`;
   }
   if (!q?.t) {
@@ -618,7 +629,8 @@ function panel(title, rows, close, h) {
     kind && ADDING === title
       ? `<form class="dp-form" data-dash-form="${esc(title)}"><input name="q" autocomplete="off" autocapitalize="characters" placeholder="${esc(ADD_HINT[kind])}" aria-label="${esc(ADD_HINT[kind])}" autofocus><button class="btn sm" type="submit">Incluir</button><button class="btn sm ghost" type="button" data-dash-add="">Cancelar</button></form>`
       : "";
-  return `<section class="dp"><h3>${esc(title)}${add}</h3>${form}<table>${body}${mine}</table></section>`;
+  const cf = closedFoot(body);
+  return `<section class="dp"><h3>${esc(title)}${add}</h3>${form}<table>${cf.html}${mine}</table>${cf.foot}</section>`;
 }
 
 function yieldsPanel(ctx, close, h) {
@@ -654,7 +666,8 @@ function sectorsPanel(close, h) {
         `<tr data-sym="${r.sym}" tabindex="0"><td class="n"><span class="nline"><span class="nm">${esc(r.label)}</span>${badge(r.sym, r.c, "px", close[r.sym], r.label)}</span>${stamp(r.sym)}</td>${chgCell(r.c, "px")}<td class="bar"><i class="${tone(r.c)}" style="width:${((Math.abs(r.c) / max) * 100).toFixed(0)}%"></i></td></tr>`,
     )
     .join("");
-  return `<section class="dp"><h3>Setores EUA</h3><table>${body}</table></section>`;
+  const cf = closedFoot(body);
+  return `<section class="dp"><h3>Setores EUA</h3><table>${cf.html}</table>${cf.foot}</section>`;
 }
 
 function regimePanel(rg, h, preview) {
@@ -818,7 +831,7 @@ export function viewDash(ctx) {
   return `
   <div class="dash">
     <div class="dash-bar">
-      <div class="sb-item verdict ${vtone}"><span class="l">${preview ? `Prévia do regime · ${esc(preview)}` : `Regime ${hk.toUpperCase()}`} ${hq("regime", { on: rg.on, n: rg.n, intensity: rg.strength?.intensity })}</span><b>${esc(rg.verdict)}${rg.strength ? ` · ${esc(rg.strength.level)}` : ""}</b><span class="dim">${rg.strength ? `intensidade ${rg.strength.intensity}/100 · ` : ""}${rg.on}/${rg.n} razões de risco em alta${preview ? " · futuros e pré/pós" : ""}</span></div>
+      ${preview ? "" : `<div class="sb-item verdict ${vtone}"><span class="l">${preview ? `Prévia do regime · ${esc(preview)}` : `Regime ${hk.toUpperCase()}`} ${hq("regime", { on: rg.on, n: rg.n, intensity: rg.strength?.intensity })}</span><b>${esc(rg.verdict)}${rg.strength ? ` · ${esc(rg.strength.level)}` : ""}</b><span class="dim">${rg.strength ? `intensidade ${rg.strength.intensity}/100 · ` : ""}${rg.on}/${rg.n} razões de risco em alta${preview ? " · futuros e pré/pós" : ""}</span></div>`}
       ${pf}
       ${flowBarItem(fsum)}
       ${outItem}

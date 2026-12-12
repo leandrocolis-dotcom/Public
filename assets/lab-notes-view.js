@@ -42,11 +42,12 @@ export function viewLabNotes() {
         `<li class="ln-hyp"><span class="tag ${CHIP[h.st]}">${STATUS[h.st]}</span> <b>${h.id}. ${esc(h.title)}</b><br><span class="muted">Hoje: ${esc(h.now)}.</span><br>→ ${esc(h.guide)}</li>`,
     )
     .join("");
-  const notes = [...d.notes]
-    .reverse()
-    .map((n) => `<li><span class="muted">${dBR(n.d)}</span> <b>${esc(n.t)}</b><br>${esc(n.x)}</li>`)
-    .join("");
+  const li = (n) =>
+    `<li><span class="muted">${dBR(n.d)}</span> <b>${esc(n.t)}</b><br>${esc(n.x)}</li>`;
+  const all = [...d.notes].reverse();
+  const older = all.slice(3);
+  const notes = all.slice(0, 3).map(li).join("");
   return `<section class="card"><h2>Direcionamento agora</h2><p class="muted">Estudo das sessões (pré, pós, noite × pregão) com ${d.n} pregões, ${dBR(d.from)} a ${dBR(d.to)}. Atualizado sozinho a cada fechamento; nota nova entra quando uma hipótese muda de status.</p>${guide}</section>
 <section class="card"><h2>Hipóteses em teste</h2><p class="muted">Regras de confirmação registradas em 08/12/2026 e fixas. Veredito formal a partir de 60 pregões; amostra cheia em 100 (~fim de fev/2027).</p><ul class="ln-list">${hyps}</ul></section>
-<section class="card"><h2>Notas</h2><ul class="ln-list">${notes}</ul><p class="muted">Material educacional, modo sombra: não gera ordem nem aviso e não é recomendação de investimento.</p></section>`;
+<section class="card"><h2>Notas</h2><ul class="ln-list">${notes}</ul>${older.length ? `<details class="ln-old"><summary>Histórico: mais ${older.length} nota(s)</summary><ul class="ln-list">${older.map(li).join("")}</ul></details>` : ""}<p class="muted">Material educacional, modo sombra: não gera ordem nem aviso e não é recomendação de investimento.</p></section>`;
 }

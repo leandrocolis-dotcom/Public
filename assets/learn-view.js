@@ -9,6 +9,8 @@ import { it } from "./info-tips.js";
 
 const share = (x) => (Number.isFinite(x) ? `${Math.round(x * 100)}%` : "–");
 const toneCls = (t) => (t === "buy" ? "buy" : t === "sell" ? "sell" : "wait");
+const RTIP =
+  "R = resultado em unidades de risco: 1R é a distância até o stop de 2,5 ATR. Excesso = acima da média do universo no mesmo dia (tira a maré do mercado); +0,10R por dia = ganhou 10% do risco a mais que um ativo qualquer.";
 
 /** "sig:dip:buy" -> { type, label, tone } legíveis. */
 function logicLabel(key) {
@@ -44,7 +46,7 @@ function edgeCard(ev, title, note) {
   const ok = ev.blocked?.n >= 10 && ev.passed?.n >= 10 ? ev.passed.mean > ev.blocked.mean : null;
   return `<section class="card" style="margin-top:12px"><h3>${title}</h3>
     <p>${ok == null ? "Ainda há poucos dias para comparar." : ok ? "✓ As decisões que o filtro <b>bloquearia</b> renderam menos que as liberadas: o filtro ajuda." : "✗ As decisões que o filtro <b>bloquearia</b> NÃO renderam menos que as liberadas: o filtro, como está, não ajudou neste período."}</p>
-    <div class="tw" style="box-shadow:none"><table class="sim-tbl"><thead><tr><th>Grupo</th><th class="num">Excesso em R por dia</th></tr></thead><tbody>
+    <div class="tw" style="box-shadow:none"><table class="sim-tbl"><thead><tr><th>Grupo</th><th class="num">Excesso em R por dia ${it(RTIP)}</th></tr></thead><tbody>
     <tr><td>Bloqueadas pelo filtro</td><td class="num">${rCell(ev.blocked)}</td></tr><tr><td>Liberadas</td><td class="num">${rCell(ev.passed)}</td></tr>
     ${g.map((k) => `<tr><td>Nota ${k}</td><td class="num">${rCell(ev.grades?.[k])}</td></tr>`).join("")}</tbody></table></div>
     <p class="note">${note}</p></section>`;
@@ -71,7 +73,7 @@ function retroCard(r) {
     <div><span>Pregões</span><b>${r.days}</b></div><div><span>Gatilhos encerrados</span><b>${intTxt(r.closed)}</b></div>
     <div><span>Dias em regime de baixa</span><b>${r.bearDays}</b></div><div><span>Gerado em</span><b>${dateBR(r.generatedAt?.slice(0, 10))}</b></div></div>
     <p class="muted small">Refaz, pregão a pregão e só com os dados de cada data, os gatilhos que o diário gravaria (incluindo os ativos da sua carteira: ${esc((r.held ?? []).join(", ") || "–")}). Decisão do trader sem fundamentos (não existem no passado). É otimista: as regras foram escolhidas olhando esses anos.</p>
-    <div class="tw" style="box-shadow:none"><table class="sim-tbl"><thead><tr><th>Lógica</th><th class="num">Acerto</th><th class="num">Excesso em R</th><th class="num">Alta / baixa</th><th>Regra antiga</th><th>Regra nova</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <div class="tw" style="box-shadow:none"><table class="sim-tbl"><thead><tr><th>Lógica</th><th class="num">Acerto</th><th class="num">Excesso em R ${it(RTIP)}</th><th class="num">Alta / baixa</th><th>Regra antiga</th><th>Regra nova</th></tr></thead><tbody>${rows}</tbody></table></div>
     <h4 style="margin:12px 0 4px">Correlação de cada parte da decisão com o excesso (20 pregões)</h4>
     <p class="muted small">${Object.keys(SUB_W)
       .map(

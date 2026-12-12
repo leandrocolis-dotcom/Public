@@ -4,6 +4,7 @@
 import { DEFAULT_PRODUCTS, IDX, KINDS, TERMS, compare, grossUp, idxFor, irRate } from "./fixed-income.js"; // prettier-ignore
 import { FREQS, IDX_BOND, parseSchedule, yieldToWorst } from "./bond-yield.js";
 import { decSep, esc, num, pct } from "./format.js";
+import { it } from "./info-tips.js";
 import { fetchJSON } from "./net.js";
 import { parseNumber } from "./portfolio.js";
 import { hooks, savePrefs, state } from "./state.js";
@@ -214,7 +215,7 @@ export function viewFixedIncome() {
       (r) => `<tr class="${r.rank === 1 ? "rfx-best" : ""}">
       <td><b>${r.rank}. ${esc(r.label)}</b><div class="muted small">${esc(r.kindLabel !== r.label ? r.kindLabel + " · " : "")}${esc(rateTxt(r))}${r.fgc ? " · FGC" : ""}</div>${r.shortWarn ? `<div class="small warn-txt">⚠ ${esc(r.shortWarn)}</div>` : ""}</td>
       <td class="num">${brl(r.grossGain)}<div class="muted small">${pct(r.grossPct, 2)}</div></td>
-      <td class="num">${taxTag(r)}<div class="muted small">${r.ir > 0 ? `IR ${brl(r.ir)}` : "IR R$ 0"}${r.iof > 0 ? ` · IOF ${brl(r.iof)}` : ""}${r.other > 0 ? ` · ${esc(r.otherLabel)} ${brl(r.other)}` : ""}</div></td>
+      <td class="num rfx-tax"><b>${brl((r.ir || 0) + (r.iof || 0) + (r.other || 0))}</b>${it(`${r.ir > 0 ? `IR ${brl(r.ir)}` : "IR R$ 0"}${r.iof > 0 ? ` · IOF ${brl(r.iof)}` : ""}${r.other > 0 ? ` · ${r.otherLabel} ${brl(r.other)}` : ""}`)}<div class="small">${taxTag(r)}</div></td>
       <td class="num"><b>${brl(r.netGain)}</b><div class="muted small">${pct(r.netPct, 2)} no período</div></td>
       <td class="num">${pct(r.netAA, 2)}<div class="muted small">${r.netPctCdi === null ? "–" : `${num(r.netPctCdi * 100, 1)}% do CDI`}</div></td>
       <td class="num">${r.cdbEq === null ? `<span class="muted">–</span>` : `<b>${num(r.cdbEq, 1)}%</b>`}</td>
@@ -252,7 +253,7 @@ export function viewFixedIncome() {
         <div class="rk-tile"><span class="l">Melhor líquido</span><b>${esc(best.label)}</b><span class="muted">${esc(rateTxt(best))}</span></div>
         <div class="rk-tile"><span class="l">Ganho líquido</span><b>${brl(best.netGain)}</b><span class="muted">${pct(best.netPct, 2)} em ${esc(termTxt(c.days))}</span></div>
         <div class="rk-tile"><span class="l">Ao ano, líquido</span><b>${pct(best.netAA, 2)}</b><span class="muted">${best.netPctCdi === null ? "" : `${num(best.netPctCdi * 100, 1)}% do CDI bruto`}</span></div>
-        <div class="rk-tile"><span class="l">Diferença para o último</span><b>${brl(best.net - rows.at(-1).net)}</b><span class="muted">${esc(rows.at(-1).label)}</span></div>
+        <div class="rk-tile rfx-diff"><span class="l">Diferença para o último</span><b class="nowrap">${brl(best.net - rows.at(-1).net)}</b><span class="muted">${esc(rows.at(-1).label)}</span></div>
       </div>
       <h3>Ganho líquido no prazo</h3>
       <div class="rfx-bars">${bars}</div>

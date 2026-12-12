@@ -1,0 +1,124 @@
+/* Gatilhos (Agora, Scanner, Placar, Notas): ajustes de UX de 12/12/2026. */
+
+/* Agora: cartões não esticam até a altura do vizinho */
+.trig-grid {
+  align-items: start;
+}
+.trig-rg {
+  text-align: center;
+}
+.trig-rg-i.up {
+  color: var(--up, var(--pos));
+}
+.trig-rg-i.down {
+  color: var(--down, var(--neg));
+}
+
+/* Scanner: gaveta de filtros */
+.scr-filters {
+  margin: 8px 0;
+}
+.scr-filters > summary {
+  cursor: pointer;
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+.scr-filters > summary .muted {
+  font-weight: 400;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+/* Scanner: cartões compactos no celular, tabela no computador */
+.scr-cards,
+.scr-cards-more {
+  display: none;
+}
+@media (max-width: 600px) {
+  .scr-tbl-wrap {
+    display: none;
+  }
+  .scr-cards-more {
+    display: block;
+  }
+  .scr-cards {
+    display: grid;
+    gap: 8px;
+    list-style: none;
+    margin: 8px 0 0;
+    padding: 0;
+  }
+  .scr-card {
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 8px 10px;
+    background: var(--surface);
+    min-width: 0;
+  }
+  .scr-card-top {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+  .scr-card-top .tk {
+    font-weight: 700;
+    min-height: 40px;
+  }
+  .scr-card-g {
+    margin-left: auto;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+  }
+  .scr-card-k {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px 10px;
+    margin: 4px 0 0;
+  }
+  .scr-card-k > div {
+    min-width: 0;
+  }
+  .scr-card-k dt {
+    font-size: 11px;
+    color: var(--text-3);
+  }
+  .scr-card-k dd {
+    margin: 0;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+  .scr-card-more > summary {
+    cursor: pointer;
+    min-height: 40px;
+    display: flex;
+    align-items: center;
+    font-size: 13px;
+    color: var(--text-2);
+  }
+}
+
+/* Placar: tabelas crescem com a página (sem rolagem interna dentro da rolagem da tela) */
+.sim-grp {
+  margin-top: 12px;
+}
+html #view .sim-page :is(.tw, .table-wrap) {
+  max-height: none;
+  box-shadow: none;
+}
+
+/* Notas: histórico recolhido */
+.ln-old > summary {
+  cursor: pointer;
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  color: var(--text-2);
+}

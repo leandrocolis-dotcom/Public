@@ -13,7 +13,11 @@ import { itemsOf, watchLists } from "./watchlist.js";
 import { nyDate } from "./live.js";
 import { esc, num } from "./format.js";
 import { hooks, state } from "./state.js";
-import { it } from "./info-tips.js";
+import { it, nameTip } from "./info-tips.js";
+
+const ifr = (t) => String(t ?? "").replace(/\bRSI\b/g, "IFR");
+const R_TIP =
+  "R = resultado medido em unidades de risco: 1R é a distância até o stop de 2,5 ATR. +0,10R = ganhou 10% do risco assumido, acima da média do universo no mesmo dia. Entre colchetes, a faixa de 90% (pessimista; otimista).";
 
 const MAX_SYMS = 40;
 const pctTxt = (x, d = 1) =>
@@ -27,7 +31,7 @@ function scoreChip(sc) {
   if (!sc) return `<span class="muted small">sem placar ao vivo</span>`;
   if (!sc.n) return `<span class="muted small">placar ao vivo: ainda sem operação fechada · ${esc(STATUS[sc.status] ?? sc.status ?? "")}</span>`; // prettier-ignore
   const tone = sc.lower > 0 ? "up" : sc.upper < 0 ? "down" : "";
-  return `<span class="small">ao vivo: <b class="${tone}">${rTxt(sc.mean)}</b> <span class="muted">[${rTxt(sc.lower)}; ${rTxt(sc.upper)}] · ${sc.n} ${sc.n === 1 ? "dia" : "dias"} · ${esc(STATUS[sc.status] ?? sc.status)}</span></span>`; // prettier-ignore
+  return `<span class="small">ao vivo ${it(R_TIP)}: <b class="${tone}">${rTxt(sc.mean)}</b> <span class="muted">[${rTxt(sc.lower)}; ${rTxt(sc.upper)}] · ${sc.n} ${sc.n === 1 ? "dia" : "dias"} · ${esc(STATUS[sc.status] ?? sc.status)}</span></span>`; // prettier-ignore
 }
 
 const price = (sym) => {
@@ -75,14 +79,14 @@ function protectBlock(u) {
     return { sym, name, held: u.held.has(sym), lev: isLeveraged(sym, name), dec: dec?.final?.step?.key ?? null, codes, price: p }; // prettier-ignore
   });
   const rows = protectRows(items);
-  const label = Object.fromEntries(PROTECT.map((p) => [p.id, p.label]));
+  const label = Object.fromEntries(PROTECT.map((p) => [p.id, ifr(p.label)]));
   const body = rows.length
     ? `<div class="table-wrap"><table class="cal-table"><thead><tr><th>Ativo</th><th></th><th>Preço</th><th>Alerta</th></tr></thead><tbody>${rows
-        .map((r) => `<tr data-sr-open="${esc(r.sym)}" tabindex="0"><td><b>${esc(r.sym)}</b> <span class="muted small">${esc(r.name)}</span></td><td class="small">${r.held ? "posição" : "watchlist"}${r.lev ? " · ⚡ alavancado" : ""}</td><td class="num">${num(r.price ?? NaN, 2)}</td><td class="small">${r.hits.map((h) => esc(label[h])).join(" · ")}</td></tr>`) // prettier-ignore
+        .map((r) => `<tr data-sr-open="${esc(r.sym)}" tabindex="0"><td><b>${esc(r.sym)}</b>${r.name && r.name !== r.sym ? nameTip(r.name) : ""}</td><td class="small">${r.held ? "posição" : "watchlist"}${r.lev ? " · ⚡ alavancado" : ""}</td><td class="num">${num(r.price ?? NaN, 2)}</td><td class="small">${r.hits.map((h) => esc(label[h])).join(" · ")}</td></tr>`) // prettier-ignore
         .join("")}</tbody></table></div>`
     : `<p class="muted">${u.syms.length ? `Nenhum alerta de proteção nos ${u.syms.length} ativos acompanhados (posições e watchlists).` : "Importe a carteira ou crie uma watchlist para acompanhar."}${fetching && u.syms.length ? " Carregando a análise…" : ""}</p>`; // prettier-ignore
-  const legend = PROTECT.map((p) => `<li title="${esc(p.why)}"><b>${esc(p.label)}</b> ${scoreChip(scoreOf("model", p.logic, learn))}</li>`).join(""); // prettier-ignore
-  const why = PROTECT.map((p) => `${p.label}: ${p.why}`).join(" · ");
+  const legend = PROTECT.map((p) => `<li title="${esc(p.why)}"><b>${esc(ifr(p.label))}</b> ${scoreChip(scoreOf("model", p.logic, learn))}</li>`).join(""); // prettier-ignore
+  const why = PROTECT.map((p) => `${ifr(p.label)}: ${p.why}`).join(" · ");
   return `<section class="card"><h2>🛡 Proteção: já estou alocado ${it(why)}</h2>
     <p class="muted small">Não acertam a direção; cortam a queda máxima. Em posição alavancada isso pesa mais (a perda por volatilidade é maior). Posições e watchlists, alavancados primeiro.</p>
     ${body}<ul class="small">${legend}</ul></section>`;
@@ -98,7 +102,7 @@ function reboundBlock(f) {
       ? `<div class="table-wrap"><table class="cal-table"><thead><tr><th>Ativo</th><th>Gatilho</th><th>Preço no gatilho</th><th>Agora</th><th>Desde então</th><th>Regime</th></tr></thead><tbody>${rows
           .map(
             (r) =>
-              `<tr data-sr-open="${esc(r.sym)}" tabindex="0"><td><b>${esc(r.sym)}</b></td><td>${esc(r.date.split("-").reverse().join("/"))} <span class="muted small">${num(r.rel, 1)}x</span></td><td class="num">${num(r.entry, 2)}</td><td class="num">${num(r.price ?? NaN, 2)}</td><td class="num">${pctTxt(r.move)}</td><td class="small ${r.bull ? "" : "down"}">${r.bull ? "SPY > MM200" : "baixa: no estudo perdeu"}</td></tr>`,
+              `<tr data-sr-open="${esc(r.sym)}" tabindex="0"><td><b>${esc(r.sym)}</b></td><td>${esc(r.date.split("-").reverse().join("/"))} <span class="muted small">${num(r.rel, 1)}x</span></td><td class="num">${num(r.entry, 2)}</td><td class="num">${num(r.price ?? NaN, 2)}</td><td class="num">${pctTxt(r.move)}</td><td class="trig-rg">${r.bull ? `<span class="it trig-rg-i up" role="button" tabindex="0" aria-label="Regime de alta" data-tip="Regime de alta: SPY acima da MM200, onde o repique ganhou no estudo.">▲</span>` : `<span class="it trig-rg-i down" role="button" tabindex="0" aria-label="Regime de baixa" data-tip="Regime de baixa: SPY abaixo da MM200; no estudo o repique perdeu (−0,19R).">▼</span>`}</td></tr>`,
           ) // prettier-ignore
           .join("")}</tbody></table></div>`
       : `<p class="muted">Nenhum repique aberto (o gatilho vale por 10 pregões).</p>`;
@@ -131,8 +135,8 @@ function leverBlock(f) {
 }
 
 function avoidBlock() {
-  return `<section class="card"><h2>⛔ O que NÃO fazer ${it(`Medido e perdeu. ${AVOID.map((a) => `${a.label}: ${a.why}`).join(" · ")}`)}</h2>
-    <ul>${AVOID.map((a) => `<li class="tt" title="${esc(a.why)}"><b>${esc(a.label)}</b> ${a.logic ? scoreChip(scoreOf(a.src, a.logic, learn)) : ""}</li>`).join("")}</ul>
+  return `<section class="card"><h2>⛔ O que NÃO fazer ${it(`Medido e perdeu. ${AVOID.map((a) => `${ifr(a.label)}: ${a.why}`).join(" · ")}`)}</h2>
+    <ul>${AVOID.map((a) => `<li class="tt" title="${esc(a.why)}"><b>${esc(ifr(a.label))}</b> ${a.logic ? scoreChip(scoreOf(a.src, a.logic, learn)) : ""}</li>`).join("")}</ul>
     <p class="muted small">Entrada “no dia certo” não ganhou de um dia qualquer em 10 anos (docs/ESTUDO-GATILHOS.md). Use o Scanner para achar volatilidade e o Fluxo para o contexto; o gatilho de entrada ainda é seu.</p></section>`;
 }
 

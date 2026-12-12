@@ -1,0 +1,145 @@
+/* Mercados e telas secundárias da Carteira (12/12/2026, auditoria de UX). */
+
+/* 1) Visão geral: KPIs do topo com a mesma altura; título no máximo 2 linhas */
+.dash-bar {
+  align-items: stretch;
+}
+.dash-bar > .sb-item {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  min-width: 0;
+}
+.dash-bar > .sb-item > .l {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.dash-bar > .sb-item > b,
+.dash-bar > .sb-item > .dim {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* faixa de cotações com degradê nas bordas */
+.tape {
+  -webkit-mask-image: linear-gradient(
+    90deg,
+    transparent,
+    #000 32px,
+    #000 calc(100% - 32px),
+    transparent
+  );
+  mask-image: linear-gradient(90deg, transparent, #000 32px, #000 calc(100% - 32px), transparent);
+}
+
+/* 2) Tabelas de Mercados: nome numa linha com … ; "fechado · data" uma vez no rodapé */
+.dp td.n .nline {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.dp td.n .nm {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dp td.n .abadges {
+  flex: none;
+}
+.dp .dp-foot {
+  margin: 4px 0 0;
+  font-size: 0.75rem;
+  color: var(--text-3);
+  text-align: right;
+}
+
+/* 3) Fluxo: pílulas "Saindo de → Entrando em" quebram linha; seta só no desktop */
+.hl-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  min-width: 0;
+}
+@media (max-width: 700px) {
+  .hl-arrow {
+    display: none;
+  }
+}
+
+/* 4) "!" de movimento fora da curva: atenção (âmbar), não erro */
+.aout {
+  background: var(--wait, #d9a441);
+  color: #1a1408;
+}
+
+/* 5) P&L: formulário no fim, recolhido; "Conta agora" compacto no celular */
+.pnl-cfg-d > summary {
+  cursor: pointer;
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  color: var(--text-2);
+}
+@media (max-width: 700px) {
+  .pnl-pos th:nth-child(2),
+  .pnl-pos td:nth-child(2),
+  .pnl-pos th:nth-child(3),
+  .pnl-pos td:nth-child(3) {
+    display: none;
+  }
+  .pnl-pos td,
+  .pnl-pos th {
+    height: auto;
+    padding: 6px 8px;
+  }
+}
+
+/* 6) Performance: métricas e Mês a mês lado a lado em tela larga */
+@media (min-width: 1200px) {
+  .pp-cols {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    gap: 16px;
+    align-items: start;
+  }
+  .pp-cols > .pp-card {
+    margin: 0;
+  }
+}
+
+/* 7) Renda fixa: total dos impostos em destaque; gavetas numa linha; "Diferença" sem quebrar */
+.rfx-tax > b {
+  font-size: 1rem;
+}
+.rfx-tax .it {
+  margin-left: 4px;
+}
+#view details.card > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: nowrap;
+  min-width: 0;
+}
+#view details.card > summary > h2 {
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rfx-diff b,
+.nowrap {
+  white-space: nowrap;
+}
+
+/* 8) Histórico vazio */
+.pf-hist-empty {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}

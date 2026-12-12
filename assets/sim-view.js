@@ -134,7 +134,7 @@ function groupTable(title, groups, label) {
       <td class="num ${cls(g.pnl)}">${usd(g.pnl)}</td></tr>`,
     )
     .join("");
-  return `<section class="card" style="margin-top:12px"><h3>${title}</h3><div class="tw" style="box-shadow:none"><table class="sim-tbl"><thead><tr>
+  return `<section class="card sim-grp"><h3>${title}</h3><div class="tw sim-tw"><table class="sim-tbl"><thead><tr>
     <th></th><th class="num">Vezes</th><th class="num">Atingiu</th><th class="num">Parcial</th><th class="num">Não</th><th class="num">Aproveit.</th>
     <th class="num" title="Retorno médio em ${HORIZON} pregões na direção sugerida (comprar: alta; reduzir: queda)">Obtido</th><th class="num">Esperado</th><th class="num">US$ 1.000/gatilho</th></tr></thead><tbody>${body}</tbody></table></div></section>`; // prettier-ignore
 }
@@ -161,7 +161,7 @@ export function viewSim() {
   if (p.simSrc === "learn") {
     if (!mom.data)
       loadMomentum().then((d) => d && state.prefs.simSrc === "learn" && hooks.render());
-    return `<section class="desk">${finalBanner()}<div class="desk-head"><h2>Simulador</h2></div>
+    return `<section class="desk sim-page">${finalBanner()}<div class="desk-head"><h2>Placar</h2></div>
     <div class="desk-acts" style="margin:6px 0">${srcSeg("learn")}</div>${viewLearn(learn)}${speedLearnHtml(learn)}${momStudyHtml()}${modelBacktestHtml()}${quantBacktestHtml()}${pillarStudyHtml()}</section>`;
   }
   const l = simList();
@@ -176,12 +176,12 @@ export function viewSim() {
   const progress = sim.running
     ? `<p class="muted">Simulando ${sim.done} de ${sim.total} ativos…</p>`
     : "";
-  const head = `${finalBanner()}<div class="desk-head"><h2>Simulador <span class="muted small">${esc(l.name)} · ${l.syms.length} ativo(s)</span></h2>
+  const head = `${finalBanner()}<div class="desk-head"><h2>Placar <span class="muted small">${esc(l.name)} · ${l.syms.length} ativo(s)</span></h2>
     <span class="desk-acts">${listSelect(l.id)}${src === "retro" ? `<button class="btn" data-sim-refresh>${sim.running ? "Simulando…" : "Recalcular"}</button>` : ""}</span></div>
     <div class="desk-acts" style="margin:6px 0">${srcSeg(src)}
     ${seg("simType", type, [["all", "Todos"], ["dec", "Decisão"], ["level", "Níveis"], ["sig", "Sinais"]])}</div>`; // prettier-ignore
   if (!l.syms.length)
-    return `<section class="desk">${head}<div class="card empty"><p>Nenhum ativo para simular. Adicione ativos na Carteira ou crie uma watchlist em Carteira › Watchlist.</p><div class="empty-cta"><button class="btn" data-tab="portfolio">Ir para a Carteira</button><button class="btn ghost" data-tab="watch">Abrir Watchlist</button></div></div></section>`;
+    return `<section class="desk sim-page">${head}<div class="card empty"><p>Nenhum ativo para simular. Adicione ativos na Carteira ou crie uma watchlist em Carteira › Watchlist.</p><div class="empty-cta"><button class="btn" data-tab="portfolio">Ir para a Carteira</button><button class="btn ghost" data-tab="watch">Abrir Watchlist</button></div></div></section>`;
   const intro =
     src === "retro"
       ? `<p class="muted small">E se você tivesse seguido a Decisão do trader? Refazemos, em cada pregão do último ano, as mesmas contas (com os dados que existiam naquela data) e medimos o que aconteceu ${HORIZON} pregões depois.</p>`
@@ -192,11 +192,12 @@ export function viewSim() {
       : sim.running
         ? ""
         : `<div class="card empty">Sem histórico suficiente para simular (precisa de ~1 ano de pregões).</div>`;
-  if (!all.length) return `<section class="desk">${head}${intro}${progress}${empty}</section>`;
+  if (!all.length)
+    return `<section class="desk sim-page">${head}${intro}${progress}${empty}</section>`;
   const byTrig = groupSummary(all, (r) => `${r.type}:${r.code}:${r.tone}`);
   const bySym = groupSummary(all, (r) => r.sym);
   const lim = 120;
-  return `<section class="desk">${head}${intro}${progress}
+  return `<section class="desk sim-page">${head}${intro}${progress}
     ${balloons(s, out)}
     ${groupTable("Como cada gatilho se saiu", byTrig, trigLabel)}
     ${groupTable("Por ativo", bySym, (g) => `<span class="tk">${esc(g.key)}</span>`)}

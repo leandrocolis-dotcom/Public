@@ -128,6 +128,8 @@ export function historyCard(index, sel, today, perf = null) {
       ? `<p class="pf-hist-perf">🌎 <b>Exterior no dia</b> (BTG, sem aportes e saques): <b class="${cls(pd.r)}">${sPct(pd.r)}</b> · ${sgn(pd.pl, (a) => `US$ ${num(a, 0)}`)}${pd.bench.Nasdaq != null ? ` · Nasdaq ${sPct(pd.bench.Nasdaq)}` : ""} · saldo ${usd(pd.bal, 0)}${pd.flowIn || pd.flowOut ? ` · aportes US$ ${num(pd.flowIn, 0)}, saques US$ ${num(pd.flowOut, 0)}` : ""}</p>`
       : `<p class="pf-hist-perf">🌎 <b>Exterior</b>: saldo ${usd(pd.bal, 0)} em ${brDate(pd.day)} (último dado do BTG até esta data).</p>`
     : ""; // prettier-ignore
+  if (!n)
+    return `<section class="card pf-hist" aria-label="Posição histórica">${bar}${perfDay}<p class="pf-hist-empty">Sem foto das posições ainda. Atualize o BTG para gravar a 1ª foto. <button class="btn small" data-action="btg-refresh">Atualizar BTG</button></p>${note}</section>`; // prettier-ignore
   if (!r)
     return `<section class="card pf-hist" aria-label="Posição histórica">${bar}<p class="pf-hist-when"><b>${weekday(day)} ${brDate(day)}</b></p>${perfDay}<p class="muted">Sem foto das posições até ${brDate(day)}: elas são guardadas desde ${brDate(index?.[0]?.day ?? today)}.</p>${note}</section>`; // prettier-ignore
   const v = r.v;

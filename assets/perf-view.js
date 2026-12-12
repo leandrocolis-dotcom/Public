@@ -158,10 +158,10 @@ export function viewPerformance() {
       </div>
       ${curveSvg(st.curve)}
       <div class="pp-grid">
-        ${metric("Anualizado", sPct(st.ann), T.ann, tone(st.ann))}
+        ${st.days >= 20 ? metric("Anualizado", sPct(st.ann), T.ann, tone(st.ann)) : ""}
         ${metric("Volatilidade", fin(st.vol) ? `${num(st.vol * 100, 0)}%` : "–", T.vol)}
         ${metric("Queda máx.", sPct(st.mdd), T.mdd, tone(st.mdd))}
-        ${metric("Sharpe", fin(st.sharpe) ? num(st.sharpe, 2) : "–", T.sharpe)}
+        ${st.days >= 20 && fin(st.sharpe) ? metric("Sharpe", num(st.sharpe, 2), T.sharpe) : ""}
         ${metric("Melhor dia", st.best ? `${sPct(st.best.r, 2)}` : "–", `${T.best} Melhor: ${st.best ? brDate(st.best.day) : "–"}.`, tone(st.best?.r))}
         ${metric("Pior dia", st.worst ? `${sPct(st.worst.r, 2)}` : "–", `${T.best} Pior: ${st.worst ? brDate(st.worst.day) : "–"}.`, tone(st.worst?.r))}
         ${metric("Dias positivos", fin(st.up) ? `${num(st.up * 100, 0)}%` : "–", `${T.up} ${st.days} dias.`)}
@@ -169,12 +169,14 @@ export function viewPerformance() {
       ${barsSvg(st.curve, ptsWin)}`; // prettier-ignore
   return `<section class="pd pp">
     <div class="pd-head"><h2>Performance</h2><span class="pd-src" ${tip(T.src)}>Exterior · BTG até ${brDate(lastBtg)} + app <i class="pd-i" aria-hidden="true">ⓘ</i></span></div>
+    <div class="pp-cols">
     <section class="card pp-card">
       <div class="seg pp-seg" role="group" aria-label="Janela">${seg}</div>
       ${gaps.length ? `<p class="pp-gap" ${tip(T.gap)}>Sem dado: ${gapTxt}</p>` : ""}
       ${body}
     </section>
     <section class="card pp-card"><span class="pd-lab" ${tip("Retorno de cada mês: BTG oficial ou diários encadeados do mês.")}>Mês a mês <i class="pd-i" aria-hidden="true">ⓘ</i></span>${heat(monthGrid(points))}</section>
+    </div>
   </section>`;
 }
 

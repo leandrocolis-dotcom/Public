@@ -152,7 +152,8 @@ export function viewPnl() {
         }
       </div>`;
 
-  const cfgCard = `<div class="card"><h3>Meta${cfg.lossOn ? " e limites" : ""}</h3>
+  const cfgCard = `<div class="card pnl-cfg"><h3>Meta${cfg.lossOn ? " e limites" : ""}</h3>
+    <details class="pnl-cfg-d"><summary>Ajustar meta${cfg.lossOn ? " e limites" : ""}</summary>
     <div class="pnl-form">
       <label>Meta de lucro do dia (% da conta) <input type="number" step="0.05" min="0.05" data-pnl="targetPct" value="${num(cfg.targetPct * 100, 2).replace(",", ".")}"></label>
       <div class="opt-row"><span>Limite de perda<small>${cfg.lossOn ? "Ligado: avisa e mostra PARE ao perder o limite" : "Desligado: não aparece e não avisa"}</small></span><button class="switch" role="switch" aria-checked="${cfg.lossOn}" aria-label="Limite de perda do dia" data-pnl-loss="1"><span></span></button></div>
@@ -161,7 +162,7 @@ export function viewPnl() {
       <label title="Dinheiro que entrou (+) ou saiu (−) da conta hoje. Não conta como lucro nem como perda.">Aporte (+) / saque (−) hoje (US$) <input type="number" step="0.01" data-pnl="flow" value="${fin(live.flow) && live.flow ? live.flow : ""}"></label>` : ""}
       ${cashFrom !== "BTG" ? `<label title="Sem a foto do BTG, informe o caixa em dólar da conta.">Caixa da conta (US$) <input type="number" step="0.01" data-pnl="cash" value="${fin(store.cfg?.cash) ? store.cfg.cash : ""}"></label>` : ""}
     </div>
-    <p class="note">Meta e limite de hoje ficam congelados no registro do dia; mudar aqui vale para hoje (se ainda não bateu) e para os próximos dias. ${cfg.lossOn ? "Sugestão de disciplina: limite de perda ≤ meta (a meta só se paga se a perda máxima for menor ou igual)." : "Sem limite de perda, só a meta avisa: a perda do dia não tem teto. Ligue de volta pela chave quando quiser."}</p></div>`; // prettier-ignore
+    <p class="note">Meta e limite de hoje ficam congelados no registro do dia; mudar aqui vale para hoje (se ainda não bateu) e para os próximos dias. ${cfg.lossOn ? "Sugestão de disciplina: limite de perda ≤ meta (a meta só se paga se a perda máxima for menor ou igual)." : "Sem limite de perda, só a meta avisa: a perda do dia não tem teto. Ligue de volta pela chave quando quiser."}</p></details></div>`; // prettier-ignore
 
   const rows = (v?.rows ?? [])
     .map(
@@ -171,7 +172,7 @@ export function viewPnl() {
     .join("");
   const posCard = `<div class="card"><h3>Conta agora</h3>
     <div class="pnl-kpis"><div><span class="dim">Patrimônio</span><b>${usd(eq?.now, 0)}</b></div><div><span class="dim">Investido</span><b>${usd(eq?.invested, 0)}</b></div><div><span class="dim">Caixa (${esc(cashFrom)})</span><b>${usd(eq?.cash, 0)}</b></div><div><span class="dim">Posições no dia</span><b class="${tone(eq?.posDayPL)}">${sUsd(eq?.posDayPL, 0)}</b></div></div>
-    ${rows ? `<div class="tw"><table><thead><tr><th>Ativo</th><th class="num">Qtd</th><th class="num">Preço</th><th class="num">Valor</th><th class="num">Dia US$</th><th class="num">Dia %</th></tr></thead><tbody>${rows}</tbody></table></div>` : ""}
+    ${rows ? `<div class="tw"><table class="nostk pnl-pos"><thead><tr><th>Ativo</th><th class="num">Qtd</th><th class="num">Preço</th><th class="num">Valor</th><th class="num">Dia US$</th><th class="num">Dia %</th></tr></thead><tbody>${rows}</tbody></table></div>` : ""}
     <p class="note">P&L do dia = patrimônio agora (posição atual a preço ao vivo + caixa) − patrimônio da foto do BTG do dia anterior − aportes. Meta e limite de perda usam esse mesmo número: sobe e desce com a valorização e a desvalorização dos ativos, o que você comprou ou vendeu no dia já está dentro. Atualize a carteira (BTG Trader, ✎ ou foto do BTG) depois de operar para a posição e o caixa ficarem certos. "Dia US$" por ativo é só referência (preço × fechamento anterior).</p></div>`; // prettier-ignore
 
   const longCard = !L
@@ -193,7 +194,7 @@ export function viewPnl() {
         .join("")}</tbody></table></div></details>
       <p class="note">Crescimento composto dos retornos diários (sem aportes e saques). Resultado do dia = último patrimônio visto pelo app naquele pregão − base do dia.</p></div>`; // prettier-ignore
 
-  return `${banner}${curveCard(now)}<div class="pnl-grid">${cfgCard}${posCard}</div>${longCard}
+  return `${banner}${curveCard(now)}<div class="pnl-grid">${posCard}</div>${longCard}${cfgCard}
     <p class="note">Material educacional; não é recomendação de investimento. O app não envia ordens.</p>`;
 }
 
