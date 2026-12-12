@@ -209,3 +209,47 @@ table.tstk td .c2,
 table.tstk td .c2s {
   display: block;
 }
+
+/* ── 15. Crítica de design (12/12/2026) ── */
+/* a) números de tabela nunca quebram letra a letra ("+1.7σ" virava coluna vertical) */
+.dp td.c,
+.dp td.v,
+.dp-flow .fs-groups td.c,
+.dp-flow .fs-groups td.v {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.dp-flow .fs-groups td.n {
+  min-width: 90px;
+}
+/* b) números alinhados: dígitos de mesma largura em todo o app */
+td,
+.num,
+.pf-k b {
+  font-variant-numeric: tabular-nums;
+}
+/* c) títulos de cartão no mesmo estilo em todas as abas (versalete discreto) */
+.card > h2:first-child,
+.card > h3:first-child,
+.pf-sec > h3:first-child {
+  font-size: max(12px, 0.74rem);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-2);
+}
+/* d) espaçamento uniforme entre cartões empilhados */
+#view .card + .card {
+  margin-top: 16px;
+}
+/* e) aviso no celular: uma linha só, não cobre a tabela acima do dock */
+@media (max-width: 860px) {
+  .toast .toast-msg {
+    -webkit-line-clamp: 1;
+    line-clamp: 1;
+  }
+  .toasts {
+    opacity: 0.97;
+  }
+}
