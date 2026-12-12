@@ -37,7 +37,7 @@ export function toast(msg, tone = "ok", ms = 9000, url = null) {
   const box = document.getElementById("toasts");
   if (!box) return;
   const small = matchMedia("(max-width: 860px)").matches;
-  const life = small ? Math.min(ms, 6000) : ms;
+  const life = Math.min(ms, small ? 6000 : 7000); // curto: o aviso fica no sino, não cobre a tela por muito tempo
   // todo aviso vai também para o histórico do sino (reabre o texto depois)
   const born = Date.now();
   try {

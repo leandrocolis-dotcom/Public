@@ -1,6 +1,7 @@
 // Painel inicial estilo terminal: quadros densos por tema (bolsas, juros, moedas, commodities, crédito,
 // risco, cripto, setores) + leitura de regime. Só HTML (sem gráficos pesados): rápido de desenhar e de atualizar.
 import { hq } from "./help.js";
+import { it } from "./info-tips.js";
 import { esc, numLocale, onDecimalSep } from "./format.js";
 import { tickAttr } from "./flash.js";
 import { tapeHeld } from "./marquee.js";
@@ -699,7 +700,7 @@ function regimePanel(rg, h, preview) {
   const nb = rg.blocks?.length ?? 0;
   const ctx = nb > 1 && rg.strength?.score ? `<p class="dn-note" data-keep>${rg.agree} de ${nb} módulos no mesmo lado da nota${rg.agree === nb ? " (movimento amplo)" : rg.agree <= nb / 2 ? " (movimento isolado)" : ""}. ${rg.outliers?.length ? `Fora do padrão (≥ ${nf(1).format(OUTLIER_Z)} desvio contra o contexto): ${esc(rg.outliers.map((o) => o.label).join(", "))}.` : "Nenhuma razão anda forte contra o contexto."} Bolsas e Classes de ativos pesam igual no movimento (cada região ou grupo pesa igual dentro do módulo); VIX e vol completa a nota.</p>` : ""; // prettier-ignore
   const head = preview
-    ? `<h3>Prévia do regime · ${esc(preview)}</h3><p class="dn-note" data-keep><b>${esc(rg.verdict)}</b>: ${rg.on}/${rg.n} razões de risco subindo desde o último fechamento, pelos futuros, pelo pré/pós-mercado e pelas bolsas de fora (só as ${rg.n} razões com preço fora do pregão entram na conta). Confirma-se só na abertura.</p>`
+    ? `<h3>Prévia do regime · ${esc(preview)}</h3><p class="dn-note" data-keep><b>${esc(rg.verdict)}</b>: ${rg.on}/${rg.n} razões de risco subindo desde o fechamento ${it(`Pelos futuros, pelo pré/pós-mercado e pelas bolsas de fora: só as ${rg.n} razões com preço fora do pregão entram na conta. Confirma-se só na abertura.`)}</p>`
     : `<h3>Regime (${esc(h)})</h3>`;
   return `<section class="dp${preview ? " regime-preview" : ""}">${head}${ctx}<table>${body}${volHead}${term}${moveRow}</table>${strengthHtml(rg.strength)}</section>`;
 }
