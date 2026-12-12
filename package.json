@@ -17,7 +17,8 @@
     "preload": "node scripts/preload_modules.mjs",
     "push:send": "node scripts/send-push.mjs",
     "build:feed": "node scripts/build-quotes-feed.mjs",
-    "build:push": "node scripts/build-push.mjs"
+    "build:push": "node scripts/build-push.mjs",
+    "audit:ui": "node scripts/ui-audit.cjs"
   },
   "devDependencies": {
     "@eslint/js": "^9.17.0",

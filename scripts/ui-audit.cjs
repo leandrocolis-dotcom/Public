@@ -218,4 +218,10 @@ const VPS = {
   }
   fs.writeFileSync(path.join(OUT, "report.json"), JSON.stringify(report, null, 1));
   await b.close();
+  // trava de design: qualquer texto sobreposto ou fora da tela reprova (exit 1)
+  const bad = report.filter((r) => r.overlaps.length || r.over.length);
+  if (bad.length) {
+    console.error(`REPROVADO: ${bad.length} tela(s) com texto sobreposto/fora da tela`);
+    process.exitCode = 1;
+  } else console.log("OK: nenhuma sobreposição em", report.length, "telas");
 })();
