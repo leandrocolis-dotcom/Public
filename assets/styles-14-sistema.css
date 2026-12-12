@@ -129,3 +129,25 @@ html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-
 .pf-kpis {
   grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
 }
+
+/* ── 11. Início: gavetas dentro de "Detalhes do regime" ocupam a largura do cartão (não uma coluna de 194 px) ── */
+.hm-hero-d > :is(details, .hm-dcol, .hm-dmods) {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+.hm-dmods .hm-dg {
+  max-width: 100%;
+}
+/* Pêndulo da carteira: o detalhe recolhido cabe na coluna (antes vazava 80 px à direita no desktop) */
+.hm-pmore,
+.hm-dgs {
+  min-width: 0;
+  max-width: 100%;
+}
+.hm-dgs {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)) !important;
+}
+.hm-dgs > .hm-dg {
+  min-width: 0;
+  width: auto;
+}
