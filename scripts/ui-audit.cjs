@@ -85,6 +85,8 @@ const VPS = {
         r.fulfill({ json: historyBody(r.request().url()) }),
       );
       const p = await ctx.newPage();
+      // CLOCK=2026-12-14T13:00:00Z simula um horário (pré, pregão, pós, noite)
+      if (process.env.CLOCK) await p.clock.setFixedTime(new Date(process.env.CLOCK));
       const errs = [];
       p.on("pageerror", (e) => errs.push(e.message.slice(0, 140)));
       await p.goto(`${BASE}/?tab=${tab}`, { waitUntil: "domcontentloaded" });
