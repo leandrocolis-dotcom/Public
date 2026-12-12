@@ -31,7 +31,7 @@ function scoreChip(sc) {
   if (!sc) return `<span class="muted small">sem placar ao vivo</span>`;
   if (!sc.n) return `<span class="muted small">placar ao vivo: ainda sem operação fechada · ${esc(STATUS[sc.status] ?? sc.status ?? "")}</span>`; // prettier-ignore
   const tone = sc.lower > 0 ? "up" : sc.upper < 0 ? "down" : "";
-  return `<span class="small">ao vivo ${it(R_TIP)}: <b class="${tone}">${rTxt(sc.mean)}</b> <span class="muted">[${rTxt(sc.lower)}; ${rTxt(sc.upper)}] · ${sc.n} ${sc.n === 1 ? "dia" : "dias"} · ${esc(STATUS[sc.status] ?? sc.status)}</span></span>`; // prettier-ignore
+  return `<span class="small">ao vivo: ${it(R_TIP)} <b class="${tone}">${rTxt(sc.mean)}</b> <span class="muted">[${rTxt(sc.lower)}; ${rTxt(sc.upper)}] · ${sc.n} ${sc.n === 1 ? "dia" : "dias"} · ${esc(STATUS[sc.status] ?? sc.status)}</span></span>`; // prettier-ignore
 }
 
 const price = (sym) => {

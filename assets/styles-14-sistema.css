@@ -185,3 +185,15 @@ html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-
   overflow: visible;
   text-overflow: clip;
 }
+
+/* 14. Sub-abas da Carteira no celular: "Buscar ativo" vira só a lupa (o rótulo
+   espremia as abas a ~190 px e cortava "Performance"/"Histórico"). */
+@media (max-width: 700px) {
+  .subnav .wallet-search > span {
+    display: none;
+  }
+  .subnav .wallet-search {
+    min-width: 40px;
+    padding-inline: 8px;
+  }
+}
