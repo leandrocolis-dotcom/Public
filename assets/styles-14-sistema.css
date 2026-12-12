@@ -151,3 +151,37 @@ html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-
   min-width: 0;
   width: auto;
 }
+
+/* ── 12. Um aviso por vez e compacto: os anteriores ficam no sino; tocar abre o texto inteiro ── */
+.toasts > .toast:not(:last-child) {
+  display: none;
+}
+.toasts {
+  width: min(340px, calc(100vw - 40px));
+}
+.toast .toast-msg {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+@media (max-width: 860px) {
+  .toasts {
+    width: auto;
+  }
+}
+
+/* ── 13. Números do topo da Carteira: valor numa linha (tamanho acompanha a largura), legenda quebra ── */
+.pf-k b {
+  font-size: clamp(1.05rem, 1.6vw, 1.35rem);
+  overflow-wrap: normal;
+}
+.pf-kpis {
+  padding-right: 36px; /* canto do botão recolher (–) */
+}
+.pf-k small {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+}
