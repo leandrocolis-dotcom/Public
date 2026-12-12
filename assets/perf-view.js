@@ -106,7 +106,7 @@ function heat(grid) {
         `<tr><th scope="row">${g.year}</th>${g.months.map(cell).join("")}<td class="num pp-yr ${tone(g.year_r)}">${sPct(g.year_r, 1)}</td></tr>`,
     ) // prettier-ignore
     .join("");
-  return `<div class="tw"><table class="pp-heat"><thead><tr><th></th>${M.map((m) => `<th>${m}</th>`).join("")}<th>Ano</th></tr></thead><tbody>${rows}</tbody></table></div>`; // prettier-ignore
+  return `<div class="tw"><table class="pp-heat nostk"><thead><tr><th></th>${M.map((m) => `<th>${m}</th>`).join("")}<th>Ano</th></tr></thead><tbody>${rows}</tbody></table></div>`; // prettier-ignore
 }
 
 const metric = (lab, val, t, cls = "") =>

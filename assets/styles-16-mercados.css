@@ -101,12 +101,16 @@
 @media (min-width: 1200px) {
   .pp-cols {
     display: grid;
-    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    grid-template-columns: minmax(0, 1fr) auto; /* mês a mês com a largura da grade inteira */
     gap: 16px;
     align-items: start;
   }
   .pp-cols > .pp-card {
     margin: 0;
+  }
+  /* com duas colunas a seção usa a largura da tela (antes travada em 760 px, metade vazia) */
+  section.pd.pp {
+    max-width: 1320px;
   }
 }
 
@@ -142,4 +146,18 @@
   flex-wrap: wrap;
   gap: 8px;
   align-items: center;
+}
+
+/* 9) Performance: o "–" de recolher (canto superior direito) não encosta no seletor de janelas */
+.pp-card .pp-seg {
+  margin-right: 32px;
+}
+
+/* 10) Mês a mês = grade de 12 meses (não vira blocos); células compactas apesar do padrão do Cofre */
+html .pp-heat :is(th, td) {
+  padding: 4px 2px;
+  height: auto;
+  min-width: 34px;
+  font-size: 11px;
+  letter-spacing: 0;
 }
