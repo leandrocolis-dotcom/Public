@@ -1,4 +1,4 @@
-/* global __dirname, process, console, URL, document, getComputedStyle, innerWidth, localStorage, NodeFilter, innerHeight */
+/* global __dirname, process, console, URL, document, getComputedStyle, innerWidth, localStorage, NodeFilter, innerHeight, scrollY */
 // Auditoria visual de TODAS as telas no celular (390 px) e no desktop (1280 px), com dados simulados a partir
 // do histórico real (data/flow.json e data/hist): sem depender do Yahoo. Mede transbordo horizontal, alvos de
 // toque pequenos, texto minúsculo e tabelas sem rolagem; salva prints em JPEG.
@@ -186,7 +186,9 @@ const VPS = {
                 const w = Math.min(a.x2, b.x2) - Math.max(a.x1, b.x1),
                   h = Math.min(a.y2, b.y2) - Math.max(a.y1, b.y1);
                 if (w > 3 && h > Math.min(a.y2 - a.y1, b.y2 - b.y1) * 0.35)
-                  hits.push(`${a.t} × ${b.t} @${name(a.el)}|${name(b.el)}`);
+                  hits.push(
+                    `${a.t} × ${b.t} @${name(a.el)}|${name(b.el)} y${Math.round(a.y1 + scrollY)}`,
+                  );
                 if (hits.length > 40) break;
               }
             return [...new Set(hits)];

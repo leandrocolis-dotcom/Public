@@ -312,7 +312,7 @@ export const STOP_COLS = [
   },
   { id: "px", th: "Preço", num: true, val: (x) => x.r.price, td: (x) => usd(x.r.price) },
   { id: "pm", th: "PM", num: true, tip: "Preço médio e o resultado da posição contra ele.", val: (x) => (fin(x.r.ladder?.avg) && x.r.ladder.avg > 0 ? x.r.price / x.r.ladder.avg - 1 : null), td: (x) => (fin(x.r.ladder?.avg) ? `${usd(x.r.ladder.avg)} <small class="${x.r.price >= x.r.ladder.avg ? "up" : "down"}">${pctOf(x.r.price, x.r.ladder.avg)}</small>` : "–") }, // prettier-ignore
-  { id: "loss", th: "Perda máx.", tip: TIP.loss, val: (x) => x.c?.ls?.L ?? null, td: (x) => `<label class="st-loss"><input type="number" min="1" max="90" step="1" inputmode="decimal" data-alloc-loss data-asym="${esc(x.id)}" value="${x.c?.ls?.own ? esc(plainNum(x.c.ls.L * 100, 1)) : ""}" placeholder="${esc(plainNum((x.o.params?.lossMax ?? 0.15) * 100, 1))}" aria-label="Perda máxima do principal de ${esc(x.id)} em %">%</label>` }, // prettier-ignore
+  { id: "loss", th: "Perda máx.", tip: TIP.loss, val: (x) => x.c?.ls?.L ?? null, td: (x) => `<label class="st-loss"><input type="number" min="1" max="90" step="1" inputmode="decimal" data-alloc-loss data-asym="${esc(x.id)}" value="${esc(plainNum((x.c?.ls?.own ? x.c.ls.L : (x.o.params?.lossMax ?? 0.15)) * 100, 1))}"${x.c?.ls?.own ? "" : ' class="st-def" title="Padrão da carteira: toque para mudar só nesta posição"'} aria-label="Perda máxima do principal de ${esc(x.id)} em %">%</label>` }, // prettier-ignore
   { id: "d1", th: "Degrau 1", tip: "Venda stop: 20% da posição a 1,5 ATR da máxima. Só arma com lucro sobre o preço médio + custos.", td: (x) => x.c?.d1 ?? "–" }, // prettier-ignore
   { id: "d2", th: "Degrau 2", tip: "Venda stop: 30% da posição a 2,5 ATR da máxima.", td: (x) => x.c?.d2 ?? "–" }, // prettier-ignore
   { id: "d3", th: "Degrau 3", tip: "Venda stop: 50% da posição a 3,5 ATR da máxima.", td: (x) => x.c?.d3 ?? "–" }, // prettier-ignore
@@ -399,7 +399,8 @@ export function initAlloc() {
     const lf = e.target.closest?.("input[data-alloc-loss]");
     if (lf) {
       const x = Number(lf.value);
-      return mutate(lf.dataset.asym, (st) => userAction(st, "loss-set", { L: lf.value === "" || !fin(x) ? null : x / 100 })); // prettier-ignore
+      const def = (loadAlloc().cfg?.params?.lossMax ?? 0.15) * 100; // igual ao padrão da carteira = volta a seguir o padrão
+      return mutate(lf.dataset.asym, (st) => userAction(st, "loss-set", { L: lf.value === "" || !fin(x) || Math.abs(x - def) < 1e-9 ? null : x / 100 })); // prettier-ignore
     }
     const t = e.target.closest?.("input[data-alloc-par]");
     if (!t) return;

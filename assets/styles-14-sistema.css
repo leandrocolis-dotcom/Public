@@ -15,12 +15,6 @@ html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-
   :is(td, th) {
   height: auto;
 }
-html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])
-  table:not(.tstk)
-  tbody
-  tr {
-  height: 40px; /* em tabela, altura da linha funciona como mínimo */
-}
 
 /* ── 3. Cabeçalho de tabela: versalete leve e QUEBRA entre palavras ── */
 html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-theme="safira"])

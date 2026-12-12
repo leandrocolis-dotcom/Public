@@ -20,9 +20,15 @@ export function gridLayout(cols, lay = {}) {
   return { order, hide, sort, rows: lay.rows ?? [] };
 }
 
-const layOf = (key) => state.prefs.tblLay?.[key] ?? {};
+const vers = {}; // versão do layout padrão por tabela (gridHtml/initGrid): layout salvo de outra versão é descartado
+/** Layout salvo vale só se é da mesma versão do padrão (dado persistido é contrato: mudou o padrão, sobe a versão). */
+export function validLay(lay, ver = 0) {
+  return lay && (lay.v ?? 0) === ver ? lay : {};
+}
+const layOf = (key) => validLay(state.prefs.tblLay?.[key], vers[key] ?? 0);
 function saveLay(key, lay) {
-  state.prefs.tblLay = { ...(state.prefs.tblLay ?? {}), [key]: lay };
+  const v = vers[key] ?? 0;
+  state.prefs.tblLay = { ...(state.prefs.tblLay ?? {}), [key]: v ? { ...lay, v } : lay };
   savePrefs();
   hooks.render();
 }
@@ -53,7 +59,9 @@ export function gridHtml({
   cap = "",
   thExtra = null,
   after = "",
+  ver = 0,
 }) {
+  vers[key] = ver;
   // prettier-ignore
   const lay = gridLayout(cols, layOf(key));
   const byId = new Map(cols.map((c) => [c.id, c]));
@@ -83,7 +91,8 @@ export function mergeColOrder(full, hidden, visibleOrder) {
 
 let bound = false;
 /** Eventos (uma vez): ordenar, colunas, voltar ao padrão e o soltar do arrasto (evento "tabledrop"). */
-export function initGrid(cols) {
+export function initGrid(cols, ver = {}) {
+  Object.assign(vers, ver);
   // cols: { chave: lista de colunas } para conhecer a ordem completa ao soltar uma coluna
   initGrid.cols = { ...(initGrid.cols ?? {}), ...cols };
   if (bound || typeof document === "undefined") return;

@@ -301,11 +301,11 @@ function divCell(r) {
   const d = r.div;
   if (!d) return '<span class="dim">–</span>';
   if (d.forming)
-    return `<span class="dim" title="Sem pivô confirmado: não conta">${esc(d.label)}</span>`;
+    return `<span class="dim" title="${esc(`${d.label}: sem pivô confirmado, não conta`)}">…</span>`;
   const cls = d.dir > 0 ? (d.hot ? "dg-div buy hot" : "dg-div buy") : "dg-div sell";
   const ico = d.dir > 0 ? (d.hot ? "▲▲" : "▲") : "▼";
   const tip = `${d.label}${d.multiTf ? ", confirmada no 5 e no 15 min" : ""}: ${d.what}.${d.hot ? " Força confirmando a tendência: sinal de compra." : ""}`; // prettier-ignore
-  return `<span class="${cls}" title="${esc(tip)}"><b>${ico} ${esc(d.hot ? d.label.toUpperCase() : d.label)}${d.multiTf ? " ✓✓" : ""}</b><small>${esc(d.what)}</small></span>`; // prettier-ignore
+  return `<span class="${cls}" title="${esc(tip)}" aria-label="${esc(tip)}"><b>${ico}${d.multiTf ? " ✓✓" : ""}</b></span>`; // prettier-ignore
 }
 
 /** Balões dos cabeçalhos: o que é, como ler e como combina com as outras colunas. */
@@ -348,27 +348,29 @@ function rankCell(r) {
 }
 
 /** Colunas da tabela do IFR: a 1ª (ativo) fica fixa; as demais se movem, escondem e ordenam. */
+// versão do layout padrão (12/12/2026): layouts salvos antes voltam UMA vez ao padrão novo (8 colunas à vista)
+export const IFR_LAY_V = 2;
 export const IFR_COLS = [
   { id: "sym", th: "Ativo", val: (r) => r.sym, td: (r) => `<button class="dg-tk" data-sym="${esc(r.sym)}" title="Abrir o gráfico">${esc(r.sym)}</button>${nameTip(r.name)}` }, // prettier-ignore
-  { id: "tr", th: "Tendência curta", tip: TIP.tr, val: (r) => TR_RANK[r.tr?.key] ?? 4, td: trCell }, // prettier-ignore
   { id: "todo", th: "O que fazer (agora)", tip: TIP.todo, val: (r) => TONE_RANK[r.todo.tone] ?? 9, td: (r) => `<span class="dg-todo ${TONE_CLS[r.todo.tone] ?? "dim"}" title="${esc((r.todo.tip ?? "") + (r.todo.pending ? ` Mudando para "${r.todo.pending}": confirma no fechamento da próxima barra.` : ""))}">${esc(r.todo.label)}${r.todo.pending ? " ⋯" : ""}</span>` }, // prettier-ignore
   { id: "rank", th: "Nota de entrada", num: true, tip: TIP.rank, val: (r) => r.rank?.score ?? null, td: rankCell }, // prettier-ignore
-  { id: "band", th: "Faixa do IFR", tip: TIP.band, val: (r) => BAND_RANK[r.band?.key] ?? 9, td: bandCell }, // prettier-ignore
-  { id: "swing", th: "Swing 2–5 dias", tip: TIP.swing, val: (r) => SWING_RANK[r.swing?.key] ?? 9, td: swingCell }, // prettier-ignore
+  { id: "tr", th: "Tendência curta", tip: TIP.tr, val: (r) => TR_RANK[r.tr?.key] ?? 4, td: trCell }, // prettier-ignore
   { id: "entry", th: "Entrada", tip: TIP.entry, val: (r) => (r.entry ? 1 : 0), td: (r) => (r.entry ? "✅" : '<span class="dim">–</span>') }, // prettier-ignore
   { id: "div", th: "Divergência", tip: TIP.div, val: (r) => r.div?.score ?? null, td: divCell }, // prettier-ignore
   { id: "px", th: "Preço", num: true, val: (r) => r.live?.px ?? r.read.price ?? null, td: pxCell }, // prettier-ignore
-  { id: "st", th: "Estado", tip: TIP.st, val: (r) => SEV[r.sm?.st] ?? 9, td: (r) => (r.sm ? `<span class="${STATES[r.sm.st]?.tone ?? "dim"}" title="${esc(r.sm.why ?? STATES[r.sm.st]?.entry ?? "")}">${esc(STATES[r.sm.st]?.label ?? "–")}${r.sm.prov ? "*" : ""}</span>` : '<span class="dim">–</span>') }, // prettier-ignore
-  { id: "side", th: "Movimento", tip: TIP.side, val: (r) => r.read.side ?? null, td: (r) => (r.read.side > 0 ? '<span class="up">▲ comprador</span>' : r.read.side < 0 ? '<span class="down">▼ vendedor</span>' : '<span class="dim">–</span>') }, // prettier-ignore
-  { id: "m1", th: "IFR 1m", num: true, tip: "IFR 9 em barras de 1 min (complementar). ≥ 70 vermelho, ≤ 30 verde.", val: ifrVal("m1"), td: ifrCell("m1") }, // prettier-ignore
   { id: "m5", th: "IFR 5m", num: true, tip: TIP.m5, val: ifrVal("m5"), td: ifrCell("m5") }, // prettier-ignore
-  { id: "m15", th: "IFR 15m", num: true, tip: "IFR 14 em 15 min: confirma o 5 min.", val: ifrVal("m15"), td: ifrCell("m15") }, // prettier-ignore
-  { id: "m60", th: "IFR 60m", num: true, tip: "IFR 14 em 60 min: o contexto.", val: ifrVal("m60"), td: ifrCell("m60") }, // prettier-ignore
-  { id: "mom", th: "Momento", num: true, tip: TIP.mom, val: (r) => r.read.mom?.score ?? null, td: (r) => `<span class="${tone(r.read.mom?.score, 30)}">${sgn(r.read.mom?.score)}</span>` }, // prettier-ignore
-  { id: "reg", th: "Tendência", num: true, tip: TIP.reg, val: (r) => r.read.reg?.score ?? null, td: (r) => `<span class="${tone(r.read.reg?.score)}">${sgn(r.read.reg?.score)}</span>` }, // prettier-ignore
-  { id: "exh", th: "Exaustão", num: true, tip: TIP.exh, val: (r) => r.read.exh?.score ?? null, td: (r) => `<span class="${risk(r.read.exh?.score)}">${n0(r.read.exh?.score)}</span>` }, // prettier-ignore
-  { id: "corr", th: "Correção", num: true, tip: TIP.corr, val: (r) => r.read.corr?.score ?? null, td: (r) => `<span class="${risk(r.read.corr?.score)}">${n0(r.read.corr?.score)}${r.read.corr && r.read.corr.key !== "-" ? ` <small>${esc(r.read.corr.key)}</small>` : ""}</span>` }, // prettier-ignore
+  { id: "m1", hide: true, th: "IFR 1m", num: true, tip: "IFR 9 em barras de 1 min (complementar). ≥ 70 vermelho, ≤ 30 verde.", val: ifrVal("m1"), td: ifrCell("m1") }, // prettier-ignore
+  { id: "m15", hide: true, th: "IFR 15m", num: true, tip: "IFR 14 em 15 min: confirma o 5 min.", val: ifrVal("m15"), td: ifrCell("m15") }, // prettier-ignore
+  { id: "m60", hide: true, th: "IFR 60m", num: true, tip: "IFR 14 em 60 min: o contexto.", val: ifrVal("m60"), td: ifrCell("m60") }, // prettier-ignore
+  { id: "side", hide: true, th: "Movimento", tip: TIP.side, val: (r) => r.read.side ?? null, td: (r) => (r.read.side > 0 ? '<span class="up">▲ comprador</span>' : r.read.side < 0 ? '<span class="down">▼ vendedor</span>' : '<span class="dim">–</span>') }, // prettier-ignore
+  { id: "st", hide: true, th: "Estado", tip: TIP.st, val: (r) => SEV[r.sm?.st] ?? 9, td: (r) => (r.sm ? `<span class="${STATES[r.sm.st]?.tone ?? "dim"}" title="${esc(r.sm.why ?? STATES[r.sm.st]?.entry ?? "")}">${esc(STATES[r.sm.st]?.label ?? "–")}${r.sm.prov ? "*" : ""}</span>` : '<span class="dim">–</span>') }, // prettier-ignore
+  { id: "mom", hide: true, th: "Momento", num: true, tip: TIP.mom, val: (r) => r.read.mom?.score ?? null, td: (r) => `<span class="${tone(r.read.mom?.score, 30)}">${sgn(r.read.mom?.score)}</span>` }, // prettier-ignore
+  { id: "reg", hide: true, th: "Tendência", num: true, tip: TIP.reg, val: (r) => r.read.reg?.score ?? null, td: (r) => `<span class="${tone(r.read.reg?.score)}">${sgn(r.read.reg?.score)}</span>` }, // prettier-ignore
+  { id: "exh", hide: true, th: "Exaustão", num: true, tip: TIP.exh, val: (r) => r.read.exh?.score ?? null, td: (r) => `<span class="${risk(r.read.exh?.score)}">${n0(r.read.exh?.score)}</span>` }, // prettier-ignore
+  { id: "corr", hide: true, th: "Correção", num: true, tip: TIP.corr, val: (r) => r.read.corr?.score ?? null, td: (r) => `<span class="${risk(r.read.corr?.score)}">${n0(r.read.corr?.score)}${r.read.corr && r.read.corr.key !== "-" ? ` <small>${esc(r.read.corr.key)}</small>` : ""}</span>` }, // prettier-ignore
   { id: "comp", th: "Composto", num: true, hide: true, tip: TIP.comp, val: (r) => r.read.comp?.score ?? null, td: (r) => `<span class="${tone(r.read.comp?.score)}">${sgn(r.read.comp?.score)}</span>` }, // prettier-ignore
+  { id: "swing", hide: true, th: "Swing 2–5 dias", tip: TIP.swing, val: (r) => SWING_RANK[r.swing?.key] ?? 9, td: swingCell }, // prettier-ignore
+  { id: "band", hide: true, th: "Faixa do IFR", tip: TIP.band, val: (r) => BAND_RANK[r.band?.key] ?? 9, td: bandCell }, // prettier-ignore
 ];
 
 const ifrF = () => normIfrF(state.prefs.ifrF);
@@ -476,7 +478,14 @@ function fltMenu(f, all) {
 }
 
 /** Resumo dos filtros ligados (pílulas que removem) + Limpar filtros. */
-function filtersHtml(f) {
+/** Linha-resumo acima da tabela: quantos ativos em cada tom do "O que fazer". */
+export function toneSum(rows) {
+  const n = { sell: 0, buy: 0, wait: 0, hold: 0 };
+  for (const r of rows) if (r.todo?.tone in n) n[r.todo.tone]++;
+  return `<b class="down">${n.sell} proteger</b> · <b class="up">${n.buy} comprar</b> · <b class="wait">${n.wait} aguardar</b> · <span class="dim">${n.hold} manter</span>`; // prettier-ignore
+}
+
+function filtersHtml(f, all = []) {
   const pills = [
     ...f.tones.map((t) => [`tones:${t}`, `O que fazer: ${TONES.find(([k]) => k === t)?.[1] ?? t}`]),
     ...(f.entry ? [["entry:1", "✅ Entrada"]] : []),
@@ -495,8 +504,8 @@ function filtersHtml(f) {
     ),
     ...Object.entries(f.rng).map(([c, [lo, hi]]) => [`rng:${c}`, `${RNG_TITLE[c] ?? WIN_TITLE[c] ?? c}: ${lo ?? "…"} a ${hi ?? "…"}`]), // prettier-ignore
   ];
-  if (!pills.length) return `<p class="ifr-fhint dim">Filtre pelo ▾ ao lado do título das colunas Tendência curta, O que fazer, Entrada, Divergência, Estado, Movimento, IFR 1m/5m/15m/60m, Nota, Preço, Momento, Tendência, Exaustão, Correção e Composto (faixa mín./máx.). Depois ordene por qualquer coluna clicando no título.</p>`; // prettier-ignore
-  return `<div class="ifr-f" data-no-swipe>${pills.map(([v, l]) => `<button type="button" class="dg-chip on" data-ifr-unset="${esc(v)}" title="Tirar este filtro">${esc(l)} ×</button>`).join("")}<button type="button" class="btn small ghost" data-ifr-clear>Limpar filtros</button></div>`; // prettier-ignore
+  if (!pills.length) return `<p class="ifr-sum">${toneSum(all)}<span class="ifr-fi dim" title="Filtre pelo ▾ ao lado do título das colunas (várias escolhas; números aceitam faixa mín./máx.). Ordene clicando no título." aria-label="Como filtrar">ⓘ filtros</span></p>`; // prettier-ignore
+  return `<p class="ifr-sum">${toneSum(all)}</p><div class="ifr-f" data-no-swipe>${pills.map(([v, l]) => `<button type="button" class="dg-chip on" data-ifr-unset="${esc(v)}" title="Tirar este filtro">${esc(l)} ×</button>`).join("")}<button type="button" class="btn small ghost" data-ifr-clear>Limpar filtros</button></div>`; // prettier-ignore
 }
 
 /** "Como ler" recolhido: as mesmas explicações dos balões, para o celular (sem mouse). */
@@ -526,20 +535,14 @@ export function rsiTableHtml(now = Date.now()) {
   const empty = all.length ? "Nenhum ativo com esse filtro." : o.loading ? "Carregando as barras…" : L ? "Lista sem ativos dos EUA." : "Nenhum ativo ligado: use Escolher ativos."; // prettier-ignore
   return `<section class="card ifr-sec" data-keep><header class="ifr-h"><h3>IFR inteligente</h3><span class="dim">${HDR_SES[o.ses] ?? "pregão fechado: última leitura com o pós"} · barras de ${when}${cut}</span><span class="ifr-wins" title="${esc(TIP.todo)}"><b>O que fazer e Nota</b> = agora (minutos a horas) · <b>Swing</b> = decide no fechamento, fica 2–5 pregões</span></header>
     ${listTabsHtml(f, lists, nTrack)}
-    ${filtersHtml(f)}
+    ${filtersHtml(f, all)}
     ${legendHtml()}
-    ${gridHtml({ key: "ifr", cols: IFR_COLS, rows, tools, empty, thExtra: (id) => fltBtn(f, id), after: fltMenu(f, all) })}
+    ${gridHtml({ key: "ifr", ver: IFR_LAY_V, cols: IFR_COLS, rows, tools, empty, thExtra: (id) => fltBtn(f, id), after: fltMenu(f, all) })}
   </section>`; // prettier-ignore
 }
 
 if (typeof document !== "undefined") {
-  initGrid({ ifr: IFR_COLS });
-  // layout salvo antes da Nota de entrada: ela entra logo após "O que fazer" (não no fim)
-  const lay = state.prefs?.tblLay?.ifr;
-  if (lay?.order?.length && !lay.order.includes("rank")) {
-    const i = lay.order.indexOf("todo");
-    lay.order.splice(i + 1, 0, "rank");
-  }
+  initGrid({ ifr: IFR_COLS }, { ifr: IFR_LAY_V });
   document.addEventListener("click", (e) => {
     const b = e.target.closest?.("[data-ifr-list],[data-ifr-menu],[data-ifr-clear],[data-ifr-unset],[data-ifr-colclear]"); // prettier-ignore
     if (!b) return;
