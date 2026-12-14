@@ -589,7 +589,7 @@ html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-
   padding: 0;
   border-radius: 10px;
   border: 1px solid var(--line);
-  background: rgb(18 22 29 / 0.72);
+  background: color-mix(in srgb, var(--surface, #12161d) 78%, transparent);
   color: var(--text-2);
   font-size: 1.15rem;
   line-height: 1;
@@ -601,6 +601,45 @@ html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-
 }
 .ap-full .ap-fs-offer {
   display: none;
+}
+/* botão de velas (candles), ao lado do ⤢; em tela cheia fica no canto (assets/asset-pop.js, bindCandle) */
+.ap-candle {
+  position: absolute;
+  left: 52px;
+  top: 6px;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--surface, #12161d) 78%, transparent);
+  color: var(--text-2);
+  cursor: pointer;
+}
+.ap-candle svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+.ap-candle:hover,
+.ap-candle:focus-visible {
+  color: var(--text);
+  border-color: #8c9bff;
+}
+.ap-candle[aria-pressed="true"] {
+  color: var(--text);
+  border-color: #8c9bff;
+  background: rgb(140 155 255 / 0.22);
+}
+.ap-full .ap-candle {
+  left: calc(10px + env(safe-area-inset-left));
+  top: calc(10px + env(safe-area-inset-top));
 }
 /* tela cheia: ancestrais sem transform/rolagem para o gráfico cobrir a TELA (assets/chart-full.js) */
 .ap-full-host {

@@ -17,6 +17,7 @@ import { fetchQuotes, hubQuote, overlayNight } from "./quote-hub.js";
 import { meanOrNull as mean } from "./num-util.js";
 import { chartM5 } from "./rsi-calc.js";
 import { overnightOpen, usSession } from "./sessions.js";
+import { aggregate, barsToCandles, candlePlugin, candleTip, candleTone, dailyCandles, markForming, monthOf, nyDate, periodCandles, pickFrame, sampleAt, weekOf, withLiveBar, withLiveDay } from "./candles.js"; // prettier-ignore
 
 // 1min: o dia em barras de 1 min (day trade); 1D (janela padrão ao abrir, pedido do usuário em 09/12/2026) e 5D: barras de 5 min (intraday), com o
 // último preço ao vivo; o resto: fechamentos diários
@@ -382,6 +383,7 @@ export function intradaySeries(j, days, live = null, nowSec = Date.now() / 1000)
   return {
     labels: t.map(fmt),
     t,
+    idx, // índices das barras usadas (as velas saem das mesmas barras)
     close: c,
     sess,
     ref,
@@ -594,7 +596,7 @@ function paintRsi(labels, close, from = 0, eng = null) {
           tooltip: { filter: rsiTipPick, callbacks: { title: rsiTipTitle } },
         },
         scales: {
-          x: { display: false },
+          x: { display: false, offset: xOff },
           y: { position: "right", min: 0, max: 100, afterFit: (ax) => (ax.width = axisW()), afterBuildTicks: (ax) => (ax.ticks = [{ value: 30 }, { value: 50 }, { value: 70 }]) }, // prettier-ignore
         },
       },
@@ -638,12 +640,14 @@ function zoomFor(win, n) {
   return zoom.min > 0 || zoom.max < n - 1 ? zoom : null;
 }
 
-/** Opções de eixo com o recorte: X em índices, Y refeito no trecho visível (passos menores ao aproximar). */
-function zoomScales(z, main) {
-  if (!z) return { x: { ticks: xTicks }, y: yRight };
-  const yb = yBounds([main], z.min, z.max);
+/** Opções de eixo com o recorte: X em índices, Y refeito no trecho visível (passos menores ao aproximar). ys = séries do eixo Y (linha: o preço; velas: máximas e mínimas). */
+/** Velas ganham meia vela de folga nas bordas do eixo X (a 1ª e a última não saem cortadas); o IFR acompanha. */
+let xOff = false;
+function zoomScales(z, ys) {
+  if (!z) return { x: { ticks: xTicks, offset: xOff }, y: yRight };
+  const yb = yBounds(ys, z.min, z.max);
   return {
-    x: { ticks: xTicks, min: z.min, max: z.max },
+    x: { ticks: xTicks, offset: xOff, min: z.min, max: z.max },
     y: {
       ...yRight,
       ...(yb ? { min: yb.min, max: yb.max, ticks: { ...yRight.ticks, stepSize: yb.step } } : {}),
@@ -658,7 +662,7 @@ function applyZoom(z) {
   const n = ch.data.labels.length;
   zoom = { ...zoom, win: current?.win, ...z, n };
   const full = zoom.min <= 0 && zoom.max >= n - 1;
-  const sc = zoomScales(full ? null : zoom, ch.data.datasets[0].data);
+  const sc = zoomScales(full ? null : zoom, ch.$ySeries ?? [ch.data.datasets[0].data]);
   ch.options.scales.x = { ...ch.options.scales.x, ...sc.x, min: sc.x.min, max: sc.x.max };
   ch.options.scales.y = sc.y;
   ch.update("none");
@@ -721,6 +725,144 @@ function pinch() {
     (z) => applyZoom({ ...z, sess: null }),
   );
   bindChartFull(el);
+  bindCandle(el);
+}
+
+// ───────────── velas (candles) ─────────────
+
+/** Gráfico em velas (preferência salva, vale em todas as janelas e ativos). */
+export const candleOn = () => !!state.prefs?.apCandle;
+const MIN_SLOT = 2; // janelas de período: cada vela com pelo menos 2 px (senão o tempo da vela aumenta)
+const ONE_MIN_SLOT = 6; // 1min: abre nas últimas velas de 1 min que cabem com 6 px (pinça/Ctrl+roda mostra o resto)
+const CANDLE_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3v4M8 15v6M16 5v3M16 17v3"/><rect x="5.5" y="7" width="5" height="8" rx="1" fill="currentColor"/><rect x="13.5" y="8" width="5" height="9" rx="1"/></svg>'; // prettier-ignore
+
+/** Largura útil do gráfico principal (px), para escolher o tempo da vela: a área do gráfico já desenhado, senão a caixa. */
+function plotWidth() {
+  const el = document.getElementById("apChart");
+  const a = globalThis.Chart?.getChart?.(el)?.chartArea;
+  if (a && a.right - a.left > 60) return a.right - a.left;
+  const box = el?.closest(".ap-main");
+  return Math.max(120, (box?.clientWidth || 600) - axisW() - 16);
+}
+
+/** Botão de velas fixo no canto do gráfico (ao lado do ⤢; vale também em tela cheia). */
+function bindCandle(canvas) {
+  const main = canvas?.closest(".ap-main");
+  if (!main) return;
+  let b = main.querySelector(".ap-candle");
+  if (!b) {
+    b = document.createElement("button");
+    b.type = "button";
+    b.className = "ap-candle";
+    b.innerHTML = CANDLE_SVG;
+    b.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      state.prefs.apCandle = !candleOn();
+      savePrefs();
+      zoom = null; // o número de barras muda: abre a janela inteira
+      ta.ruler = null;
+      ta.plugin?.reset();
+      current?.go?.(current.win);
+    });
+    main.append(b);
+  }
+  const on = candleOn();
+  b.setAttribute("aria-pressed", String(on));
+  b.title = on ? "Voltar ao gráfico de linha" : "Ver em velas (candles)";
+  b.setAttribute("aria-label", b.title);
+}
+
+const nightToPost = (k) => (k === "night" ? "post" : k);
+const candleColors = () => {
+  const p = pal();
+  return { up: p.buy, down: p.sell, flat: p.text2, bg: p.bg };
+};
+
+/** Velas da janela intraday (mesmas barras da linha + preço ao vivo). 1min = sempre 1 min; 1D/5D adaptam 5/15/30/60 min. */
+function intraCandles(j, s, win) {
+  if (!j?.bars?.o?.length || !s.idx?.length) return null;
+  const gmt = j.gmtoffset ?? 0;
+  const step = win === "1min" ? 60 : 300;
+  const now = Date.now() / 1000;
+  let cd = barsToCandles(j.bars, s.idx);
+  if (!cd.t.length) return null;
+  if (s.live) cd = withLiveBar(cd, { p: s.close.at(-1), t: s.t.at(-1), s: s.sess?.at(-1) }, step, gmt); // prettier-ignore
+  cd = markForming(cd, step, now);
+  let span = step;
+  if (win !== "1min") {
+    // ações/ETFs (com pré/pós): velas do pregão a partir das 9h30; futuros, moedas e cripto: hora cheia
+    const anchor = cd.s.some((x) => x !== "reg") ? 570 * 60 : 0;
+    const opts = [step, 900, 1800, 3600].map((sp) => [sp, sp === step ? cd.t.length : aggregate(cd, sp, gmt, anchor).t.length]); // prettier-ignore
+    span = pickFrame(opts, plotWidth(), MIN_SLOT);
+    if (span !== step) cd = markForming(aggregate(cd, span, gmt, anchor), span, now);
+  }
+  const fmt = INTRA[win] === 1 ? HM(gmt) : DHM(gmt);
+  // IFR/Bollinger: o valor do tempo-base no fechamento de cada vela (vela agregada = sua última barra de 5 min)
+  return { ...cd, span, step, labels: cd.t.map(fmt), rsiT: span === step ? cd.t : cd.last };
+}
+
+/** Velas diárias (ou semanais/mensais, se as diárias não cabem) da janela; null sem abertura/máxima/mínima na série. */
+function dayCandles(sym, raw, n) {
+  let dc = dailyCandles(raw);
+  if (!dc) return null;
+  const q = quoteOf(sym); // só o pregão regular entra na vela do dia
+  dc = withLiveDay(dc, q, openHintFor(sym, q), q?.ms === "REGULAR", /=F$/.test(sym));
+  const from = Math.max(0, dc.c.length - n);
+  const per = { w: periodCandles(dc, weekOf), m: periodCandles(dc, monthOf) };
+  const p0 = (x) => per[x].lastIdx.findIndex((i) => i >= from);
+  const tf = pickFrame([["d", dc.c.length - from], ["w", per.w.dates.length - p0("w")], ["m", per.m.dates.length - p0("m")]], plotWidth(), MIN_SLOT); // prettier-ignore
+  if (tf === "d") {
+    const cut = (a) => a.slice(from);
+    return { tf, weekly: false, dc, from, at: (a) => cut(a), labels: cut(dc.dates), o: cut(dc.o), h: cut(dc.h), l: cut(dc.l), c: cut(dc.c), prov: cut(dc.prov) }; // prettier-ignore
+  }
+  const pc = per[tf];
+  const cut = (a) => a.slice(p0(tf));
+  const idx = cut(pc.lastIdx);
+  return { tf, weekly: true, dc, from, at: (a) => idx.map((i) => a[i] ?? null), labels: cut(pc.dates), o: cut(pc.o), h: cut(pc.h), l: cut(pc.l), c: cut(pc.c), prov: cut(pc.prov) }; // prettier-ignore
+}
+
+/** Abertura do pregão de hoje pelas barras de 5 min já baixadas (sem pedido novo); null se não houver. */
+function openHintFor(sym, q) {
+  const b = peekBars(barsKey({ symbol: sym, prepost: true }))?.data?.bars;
+  if (!b?.t?.length || !(q?.t > 0)) return null;
+  const day = nyDate(q.t);
+  for (let i = 0; i < b.t.length; i++)
+    if ((b.s?.[i] ?? "reg") === "reg" && nyDate(b.t[i]) === day && b.o?.[i] > 0) return b.o[i];
+  return null;
+}
+
+/** Dataset invisível do preço (balão e mira) + máximas/mínimas ocultas (escala Y cobre os pavios). */
+function candleSets(sym, k) {
+  const hide = { showLine: false, pointRadius: 0, pointHoverRadius: 0, borderWidth: 0 };
+  return {
+    main: { label: sym, data: k.c, borderColor: "transparent", borderWidth: 0, pointRadius: 0, pointHoverRadius: 0 }, // prettier-ignore
+    extra: [
+      { label: "_h", data: k.h, ...hide },
+      { label: "_l", data: k.l, ...hide },
+    ],
+  };
+}
+
+/** Balão das velas: abertura/máxima/mínima/fechamento na 1ª linha; as outras linhas como antes. */
+function candleTipOpt(k, d, tf = null) {
+  const per = tf === "w" ? "Semana de" : tf === "m" ? "Mês de" : null;
+  return {
+    ...tipOpt(),
+    filter: (it) => !String(it.dataset?.label ?? "").startsWith("_"),
+    callbacks: {
+      ...(per ? { title: (items) => `${per} ${shortLab(items?.[0]?.label)}` } : {}),
+      label: (it) => {
+        if (it.datasetIndex !== 0) return `${it.dataset.label}: ${num(it.parsed?.y, d)}`;
+        const i = it.dataIndex;
+        return candleTip({ o: k.o[i], h: k.h[i], l: k.l[i], c: k.c[i], prov: k.prov?.[i] }, (x) => num(x, d), (x) => pct(x, 2)); // prettier-ignore
+      },
+      labelColor: (it) => {
+        const i = it.dataIndex;
+        const c = it.datasetIndex === 0 ? candleColors()[candleTone(k.o[i], k.c[i])] : it.dataset.borderColor; // prettier-ignore
+        return { borderColor: c, backgroundColor: c };
+      },
+    },
+  };
 }
 
 function drawIntra(sym, j, win) {
@@ -730,39 +872,60 @@ function drawIntra(sym, j, win) {
     if (note) note.textContent = `Sem barras intraday de ${sym} agora. Tente de novo em instantes.`;
     return;
   }
+  const k = candleOn() ? intraCandles(j, s, win) : null;
+  // série do gráfico: a linha (barras + preço ao vivo) ou as velas
+  const v = k ? { labels: k.labels, close: k.c, sess: k.s, t: k.rsiT } : s;
+  const sampled = (arr) => (k ? sampleAt(k.rsiT, s.t, arr) : arr);
   const up = s.close.at(-1) >= s.ref;
   const list = [...new Set(s.sess ?? [])];
-  lastSess = s.sess;
+  lastSess = v.sess;
   const pick = () => (zoom?.win === win && zoom.sess?.length ? zoom.sess : null);
   const rets = INTRA[win] === 1 && s.sess ? sessReturns(s.close, s.sess, s.regRef ?? s.ref) : null;
   if (zoom?.win === win && zoom.sess?.length) {
     // seleção de sessão: o recorte acompanha a série ao vivo (o trecho cresce com o preço novo)
-    const sp = sessSpan(s.sess, zoom.sess);
-    if (sp) zoom = { ...zoom, ...sp, n: s.close.length };
+    const sp = sessSpan(v.sess, zoom.sess);
+    if (sp) zoom = { ...zoom, ...sp, n: v.close.length };
   }
-  const z = zoomFor(win, s.close.length);
+  const n = v.close.length;
+  if (k && win === "1min" && zoom?.win !== win) {
+    // 1min em velas: abre nas últimas que cabem (o dia inteiro de 1 min não cabe na tela); "↺ Tudo" mostra o resto
+    const fit = Math.floor(plotWidth() / ONE_MIN_SLOT);
+    if (n > fit) zoom = { win, min: n - fit, max: n - 1, n, sess: null };
+  }
+  const z = zoomFor(win, n);
   const base = (i) => EXT_COLOR(s.sess[i]) ?? (up ? pal().buy : pal().sell);
-  touchTip(
+  const ys = k ? [k.h, k.l] : [s.close];
+  const d = s.close.at(-1) < 10 ? 4 : 2;
+  const cs = k ? candleSets(sym, k) : null;
+  const plug = taFor(sym, k && k.span !== k.step ? `${win}@${k.span / 60}m` : win, v.labels, v.close, s.ref, d); // prettier-ignore
+  ta.ctx.veil = !k;
+  xOff = !!k;
+  const ch = touchTip(
     drawerChart("apChart", {
       type: "line",
-      data: { labels: s.labels, datasets: [
-      { label: sym, data: s.close, borderColor: up ? pal().buy : pal().sell, borderWidth: 1.6, pointRadius: 0,
+      data: { labels: v.labels, datasets: [
+      cs ? cs.main : { label: sym, data: s.close, borderColor: up ? pal().buy : pal().sell, borderWidth: 1.6, pointRadius: 0,
         // pré-mercado em azul, pós-mercado em violeta (tracejados); pregão regular na cor da variação
-        segment: s.sess ? { borderColor: (x) => (pick() && !pick().includes(s.sess[x.p1DataIndex] === "night" ? "post" : s.sess[x.p1DataIndex]) ? fade(base(x.p1DataIndex)) : EXT_COLOR(s.sess[x.p1DataIndex])), borderDash: (x) => (s.sess[x.p1DataIndex] !== "reg" ? [3, 2] : undefined) } : undefined },
-      { label: INTRA[win] === 1 ? "Fechamento anterior" : "Início da janela", data: s.close.map(() => s.ref), borderColor: pal().text, borderWidth: 1, borderDash: [4, 4], pointRadius: 0 },
-      ...bandSets(s.close, 0),
+        segment: s.sess ? { borderColor: (x) => (pick() && !pick().includes(nightToPost(s.sess[x.p1DataIndex])) ? fade(base(x.p1DataIndex)) : EXT_COLOR(s.sess[x.p1DataIndex])), borderDash: (x) => (s.sess[x.p1DataIndex] !== "reg" ? [3, 2] : undefined) } : undefined },
+      { label: INTRA[win] === 1 ? "Fechamento anterior" : "Início da janela", data: v.close.map(() => s.ref), borderColor: pal().text, borderWidth: 1, borderDash: [4, 4], pointRadius: 0 },
+      ...bandSets(s.close, 0, sampled),
+      ...(cs ? cs.extra : []),
     ] }, // prettier-ignore
-      plugins: [taFor(sym, win, s.labels, s.close, s.ref, s.close.at(-1) < 10 ? 4 : 2)],
+      plugins: [
+        ...(k ? [candlePlugin(() => ({ ...k, fade: (i) => !!pick() && !pick().includes(nightToPost(k.s[i])) }), candleColors)] : []), // prettier-ignore
+        plug,
+      ],
       options: {
         interaction: { mode: "index", intersect: false },
-        plugins: { legend: { display: false }, tooltip: tipOpt() },
-        scales: zoomScales(z, s.close),
+        plugins: { legend: { display: false }, tooltip: k ? candleTipOpt(k, d) : tipOpt() },
+        scales: zoomScales(z, ys),
       },
     }),
   );
-  paintRsi(s.labels, s.close, 0, engineRsi(sym, win, s));
-  if (zoom?.win !== win)
-    zoom = { win, min: 0, max: s.close.length - 1, n: s.close.length, sess: null };
+  if (ch) ch.$ySeries = ys;
+  const eng = engineRsi(sym, win, v);
+  paintRsi(v.labels, v.close, 0, eng ?? (k && k.span !== k.step ? sampled(rsi(s.close)) : null));
+  if (zoom?.win !== win) zoom = { win, min: 0, max: n - 1, n, sess: null };
   if (z) applyZoom({ min: z.min, max: z.max });
   paintSess(list, rets);
   pinch();
@@ -773,18 +936,20 @@ function drawIntra(sym, j, win) {
   if (INTRA[win] === 1 && s.close?.length) paintPrice(sym, s.close.at(-1), s.ref);
   if (note) {
     const open = state.live?.market_state === "REGULAR";
-    note.textContent = `Barras de ${win === "1min" ? "1 min" : "5 min"}${s.sess?.some((k) => k !== "reg") ? ` · pré-mercado em azul, pós em violeta (tracejado)${INTRA[win] === 1 ? ", desde o pós da véspera" : ""}` : ""}${win === "5D" ? ` (${s.days} pregões)` : ""}${s.live ? " + preço ao vivo" : ""}${open ? (win === "1min" ? " · atualiza a cada 15 s" : " · atualiza a cada minuto") : ""}. Horário da bolsa.`;
+    const bars = k ? `Velas de ${k.span / 60} min${k.span !== k.step ? ` (barras de ${k.step / 60} min agrupadas para caber na tela; IFR e Bollinger no fechamento de cada vela)` : ""}` : `Barras de ${win === "1min" ? "1 min" : "5 min"}`; // prettier-ignore
+    const ext = s.sess?.some((x) => x !== "reg") ? (k ? " · pré e pós-mercado mais claros" : ` · pré-mercado em azul, pós em violeta (tracejado)`) + (INTRA[win] === 1 ? ", desde o pós da véspera" : "") : ""; // prettier-ignore
+    note.textContent = `${bars}${ext}${win === "5D" ? ` (${s.days} pregões)` : ""}${s.live ? " + preço ao vivo" : ""}${k?.prov?.at(-1) ? " · última vela em formação (vazada)" : ""}${open ? (win === "1min" ? " · atualiza a cada 15 s" : " · atualiza a cada minuto") : ""}. Horário da bolsa.`; // prettier-ignore
   }
 }
 
-/** Bandas de Bollinger 20,2 (se ligadas), a partir de `from`. */
-function bandSets(c, from) {
+/** Bandas de Bollinger 20,2 (se ligadas), a partir de `from` (ou lidas no fechamento de cada vela por `cut`). */
+function bandSets(c, from, cut = (a) => a.slice(from)) {
   if (!indOn(state.prefs).bb) return [];
   const b = bollinger(c);
   const col = pal().text2;
   return [
-    { label: "Bollinger sup.", data: b.up.slice(from), borderColor: `${col}88`, borderWidth: 1, borderDash: [4, 4], pointRadius: 0 },
-    { label: "Bollinger inf.", data: b.dn.slice(from), borderColor: `${col}88`, borderWidth: 1, borderDash: [4, 4], pointRadius: 0, fill: "-1", backgroundColor: `${col}14` },
+    { label: "Bollinger sup.", data: cut(b.up), borderColor: `${col}88`, borderWidth: 1, borderDash: [4, 4], pointRadius: 0 },
+    { label: "Bollinger inf.", data: cut(b.dn), borderColor: `${col}88`, borderWidth: 1, borderDash: [4, 4], pointRadius: 0, fill: "-1", backgroundColor: `${col}14` },
   ]; // prettier-ignore
 }
 
@@ -799,8 +964,12 @@ export function withLatestDay(data, q) {
 }
 
 function draw(sym, raw, win, extra) {
-  const data = withLatestDay(raw, chartQuote(sym));
   const n = WINDOWS.find(([l]) => l === win)[1];
+  if (candleOn()) {
+    const k = dayCandles(sym, raw, n);
+    if (k) return drawDayCandles(sym, k, win, n, extra);
+  }
+  const data = withLatestDay(raw, chartQuote(sym));
   const c = data.close;
   const from = Math.max(0, c.length - n);
   const on = indOn(state.prefs);
@@ -812,6 +981,7 @@ function draw(sym, raw, win, extra) {
   ].map(([k, len, color]) => ({ k, len, color, s: smaOf(c, len).slice(from) }));
   const labels = data.dates.slice(from);
   const close = c.slice(from);
+  xOff = false;
   touchTip(
     drawerChart("apChart", {
       type: "line",
@@ -825,7 +995,7 @@ function draw(sym, raw, win, extra) {
       options: {
         interaction: { mode: "index", intersect: false },
         plugins: { legend: { display: false }, tooltip: tipOpt() },
-        scales: zoomScales(zoomFor(win, close.length), close),
+        scales: zoomScales(zoomFor(win, close.length), [close]),
       },
     }),
   );
@@ -845,7 +1015,82 @@ function draw(sym, raw, win, extra) {
   paintLive(sym, data.dates.at(-1));
   const note = document.getElementById("apNote");
   if (note)
-    note.textContent = `${c.length - from} pregões${c.length < n ? ` (histórico disponível: ${c.length})` : ""}. Rentabilidade da janela = último preço ÷ preço no início.`;
+    note.textContent = `${c.length - from} pregões${c.length < n ? ` (histórico disponível: ${c.length})` : ""}${candleOn() ? " · velas indisponíveis para este ativo (sem abertura/máxima/mínima na fonte)" : ""}. Rentabilidade da janela = último preço ÷ preço no início.`; // prettier-ignore
+}
+
+/** Janelas diárias em velas (diárias, ou semanais quando as diárias não cabem na tela). */
+function drawDayCandles(sym, k, win, n, extra) {
+  const on = indOn(state.prefs);
+  const p = pal();
+  const c = k.dc.c;
+  const MA = [
+    ["ma20", 20, TOUCH],
+    ["ma50", 50, p.info],
+    ["ma200", 200, p.wait],
+  ].map(([key, len, color]) => ({ k: key, len, color, s: k.at(smaOf(c, len)) }));
+  const d = k.c.at(-1) < 10 ? 4 : 2;
+  const cs = candleSets(sym, k);
+  const ys = [k.h, k.l];
+  const plug = taFor(sym, k.tf, k.labels, k.c, k.c[0], d);
+  ta.ctx.veil = false;
+  xOff = true;
+  const ch = touchTip(
+    drawerChart("apChart", {
+      type: "line",
+      data: { labels: k.labels, datasets: [
+      cs.main,
+      ...MA.filter((m) => on[m.k]).map((m) => ({ label: `MM${m.len}`, data: m.s, borderColor: m.color, borderWidth: 1.1, pointRadius: 0 })),
+      ...bandSets(c, k.from, k.at),
+      ...(extra?.avg ? [{ label: "Preço médio", data: k.c.map(() => extra.avg), borderColor: p.sell, borderWidth: 1, borderDash: [4, 4], pointRadius: 0 }] : []),
+      ...cs.extra,
+    ] }, // prettier-ignore
+      plugins: [candlePlugin(() => k, candleColors), plug],
+      options: {
+        interaction: { mode: "index", intersect: false },
+        plugins: { legend: { display: false }, tooltip: candleTipOpt(k, d, k.tf) },
+        scales: zoomScales(zoomFor(win, k.c.length), ys),
+      },
+    }),
+  );
+  if (ch) ch.$ySeries = ys;
+  // IFR 14 diário, lido no fechamento de cada vela (na semanal/mensal, o do último pregão do período)
+  paintRsi(k.labels, k.c, 0, k.at(rsi(c)));
+  if (zoom?.win !== win) zoom = { win, min: 0, max: k.c.length - 1, n: k.c.length, sess: null };
+  else if (zoomFor(win, k.c.length)) applyZoom({ min: zoom.min, max: zoom.max });
+  paintSess([]);
+  pinch();
+  const price = c.at(-1);
+  const ma50 = smaOf(c, 50).at(-1);
+  const ma200 = smaOf(c, 200).at(-1);
+  paintLegend([
+    ...(on.ma50 ? [["MM50", p.info, "ma50", { sym, price, ma50, ma200 }]] : []),
+    ...(on.ma200 ? [["MM200", p.wait, "ma200", { sym, price, ma50, ma200 }]] : []),
+    ...(extra?.avg ? [["Preço médio", p.sell, null, null, true]] : []),
+  ]);
+  paintLive(sym, k.dc.dates.at(-1));
+  const days = c.length - k.from;
+  const note = document.getElementById("apNote");
+  if (note)
+    note.textContent = `${k.weekly ? `${k.c.length} velas ${k.tf === "w" ? "semanais" : "mensais"} (${days} pregões; as diárias não cabem na tela; médias, Bollinger e IFR diários no último pregão de cada ${k.tf === "w" ? "semana" : "mês"})` : `${days} velas diárias`}${c.length < n ? ` (histórico disponível: ${c.length})` : ""}${k.prov.at(-1) ? " · vela de hoje em formação (vazada)" : ""}. Rentabilidade da janela = último preço ÷ preço no início.`; // prettier-ignore
+}
+
+/** 5 anos com abertura/máxima/mínima (velas diárias), uma vez por ativo; null se a fonte não der. */
+const longC = new Map();
+function longOhlc(sym) {
+  if (!longC.has(sym))
+    longC.set(
+      sym,
+      fetchJSON(`api/history?symbols=${encodeURIComponent(sym)}&range=5y&ohlc=1`)
+        .then((j) => {
+          const v = j.series?.[sym];
+          return v?.open?.length === v?.close?.length ? v : null;
+        })
+        .catch(() => {
+          longC.delete(sym); // falha de rede: tenta de novo na próxima vez
+          return null;
+        }),
+    );
+  return longC.get(sym);
 }
 
 /** Busca 5 anos (uma vez por ativo) quando a janela pedida é maior que o histórico local. */
@@ -907,8 +1152,11 @@ export function mountAssetPanel(sym, local, extra = {}) {
           : await longHistory(sym);
       if (lh?.close?.length > (data?.close.length ?? 0)) data = lh;
     }
+    // velas: a série com abertura/máxima/mínima (5 anos); sem ela o gráfico segue em linha e a nota avisa
+    const oc = candleOn() ? await longOhlc(sym) : null;
     if (current !== token || token.win !== win || !document.getElementById("apChart")) return;
-    if (data?.close?.length > 1) draw(sym, data, win, extra);
+    if (oc?.close?.length > 1) draw(sym, oc, win, extra);
+    else if (data?.close?.length > 1) draw(sym, data, win, extra);
     else {
       const note = document.getElementById("apNote");
       if (note)
