@@ -124,7 +124,7 @@ export function startYahooStream({
   WS = globalThis.WebSocket,
 }) {
   const stats = { open: false, ticks: 0, applied: 0, lastAt: 0, lag: [] };
-  if (typeof WS !== "function") return { stop() {}, stats };
+  if (typeof WS !== "function") return { stop() {}, inject() {}, stats };
   let ws = null;
   let subs = new Set();
   let buf = [];
@@ -228,6 +228,12 @@ export function startYahooStream({
   connect();
   return {
     stats,
+    /** Negócios de outra fonte (Webull) na mesma fila: mesmo limite de redesenhos, vale o mais novo. */
+    inject(ticks) {
+      if (stopped || !ticks?.length) return;
+      buf.push(...ticks);
+      schedule();
+    },
     stop() {
       stopped = true;
       clearInterval(timer);

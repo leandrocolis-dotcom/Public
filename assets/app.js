@@ -111,6 +111,7 @@ import {
 import { fetchSnapshot, touchDemand } from "./cloud.js";
 import { liveChanged, mergeQuotes, snapshotUsable } from "./live-feed.js";
 import { STREAM_CFG, startYahooStream } from "./yahoo-stream.js";
+import { WB_CFG, startWebullPoll } from "./webull-poll.js";
 import { demandSyms, setTouch } from "./quote-hub.js";
 import { makeLiveRefresh } from "./live-refresh.js";
 import { sealLabel } from "./status-issues.js";
@@ -1131,6 +1132,14 @@ hooks.ystream = startYahooStream({
   wanted: () =>
     feedWanted() && feedSession(Date.now(), usSession) !== "night" && state.prefs.ystream !== 0,
   onPatch: applyStream,
+});
+// Webull no aparelho (negócio → aparelho ~0,8 s × ~1,2–2,5 s do Yahoo, 14/12/2026): mesma fila do streamer
+hooks.wbpoll = startWebullPoll({
+  cfg: WB_CFG, // 1 s também no celular: consulta é leve; o redesenho segue limitado pelo streamer (3 s)
+  syms: () => demandSyms(Date.now(), heldSyms()),
+  wanted: () =>
+    feedWanted() && feedSession(Date.now(), usSession) !== "night" && state.prefs.wbpoll !== 0,
+  inject: (ticks) => hooks.ystream?.inject?.(ticks),
 });
 // telas que pedem cotação à central avisam presença com os ativos visíveis (viram camada quente no servidor)
 setTouch((syms) => touchDemand({ syms, tab: state.prefs.tab }));

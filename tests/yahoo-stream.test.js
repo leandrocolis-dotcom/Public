@@ -257,4 +257,26 @@ describe("streamer do Yahoo: correções do QA (14/12/2026)", () => {
     const e = mergeQuotes(prev, { SOXL: { p: 32.3, t: 1001, st: 1001, pc: 31 } }).quotes.SOXL;
     expect(e).toMatchObject({ p: 32.3, t: 1001, st: 1001 });
   });
+  it("inject: negócio de outra fonte entra na mesma fila e respeita o limite", async () => {
+    const { startYahooStream } = await import("../assets/yahoo-stream.js");
+    vi.useFakeTimers({ now: 1_797_246_000_000 });
+    class WS {
+      constructor() {
+        this.readyState = 1;
+      }
+      send() {}
+      close() {}
+    }
+    const at = [];
+    const h = startYahooStream({ syms: () => ["SPY"], quotes: () => ({ SPY: { p: 699, t: 1 } }), wanted: () => true, onPatch: (p) => at.push([Date.now(), p.SPY.p]), WS }); // prettier-ignore
+    h.inject([{ id: "SPY", price: 700, time: Date.now(), mh: 1 }]);
+    await vi.advanceTimersByTimeAsync(60);
+    h.inject([{ id: "SPY", price: 701, time: Date.now(), mh: 1 }]);
+    await vi.advanceTimersByTimeAsync(600);
+    expect(at).toEqual([[1_797_246_000_050, 700]]);
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(at.at(-1)[1]).toBe(701);
+    h.stop();
+    vi.useRealTimers();
+  });
 });
