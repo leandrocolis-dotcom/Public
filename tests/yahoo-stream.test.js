@@ -160,4 +160,34 @@ describe("streamer do Yahoo: correções do QA (14/12/2026)", () => {
     vi.useRealTimers();
     expect(tries).toBeLessThanOrEqual(5); // 0, 2, 4, 8, 16 s ...
   });
+  it("aplica o preço assim que chega e mantém no máximo 1 redesenho por flushMs", async () => {
+    const { startYahooStream } = await import("../assets/yahoo-stream.js");
+    vi.useFakeTimers({ now: 1_797_246_000_000 });
+    let sock;
+    class WS {
+      constructor() {
+        sock = this;
+        this.readyState = 1;
+        setTimeout(() => this.onopen?.(), 1);
+      }
+      send() {}
+      close() {}
+    }
+    const at = [];
+    const h = startYahooStream({ syms: () => ["SPY"], quotes: () => ({ SPY: { p: 699, t: 1 } }), wanted: () => true, onPatch: () => at.push(Date.now()), WS }); // prettier-ignore
+    await vi.advanceTimersByTimeAsync(400); // no meio do ciclo fixo de 1,5 s
+    const t0 = Date.now();
+    sock.onmessage({ data: enc({ id: "SPY", price: 700, time: t0, mh: 1 }) });
+    await vi.advanceTimersByTimeAsync(60);
+    expect(at.length).toBe(1);
+    expect(at[0] - t0).toBeLessThanOrEqual(60); // antes esperava até 1,1 s pelo ciclo
+    sock.onmessage({ data: enc({ id: "SPY", price: 701, time: Date.now(), mh: 1 }) });
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(at.length).toBe(1); // segura até completar 1,5 s desde a última aplicação
+    await vi.advanceTimersByTimeAsync(600);
+    expect(at.length).toBe(2);
+    expect(at[1] - at[0]).toBeGreaterThanOrEqual(1_500);
+    h.stop();
+    vi.useRealTimers();
+  });
 });

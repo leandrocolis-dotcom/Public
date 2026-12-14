@@ -7,7 +7,13 @@
 // aqui só nos campos 1 (ticker), 2 (preço), 3 (hora, ms) e 7 (sessão: 0 pré, 1 pregão, 2 pós, 3 estendido).
 
 export const STREAM_URL = "wss://streamer.finance.yahoo.com/";
-export const STREAM_CFG = { flushMs: 1_500, maxSyms: 80, maxJump: 0.25, resubMs: 10_000 };
+export const STREAM_CFG = {
+  flushMs: 1_500,
+  burstMs: 50,
+  maxSyms: 80,
+  maxJump: 0.25,
+  resubMs: 10_000,
+};
 
 function varint(b, i) {
   let r = 0;
@@ -167,6 +173,7 @@ export function startYahooStream({
       stats.lag.push((stats.lastAt - tk.time) / 1000);
       if (stats.lag.length > 200) stats.lag.shift();
       buf.push(tk);
+      schedule();
     };
     ws.onclose = () => {
       stats.open = false;
@@ -182,6 +189,26 @@ export function startYahooStream({
       }
     };
   }
+  // aplica assim que chega (borda de subida), no máximo 1x a cada flushMs: mesma carga de tela,
+  // sem esperar o próximo ciclo fixo (antes o preço esperava em média ~flushMs/2 parado no buffer)
+  let lastFlush = 0;
+  let pend = null;
+  function flush() {
+    pend = null;
+    if (!buf.length || !wanted()) return;
+    lastFlush = Date.now();
+    const patch = patchAll(quotes(), buf, cfg);
+    buf = [];
+    if (Object.keys(patch).length) {
+      stats.applied += Object.keys(patch).length;
+      onPatch(patch);
+    }
+  }
+  function schedule() {
+    if (pend || stopped) return;
+    const wait = Math.max(cfg.burstMs ?? 50, lastFlush + cfg.flushMs - Date.now());
+    pend = setTimeout(flush, wait);
+  }
   let resubAt = 0;
   timer = setInterval(() => {
     const now = Date.now();
@@ -195,13 +222,7 @@ export function startYahooStream({
       resubAt = now;
       resub();
     }
-    if (!buf.length) return;
-    const patch = patchAll(quotes(), buf, cfg);
-    buf = [];
-    if (Object.keys(patch).length) {
-      stats.applied += Object.keys(patch).length;
-      onPatch(patch);
-    }
+    if (buf.length) schedule();
   }, cfg.flushMs);
   connect();
   return {
@@ -209,6 +230,7 @@ export function startYahooStream({
     stop() {
       stopped = true;
       clearInterval(timer);
+      clearTimeout(pend);
       ws?.close();
     },
   };
