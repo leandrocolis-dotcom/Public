@@ -18,7 +18,7 @@
 //   + 0,6 × estrutura + 0,5 × soma das direções dos padrões (limitada a ±1). ≥ 0,8 compradores no controle,
 //   0,3–0,8 leve pressão compradora, |p| < 0,3 equilíbrio, e o espelho para vendedores.
 import { aggregate, barsToCandles, markForming, withLiveBar } from "./candles.js";
-import { candlePatterns } from "./ta.js";
+import { candlePatterns, rsi } from "./ta.js";
 
 export const FRAMES = [
   { id: "m1", label: "1 min", step: 60 },
@@ -285,4 +285,46 @@ export function synth(reads) {
     }
   }
   return { tone, head, note };
+}
+
+/**
+ * Suporte e resistência do tempo de vela (14/12/2026, pedido do usuário: "possíveis limites de suporte e
+ * resistência e recomendações para aquele momento"). Topos e fundos de pivô (vela mais alta/baixa que as 2 de cada
+ * lado) nas últimas `n` velas FECHADAS: resistência = o topo mais próximo ACIMA do preço, suporte = o fundo mais
+ * próximo ABAIXO; sem pivô do lado, a máxima/mínima da janela. px = preço de agora. null sem velas.
+ */
+export function levels(cd, px, n = 30) {
+  if (!cd?.t?.length || !(px > 0)) return null;
+  const k = closedOf(cd);
+  const s0 = Math.max(0, k.t.length - n);
+  const hs = k.h.slice(s0);
+  const ls = k.l.slice(s0);
+  if (hs.length < 5) return null;
+  const tops = [];
+  const lows = [];
+  for (let i = 2; i < hs.length - 2; i++) {
+    if (hs[i] >= Math.max(hs[i - 1], hs[i - 2], hs[i + 1], hs[i + 2])) tops.push(hs[i]);
+    if (ls[i] <= Math.min(ls[i - 1], ls[i - 2], ls[i + 1], ls[i + 2])) lows.push(ls[i]);
+  }
+  const above = tops.filter((x) => x > px);
+  const below = lows.filter((x) => x < px);
+  const hi = Math.max(...hs);
+  const lo = Math.min(...ls);
+  const r = above.length ? Math.min(...above) : hi > px ? hi : null;
+  const sup = below.length ? Math.max(...below) : lo < px ? lo : null;
+  return { s: sup, r };
+}
+
+/**
+ * Plano simples do momento a partir dos níveis: entrada se fechar acima da resistência, segurar entre suporte e
+ * resistência, vender se fechar abaixo do suporte. Regra técnica genérica, não testada (modo sombra).
+ */
+export const planOf = (lv) =>
+  lv ? { entry: lv.r ?? null, hold: lv.s != null && lv.r != null ? [lv.s, lv.r] : null, exit: lv.s ?? null } : null; // prettier-ignore
+
+/** IFR 14 de Wilder com a vela em formação (preço de agora): o número muda em tempo real. null sem velas. */
+export function rsiLive(cd, n = 14) {
+  if (!cd?.c?.length || cd.c.length <= n) return null;
+  const v = rsi(cd.c, n).at(-1);
+  return v == null ? null : v;
 }

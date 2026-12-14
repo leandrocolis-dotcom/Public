@@ -2,7 +2,17 @@
 // posição da carteira, em tempo real. Contas puras em assets/candle-read.js; aqui só a busca e o desenho.
 // Descrição do que está acontecendo, não sinal (padrões reprovados como previsão: docs/ESTUDO-CANDLES-REVERSAO.md).
 import { barsKey, seriesAnywhere, useBars } from "./bars-hub.js";
-import { CONTROL, FRAMES, buildFrames, readFrame, synth, toneOf } from "./candle-read.js";
+import {
+  CONTROL,
+  FRAMES,
+  buildFrames,
+  levels,
+  planOf,
+  readFrame,
+  rsiLive,
+  synth,
+  toneOf,
+} from "./candle-read.js";
 import { esc, num, pctS as pctF } from "./format.js";
 import { it, nameTip } from "./info-tips.js";
 import { quotePx } from "./rsi-live.js";
@@ -55,14 +65,31 @@ export function miniSvg(cd, n = 16) {
   return `<svg class="cv-svg" viewBox="0 0 ${n * w} 44" preserveAspectRatio="none" aria-hidden="true">${g}</svg>`;
 }
 
-function frameCell(f, cd, r) {
+/** IFR e plano (suporte/resistência) do tempo de vela. */
+function planHtml(cd, px) {
+  const v = rsiLive(cd);
+  const ifr =
+    v == null
+      ? ""
+      : `<p class="cv-ifr ${v >= 70 ? "dn" : v <= 30 ? "up" : ""}">IFR = ${num(v, 0)}</p>`;
+  const p = planOf(levels(cd, px));
+  if (!p) return ifr;
+  const lines = [
+    p.entry != null ? `<li class="up">Entrada se &gt; ${pxS(p.entry)}</li>` : "",
+    p.hold ? `<li>Segurar entre ${pxS(p.hold[0])} e ${pxS(p.hold[1])}</li>` : "",
+    p.exit != null ? `<li class="dn">Vender se &lt; ${pxS(p.exit)}</li>` : "",
+  ].join("");
+  return `${ifr}<ul class="cv-plan">${lines}</ul>`;
+}
+
+function frameCell(f, cd, r, px) {
   const head = `<div class="cv-fh"><b>${f.label}</b>${r?.ok ? `<small>${hhmm(r.t)}${SES[r.last.s] ? ` · ${SES[r.last.s]}` : ""}</small>` : ""}</div>`; // prettier-ignore
   if (!r) return `<div class="cv-f">${head}${miniSvg(cd)}<p class="muted">carregando…</p></div>`;
   const now = r.now ? `<p class="cv-now ${r.now.chg > 0 ? "up" : r.now.chg < 0 ? "dn" : ""}">Agora: vela ${r.now.chg > 0 ? `de alta ${pctS(r.now.chg)}` : r.now.chg < 0 ? `de baixa ${pctS(r.now.chg)}` : "sem variação"} <small>(em formação)</small></p>` : ""; // prettier-ignore
   if (!r.ok)
     return `<div class="cv-f">${head}${miniSvg(cd)}<p class="muted">${esc(r.reason)}</p>${now}</div>`;
   const tone = toneOf(r.ctl);
-  return `<div class="cv-f">${head}${miniSvg(cd)}<p class="cv-ctl ${tone}">${CONTROL[r.ctl]}</p><p class="cv-txt">${esc(r.text)}</p>${now}</div>`; // prettier-ignore
+  return `<div class="cv-f">${head}${miniSvg(cd)}<p class="cv-ctl ${tone}">${CONTROL[r.ctl]}</p><p class="cv-txt">${esc(r.text)}</p>${now}${planHtml(cd, px)}</div>`; // prettier-ignore
 }
 
 const HELP =
@@ -90,10 +117,11 @@ export function viewCandles(now = Date.now()) {
     );
     const sy = synth(reads);
     const day = row.dayPLPct;
-    const cells = FRAMES.map((f) => frameCell(f, fr[f.id], reads[f.id])).join("");
+    const px = lp?.px ?? row.price;
+    const cells = FRAMES.map((f) => frameCell(f, fr[f.id], reads[f.id], px)).join("");
     return `<section class="card cv-card"><div class="cv-head"><button type="button" class="cv-sym" data-sym="${esc(sym)}">${esc(sym)}</button>${nameTip(row.name)}<span class="cv-px">US$ ${pxS(lp?.px ?? row.price)}${lp?.ses && lp.ses !== "reg" ? ` <small>${SES[lp.ses] ?? ""}</small>` : ""}</span><span class="cv-day ${day > 0 ? "up" : day < 0 ? "dn" : ""}">${pctS(day)}</span></div><p class="cv-sum ${sy.tone}"><b>${esc(sy.head)}</b>${sy.note ? ` <span class="cv-note">· ${esc(sy.note)}</span>` : ""}</p><div class="cv-grid">${cells}</div></section>`; // prettier-ignore
   });
   const sesTxt = ses === "open" ? "pregão" : ses === "pre" ? "pré-mercado" : ses === "post" ? "pós-mercado" : "mercado fechado (última leitura)"; // prettier-ignore
   const loading = c1.loading || m5.loading ? ` · <span class="muted">carregando velas…</span>` : "";
-  return `<section class="card cv-top"><h2>Velas da carteira ${it(HELP)}</h2><p class="muted" data-keep>${rows.length} posições · ${sesTxt}${loading} · velas de 1 min, 5 min, 30 min e 1 hora; padrão só com a vela fechada.</p><p class="cv-seal" data-keep>Leitura descritiva, não é sinal de compra ou venda: padrões de vela reprovados como previsão (estudo de 13/12/2026).</p></section>${cards.join("")}`; // prettier-ignore
+  return `<section class="card cv-top"><h2>Velas da carteira ${it(HELP)}</h2><p class="muted" data-keep>${rows.length} posições · ${sesTxt}${loading} · velas de 1 min, 5 min, 30 min e 1 hora; padrão só com a vela fechada.</p><p class="cv-seal" data-keep>Entrada/segurar/vender = níveis de suporte e resistência de cada tempo (topos e fundos recentes), regra técnica simples e não testada; padrões de vela reprovados como previsão (estudo de 13/12/2026). Material educativo, não é recomendação.</p></section>${cards.join("")}`; // prettier-ignore
 }

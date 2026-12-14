@@ -366,3 +366,25 @@ td,
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+.cv-ifr {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.cv-ifr.up,
+.cv-plan li.up {
+  color: var(--buy);
+}
+.cv-ifr.dn,
+.cv-plan li.dn {
+  color: var(--sell);
+}
+.cv-plan {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+.cv-plan li {
+  overflow-wrap: anywhere;
+}
