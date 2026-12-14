@@ -16,6 +16,6 @@ describe("ordem das sub-abas", () => {
     const ids = [...html.matchAll(/class="subtab"[^>]*data-tab="(\w+)"/g)].map((m) => m[1]);
     // rebal, pairdesk, journal, risk e ibkr no Arquivo desde 09/12/2026 (Alocação = estratégia única)
     // watch (Watchlist) no Arquivo desde 10/12/2026: as listas aparecem na aba IFR
-    expect(ids).toEqual(["phist", "portfolio", "pnl", "pfperf", "rfix"]); // IFR (alloc) virou seção própria em 10/12/2026
+    expect(ids).toEqual(["phist", "portfolio", "candles", "pnl", "pfperf", "rfix"]); // Velas desde 14/12/2026; IFR (alloc) virou seção própria em 10/12/2026
   });
 });

@@ -56,7 +56,7 @@ function historyBody(url) {
 
 const HOLDINGS = [["QQQ", 40, 380], ["XLK", 60, 190], ["GLD", 30, 210], ["TLT", 80, 95], ["SMH", 25, 220], ["XLE", 50, 88], ["IWM", 30, 205]].map(([sym, qty, avg]) => ({ sym, qty, avg })); // prettier-ignore
 
-const TABS = ["home", "alloc", "dash", "macro", "news", "calendar", "flow", "local", "portfolio", "watch", "pnl", "pfperf", "phist", "rfix", "trig", "screener", "sim", "notes", "archive", "settings"]; // prettier-ignore
+const TABS = ["home", "alloc", "dash", "macro", "news", "calendar", "flow", "local", "portfolio", "candles", "watch", "pnl", "pfperf", "phist", "rfix", "trig", "screener", "sim", "notes", "archive", "settings"]; // prettier-ignore
 const VPS = {
   mob: { width: 390, height: 844 },
   mob440: { width: 440, height: 900 },

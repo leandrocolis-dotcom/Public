@@ -37,6 +37,7 @@ import { viewChecks } from "./checks-center.js";
 import { viewPortfolioHistory } from "./pf-history.js";
 import { viewPerformance } from "./perf-view.js";
 import { viewPnl } from "./pnl-view.js";
+import { viewCandles } from "./candle-view.js";
 import { viewAlloc } from "./alloc-view.js";
 
 let riskMemo = { key: "", val: null };
@@ -236,6 +237,7 @@ export function makeViews({ settingsCtx, dashCtx, flowCtx, brFlowCtx, pfCtx }) {
     pfperf: viewPerformance,
     alloc: viewAlloc,
     pnl: viewPnl,
+    candles: () => viewCandles(),
     sim: viewSim,
     news: () =>
       viewNews({

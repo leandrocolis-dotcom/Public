@@ -20,6 +20,7 @@ export const TABS = [
   ["pfperf", "Performance"],
   ["alloc", "IFR"],
   ["pnl", "P&L"],
+  ["candles", "Velas"],
   ["rfix", "Renda fixa BR"],
   ["trig", "Agora"],
   ["screener", "Scanner"],
@@ -53,7 +54,7 @@ export const GROUPS = [
   { id: "home", label: "Início", q: "O que olhar hoje?", tabs: ["home"] },
   { id: "ifr", label: "IFR", q: "Onde entrar, onde sair e onde estão os meus stops? IFR inteligente e escada de stops, em tabelas.", tabs: ["alloc"] },
   { id: "market", label: "Mercados", q: "Como estão os mercados agora? Offshore (EUA e mundo) e Onshore (Brasil), com as mesmas seis telas.", tabs: MARKETS.flatMap((m) => m.tabs), segs: MARKETS },
-  { id: "wallet", label: "Carteira", q: "Como estão os meus investimentos?", tabs: ["portfolio", "watch", "pnl", "pfperf", "phist", "rfix"] },
+  { id: "wallet", label: "Carteira", q: "Como estão os meus investimentos?", tabs: ["portfolio", "candles", "watch", "pnl", "pfperf", "phist", "rfix"] },
   { id: "opps", label: "Gatilhos", q: "Tem gatilho com evidência agora? Só o que passou no teste fora da amostra.", tabs: ["trig", "screener", "sim", "notes", "archive"] },
 ]; // prettier-ignore
 
@@ -108,6 +109,8 @@ export const TAB_INFO = {
     "Posição histórica: escolha a data e veja posições, valor de mercado e rentabilidade da carteira naquele dia (uma foto do BTG por dia).",
   alloc:
     "IFR inteligente em tabela (o que fazer em cada ativo) e a escada de stops de cada posição, pronta para digitar no BTG. O app não envia ordens.",
+  candles:
+    "Leitura das velas de 1 min, 5 min, 30 min e 1 hora de cada posição, em tempo real: padrão da última vela, topos e fundos, tamanho e volume. Descrição, não sinal.",
   pnl: "Meta de lucro do dia em % de toda a conta do exterior (posições + caixa), aviso de PARE ao bater a meta ou o limite de perda e o placar de longo prazo do capital.",
   pfperf:
     "Rentabilidade do exterior por janela (dia, semana, mês, ano, início): curva, queda máxima, volatilidade, Sharpe e mês a mês. BTG oficial + carteira de cada dia.",

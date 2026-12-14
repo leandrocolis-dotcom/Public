@@ -103,10 +103,13 @@ export const BATCH_WIN = {
   hour: ["1mo", "60m"],
   trend: ["1mo", "5m"],
   m1: ["2d", "1m"],
+  c1: ["2d", "1m"], // aba Velas (14/12/2026): 1 min com abertura/máxima/mínima/volume e sessão, só as últimas C1_KEEP
   rsi: ["5d", "5m"], // IFR inteligente (assets/rsi-*.js): 5 pregões de 5 min só do regular, com h/l/v
   rsix: ["5d", "5m"], // idem com pré/pós e a marca de sessão s (o motor usa o regular no pregão e a cauda fora dele)
 };
 /** Lote de 1 min (escada de alta da Watchlist): só as últimas barras (2 h de negócio + folga), resposta enxuta. */
+/** Lote de velas de 1 min da aba Velas: 2 h 30 de barras (o bastante para ATR, estrutura e volume relativo). */
+export const C1_KEEP = 150;
 export const M1_KEEP = 330; // 5 h 30 de barras de 1 min (janela mais longa da escada = 5 h)
 export function parseSymbols(raw) {
   return validSymbols(raw).slice(0, MAX_BATCH);
@@ -189,6 +192,12 @@ export async function fetchBatch(symbols, win = "short") {
           }
           return;
         }
+        if (win === "c1") {
+          const j = Math.max(0, b.t.length - C1_KEEP);
+          series[sym] = { t: b.t.slice(j), o: b.o.slice(j).map(r6), h: b.h.slice(j).map(r6), l: b.l.slice(j).map(r6), c: b.c.slice(j).map(r6), v: b.v.slice(j), g: o.gmtoffset ?? 0 }; // prettier-ignore
+          if (b.s) series[sym].s = b.s.slice(j);
+          return;
+        }
         const k = win === "m1" ? Math.max(0, b.t.length - M1_KEEP) : 0;
         series[sym] = {
           t: b.t.slice(k),
@@ -220,7 +229,7 @@ export default async function handler(req, res) {
     if (all.length > syms.length) out.missing.push(...all.slice(MAX_BATCH)); // excedente aparece como faltando
     const ok = Object.keys(out.series).length > 0;
     // win=rsix/m1 alimentam os avisos do IFR: borda curta (15 s) para a barra recém-fechada chegar logo
-    const edge = w === "rsix" || w === "m1" ? "s-maxage=15, stale-while-revalidate=30" : "s-maxage=60, stale-while-revalidate=120"; // prettier-ignore
+    const edge = w === "rsix" || w === "m1" || w === "c1" ? "s-maxage=15, stale-while-revalidate=30" : "s-maxage=60, stale-while-revalidate=120"; // prettier-ignore
     res.setHeader("Cache-Control", ok ? `public, ${edge}` : "no-store");
     return res.status(ok ? 200 : 502).json(out);
   }
