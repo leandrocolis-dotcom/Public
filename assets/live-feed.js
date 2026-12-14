@@ -98,9 +98,19 @@ export function mergeLive(prev, msg, mode = "strict") {
   const quotes = { ...(prev?.quotes ?? {}) };
   for (const [s, q] of Object.entries(msg.quotes))
     quotes[s] = quotes[s] ? mergeQuote(quotes[s], q, mode) : q;
-  const missing = (msg.missing ?? []).filter((s) => !quotes[s]);
+  const missing = ((mode === "price" && prev ? prev.missing : msg.missing) ?? []).filter((s) => !quotes[s]); // prettier-ignore
+  // recarga: carimbo, erros e faltantes são os da busca fresca (prev), não os da base antiga (QA 5, 14/12/2026)
+  const meta =
+    mode === "price" && prev
+      ? {
+          ...msg,
+          ...prev,
+          errors: prev.errors,
+          fetched_at: [prev.fetched_at, msg.fetched_at].filter(Boolean).sort().at(-1),
+        }
+      : msg;
   return {
-    ...msg,
+    ...meta,
     quotes,
     missing,
     count: Object.keys(quotes).length,

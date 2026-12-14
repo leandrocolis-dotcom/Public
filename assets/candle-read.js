@@ -17,7 +17,14 @@
 // - pressão (−∞..+∞, só para o tom do texto): 0,5 × sinal × min(corpo/ATR, 1,5) + (posição do fechamento − 0,5)
 //   + 0,6 × estrutura + 0,5 × soma das direções dos padrões (limitada a ±1). ≥ 0,8 compradores no controle,
 //   0,3–0,8 leve pressão compradora, |p| < 0,3 equilíbrio, e o espelho para vendedores.
-import { aggregate, barsToCandles, markForming, withLiveBar } from "./candles.js";
+import {
+  aggregate,
+  barsToCandles,
+  dailyCandles,
+  markForming,
+  withLiveBar,
+  withLiveDay,
+} from "./candles.js";
 import { candlePatterns, rsi } from "./ta.js";
 
 export const FRAMES = [
@@ -26,6 +33,8 @@ export const FRAMES = [
   { id: "m30", label: "30 min", step: 1800 },
   { id: "m60", label: "1 hora", step: 3600 },
 ];
+/** Tempo diário (14/12/2026, pedido do usuário): mesma leitura das velas, fora do score e dos cenários. */
+export const DAY_FRAME = { id: "d1", label: "Diário", step: 86400 };
 const REG_ANCHOR = 34200; // 9h30: velas de 60 min do pregão de 9h30 a 10h30, como no padrão do mercado
 export const READ_CFG = Object.freeze({
   minClosed: 6,
@@ -75,6 +84,38 @@ export function buildFrames({ c1 = null, m5 = null, live = null, nowS }) {
     out.m60 = markForming(aggregate(out.m5, 3600, g, REG_ANCHOR), 3600, nowS);
   } else out.m30 = out.m60 = null;
   return out;
+}
+
+/** Primeira abertura do pregão regular de hoje nas barras de 5 min (abertura da vela diária de hoje). */
+export function openOf(m5, day) {
+  if (!m5?.t?.length) return null;
+  const nyD = (t) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date(t * 1000)); // prettier-ignore
+  for (let i = 0; i < m5.t.length; i++)
+    if ((m5.s?.[i] ?? "reg") === "reg" && m5.o?.[i] > 0 && nyD(m5.t[i]) === day) return m5.o[i];
+  return null;
+}
+
+/**
+ * Velas diárias no formato dos outros tempos. d = série de api/history?ohlc=1 ({ dates, open, high, low, close,
+ * vol }); q = cotação { p, t, dh, dl, ms, regP, regT }: só o pregão regular entra na vela de hoje (fora dele vale o
+ * último regular, nunca pré/pós); vela de hoje provisória com o pregão aberto (`forming`). Sem OHLC = null.
+ */
+export function dayFrame(
+  d,
+  q = null,
+  openHint = null,
+  forming = q?.ms === "REGULAR",
+  nowMs = Date.now(),
+) {
+  let dc = dailyCandles(d);
+  if (!dc) return null;
+  const qr = q && !forming && q.ms !== "REGULAR" && q.regP > 0 ? { ...q, p: q.regP, t: q.regT > 0 ? q.regT : q.t } : q; // prettier-ignore
+  dc = withLiveDay(dc, qr, openHint, forming);
+  // pregão aberto e a fonte já traz a linha de hoje (sem cotação ainda): ela é parcial, nunca "fechada"
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date(nowMs)); // prettier-ignore
+  if (forming && dc.dates.at(-1) === today && !dc.prov.at(-1)) dc = { ...dc, prov: [...dc.prov.slice(0, -1), true] }; // prettier-ignore
+  const t = dc.dates.map((x) => Math.floor(Date.parse(`${x}T21:00:00Z`) / 1000)); // fechamento (~16h NY)
+  return { t, o: dc.o, h: dc.h, l: dc.l, c: dc.c, v: dc.v, s: dc.dates.map(() => "reg"), last: t, prov: dc.prov }; // prettier-ignore
 }
 
 const body = (k, i) => Math.abs(k.c[i] - k.o[i]);
