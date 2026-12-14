@@ -58,3 +58,33 @@ describe("referência oficial da noite (regP)", () => {
     expect([r.p, r.pc]).toEqual([625.29, 632.6]);
   });
 });
+
+// Caso 0 (14/12/2026, ~04:50 de NY, pré): o modo Off troca o p do QQQ pelo preço estimado pelo NQ (642,95) e guarda
+// o fechamento real em regP (640,57, sexta); o pc do Yahoo ainda é de quinta (632,6). A janela mostrava 643,41
+// +0,07% (contra o estimado) e o certo é +0,44% (contra sexta), como no Investing e nas tabelas.
+describe("latestQuote com cotação do modo Off (p estimado pelo futuro)", () => {
+  const at = (iso) => Date.parse(iso) / 1000;
+  const off = {
+    p: 642.95,
+    t: at("2026-12-14T09:58:00Z"),
+    pc: 632.6,
+    regP: 640.57,
+    regT: at("2026-12-11T21:00:00Z"),
+    offSrc: "fut",
+    xk: "pre",
+    xp: 643.41,
+    xt: at("2026-12-14T09:50:20Z"),
+  };
+  it("pré: preço real do pré contra o último fechamento regular (regP)", () => {
+    const r = latestQuote({ ...off, t: at("2026-12-14T09:49:00Z") });
+    expect([r.p, r.pc]).toEqual([643.41, 640.57]);
+  });
+  it("futuro mais novo que o pré: estimado contra o fechamento de sexta, nunca o pc de quinta", () => {
+    const r = latestQuote(off);
+    expect([r.p, r.pc]).toEqual([642.95, 640.57]);
+  });
+  it("pós do mesmo dia (estimado pelo futuro): segue a convenção do pós (pc oficial)", () => {
+    const r = latestQuote({ ...off, xp: null, xk: null, regT: at("2026-12-14T21:00:00Z"), t: at("2026-12-14T22:00:00Z"), pc: 640.57, regP: 645 }); // prettier-ignore
+    expect(r.pc).toBe(640.57);
+  });
+});

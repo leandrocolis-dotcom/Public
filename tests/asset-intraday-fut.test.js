@@ -29,3 +29,16 @@ describe("futuro: 1D começa na abertura da sessão da CME (18h de NY)", () => {
     expect(s.labels[0]).toBe("00:00");
   });
 });
+
+describe("ação no pré: ficha Pré contra o fechamento oficial (regP), não a barra das 15:55", () => {
+  it("regRef = regP quando o fechamento oficial é anterior ao dia mostrado", () => {
+    const t2 = [at("2026-12-11T15:55:00"), at("2026-12-11T16:05:00"), at("2026-12-14T04:00:00"), at("2026-12-14T04:50:00")]; // prettier-ignore
+    const J2 = { symbol: "QQQ", gmtoffset: NY, bars: { t: t2, c: [640.41, 640.9, 642, 643.41], s: ["reg", "post", "pre", "pre"] } }; // prettier-ignore
+    const q = { p: 643.41, pc: 640.57, regP: 640.57, regT: at("2026-12-11T16:00:00"), t: at("2026-12-14T04:50:00") }; // prettier-ignore
+    const s = intradaySeries(J2, 1, q, at("2026-12-14T04:51:00"));
+    expect(s.regRef).toBe(640.57);
+    expect(sessReturns(s.close, s.sess, s.regRef).pre).toBeCloseTo(643.41 / 640.57 - 1, 6);
+    // sem regP (modo On): segue a barra regular anterior
+    expect(intradaySeries(J2, 1, { p: 643.41, pc: 632.6 }, at("2026-12-14T04:51:00")).regRef).toBe(640.41); // prettier-ignore
+  });
+});

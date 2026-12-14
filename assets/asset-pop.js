@@ -16,7 +16,7 @@ import { mkt } from "./market.js";
 import { fetchQuotes, hubQuote, overlayNight } from "./quote-hub.js";
 import { meanOrNull as mean } from "./num-util.js";
 import { chartM5 } from "./rsi-calc.js";
-import { overnightOpen, usSession } from "./sessions.js";
+import { nyClock, overnightOpen, usSession } from "./sessions.js";
 import { aggregate, barsToCandles, candlePlugin, candleTip, candleTone, dailyCandles, markForming, monthOf, nyDate, periodCandles, pickFrame, sampleAt, weekOf, withLiveBar, withLiveDay } from "./candles.js"; // prettier-ignore
 
 // 1min: o dia em barras de 1 min (day trade); 1D (janela padrão ao abrir, pedido do usuário em 09/12/2026) e 5D: barras de 5 min (intraday), com o
@@ -152,7 +152,8 @@ export function assetPanelHtml(sym, local, fb = null, head = "") {
   const liq = tradable ? liquidityOf(price, avg) : null;
   const rel = q.v > 0 && q.av > 0 ? q.v / q.av : null;
   const hasVol = avg > 0 || q.v > 0;
-  const rets = windowReturns(c, live.p > 0 ? live : null);
+  const lq = chartQuote(sym); // botões das janelas = mesma variação do preço grande
+  const rets = windowReturns(c, lq?.p > 0 ? lq : null);
   const st = priceStatus(live, local?.dates?.at(-1));
   const wins = WINDOWS.map(
     ([l]) =>
@@ -217,7 +218,7 @@ const ta = { tool: "cross", ruler: null, plugin: null, sym: null };
 
 /** Atualiza a rentabilidade de cada janela (depois de chegar o histórico longo). */
 function paintReturns(sym, close) {
-  const live = quoteOf(sym);
+  const live = chartQuote(sym); // a mesma cotação do preço grande (pré/pós e base certa no modo Off)
   const rets = windowReturns(close, live?.p > 0 ? live : null);
   for (const el of document.querySelectorAll("#drawerBody [data-ap-ret]")) {
     const r = rets[el.dataset.apRet];
@@ -270,6 +271,8 @@ function paintReturns1D(sym) {
 export const quoteOf = (sym) =>
   overlayNight(state.live?.quotes?.[sym] ?? mkt.quotes?.[sym], sym) ?? hubQuote(sym) ?? null;
 
+const nyDay = (sec) => nyClock(sec * 1000).date;
+
 /**
  * Preço mais novo para o FIM do gráfico: regular, pré/pós (xp/xt) ou sessão noturna 20h–4h NY (night), o que for
  * mais recente; pc segue o fechamento oficial. Pura. q = cotação; n = { xp, at(ms) } da noite.
@@ -277,8 +280,13 @@ export const quoteOf = (sym) =>
 export function latestQuote(q, n = null) {
   if (!q && !n) return null;
   // no pré e na noite o pc do Yahoo ainda é de dois pregões atrás: a referência é o último fechamento regular
-  const reg = n?.regP > 0 ? n.regP : q?.xr > 0 ? q.xr : q?.p > 0 ? q.p : null;
-  let best = q?.p > 0 ? { p: q.p, t: q.t ?? 0, pc: q.pc ?? null } : null;
+  // modo Off: p pode ser o preço ESTIMADO pelo futuro e o fechamento real fica em regP (14/12/2026: o QQQ mostrava
+  // 643,41 +0,07% contra o estimado 642,95, e o certo era +0,44% contra o fechamento de sexta, 640,57)
+  const reg =
+    n?.regP > 0 ? n.regP : q?.regP > 0 ? q.regP : q?.xr > 0 ? q.xr : q?.p > 0 ? q.p : null;
+  // preço de um dia NOVO (pré da segunda contra o pregão de sexta): o pc do Yahoo está velho, a base é o regular
+  const newDay = (t) => q?.regT > 0 && nyDay(t) > nyDay(q.regT);
+  let best = q?.p > 0 ? { p: q.p, t: q.t ?? 0, pc: q.regP > 0 && newDay(q.t ?? 0) ? reg : (q.pc ?? null) } : null; // prettier-ignore
   if (q?.xp > 0 && q?.xt > 0 && (!best || q.xt > best.t))
     best = { p: q.xp, t: q.xt, pc: q.xk === "pre" || q.xk === "night" ? reg : (q.pc ?? null) };
   if (n?.xp > 0 && n?.at > 0 && (!best || n.at / 1000 > best.t))
@@ -328,10 +336,16 @@ function paintLegend(items) {
     .join("");
 }
 
-const HM = (gmt) => (t) => new Date((t + (gmt ?? 0)) * 1000).toISOString().slice(11, 16);
-const DHM = (gmt) => (t) => {
-  const iso = new Date((t + (gmt ?? 0)) * 1000).toISOString();
-  return `${iso.slice(8, 10)}/${iso.slice(5, 7)} ${iso.slice(11, 16)}`;
+// Rótulos de hora no fuso do APARELHO (Brasília para o usuário), não no da bolsa: 05:41 de NY lido como
+// hora local parecia "IFR parado há 2 h" (14/12/2026). `gmt` segue só para o corte de dias/sessões.
+const two = (n) => String(n).padStart(2, "0");
+const HM = () => (t) => {
+  const d = new Date(t * 1000);
+  return `${two(d.getHours())}:${two(d.getMinutes())}`;
+};
+const DHM = () => (t) => {
+  const d = new Date(t * 1000);
+  return `${two(d.getDate())}/${two(d.getMonth() + 1)} ${two(d.getHours())}:${two(d.getMinutes())}`;
 };
 
 /**
@@ -392,7 +406,16 @@ export function intradaySeries(j, days, live = null, nowSec = Date.now() / 1000)
     sess,
     ref,
     // último fechamento regular antes do 1º dia mostrado (base do pré); futuro no 1D: o ajuste anterior (pc)
-    regRef: fut && days === 1 && live?.pc > 0 ? live.pc : prev >= 0 ? b.c[prev] : null,
+    // ação no 1D com fechamento oficial anterior ao dia mostrado (regP do modo Off): ele, não a barra das 15:55,
+    // que perde o leilão de fechamento (QQQ 640,41 × 640,57); assim a ficha Pré = preço grande
+    regRef:
+      fut && days === 1 && live?.pc > 0
+        ? live.pc
+        : !fut && days === 1 && live?.regP > 0 && live?.regT > 0 && day(live.regT) < keep[0]
+          ? live.regP
+          : prev >= 0
+            ? b.c[prev]
+            : null,
     live: c.length > idx.length,
     days: keep.length,
   };
