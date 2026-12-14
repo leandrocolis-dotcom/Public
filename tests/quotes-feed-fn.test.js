@@ -79,7 +79,7 @@ beforeAll(async () => {
   });
   globalThis.Deno = {
     env: {
-      get: (k) => ({ SUPABASE_SERVICE_ROLE_KEY: "k", SUPABASE_URL: SB, FEED_SECRET: "s3" })[k],
+      get: (k) => ({ SUPABASE_SERVICE_ROLE_KEY: "k", SUPABASE_URL: SB, FEED_SECRET: "s3", FEED_ROUNDS: "1" })[k], // prettier-ignore
     },
     serve: (h) => (handler = h),
   };

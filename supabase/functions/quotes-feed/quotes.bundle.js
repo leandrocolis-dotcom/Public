@@ -708,7 +708,15 @@ function hotList(demand, now, { refs = REFS, limit = CHUNK2 } = {}) {
   }
   return out;
 }
-function pickTier({ now, universe, extra = [], hot = [], lastWarmAt = 0, session: session2 = null }) {
+function pickTier({
+  now,
+  universe,
+  extra = [],
+  hot = [],
+  lastWarmAt = 0,
+  session: session2 = null,
+  coldHot = false
+}) {
   const uni = new Set(universe);
   const split = (list, tier) => {
     const all = [...new Set(list)];
@@ -718,6 +726,13 @@ function pickTier({ now, universe, extra = [], hot = [], lastWarmAt = 0, session
       extra: all.filter((s) => !uni.has(s))
     };
   };
+  if (!lastWarmAt && coldHot && session2 !== "night") {
+    const h = split(
+      hot.filter((s) => symOpen(s, now)),
+      "hot"
+    );
+    if (h.tier) return h;
+  }
   if (!lastWarmAt) return split([...universe, ...extra, ...hot], "full");
   if (now - lastWarmAt >= WARM_EVERY - 5e3) {
     const r = split(
