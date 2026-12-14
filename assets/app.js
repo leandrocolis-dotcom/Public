@@ -31,7 +31,7 @@ import { betaProxies, effectiveMode, offQuotes } from "./offmarket.js";
 import { flashTicks } from "./flash.js";
 import { initPwa } from "./pwa.js";
 import { REPLAY_DAYS, drawFlowDynamic, drawRotation, rotPlaying } from "./flow-view.js";
-import { mainIdOf, nextMove } from "./nav-tree.js";
+import { MAX_MAIN, mainIdOf, nextMove } from "./nav-tree.js";
 import {
   BASE_GROUPS,
   GROUPS,
@@ -1045,6 +1045,11 @@ initTabDrag((key, ids) => {
  */
 function moveTab({ tab, key, ids, at }) {
   const name = Object.fromEntries(TABS)[tab] ?? tab;
+  if (key === "groups" && GROUPS.length >= MAX_MAIN) {
+    render();
+    toast(`O menu principal já tem ${MAX_MAIN} seções (limite que cabe no celular). Leve uma de volta a sub-aba antes.`, "warn"); // prettier-ignore
+    return;
+  }
   const to = key === "groups" ? "main" : key;
   state.prefs.navMove = nextMove(BASE_GROUPS, state.prefs.navMove, tab, to);
   setNav(state.prefs.navMove);

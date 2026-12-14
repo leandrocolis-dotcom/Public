@@ -2,7 +2,7 @@
 // ganha "–/+" para recolher até o título, e as tabelas com linha de totais (tfoot) ganham "Σ", que esconde as
 // linhas dos ativos e deixa só cabeçalho + totais (forma resumida). Estado em prefs.walletFold
 // ({ chave: "min" | "sum" }), que sincroniza na nuvem com as prefs.
-import { groupOf, savePrefs, state } from "./state.js";
+import { BASE_GROUPS, savePrefs, state } from "./state.js";
 
 /** Chave estável do quadro: aba + título (sem números, que mudam com o preço); sem título, a posição. */
 export function foldKey(tab, title, idx) {
@@ -29,8 +29,9 @@ const HEAD = ":scope > h2, :scope > h3, :scope > .lab, :scope > .pf-btg-head, :s
 
 /** Depois de cada render: põe os botões e aplica o estado salvo. Só nas abas da Carteira. */
 export function foldCards(root, tab) {
-  const g = groupOf(tab); // seção promovida pelo usuário segue a regra da seção de origem (`base`)
-  if (!root || !["wallet", "ifr"].includes(g?.base ?? g?.id)) return; // Carteira e aba IFR (10/12/2026)
+  // pela seção de ORIGEM da aba: vale também com a aba promovida ou levada a outra seção (navMove, 14/12/2026)
+  const home = BASE_GROUPS.find((g) => g.tabs.includes(tab))?.id;
+  if (!root || !["wallet", "ifr"].includes(home)) return; // Carteira e aba IFR (10/12/2026)
   const saved = state.prefs.walletFold ?? {};
   const cards = [...root.querySelectorAll(QUAD)].filter(
     // avisos fecháveis (.dismissible) já têm o ✕ no mesmo canto: não recebem –/Σ (ficavam um em cima do outro)

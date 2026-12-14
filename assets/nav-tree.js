@@ -58,11 +58,12 @@ export function navGroups(base, move = {}, names = {}, info = {}) {
     const [gid, side] = to.split(":");
     const g = out.find((x) => x.id === gid && x.tabs.length);
     if (!g) {
-      // destino sumiu: volta à origem
-      const b = out.find((x) => x.id === baseOf(base, t).id);
-      b.tabs.push(t);
-      const s0 = baseOf(base, t).segs?.find((s) => s.tabs.includes(t));
-      if (s0) b.segs.find((s) => s.id === s0.id).tabs.push(t);
+      // destino sumiu: volta à origem, no lugar de sempre (ordem da seção-base)
+      const bg = baseOf(base, t);
+      const b = out.find((x) => x.id === bg.id);
+      const back = (list, all) => all.filter((x) => x === t || list.includes(x));
+      b.tabs = back(b.tabs, bg.tabs);
+      if (b.segs) b.segs = b.segs.map((s, k) => ({ ...s, tabs: back(s.tabs, bg.segs[k].tabs) }));
       continue;
     }
     g.tabs.push(t);
@@ -79,6 +80,9 @@ export function navGroups(base, move = {}, names = {}, info = {}) {
 export function nextMove(base, move = {}, tab, to) {
   return cleanMove(base, { ...(move ?? {}), [tab]: to });
 }
+
+/** Máximo de seções no menu principal: 7 cabem no dock de 390 px com toque ≥ 40 px (QA 14/12/2026). */
+export const MAX_MAIN = 7;
 
 /** Id da seção que a aba tem no menu principal depois da mudança (para pôr na ordem das seções). */
 export function mainIdOf(base, tab) {

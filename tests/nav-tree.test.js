@@ -70,3 +70,12 @@ describe("hierarquia das telas pelo arrasto", () => {
     expect(groupOf("candles").id).toBe("wallet");
   });
 });
+
+describe("hierarquia: casos do QA", () => {
+  it("destino que sumiu devolve a aba ao lugar original da seção", () => {
+    const gs = navGroups(BASE_GROUPS, { dash: "t:zzz" }, names, TAB_INFO);
+    const mk = gs.find((g) => g.id === "market");
+    expect(mk.tabs).toEqual(BASE_GROUPS.find((g) => g.id === "market").tabs);
+    expect(mk.segs[0].tabs[0]).toBe("dash");
+  });
+});
