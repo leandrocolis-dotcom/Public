@@ -61,7 +61,9 @@ export function buildFrames({ c1 = null, m5 = null, live = null, nowS }) {
   const out = {};
   const mk = (b, step) => {
     if (!b?.t?.length) return null;
-    let cd = markForming(barsToCandles(b, idxAll(b)), step, nowS);
+    // o Yahoo manda o último tique ao vivo fora do horário redondo (ex. 10:14:20 na série de 5 min): agrupar no
+    // período põe esse tique dentro da vela 10:10–10:15, que fica provisória até fechar (teste do feature-qa).
+    let cd = markForming(aggregate(barsToCandles(b, idxAll(b)), step, b.g ?? 0, 0), step, nowS);
     if (live) cd = withLiveBar(cd, live, step, b.g ?? 0);
     return markForming(cd, step, nowS);
   };

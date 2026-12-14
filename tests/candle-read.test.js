@@ -95,3 +95,32 @@ describe("buildFrames + synth", () => {
     expect(synth({}).head).toMatch(/Sem velas/);
   });
 });
+
+describe("tique ao vivo fora do horário redondo", () => {
+  it("a vela de 5 min ainda aberta não é lida como fechada", () => {
+    const t0 = Date.UTC(2026, 11, 14, 9, 0) / 1000;
+    const b = { t: [], o: [], h: [], l: [], c: [], v: [], s: [], g: -18000 };
+    for (let i = 0; i < 20; i++) {
+      b.t.push(t0 + i * 300);
+      b.o.push(100 + i);
+      b.h.push(101.2 + i);
+      b.l.push(99.8 + i);
+      b.c.push(101 + i);
+      b.v.push(1000);
+      b.s.push("pre");
+    }
+    const last = b.t.at(-1); // vela que começou em `last` ainda aberta; o Yahoo manda um tique 260 s depois
+    b.t.push(last + 260);
+    b.o.push(120);
+    b.h.push(120.5);
+    b.l.push(119.9);
+    b.c.push(120.2);
+    b.v.push(10);
+    b.s.push("pre");
+    const fr = buildFrames({ m5: b, nowS: last + 270 });
+    const r = readFrame(fr.m5);
+    expect(fr.m5.t.at(-1)).toBe(last);
+    expect(fr.m5.prov.at(-1)).toBe(true);
+    expect(r.t).toBe(last - 300);
+  });
+});

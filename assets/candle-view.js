@@ -95,5 +95,5 @@ export function viewCandles(now = Date.now()) {
   });
   const sesTxt = ses === "open" ? "pregão" : ses === "pre" ? "pré-mercado" : ses === "post" ? "pós-mercado" : "mercado fechado (última leitura)"; // prettier-ignore
   const loading = c1.loading || m5.loading ? ` · <span class="muted">carregando velas…</span>` : "";
-  return `<section class="card cv-top"><h2>Velas da carteira ${it(HELP)}</h2><p class="muted">${rows.length} posições · ${sesTxt}${loading} · velas de 1 min, 5 min, 30 min e 1 hora; padrão só com a vela fechada.</p><p class="cv-seal" data-keep>Leitura descritiva, não é sinal de compra ou venda: padrões de vela reprovados como previsão (estudo de 13/12/2026).</p></section>${cards.join("")}`; // prettier-ignore
+  return `<section class="card cv-top"><h2>Velas da carteira ${it(HELP)}</h2><p class="muted" data-keep>${rows.length} posições · ${sesTxt}${loading} · velas de 1 min, 5 min, 30 min e 1 hora; padrão só com a vela fechada.</p><p class="cv-seal" data-keep>Leitura descritiva, não é sinal de compra ou venda: padrões de vela reprovados como previsão (estudo de 13/12/2026).</p></section>${cards.join("")}`; // prettier-ignore
 }
