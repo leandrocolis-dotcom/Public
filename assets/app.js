@@ -31,7 +31,9 @@ import { betaProxies, effectiveMode, offQuotes } from "./offmarket.js";
 import { flashTicks } from "./flash.js";
 import { initPwa } from "./pwa.js";
 import { REPLAY_DAYS, drawFlowDynamic, drawRotation, rotPlaying } from "./flow-view.js";
+import { MAX_MAIN, mainIdOf, nextMove } from "./nav-tree.js";
 import {
+  BASE_GROUPS,
   GROUPS,
   TABS,
   TAB_ALIAS,
@@ -41,6 +43,7 @@ import {
   isOnshore,
   marketOf,
   savePrefs,
+  setNav,
   state,
   store,
 } from "./state.js";
@@ -308,6 +311,7 @@ function render(opts) {
     view.innerHTML = `<div class="card"><h2>Não foi possível carregar os dados</h2><p>${esc(state.error)}</p><p class="muted">Confira se <code>data/prices.json</code> existe (rode <code>python scripts/update_prices.py</code>) e se a página está sendo servida por HTTP, não aberta como arquivo.</p></div>`;
     return;
   }
+  setNav(state.prefs.navMove); // hierarquia escolhida (pode ter vindo da nuvem)
   const grp = groupOf(state.prefs.tab);
   const side = marketOf(state.prefs.tab);
   const sideKey = side ? `${grp.id}:${side.id}` : null;
@@ -1036,7 +1040,37 @@ initTabDrag((key, ids) => {
   else state.prefs.tabOrder = { ...state.prefs.tabOrder, [key]: ids };
   savePrefs();
   render();
-});
+}, moveTab);
+
+/**
+ * Hierarquia (14/12/2026, pedido do usuário): sub-aba solta no menu principal vira seção; seção de uma tela
+ * solta na barra de sub-abas vira sub-aba dela. Grava `prefs.navMove` (nuvem com as prefs) e a posição de entrada.
+ */
+function moveTab({ tab, key, ids, at }) {
+  const name = Object.fromEntries(TABS)[tab] ?? tab;
+  if (key === "groups" && GROUPS.length >= MAX_MAIN) {
+    render();
+    toast(`O menu principal já tem ${MAX_MAIN} seções (limite que cabe no celular). Leve uma de volta a sub-aba antes.`, "warn"); // prettier-ignore
+    return;
+  }
+  const to = key === "groups" ? "main" : key;
+  state.prefs.navMove = nextMove(BASE_GROUPS, state.prefs.navMove, tab, to);
+  setNav(state.prefs.navMove);
+  const id = key === "groups" ? mainIdOf(BASE_GROUPS, tab) : tab;
+  const list = ids.filter((x) => x !== id);
+  list.splice(Math.min(at, list.length), 0, id);
+  if (key === "groups") state.prefs.groupOrder = list;
+  else state.prefs.tabOrder = { ...state.prefs.tabOrder, [key]: list };
+  savePrefs();
+  render();
+  const host = GROUPS.find((g) => g.tabs.includes(tab) && g.tabs.length > 1);
+  toast(
+    key === "groups"
+      ? `${name} virou seção do menu principal. Para voltar, arraste para a barra de sub-abas.`
+      : `${name} virou sub-aba${host ? ` de ${host.label}` : ""}. Para voltar, arraste para o menu principal.`,
+    "ok",
+  );
+}
 // deslizar o dedo para o lado troca de seção do dock (sub-abas só pelo toque), como no VetorX
 initTabSwipe({
   strip: () =>

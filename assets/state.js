@@ -1,4 +1,5 @@
 // Estado da página, preferências salvas no navegador e constantes das abas.
+import { navGroups } from "./nav-tree.js";
 
 export const TABS = [
   ["home", "Início"],
@@ -50,13 +51,30 @@ export const isOnshore = (tab) => marketOf(tab)?.id === "on";
  * Seções da navegação: cada uma responde a uma pergunta de quem decide. As abas (TABS) viram sub-abas da
  * seção; os ids das abas não mudaram (links ?tab=, atalhos e avisos continuam valendo).
  */
-export const GROUPS = [
+export const BASE_GROUPS = [
   { id: "home", label: "Início", q: "O que olhar hoje?", tabs: ["home"] },
   { id: "ifr", label: "IFR", q: "Onde entrar, onde sair e onde estão os meus stops? IFR inteligente e escada de stops, em tabelas.", tabs: ["alloc"] },
   { id: "market", label: "Mercados", q: "Como estão os mercados agora? Offshore (EUA e mundo) e Onshore (Brasil), com as mesmas seis telas.", tabs: MARKETS.flatMap((m) => m.tabs), segs: MARKETS },
   { id: "wallet", label: "Carteira", q: "Como estão os meus investimentos?", tabs: ["portfolio", "candles", "watch", "pnl", "pfperf", "phist", "rfix"] },
   { id: "opps", label: "Gatilhos", q: "Tem gatilho com evidência agora? Só o que passou no teste fora da amostra.", tabs: ["trig", "screener", "sim", "notes", "archive"] },
 ]; // prettier-ignore
+
+/**
+ * Seções em uso = BASE_GROUPS com a hierarquia escolhida pelo usuário (`prefs.navMove`, arrastar sub-aba para o
+ * menu principal e de volta; assets/nav-tree.js). O array é o MESMO objeto sempre (refeito no lugar por setNav),
+ * então quem importou GROUPS/groupOf vê a hierarquia nova sem mudar nada.
+ */
+export const GROUPS = BASE_GROUPS.map((g) => ({ ...g }));
+let navKey = "{}";
+/** Aplica o mapa da hierarquia; só refaz quando muda. */
+export function setNav(move = {}) {
+  const k = JSON.stringify(move ?? {});
+  if (k === navKey) return false;
+  navKey = k;
+  const next = navGroups(BASE_GROUPS, move, Object.fromEntries(TABS), TAB_INFO);
+  GROUPS.splice(0, GROUPS.length, ...next);
+  return true;
+}
 
 /** Abas removidas em 21/11/2026 (Oportunidades e Laboratório viraram Gatilhos): links e prefs antigos caem aqui. */
 export const TAB_ALIAS = {
@@ -204,6 +222,7 @@ export const state = {
   baseAt: 0, news: null, newsAt: 0, newsLoading: false, newsWknd: null, cal: null, calAt: 0, calLoading: false, fund: null, fundAt: 0, fundError: null,
   cloud: { busy: false, error: null, info: null, syncedAt: null, pulledAt: 0 }, pushState: null,
 }; // prettier-ignore
+setNav(state.prefs.navMove); // hierarquia salva (arrastar sub-aba ↔ menu principal) já na carga
 
 export const savePrefs = () => store.set("pendulo.prefs", state.prefs);
 
