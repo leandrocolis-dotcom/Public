@@ -14,7 +14,7 @@ const BASE = process.env.BASE ?? "http://localhost:8080";
 const SUPA = "https://iufliktjawnfawerwvtg.supabase.co/**";
 fs.mkdirSync(OUT, { recursive: true });
 
-const TABS = ["portfolio", "pfperf", "phist", "pnl", "alloc", "home"];
+const TABS = ["portfolio", "candles", "pfperf", "phist", "pnl", "alloc", "home"];
 const SESSION = { access_token: "x", refresh_token: "x", expires_at: 9999999999, user: { id: "u1", email: "teste@exemplo.com" } }; // prettier-ignore
 
 // ---- dados sintéticos ----
