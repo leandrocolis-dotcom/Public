@@ -30,15 +30,46 @@ export function equityOf(valuation, cashUsd = 0) {
   };
 }
 
-/** Patrimônio do exterior da última foto diária do BTG ANTERIOR a `day` (AAAA-MM-DD): { usd, day } ou null. */
-export function prevPhoto(daily = [], day) {
+const NY_DAY = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" });
+const nyDay = (sec) => NY_DAY.format(new Date(sec * 1000));
+
+/** Fechamento oficial anterior a `day` de uma cotação: regP se o último regular é de antes de hoje, senão pc. */
+export function closeBefore(q, day) {
+  if (!q) return null;
+  if (q.regP > 0 && q.regT > 0 && nyDay(q.regT) < day) return q.regP;
+  return q.pc > 0 ? q.pc : null;
+}
+
+/**
+ * Patrimônio do exterior no FECHAMENTO do dia anterior a `day` (AAAA-MM-DD): { usd, day, src } ou null.
+ * 14/12/2026 (pedido do usuário: a cápsula media contra o preço da abertura): a foto diária do BTG guarda o
+ * patrimônio da hora da LEITURA (só pelo botão, muitas vezes de manhã), não do fechamento. Agora as posições da
+ * última foto anterior (ou as atuais, sem foto) são reavaliadas pelo fechamento oficial (`closeBefore`) + o caixa
+ * da foto. Sem cotação de um ativo, fica o preço da foto. Sem `opts.quotes`, devolve o total da foto (antigo).
+ */
+export function prevPhoto(daily = [], day, opts = {}) {
   let best = null;
   for (const r of daily ?? []) {
     const d = r.day ?? String(r.as_of ?? r.asOf ?? "").slice(0, 10);
     const usd = r.summary?.offshore?.totalUsd;
-    if (d && d < day && fin(usd) && usd > 0 && (!best || d > best.day)) best = { usd, day: d };
+    if (d && d < day && fin(usd) && usd > 0 && (!best || d > best.day))
+      best = { usd, day: d, row: r };
   }
-  return best;
+  const { quotes, holdings, cash } = opts;
+  if (!quotes) return best ? { usd: best.usd, day: best.day } : null;
+  const off = best?.row?.summary?.offshore;
+  const pos =
+    Array.isArray(off?.positions) && off.positions.length ? off.positions : best ? null : holdings;
+  if (!pos?.length) return best ? { usd: best.usd, day: best.day } : null;
+  let sum = 0;
+  for (const p of pos) {
+    const px = closeBefore(quotes[p.sym], day) ?? (fin(p.price) ? p.price : p.avg);
+    if (!fin(px) || !fin(p.qty)) return best ? { usd: best.usd, day: best.day } : null;
+    sum += p.qty * px;
+  }
+  const c = best ? off.cashUsd : cash;
+  const usd = Math.round((sum + (fin(c) ? c : 0)) * 100) / 100;
+  return { usd, day: best?.day ?? null, src: "close" };
 }
 
 /**
