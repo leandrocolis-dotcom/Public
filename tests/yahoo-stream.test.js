@@ -79,8 +79,47 @@ describe("streamer do Yahoo: correções do QA (14/12/2026)", () => {
     const { mergeLive } = await import("../assets/live-feed.js");
     const prev = { fetched_at: "2026-12-14T14:30:01Z", quotes: { SOXL: { p: 41.5, t: 1002, pc: 38, v: 10, ms: "PRE" } } }; // prettier-ignore
     const msg = { fetched_at: "2026-12-14T14:30:05Z", count: 1, quotes: { SOXL: { p: 41.4, t: 1001, pc: 40, v: 500, ms: "REGULAR" } } }; // prettier-ignore
-    const q = mergeLive(prev, msg).quotes.SOXL;
+    const q = mergeLive(prev, msg, "rest").quotes.SOXL;
     expect(q).toMatchObject({ p: 41.5, t: 1002, pc: 40, v: 500, ms: "REGULAR" });
+  });
+  it("recarga: base antiga só leva o preço mais novo, não o pc/volume velhos", async () => {
+    const { mergeLive } = await import("../assets/live-feed.js");
+    const fresh = { fetched_at: "2026-12-14T14:31:00Z", count: 1, quotes: { SOXL: { p: 41.4, t: 1001, pc: 40, v: 500 } } }; // prettier-ignore
+    const old = { fetched_at: "2026-12-14T14:30:00Z", count: 1, quotes: { SOXL: { p: 41.5, t: 1002, pc: 38, v: 10 } } }; // prettier-ignore
+    const q = mergeLive(fresh, old, "price");
+    expect(q).toBeNull(); // pacote mais velho: mantém a busca fresca inteira
+    const q2 = mergeLive({ ...fresh, fetched_at: "2026-12-14T14:29:00Z" }, old, "price").quotes
+      .SOXL;
+    expect(q2).toMatchObject({ p: 41.5, t: 1002, pc: 40, v: 500 });
+    const strict = mergeLive({ ...fresh, fetched_at: "2026-12-14T14:29:00Z" }, { ...old, quotes: { SOXL: { p: 41, t: 900, pc: 1 } } }).quotes.SOXL; // prettier-ignore
+    expect(strict.pc).toBe(40); // mais velho no modo padrão não entra
+  });
+  it("busca da carteira (rest) traz pc novo mesmo com preço do streamer mais novo", async () => {
+    const { mergeQuotes } = await import("../assets/live-feed.js");
+    const prev = { quotes: { NVDA: { p: 180, t: 2000, pc: 170 } } };
+    const out = mergeQuotes(prev, { NVDA: { p: 179, t: 1990, pc: 175 } }, "rest").quotes.NVDA;
+    expect(out).toMatchObject({ p: 180, t: 2000, pc: 175 });
+    expect(mergeQuotes(prev, { NVDA: { p: 179, t: 1990, pc: 175 } })).toBe(prev);
+  });
+  it("servidor que aceita e derruba sem negócio não zera a espera", async () => {
+    const { startYahooStream } = await import("../assets/yahoo-stream.js");
+    vi.useFakeTimers();
+    let tries = 0;
+    class WS {
+      constructor() {
+        tries++;
+        this.readyState = 1;
+        setTimeout(() => this.onopen?.(), 5);
+        setTimeout(() => this.onclose?.(), 10);
+      }
+      send() {}
+      close() {}
+    }
+    const h = startYahooStream({ syms: () => ["SPY"], quotes: () => ({}), wanted: () => true, onPatch: () => {}, WS }); // prettier-ignore
+    await vi.advanceTimersByTimeAsync(60_000);
+    h.stop();
+    vi.useRealTimers();
+    expect(tries).toBeLessThanOrEqual(6);
   });
   it("mesmo segundo: fica o negócio mais novo", () => {
     const out = patchAll({ X: { p: 40, t: 10 } }, [

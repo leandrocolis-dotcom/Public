@@ -52,10 +52,12 @@ const PRICE_KEYS = new Set(["p", "t", "xp", "xt", "xk", "xc", "b", "a"]);
  * negócio mais recente) ainda traz fechamento anterior, volume, máxima/mínima e estado do mercado (QA 14/12/2026:
  * sem isso o `pc` da abertura ficava o de sexta e o Dia % somava dois pregões).
  */
-export function mergeQuote(cur, q) {
-  if (!olderQuote(q, cur)) return { ...cur, ...q };
-  const rest = Object.fromEntries(Object.entries(q).filter(([k]) => !PRICE_KEYS.has(k)));
-  return { ...cur, ...rest };
+export function mergeQuote(cur, q, mode = "strict") {
+  const pick = (keep) =>
+    Object.fromEntries(Object.entries(q).filter(([k]) => PRICE_KEYS.has(k) === keep));
+  if (olderQuote(q, cur)) return mode === "rest" ? { ...cur, ...pick(false) } : cur;
+  // recarga: a busca nova (cur) tem fechamento anterior/volume certos; de q (base antiga) só o preço mais novo
+  return mode === "price" ? { ...cur, ...pick(true) } : { ...cur, ...q };
 }
 
 /** A cotação `q` é mais velha que `cur` (hora do pregão; empate = hora do pré/pós)? */
@@ -70,7 +72,12 @@ export function olderQuote(q, cur) {
  * vazio ou mais velho que o atual (chegou fora de ordem). Mantém os extras que só a busca do app trouxe
  * (ativo recém-adicionado à carteira que o servidor ainda não conhece).
  */
-export function mergeLive(prev, msg) {
+/**
+ * `mode`: "strict" (padrão) = ativo mais velho não entra; "rest" = pacote do robô mais velho no preço ainda traz o
+ * resto (só em applyFeed); "price" = recarga, da base antiga só entra o preço mais novo (do streamer), nunca o
+ * fechamento anterior/volume dela por cima da busca fresca (QA 14/12/2026).
+ */
+export function mergeLive(prev, msg, mode = "strict") {
   if (!msg?.quotes || !(msg.count > 0)) return null;
   if (
     prev?.fetched_at &&
@@ -82,7 +89,8 @@ export function mergeLive(prev, msg) {
   // e nunca volta no tempo: pacote "só o que mudou" ou foto completa com um ativo mais velho que o que o app
   // já tem (busca própria mais recente) não sobrescreve aquele ativo
   const quotes = { ...(prev?.quotes ?? {}) };
-  for (const [s, q] of Object.entries(msg.quotes)) quotes[s] = mergeQuote(quotes[s], q);
+  for (const [s, q] of Object.entries(msg.quotes))
+    quotes[s] = quotes[s] ? mergeQuote(quotes[s], q, mode) : q;
   const missing = (msg.missing ?? []).filter((s) => !quotes[s]);
   return {
     ...msg,
@@ -121,13 +129,13 @@ export const staleHeld = (syms, quotes, nowSec, maxAge = 60) =>
  * Junta cotações de uma busca própria (carteira) às do canal sem mexer no carimbo do pacote (fetched_at): um
  * pacote do canal que chegue depois continua valendo. Por ativo, nunca volta no tempo.
  */
-export function mergeQuotes(prev, quotes) {
+export function mergeQuotes(prev, quotes, mode = "strict") {
   if (!prev || !quotes) return prev;
   const out = { ...prev.quotes };
   let changed = false;
   for (const [s, q] of Object.entries(quotes))
     if (q?.p > 0) {
-      const m = mergeQuote(out[s], q);
+      const m = out[s] ? mergeQuote(out[s], q, mode) : q;
       if (!out[s] || Object.keys(m).some((k) => m[k] !== out[s][k])) changed = true;
       out[s] = m;
     }
