@@ -125,11 +125,15 @@ async function broadcast(payload: unknown) {
 // Rodadas por chamada (14/12/2026, medição da latência: o pg_cron chama a cada 15 s, mas com horários tortos uma de
 // cada 4 chamadas caía na trava e o intervalo real era de 22 s, p90 32 s). Agora cada chamada faz ROUNDS rodadas a
 // cada ROUND_GAP (camada quente a cada 5 s; a morna segue a cada 60 s), com o mesmo número de chamadas da função.
-const ROUNDS = Math.max(1, Number(Deno.env.get("FEED_ROUNDS") ?? 4) || 4); // teste roda com 1
+const ROUNDS = Math.max(1, Number(Deno.env.get("FEED_ROUNDS") ?? 5) || 5); // teste roda com 1
 const ROUND_GAP = Number(Deno.env.get("FEED_GAP_MS") ?? 5_000) || 5_000; // teste usa um intervalo curto
 // trava de 9 s: o pg_cron chega em rajadas tortas (medido: 12, 16, 29 s entre chamadas); quem chega depois de 9 s
 // assume e a chamada anterior para na próxima rodada (lê claimed_at antes de cada rodada extra)
 const CLAIM_GAP = 9_000;
+// rodadas em 0, 5, 10, 17 e 22 s: a chamada seguinte do cron (~15 s) assume ANTES da rodada de 17 s (sem duas
+// buscas no mesmo instante, visto no QA de 14/12); cron atrasado (até 29 s medido) = a chamada antiga cobre o vão
+const offsetOf = (k: number) => k * ROUND_GAP + (k * ROUND_GAP >= 15_000 ? 2_000 : 0);
+const CALL_BUDGET = 27_000; // pg_net espera 30 s pela resposta: a última busca precisa caber
 let instRounds = 0; // rodadas desta instância (0 = acabou de nascer: começa pela camada quente)
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 type Last = { claimed_at: string; stats?: Record<string, unknown> } | null;
@@ -143,14 +147,14 @@ async function run(force: boolean) {
   if (first.skipped) return first;
   const out: Record<string, unknown>[] = [first.result ?? {}];
   for (let k = 1; k < ROUNDS; k++) {
-    const left = t0 + k * ROUND_GAP - Date.now();
+    const left = t0 + offsetOf(k) - Date.now();
     if (left < ROUND_GAP / 5) break; // rodada anterior lenta: não invade a próxima chamada
     await wait(left);
     if (await newerClaim(t0)) break; // outra chamada assumiu: ela segue com as rodadas
     const s = feedSession(Date.now());
     if (s === null && !force) break;
     try {
-      out.push(await round(s, first.last ?? null));
+      out.push(await round(s, first.last ?? null, t0 + CALL_BUDGET));
     } catch (e) {
       out.push({ error: String((e as Error)?.message ?? e) });
     }
@@ -196,10 +200,10 @@ async function claim(force: boolean, now: number) {
     },
   );
   if (!won?.length) return { skipped: true, session: s, busy: true };
-  return { skipped: false, last, result: await round(s, last) };
+  return { skipped: false, last, result: await round(s, last, now + CALL_BUDGET) };
 }
 
-async function round(s: string | null, last: Last) {
+async function round(s: string | null, last: Last, until = Date.now() + 22_000) {
   const now = Date.now();
   const [ex, dem] = await Promise.all([extras(now), demand(now)]);
   const hot = hotList(dem, now);
@@ -209,7 +213,7 @@ async function round(s: string | null, last: Last) {
   if (!pick.tier) return { skipped: true, session: s, idle: true };
 
   // mesmo prazo do /api/quotes (22 s): responde com o que já tem antes do teto do pg_net (30 s)
-  const data = await fetchAll(pick.syms, pick.extra, { deadline: Date.now() + 22_000 });
+  const data = await fetchAll(pick.syms, pick.extra, { deadline: Math.min(Date.now() + 22_000, until) }); // prettier-ignore
   if (!(data?.count > 0))
     throw new Error(`Yahoo: sem cotações (${data?.errors?.join(" | ") ?? "?"})`);
   if (pick.tier !== "hot") lastWarmAt = now;

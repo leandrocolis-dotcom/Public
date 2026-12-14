@@ -43,9 +43,16 @@ function fakeFetch(url, init = {}) {
       },
     });
   }
-  if (u.startsWith(`${SB}/rest/v1/pendulo_quotes?id=eq.1&select=`))
+  if (u.startsWith(`${SB}/rest/v1/pendulo_quotes?id=eq.1&select=claimed_at,stats`))
     return ok([{ claimed_at: "1970-01-01T00:00:00Z", stats: {} }]);
-  if (u.startsWith(`${SB}/rest/v1/pendulo_quotes?id=eq.1&claimed_at=`)) return ok([{ id: 1 }]);
+  // newerClaim: só claimed_at (antes de cada rodada extra); `log.taken` = outra chamada assumiu às t0 + 1 ms
+  if (u.startsWith(`${SB}/rest/v1/pendulo_quotes?id=eq.1&select=claimed_at`))
+    return ok([{ claimed_at: log.taken ?? log.claimed ?? "1970-01-01T00:00:00Z" }]);
+  if (u.startsWith(`${SB}/rest/v1/pendulo_quotes?id=eq.1&claimed_at=`)) {
+    log.claimed = JSON.parse(init.body).claimed_at; // a própria marca: não pode contar como "outra assumiu"
+    if (log.takeOver) log.taken = new Date(Date.parse(log.claimed) + 1).toISOString();
+    return ok([{ id: 1 }]);
+  }
   if (u.startsWith(`${SB}/rest/v1/pendulo_portfolio`)) return ok([{ holdings: [{ sym: "ABCD" }] }]);
   if (u.startsWith(`${SB}/rest/v1/pendulo_demand`)) return ok(log.demand.map((syms) => ({ syms })));
   if (u === `${SB}/rest/v1/pendulo_quotes?id=eq.1` && init.method === "PATCH") {
@@ -78,7 +85,7 @@ beforeAll(async () => {
   });
   globalThis.Deno = {
     env: {
-      get: (k) => ({ SUPABASE_SERVICE_ROLE_KEY: "k", SUPABASE_URL: SB, FEED_SECRET: "s3", FEED_ROUNDS: "4", FEED_GAP_MS: "60" })[k], // prettier-ignore
+      get: (k) => ({ SUPABASE_SERVICE_ROLE_KEY: "k", SUPABASE_URL: SB, FEED_SECRET: "s3", FEED_ROUNDS: "5", FEED_GAP_MS: "60" })[k], // prettier-ignore
     },
     serve: (h) => (handler = h),
   };
@@ -97,11 +104,19 @@ afterAll(() => {
 describe("quotes-feed: 3 rodadas por chamada (latência, 14/12/2026)", () => {
   it("instância nova: 1ª rodada só a quente (1 consulta), 2ª completa, 3ª quente", async () => {
     const r = await call();
-    expect(r.rounds).toBe(4);
-    expect(r.each).toEqual(["hot", "full", "hot", "hot"]);
+    expect(r.rounds).toBe(5); // a própria marca (claimed_at = t0) não derruba a chamada
+    expect(r.each).toEqual(["hot", "full", "hot", "hot", "hot"]);
     expect(log.yahoo[0].length).toBeLessThanOrEqual(60);
     expect(log.yahoo.length).toBeGreaterThan(3);
     // a foto completa só é gravada depois da rodada completa (a quente sozinha teria ~10 ativos)
     for (const s of log.snaps) if (s.data) expect(s.data.count).toBeGreaterThan(100);
+  });
+
+  it("outra chamada assumiu: a atual para antes da rodada seguinte", async () => {
+    log.takeOver = true;
+    const r = await call();
+    log.takeOver = false;
+    log.taken = null;
+    expect(r.rounds).toBe(1);
   });
 });
