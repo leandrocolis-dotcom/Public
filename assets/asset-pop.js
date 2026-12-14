@@ -400,7 +400,16 @@ export function intradaySeries(j, days, live = null, nowSec = Date.now() / 1000)
     sess,
     ref,
     // último fechamento regular antes do 1º dia mostrado (base do pré); futuro no 1D: o ajuste anterior (pc)
-    regRef: fut && days === 1 && live?.pc > 0 ? live.pc : prev >= 0 ? b.c[prev] : null,
+    // ação no 1D com fechamento oficial anterior ao dia mostrado (regP do modo Off): ele, não a barra das 15:55,
+    // que perde o leilão de fechamento (QQQ 640,41 × 640,57); assim a ficha Pré = preço grande
+    regRef:
+      fut && days === 1 && live?.pc > 0
+        ? live.pc
+        : !fut && days === 1 && live?.regP > 0 && live?.regT > 0 && day(live.regT) < keep[0]
+          ? live.regP
+          : prev >= 0
+            ? b.c[prev]
+            : null,
     live: c.length > idx.length,
     days: keep.length,
   };
