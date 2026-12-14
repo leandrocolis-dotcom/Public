@@ -388,3 +388,11 @@ td,
 .cv-plan li {
   overflow-wrap: anywhere;
 }
+
+/* ── Coluna com largura escolhida pelo usuário (col-resize.js): o texto que não cabe corta com … ── */
+html table.crz-fix > :is(thead, tbody, tfoot) > tr > :is(td, th),
+html table.crz-fix > tr > :is(td, th) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: none;
+}
