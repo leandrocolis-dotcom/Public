@@ -10,11 +10,24 @@ import { fileURLToPath } from "node:url";
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 
 /** Arquivos que nunca chegam ao site: documentação, testes, CI e as funções do Supabase. */
-const NEVER = [/^docs\//, /^tests\//, /^\.github\//, /^supabase\//, /^[^/]+\.md$/, /^\.ui-audit\//];
+const NEVER = [
+  /^docs\//,
+  /^tests\//,
+  /^\.github\//,
+  /^supabase\//,
+  /^[^/]+\.md$/,
+  /^\.ui-audit\//,
+  // 14/12/2026 (custo de build): skills, agentes e regras do Claude nunca são servidos pelo site.
+  /^\.claude\//,
+];
+
+/** Scripts que o site ou o build usam; o resto de scripts/ (estudos, robôs, auditorias) só roda fora do deploy. */
+const SITE_SCRIPTS = /^scripts\/(build\.mjs|vercel-ignore\.mjs|lib\/)/;
 
 /** O arquivo mudado precisa de deploy? `appSrc` = código que roda no site (para ver se um data/*.json é lido). */
 export function needsDeploy(file, appSrc) {
   if (NEVER.some((re) => re.test(file))) return false;
+  if (file.startsWith("scripts/") && !SITE_SCRIPTS.test(file)) return false;
   const m = /^data\/([^/]+\.json)$/.exec(file);
   if (m) return appSrc.includes(m[1].replace(/\.json$/, "")); // lido pelo app ou pelas funções (por nome)
   return true; // código, data/hist (lido pelo api/analyze), scripts usados no build etc.
