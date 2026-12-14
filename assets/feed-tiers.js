@@ -41,7 +41,16 @@ export function hotList(demand, now, { refs = REFS, limit = CHUNK } = {}) {
  * canal (feedSession): à noite não há rodada quente.
  * Devolve { tier: "full" | "warm" | "hot" | null, syms (do universo), extra (fora dele) }.
  */
-export function pickTier({ now, universe, extra = [], hot = [], lastWarmAt = 0, session = null }) {
+export function pickTier({
+  now,
+  universe,
+  extra = [],
+  hot = [],
+  lastWarmAt = 0,
+  session = null,
+  coldHot = false,
+}) {
+  // prettier-ignore
   const uni = new Set(universe);
   const split = (list, tier) => {
     const all = [...new Set(list)];
@@ -51,6 +60,15 @@ export function pickTier({ now, universe, extra = [], hot = [], lastWarmAt = 0, 
       extra: all.filter((s) => !uni.has(s)),
     };
   };
+  // instância nova (14/12/2026, medição da latência): a 1ª rodada busca só a camada quente (≈ 0,7 s em vez de
+  // ≈ 6 s para ~420 ativos) e a completa vem na rodada seguinte, 5 s depois
+  if (!lastWarmAt && coldHot && session !== "night") {
+    const h = split(
+      hot.filter((s) => symOpen(s, now)),
+      "hot",
+    );
+    if (h.tier) return h;
+  }
   if (!lastWarmAt) return split([...universe, ...extra, ...hot], "full");
   // 5 s de folga: o cron dispara a cada 15 s e a rodada anterior pode ter começado um pouco depois
   if (now - lastWarmAt >= WARM_EVERY - 5_000) {

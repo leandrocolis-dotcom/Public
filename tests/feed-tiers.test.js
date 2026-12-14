@@ -42,6 +42,13 @@ describe("feed-tiers: escolha da rodada", () => {
     expect(r.syms.length).toBe(SYMBOLS.length);
     expect(r.extra).toEqual(expect.arrayContaining(["ZZZZ", "XYZW"]));
   });
+  it("instância nova com coldHot: 1ª rodada só a quente (rápida); sem coldHot segue completa", () => {
+    const r = pickTier({ now: OPEN, universe: SYMBOLS, extra: ["ZZZZ"], hot, lastWarmAt: 0, coldHot: true }); // prettier-ignore
+    expect(r.tier).toBe("hot");
+    expect(yahooCalls([...r.syms, ...r.extra])).toBe(1);
+    expect(r.syms).toContain("SPY");
+    expect(r.extra).toContain("XYZW");
+  });
   it("morna a cada 60 s, só mercados abertos; quente nas rodadas do meio", () => {
     const warm = pickTier({ now: OPEN, universe: SYMBOLS, hot, lastWarmAt: OPEN - 60_000 });
     expect(warm.tier).toBe("warm");

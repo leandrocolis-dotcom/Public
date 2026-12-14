@@ -122,8 +122,44 @@ async function broadcast(payload: unknown) {
   return body.length;
 }
 
+// Rodadas por chamada (14/12/2026, medição da latência: o pg_cron chama a cada 15 s, mas com horários tortos uma de
+// cada 4 chamadas caía na trava e o intervalo real era de 22 s, p90 32 s). Agora cada chamada faz ROUNDS rodadas a
+// cada ROUND_GAP (camada quente a cada 5 s; a morna segue a cada 60 s), com o mesmo número de chamadas da função.
+const ROUNDS = Math.max(1, Number(Deno.env.get("FEED_ROUNDS") ?? 3) || 3); // teste roda com 1
+const ROUND_GAP = Number(Deno.env.get("FEED_GAP_MS") ?? 5_000) || 5_000; // teste usa um intervalo curto
+const CLAIM_GAP = 13_000; // a chamada seguinte (15 s) só assume depois que as 3 rodadas (0, 5 e 10 s) terminaram
+let instRounds = 0; // rodadas desta instância (0 = acabou de nascer: começa pela camada quente)
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+type Last = { claimed_at: string; stats?: Record<string, unknown> } | null;
+
 async function run(force: boolean) {
-  const now = Date.now();
+  const t0 = Date.now();
+  const first: { skipped?: boolean; last?: Last; result?: Record<string, unknown> } = await claim(
+    force,
+    t0,
+  );
+  if (first.skipped) return first;
+  const out: Record<string, unknown>[] = [first.result ?? {}];
+  for (let k = 1; k < ROUNDS; k++) {
+    const left = t0 + k * ROUND_GAP - Date.now();
+    if (left < ROUND_GAP / 5) break; // rodada anterior lenta: não invade a próxima chamada
+    await wait(left);
+    const s = feedSession(Date.now());
+    if (s === null && !force) break;
+    try {
+      out.push(await round(s, first.last ?? null));
+    } catch (e) {
+      out.push({ error: String((e as Error)?.message ?? e) });
+    }
+  }
+  return {
+    ...out[0],
+    rounds: out.length,
+    each: out.map((r) => r?.tier ?? r?.error ?? r?.idle ?? null),
+  };
+}
+
+async function claim(force: boolean, now: number) {
   const s = feedSession(now);
   // coluna `stats` vem do SQL da Fase 1; sem ela (SQL ainda não aplicado) a função segue sem contadores
   let last: { claimed_at: string; stats?: Record<string, unknown> } | null = null;
@@ -135,11 +171,11 @@ async function run(force: boolean) {
   }
   // idade contada do INÍCIO da última busca (claimed_at): o cron a cada 15 s sempre passa da trava de 10 s
   const age = last ? now - new Date(last.claimed_at).getTime() : Infinity;
-  if (age < 10_000 || (!force && s === null)) return { skipped: true, session: s, age };
+  if (age < CLAIM_GAP || (!force && s === null)) return { skipped: true, session: s, age };
   // trava atômica: duas chamadas sobrepostas (a busca leva até 25 s, o cron dispara a cada 15 s) não
   // buscam juntas; só segue quem conseguir marcar claimed_at
   const won = await rest(
-    `pendulo_quotes?id=eq.1&claimed_at=lt.${encodeURIComponent(new Date(now - 10_000).toISOString())}`,
+    `pendulo_quotes?id=eq.1&claimed_at=lt.${encodeURIComponent(new Date(now - CLAIM_GAP).toISOString())}`,
     {
       method: "PATCH",
       body: { claimed_at: new Date(now).toISOString() },
@@ -147,10 +183,16 @@ async function run(force: boolean) {
     },
   );
   if (!won?.length) return { skipped: true, session: s, busy: true };
+  return { skipped: false, last, result: await round(s, last) };
+}
 
+async function round(s: string | null, last: Last) {
+  const now = Date.now();
   const [ex, dem] = await Promise.all([extras(now), demand(now)]);
   const hot = hotList(dem, now);
-  const pick = pickTier({ now, universe: SYMBOLS, extra: ex, hot, lastWarmAt, session: s });
+  const coldHot = instRounds === 0 && ROUNDS > 1; // só vale com a rodada completa logo atrás, 5 s depois
+  instRounds++;
+  const pick = pickTier({ now, universe: SYMBOLS, extra: ex, hot, lastWarmAt, session: s, coldHot }); // prettier-ignore
   if (!pick.tier) return { skipped: true, session: s, idle: true };
 
   // mesmo prazo do /api/quotes (22 s): responde com o que já tem antes do teto do pg_net (30 s)
@@ -179,7 +221,8 @@ async function run(force: boolean) {
 
   // foto completa + contadores: no máximo 1 gravação por minuto (antes: a cada 15 s)
   let saved = false;
-  if (now - snapAt >= SNAP_EVERY - 5_000) {
+  // só depois da 1ª rodada completa da instância (a quente sozinha gravaria uma foto com ~60 ativos)
+  if (lastWarmAt && now - snapAt >= SNAP_EVERY - 5_000) {
     const quotes = full;
     const snap = {
       ...data,
