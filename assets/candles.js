@@ -166,8 +166,17 @@ export function withLiveDay(dc, q, openHint = null, forming = true, fut = false)
   if (day === last) {
     const j = copy.dates.length - 1;
     copy.c[j] = q.p;
-    copy.h[j] = Math.max(copy.h[j], dh, q.p);
-    copy.l[j] = Math.min(copy.l[j], dl, q.p);
+    if (!fut && pos(openHint)) {
+      // a fonte às vezes repete na linha de hoje a abertura da véspera (SPY 14/12/2026: abertura 702,84 com
+      // mínima 706,74, pavio falso): vale a 1ª barra do pregão; com a faixa do dia na cotação, ela manda
+      copy.o[j] = openHint;
+      const full = pos(q.dh) && pos(q.dl);
+      copy.h[j] = Math.max(full ? q.dh : copy.h[j], openHint, q.p);
+      copy.l[j] = Math.min(full ? q.dl : copy.l[j], openHint, q.p);
+    } else {
+      copy.h[j] = Math.max(copy.h[j], dh, q.p);
+      copy.l[j] = Math.min(copy.l[j], dl, q.p);
+    }
     copy.prov[j] = copy.prov[j] || !!forming; // a fonte já traz a linha de hoje: segue em formação no pregão
     return copy;
   }

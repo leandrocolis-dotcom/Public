@@ -344,4 +344,25 @@ describe("vela de hoje já na fonte", () => {
     expect(on.h.at(-1)).toBe(12.1);
     expect(withLiveDay(dc, { p: 11.8, t }, null, false).prov).toEqual([false, false]);
   });
+  it("abertura repetida da véspera na fonte: vale a 1ª barra do pregão e a faixa do dia (SPY 14/12/2026)", () => {
+    const t = Date.parse("2026-12-14T10:00:00-05:00") / 1000;
+    const src = { dates: ["2026-12-11", "2026-12-14"], open: [702.84, 702.84], high: [711.43, 710.21], low: [702.75, 706.74], close: [705.29, 710.04] }; // prettier-ignore
+    const dc = dailyCandles(src);
+    expect(dc.l[1]).toBe(702.84); // cleanBar estica o pavio até a abertura errada
+    const x = withLiveDay(dc, { p: 710.04, t, dh: 710.21, dl: 706.74 }, 707.1, true);
+    expect([x.o[1], x.h[1], x.l[1], x.c[1], x.prov[1]]).toEqual([
+      707.1,
+      710.21,
+      706.74,
+      710.04,
+      true,
+    ]);
+    // sem a faixa do dia na cotação: abertura certa, máx/mín da fonte esticadas por ela
+    const y = withLiveDay(dc, { p: 710.04, t }, 707.1, true);
+    expect([y.o[1], y.h[1], y.c[1]]).toEqual([707.1, 710.21, 710.04]);
+    // futuro: a abertura da fonte (sessão das 18h) fica
+    expect(withLiveDay(dc, { p: 710.04, t, dh: 710.21, dl: 706.74 }, 707.1, true, true).o[1]).toBe(
+      702.84,
+    );
+  });
 });
