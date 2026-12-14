@@ -316,6 +316,9 @@ export function initColResize(doc = globalThis.document) {
   const ask = () => {
     if (!raf) raf = requestAnimationFrame(run);
   };
+  const now = () => {
+    if (!raf) ((raf = 1), queueMicrotask(run)); // antes da pintura: sem quadro com a tabela sem larguras
+  };
   new MutationObserver((recs) => {
     for (const r of recs) {
       const t = r.target.nodeType === 1 ? r.target : r.target.parentElement;
@@ -323,7 +326,7 @@ export function initColResize(doc = globalThis.document) {
         t?.closest?.("table") ||
         [...r.addedNodes].some((n) => n.querySelector?.("table") || n.nodeName === "TABLE")
       )
-        return ask();
+        return now();
     }
   }).observe(doc.body, { childList: true, subtree: true });
   globalThis.addEventListener?.("resize", ask, { passive: true });

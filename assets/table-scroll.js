@@ -28,7 +28,7 @@ export function watchTables() {
     if (!ms.some((m) => [...m.addedNodes].some((n) => n.nodeType === 1))) return;
     if (!queued) {
       queued = true;
-      requestAnimationFrame(run);
+      queueMicrotask(run); // antes da pintura (rAF pintava a tabela sem moldura por um quadro)
     }
   }).observe(document.body, { childList: true, subtree: true });
   run();
