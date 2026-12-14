@@ -65,7 +65,7 @@ export function lagChip(sum) {
   const tip = [
     `Latência média dos preços: ~${secTxt(sum.avg)} (últimos ${sum.n} pacotes, ~5 min).`,
     `Último pacote: ${secTxt(sum.last)}, chegou há ${secTxt(sum.age)}.`,
-    sum.src != null ? `Fonte (Yahoo + ciclo do robô de 15 s): ~${secTxt(sum.src)} · entrega até o aparelho: ~${secTxt(sum.net)}.` : null, // prettier-ignore
+    sum.src != null ? `Fonte (Yahoo: direto no aparelho ou pelo robô a cada 5 s): ~${secTxt(sum.src)} · entrega até o aparelho: ~${secTxt(sum.net)}.` : null, // prettier-ignore
     "Conta: chegada no aparelho − horário do último negócio de ativos muito líquidos (SPY, QQQ, NVDA…), mediana por pacote. Ativo pouco negociado pode estar mais atrasado. Depende do relógio do aparelho estar certo.", // prettier-ignore
   ].filter(Boolean);
   return { text: secTxt(sum.avg), tone: lagTone(sum.avg), tip: tip.join("\n") };

@@ -105,7 +105,8 @@ import {
   startFeed,
 } from "./live-feed.js";
 import { fetchSnapshot, touchDemand } from "./cloud.js";
-import { liveChanged, snapshotUsable } from "./live-feed.js";
+import { liveChanged, mergeQuotes, snapshotUsable } from "./live-feed.js";
+import { startYahooStream } from "./yahoo-stream.js";
 import { demandSyms, setTouch } from "./quote-hub.js";
 import { makeLiveRefresh } from "./live-refresh.js";
 import { sealLabel } from "./status-issues.js";
@@ -834,6 +835,27 @@ function applyFeed(data) {
   watchLevels(notifyLevel).then(() => notifyShifts(notifyRegime));
 }
 
+/**
+ * Negócios do streamer do Yahoo (assets/yahoo-stream.js), a cada 1 s: sobrepõe preço/hora por ativo sem mexer no
+ * carimbo do pacote do robô (o próximo pacote do canal segue valendo; ativo nunca volta no tempo).
+ */
+function applyStream(patch) {
+  if (state.loading || !state.base || !state.liveRaw) return;
+  const full = {};
+  for (const [s, q] of Object.entries(patch)) full[s] = { ...state.liveRaw.quotes?.[s], ...q };
+  const next = mergeQuotes(state.liveRaw, full);
+  if (next === state.liveRaw) return;
+  noteLag(full, null);
+  state.liveRaw = next;
+  try {
+    rebuild({ fromFeed: true });
+  } catch {
+    return;
+  }
+  const typing = document.activeElement?.closest?.("#view input, #view textarea, #view select");
+  if (!document.hidden && !typing) scheduleRender();
+}
+
 /** Canal ao vivo só com o app na tela, algo negociando (pré, pregão, pós ou futuros à noite) e ligado. */
 const feedWanted = () =>
   !document.hidden && state.prefs.autoReload !== 0 && feedSession(Date.now(), usSession) != null;
@@ -1042,6 +1064,14 @@ startFeed({
   onQuotes: applyFeed,
   wanted: feedWanted,
   touch: () => touchDemand({ syms: demandSyms(Date.now(), heldSyms()), tab: state.prefs.tab }),
+});
+// preço direto do Yahoo no aparelho (~2,4 s do negócio), por cima do canal do robô (~5-6 s)
+hooks.ystream = startYahooStream({
+  syms: () => demandSyms(Date.now(), heldSyms()),
+  quotes: () => state.liveRaw?.quotes ?? {},
+  wanted: () =>
+    feedWanted() && feedSession(Date.now(), usSession) !== "night" && state.prefs.ystream !== 0,
+  onPatch: applyStream,
 });
 // telas que pedem cotação à central avisam presença com os ativos visíveis (viram camada quente no servidor)
 setTouch((syms) => touchDemand({ syms, tab: state.prefs.tab }));
