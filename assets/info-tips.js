@@ -168,7 +168,7 @@ export function initInfoTips() {
   new MutationObserver((ms) => {
     // só nós novos interessam (troca de texto das animações de número não varre o documento)
     if (!ms.some((m) => [...m.addedNodes].some((n) => n.nodeType === 1))) return;
-    if (!queued) ((queued = true), setTimeout(run, 0)); // não rAF: pausa com a aba em segundo plano
+    if (!queued) ((queued = true), queueMicrotask(run)); // antes da pintura: o texto longo nunca aparece por um quadro (tremia a cada pacote de preço)
   }).observe(document.body, { childList: true, subtree: true });
   run();
 

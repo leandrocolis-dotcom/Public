@@ -630,3 +630,8 @@ html table.crz-fix > tr > :is(td, th) {
   max-width: none;
   margin: 2px 0;
 }
+
+/* Números com largura fixa em todo o app (14/12/2026): preço ao vivo que muda de dígito não empurra o vizinho. */
+body {
+  font-variant-numeric: tabular-nums;
+}

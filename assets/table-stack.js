@@ -113,7 +113,8 @@ export function initTableStack() {
     cancelAnimationFrame(raf);
     raf = requestAnimationFrame(() => stackTables(view));
   };
-  obs = new MutationObserver(run);
+  // mudança no DOM: refaz antes da pintura (rAF deixava a tabela aparecer sem os blocos por um quadro = tremia)
+  obs = new MutationObserver(() => queueMicrotask(() => stackTables(view)));
   obs.observe(view, { childList: true, subtree: true });
   window.addEventListener("resize", run, { passive: true });
 }
