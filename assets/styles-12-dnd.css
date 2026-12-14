@@ -96,3 +96,60 @@ body.dnd-active * {
   -webkit-user-select: none;
   cursor: grabbing !important;
 }
+
+/* ── Largura das colunas como no Excel (14/12/2026, assets/col-resize.js) ──
+   Puxador na borda direita de cada título: linha fina ao passar o mouse, cor de destaque no arrasto. */
+:where(th:has(> .crz-g)) {
+  position: relative;
+}
+.crz-g {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 8px;
+  cursor: col-resize;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  z-index: 2;
+}
+.crz-g::after {
+  content: "";
+  position: absolute;
+  top: 20%;
+  bottom: 20%;
+  right: 0;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--border);
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+th:hover > .crz-g::after {
+  opacity: 0.9;
+}
+.crz-g:hover::after,
+.crz-g.on::after {
+  opacity: 1;
+  top: 0;
+  bottom: 0;
+  background: var(--accent);
+}
+@media (pointer: coarse) {
+  .crz-g {
+    width: 14px;
+  }
+  .crz-g::after {
+    opacity: 0.5;
+  }
+}
+table.tstk .crz-g {
+  display: none;
+}
+body.crz-active,
+body.crz-active * {
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: col-resize !important;
+}
