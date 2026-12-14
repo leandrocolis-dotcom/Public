@@ -333,3 +333,15 @@ describe("vela na borda", () => {
     }
   });
 });
+
+describe("vela de hoje já na fonte", () => {
+  it("no pregão a linha de hoje que já veio no histórico segue em formação; fora dele fica sólida", () => {
+    const t = Date.parse("2026-12-14T11:00:00-05:00") / 1000;
+    const dc = { dates: ["2026-12-11", "2026-12-14"], o: [10, 11], h: [12, 12], l: [9, 10.5], c: [11, 11.5], v: [1, 1], prov: [false, false] }; // prettier-ignore
+    const on = withLiveDay(dc, { p: 11.8, t, dh: 12.1, dl: 10.4 }, null, true);
+    expect(on.prov).toEqual([false, true]);
+    expect(on.c.at(-1)).toBe(11.8);
+    expect(on.h.at(-1)).toBe(12.1);
+    expect(withLiveDay(dc, { p: 11.8, t }, null, false).prov).toEqual([false, false]);
+  });
+});

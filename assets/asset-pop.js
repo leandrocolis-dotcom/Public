@@ -657,12 +657,37 @@ let xOff = false;
 // faixa livre no topo do gráfico: os botões ⤢ e de velas ficam nela e não cobrem preço nem vela
 const padTop = () => (document.querySelector(".ap-full") ? 54 : 48);
 // datas do eixo X sem encavalar: no máximo uma a cada ~90 px (no celular "07/12 10:00" não cabe 6 vezes)
-const xTicksFit = () => ({ ...xTicks, autoSkipPadding: 14, maxTicksLimit: Math.max(2, Math.min(6, Math.floor(plotWidth() / 90))) }); // prettier-ignore
+// marcas escolhidas pela largura medida do texto: a 1ª e a última ficam alinhadas por dentro (ocupam uma data
+// inteira na borda), então o passo entre marcas é ≥ 1,5 data + folga
+const xTicksFit = () => ({ ...xTicks, autoSkip: false });
+function fitXTicks(ax) {
+  const lo = Math.max(0, Math.ceil(ax.min));
+  const hi = Math.floor(ax.max);
+  const labs = ax.chart?.data?.labels ?? [];
+  const n = Math.min(hi, labs.length - 1) - lo + 1;
+  if (n < 2 || !ax.ctx) return;
+  const ctx = ax.ctx;
+  ctx.save();
+  ctx.font =
+    globalThis.Chart?.helpers?.toFont?.(ax.options.ticks.font)?.string ?? "12px sans-serif";
+  let w = 0;
+  const every = Math.max(1, Math.floor(n / 60));
+  for (let i = lo; i < lo + n; i += every)
+    w = Math.max(w, ctx.measureText(shortLab(labs[i])).width);
+  ctx.restore();
+  const pw = Math.max(1, (ax.right - ax.left || plotWidth()) * (1 - 1 / n)); // com folga de meia vela nas bordas
+  const cnt = Math.max(1, Math.min(6, n, Math.floor(pw / (1.5 * w + 16)) + 1));
+  const at =
+    cnt < 2
+      ? [hi]
+      : Array.from({ length: cnt }, (_, k) => lo + Math.round((k * (n - 1)) / (cnt - 1)));
+  ax.ticks = [...new Set(at)].map((value) => ({ value }));
+}
 function zoomScales(z, ys) {
-  if (!z) return { x: { ticks: xTicksFit(), offset: xOff }, y: yRight };
+  if (!z) return { x: { ticks: xTicksFit(), afterBuildTicks: fitXTicks, offset: xOff }, y: yRight };
   const yb = yBounds(ys, z.min, z.max);
   return {
-    x: { ticks: xTicksFit(), offset: xOff, min: z.min, max: z.max },
+    x: { ticks: xTicksFit(), afterBuildTicks: fitXTicks, offset: xOff, min: z.min, max: z.max },
     y: {
       ...yRight,
       ...(yb ? { min: yb.min, max: yb.max, ticks: { ...yRight.ticks, stepSize: yb.step } } : {}),

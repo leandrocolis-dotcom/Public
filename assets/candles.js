@@ -168,6 +168,7 @@ export function withLiveDay(dc, q, openHint = null, forming = true, fut = false)
     copy.c[j] = q.p;
     copy.h[j] = Math.max(copy.h[j], dh, q.p);
     copy.l[j] = Math.min(copy.l[j], dl, q.p);
+    copy.prov[j] = copy.prov[j] || !!forming; // a fonte já traz a linha de hoje: segue em formação no pregão
     return copy;
   }
   const o = pos(openHint) ? openHint : copy.c.at(-1);
