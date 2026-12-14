@@ -42,10 +42,12 @@ describe("regras da vela", () => {
     expect(cleanBar(10, 12, 9, null)).toBeNull();
     expect(cleanBar(10, 12, 0, 11)).toEqual({ o: 10, h: 12, l: 10, c: 11 }); // mínima 0 não vira pavio até zero
   });
-  it("largura do corpo entre 1 e 18 px", () => {
+  it("largura do corpo ímpar, entre 1 e 17 px", () => {
     expect(bodyWidth(0.4)).toBe(1);
     expect(bodyWidth(10)).toBe(7);
-    expect(bodyWidth(100)).toBe(18);
+    expect(bodyWidth(100)).toBe(17);
+    expect(bodyWidth(4)).toBe(3);
+    expect(bodyWidth(2)).toBe(1);
   });
   it("balão com abertura, máxima, mínima, fechamento e vela em formação", () => {
     const f = (x) => x.toFixed(2);
@@ -297,7 +299,37 @@ describe("desenho no canvas", () => {
       ["lineTo", 25.5, 95],
     ]); // pavio 40 → 5
     const rects = calls.filter((c) => c[0] === "fillRect");
-    expect(rects[0]).toEqual(["fillRect", 25.5 - 18 / 2, 70, 18, 20]); // corpo 30 → 10, largura 70% de 50 limitada a 18 px
+    expect(rects[0]).toEqual(["fillRect", 25 - 8, 70, 17, 20]); // corpo 30 → 10, largura 75% de 50 limitada a 17 px, centrada no pavio
+    // nenhuma vela sai da área: a de x = 75 com 17 px vai até 92 ≤ 100
+    expect(rects.every((r) => r[1] >= 0 && r[1] + r[3] <= 100)).toBe(true);
     expect(calls.some((c) => c[0] === "strokeRect")).toBe(true); // a 2ª (provisória) é vazada
+  });
+});
+
+describe("vela na borda", () => {
+  it("a última vela encostada na borda direita fica inteira dentro da área", () => {
+    const calls = [];
+    const ctx = new Proxy({}, { get: (_, k) => (k === "fillStyle" || k === "strokeStyle" ? "" : (...a) => calls.push([k, ...a])), set: () => true }); // prettier-ignore
+    const chart = {
+      ctx,
+      chartArea: { left: 10, right: 110.4, top: 0, bottom: 100 },
+      scales: { x: { min: 0, max: 9, getPixelForValue: (i) => 10 + i * 11.2 }, y: { getPixelForValue: (v) => 100 - v } }, // prettier-ignore
+    };
+    const k = {
+      o: Array(10).fill(10),
+      h: Array(10).fill(40),
+      l: Array(10).fill(5),
+      c: Array(10).fill(30),
+    };
+    candlePlugin(
+      () => k,
+      () => ({ up: "G", down: "R", flat: "N" }),
+    ).beforeDatasetsDraw(chart);
+    const rects = calls.filter((c) => c[0] === "fillRect");
+    expect(rects.length).toBe(10);
+    for (const r of rects) {
+      expect(r[1]).toBeGreaterThanOrEqual(10);
+      expect(r[1] + r[3]).toBeLessThanOrEqual(110);
+    }
   });
 });

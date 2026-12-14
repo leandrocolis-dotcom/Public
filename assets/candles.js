@@ -228,7 +228,11 @@ export function periodCandles(dc, keyOf) {
 }
 
 /** Largura do corpo em px para o espaço entre velas (≈ 70% do passo, entre 1 e 18 px). */
-export const bodyWidth = (slot) => Math.max(1, Math.min(18, Math.floor(slot * 0.7)));
+export const bodyWidth = (slot) => {
+  // ímpar: corpo centrado no pavio de 1 px, em pixel inteiro (nítido); com 4 px de espaço já tem 3 px de corpo
+  const w = Math.max(1, Math.min(17, Math.floor(slot * 0.75)));
+  return w % 2 ? w : w - 1;
+};
 
 /** Texto do balão de uma vela (O/M/m/F e variação sobre a abertura). fmt = formatador de número. */
 export function candleTip(k, fmt, pctFmt) {
@@ -273,7 +277,8 @@ export function candlePlugin(get, colors) {
         const color = col[tone];
         const ext = k.s && k.s[i] && k.s[i] !== "reg";
         c.globalAlpha = k.fade?.(i) ? 0.22 : ext ? 0.55 : 1;
-        const x = Math.round(sx.getPixelForValue(i));
+        // corpo inteiro dentro da área (a 1ª e a última vela não saem cortadas pela borda)
+        const x = Math.min(Math.max(Math.round(sx.getPixelForValue(i)), Math.ceil(a.left) + (w - 1) / 2), Math.floor(a.right) - (w + 1) / 2); // prettier-ignore
         const yo = sy.getPixelForValue(k.o[i]);
         const yc = sy.getPixelForValue(k.c[i]);
         const top = Math.min(yo, yc);
@@ -286,7 +291,7 @@ export function candlePlugin(get, colors) {
         c.moveTo(x + 0.5, sy.getPixelForValue(k.h[i]));
         c.lineTo(x + 0.5, sy.getPixelForValue(k.l[i]));
         c.stroke();
-        const left = x + 0.5 - w / 2;
+        const left = x - (w - 1) / 2;
         if (k.prov?.[i] && w >= 3) {
           c.fillStyle = col.bg ?? "transparent";
           c.fillRect(left, top, w, hgt);
