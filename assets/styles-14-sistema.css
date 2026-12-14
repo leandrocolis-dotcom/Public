@@ -388,3 +388,245 @@ td,
 .cv-plan li {
   overflow-wrap: anywhere;
 }
+
+/* ── Coluna com largura escolhida pelo usuário (col-resize.js): o texto que não cabe corta com … ── */
+html table.crz-fix > :is(thead, tbody, tfoot) > tr > :is(td, th),
+html table.crz-fix > tr > :is(td, th) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: none;
+}
+
+/* ── Velas · múltiplos tempos (MTFA, 14/12/2026, assets/mtfa.js): faixa compacta, 5 min em destaque ── */
+.mt-ultra {
+  margin: 6px 0;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+.mt-ultra b {
+  color: var(--text);
+  font-weight: 600;
+}
+.mt-diag {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 6px 12px;
+  margin: 6px 0;
+}
+.mt-diag span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.mt-diag small,
+.mt-chip small {
+  color: var(--text-3);
+  font-size: 0.7rem;
+}
+.mt-txt {
+  margin: 4px 0 8px;
+  font-size: 0.85rem;
+}
+.mt-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 6px 0 10px;
+}
+.mt-chip {
+  display: inline-flex;
+  flex-direction: column;
+  min-width: 0;
+  max-width: 100%;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-size: 0.8rem;
+}
+.mt-chip b {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.mt-chip.up b,
+.mt-diag .up,
+.mt-map .up,
+.mt-sc.up > b {
+  color: var(--buy);
+}
+.mt-chip.dn b,
+.mt-diag .dn,
+.mt-map .dn,
+.mt-sc.dn > b {
+  color: var(--sell);
+}
+.mt-chip.warn b {
+  color: var(--warn, #e0b84f);
+}
+.mt-chip.info b {
+  color: var(--accent);
+}
+.mt-chip.na b,
+.mt-chip.flat b {
+  color: var(--text-2);
+}
+.mt-gauge {
+  position: relative;
+  display: block;
+  width: 90px;
+  height: 6px;
+  margin-top: 3px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, var(--sell), var(--line) 50%, var(--buy));
+}
+.mt-gauge i {
+  position: absolute;
+  top: -3px;
+  width: 2px;
+  height: 12px;
+  margin-left: -1px;
+  background: var(--text);
+}
+.cv-f.mt-main {
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
+  border-radius: 8px;
+}
+.mt-role {
+  color: var(--text-3);
+}
+.mt-prov {
+  font-style: italic;
+  opacity: 0.85;
+}
+.mt-lv {
+  margin: 2px 0;
+  font-size: 0.78rem;
+}
+.mt-lv .up {
+  color: var(--buy);
+}
+.mt-lv .dn {
+  color: var(--sell);
+}
+.mt-more {
+  margin-top: 8px;
+}
+.mt-more > summary {
+  cursor: pointer;
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  font-weight: 600;
+}
+.mt-map {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 0.82rem;
+}
+.mt-map li {
+  padding: 3px 6px;
+  border-left: 2px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.mt-map li.rule {
+  border-left-style: dashed;
+  font-weight: 600;
+}
+.mt-map li.mt-now {
+  border-left: 3px solid var(--accent);
+  background: var(--surface-2, transparent);
+}
+.mt-map small {
+  color: var(--text-3);
+}
+.mt-scs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 8px;
+}
+.mt-sc {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px;
+  font-size: 0.82rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.mt-sc p {
+  margin: 4px 0;
+}
+.mt-risk,
+.mt-ev {
+  margin: 4px 0;
+  padding-left: 18px;
+  font-size: 0.82rem;
+}
+.mt-sim,
+.mt-w {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 6px 10px;
+  align-items: end;
+}
+.mt-sim label,
+.mt-w label {
+  display: flex;
+  flex-direction: column;
+  font-size: 0.75rem;
+  color: var(--text-3);
+}
+.mt-sim input,
+.mt-sim select,
+.mt-w input {
+  min-height: 40px;
+  min-width: 0;
+}
+.mt-simout {
+  grid-column: 1 / -1;
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+.mt-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.82rem;
+}
+
+/* Hierarquia pelo arrasto (14/12/2026): sub-aba ↔ menu principal. Barra de destino realçada, marcador de entrada
+   e a aba de origem esmaecida; o marcador não ocupa mais que uma aba e nunca cruza texto (quebra com …). */
+[data-order-key].st-target {
+  outline: 2px dashed var(--accent, currentColor);
+  outline-offset: 2px;
+  border-radius: 10px;
+}
+[data-order-key] > .st-drag.st-out {
+  opacity: 0.35;
+}
+.st-ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  min-height: 32px;
+  max-width: 140px;
+  padding: 0 10px;
+  border: 1.5px dashed var(--accent, currentColor);
+  border-radius: 8px;
+  color: var(--accent, currentColor);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--accent, #888) 12%, transparent);
+}
+#tabs > .st-ghost {
+  display: flex;
+  max-width: none;
+  margin: 2px 0;
+}

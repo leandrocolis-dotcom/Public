@@ -17,6 +17,7 @@ const ICONS = {
   entry: svg('<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>'),
   gear: svg('<circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'),
   pulse: svg('<path d="M3 12h3.5l2.5-6 4 12 2.5-6H21"/>'),
+  page: svg('<rect x="5" y="3" width="14" height="18" rx="2.5"/><path d="M9 8h6M9 12h6M9 16h3"/>'),
   reload: svg('<path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/>'),
 }; // prettier-ignore
 
@@ -39,7 +40,9 @@ function groupButton(g, i, current, prefs, kbd) {
   const last = prefs.groupLast?.[g.id];
   const vis = visibleTabs(g.tabs);
   const tab = on ? current : vis.includes(last) ? last : vis[0];
-  return `<button class="tab" role="tab" data-tab="${tab}" data-gid="${g.id}" aria-selected="${on}" title="${esc(`${g.label}: ${g.q}`)}">${ICONS[GROUP_ICON[g.id]] ?? ""}<span class="lb">${esc(g.label)}</span>${kbd ? `<kbd>${i + 1}</kbd>` : ""}</button>`;
+  const solo = g.tabs.length === 1 ? ' data-solo="1"' : "";
+  const hint = solo ? " · arraste para a barra de sub-abas para virar sub-aba" : "";
+  return `<button class="tab" role="tab" data-tab="${tab}" data-gid="${g.id}"${solo} aria-selected="${on}" title="${esc(`${g.label}: ${g.q}${hint}`)}">${ICONS[GROUP_ICON[g.id]] ?? (g.solo ? ICONS.page : "")}<span class="lb">${esc(g.label)}</span>${kbd ? `<kbd>${i + 1}</kbd>` : ""}</button>`;
 }
 
 /** innerHTML só se o conteúdo mudou (guarda a última string no próprio elemento). */
@@ -107,7 +110,7 @@ export function subNavHtml(groups, tabs, info, current, prefs = {}) {
         })
         .join("")}</nav>`
     : "";
-  return `<div class="subnav${seg ? ` mkt-${seg.id}` : ""}">${sides}<nav class="subtabs" role="tablist" data-order-key="${key}" title="Arraste uma aba para mudar a ordem" aria-label="${esc(seg ? `${g.label} ${seg.label}` : g.label)}">${list
+  return `<div class="subnav${seg ? ` mkt-${seg.id}` : ""}">${sides}<nav class="subtabs" role="tablist" data-order-key="${key}" title="Arraste uma aba para mudar a ordem, ou para o menu principal para virar seção" aria-label="${esc(seg ? `${g.label} ${seg.label}` : g.label)}">${list
     .map(
       (id) =>
         `<button class="subtab" role="tab" data-tab="${id}" aria-selected="${id === current}">${esc(name[id])}</button>`,

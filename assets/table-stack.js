@@ -58,6 +58,11 @@ export function stackTables(root) {
   for (const table of root.querySelectorAll("table")) {
     const wrap = table.closest(WRAP);
     if (!wrap || table.matches(SKIP)) continue;
+    // largura escolhida pelo usuário (col-resize.js) no computador: rola de lado, não vira blocos
+    if (w > 700 && table.classList.contains("crz-fix")) {
+      table.classList.remove("tstk");
+      continue;
+    }
     if (table.classList.contains("tstk") && +table.dataset.tstkW !== w) {
       table.classList.remove("tstk"); // a janela mudou de largura: mede de novo sem os blocos
     }
