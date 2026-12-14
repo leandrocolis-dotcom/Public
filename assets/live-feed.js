@@ -79,8 +79,9 @@ export const STREAM_GRACE_S = 10;
 /** `cur` traz negócio do streamer (st/sx) e `q` (robô) não é claramente posterior a ele? */
 export function streamFresher(cur, q) {
   const near = (s, t) => Number.isFinite(s) && Number.isFinite(t) && t <= s + STREAM_GRACE_S;
-  const reg = near(cur.st, q.t) && q.t >= cur.t && q.p !== cur.p;
-  const ext = near(cur.sx, q.xt) && q.xt >= cur.xt && q.xp !== cur.xp;
+  // q do próprio streamer (traz st/sx) nunca é barrado: só o pacote do robô
+  const reg = !Number.isFinite(q.st) && near(cur.st, q.t) && q.t >= cur.t && q.p !== cur.p;
+  const ext = !Number.isFinite(q.sx) && near(cur.sx, q.xt) && q.xt >= cur.xt && q.xp !== cur.xp;
   return reg || ext;
 }
 

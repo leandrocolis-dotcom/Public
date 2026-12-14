@@ -253,5 +253,8 @@ describe("streamer do Yahoo: correções do QA (14/12/2026)", () => {
     const d = mergeQuotes(pp, { SOXL: { p: 32, t: 900, xp: 32.4, xt: 1004, xk: "post" } }, "rest")
       .quotes.SOXL;
     expect(d).toMatchObject({ xp: 32.5, xt: 1000 });
+    // negócio novo do próprio streamer passa na hora (não é barrado pela janela)
+    const e = mergeQuotes(prev, { SOXL: { p: 32.3, t: 1001, st: 1001, pc: 31 } }).quotes.SOXL;
+    expect(e).toMatchObject({ p: 32.3, t: 1001, st: 1001 });
   });
 });
