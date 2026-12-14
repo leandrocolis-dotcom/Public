@@ -25,6 +25,7 @@ import {
   withLiveBar,
   withLiveDay,
 } from "./candles.js";
+import { cdlAt } from "./cdl.js";
 import { candlePatterns, rsi } from "./ta.js";
 
 export const FRAMES = [
@@ -259,7 +260,12 @@ export function readFrame(cd, cfg = READ_CFG) {
   const pressure = 0.5 * dir * Math.min(bodyAtr, 1.5) + (pos - 0.5) + 0.6 * (struct === "up" ? 1 : struct === "down" ? -1 : 0) + 0.5 * patSum; // prettier-ignore
   const ctl = ctlOf(pressure);
   const last = { dir, bodyAtr, pos, size, o: k.o[i], h: k.h[i], l: k.l[i], c: k.c[i], s: k.s[i] };
-  return { ok: true, t: k.t[i], unit, pats: shown, last, struct, move, volRel, pressure, ctl, text: frameText({ pats: shown, last, struct, move, volRel }), now }; // prettier-ignore
+  // padrões no padrão TA-Lib (assets/cdl.js) na última vela fechada, com o contexto do movimento anterior
+  // (Nison: reversão de alta só vale "após queda"); só descrição, fora da pressão/score (regras de 14/12 intactas)
+  const ctx =
+    move <= -cfg.trendK ? "após queda" : move >= cfg.trendK ? "após alta" : "sem tendência";
+  const cdl = cdlAt(k, i).map((p) => ({ ...p, ctx }));
+  return { ok: true, t: k.t[i], unit, cdl, pats: shown, last, struct, move, volRel, pressure, ctl, text: frameText({ pats: shown, last, struct, move, volRel }), now }; // prettier-ignore
 }
 
 /** Frase da vela fechada: padrão (ou descrição da vela) + contexto + volume. */
