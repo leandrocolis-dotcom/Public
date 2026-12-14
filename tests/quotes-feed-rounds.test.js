@@ -78,7 +78,7 @@ beforeAll(async () => {
   });
   globalThis.Deno = {
     env: {
-      get: (k) => ({ SUPABASE_SERVICE_ROLE_KEY: "k", SUPABASE_URL: SB, FEED_SECRET: "s3", FEED_ROUNDS: "3", FEED_GAP_MS: "60" })[k], // prettier-ignore
+      get: (k) => ({ SUPABASE_SERVICE_ROLE_KEY: "k", SUPABASE_URL: SB, FEED_SECRET: "s3", FEED_ROUNDS: "4", FEED_GAP_MS: "60" })[k], // prettier-ignore
     },
     serve: (h) => (handler = h),
   };
@@ -97,8 +97,8 @@ afterAll(() => {
 describe("quotes-feed: 3 rodadas por chamada (latência, 14/12/2026)", () => {
   it("instância nova: 1ª rodada só a quente (1 consulta), 2ª completa, 3ª quente", async () => {
     const r = await call();
-    expect(r.rounds).toBe(3);
-    expect(r.each).toEqual(["hot", "full", "hot"]);
+    expect(r.rounds).toBe(4);
+    expect(r.each).toEqual(["hot", "full", "hot", "hot"]);
     expect(log.yahoo[0].length).toBeLessThanOrEqual(60);
     expect(log.yahoo.length).toBeGreaterThan(3);
     // a foto completa só é gravada depois da rodada completa (a quente sozinha teria ~10 ativos)

@@ -125,9 +125,11 @@ async function broadcast(payload: unknown) {
 // Rodadas por chamada (14/12/2026, medição da latência: o pg_cron chama a cada 15 s, mas com horários tortos uma de
 // cada 4 chamadas caía na trava e o intervalo real era de 22 s, p90 32 s). Agora cada chamada faz ROUNDS rodadas a
 // cada ROUND_GAP (camada quente a cada 5 s; a morna segue a cada 60 s), com o mesmo número de chamadas da função.
-const ROUNDS = Math.max(1, Number(Deno.env.get("FEED_ROUNDS") ?? 3) || 3); // teste roda com 1
+const ROUNDS = Math.max(1, Number(Deno.env.get("FEED_ROUNDS") ?? 4) || 4); // teste roda com 1
 const ROUND_GAP = Number(Deno.env.get("FEED_GAP_MS") ?? 5_000) || 5_000; // teste usa um intervalo curto
-const CLAIM_GAP = 13_000; // a chamada seguinte (15 s) só assume depois que as 3 rodadas (0, 5 e 10 s) terminaram
+// trava de 9 s: o pg_cron chega em rajadas tortas (medido: 12, 16, 29 s entre chamadas); quem chega depois de 9 s
+// assume e a chamada anterior para na próxima rodada (lê claimed_at antes de cada rodada extra)
+const CLAIM_GAP = 9_000;
 let instRounds = 0; // rodadas desta instância (0 = acabou de nascer: começa pela camada quente)
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 type Last = { claimed_at: string; stats?: Record<string, unknown> } | null;
@@ -144,6 +146,7 @@ async function run(force: boolean) {
     const left = t0 + k * ROUND_GAP - Date.now();
     if (left < ROUND_GAP / 5) break; // rodada anterior lenta: não invade a próxima chamada
     await wait(left);
+    if (await newerClaim(t0)) break; // outra chamada assumiu: ela segue com as rodadas
     const s = feedSession(Date.now());
     if (s === null && !force) break;
     try {
@@ -157,6 +160,16 @@ async function run(force: boolean) {
     rounds: out.length,
     each: out.map((r) => r?.tier ?? r?.error ?? r?.idle ?? null),
   };
+}
+
+/** Outra chamada marcou claimed_at depois de `t0`? (falha de leitura = não: segue rodando) */
+async function newerClaim(t0: number) {
+  try {
+    const r = (await rest("pendulo_quotes?id=eq.1&select=claimed_at"))?.[0];
+    return !!r && new Date(r.claimed_at).getTime() > t0;
+  } catch {
+    return false;
+  }
 }
 
 async function claim(force: boolean, now: number) {
