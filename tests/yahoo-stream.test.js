@@ -43,7 +43,11 @@ describe("streamer do Yahoo", () => {
   });
   it("pregão: preço e hora; nunca volta no tempo; salto absurdo fora", () => {
     const cur = { p: 100, t: 1000, pc: 99 };
-    expect(tickPatch(cur, { price: 100.5, time: 1001_000, mh: 1 })).toEqual({ p: 100.5, t: 1001 });
+    expect(tickPatch(cur, { price: 100.5, time: 1001_000, mh: 1 })).toEqual({
+      p: 100.5,
+      t: 1001,
+      st: 1001,
+    });
     expect(tickPatch(cur, { price: 100.5, time: 999_000, mh: 1 })).toBeNull();
     expect(tickPatch(cur, { price: 140, time: 1001_000, mh: 1 })).toBeNull();
     expect(tickPatch(null, { price: 1, time: 1_000_000, mh: 1 })).toBeNull();
@@ -63,7 +67,7 @@ describe("streamer do Yahoo", () => {
       { id: "NVDA", price: 180.5, time: 20_000, mh: 1 },
       { id: "XXX", price: 5, time: 30_000, mh: 1 },
     ]);
-    expect(out).toEqual({ NVDA: { p: 181, t: 30 } });
+    expect(out).toEqual({ NVDA: { p: 181, t: 30, st: 30 } });
   });
   it("só ações/ETFs dos EUA", () => {
     expect(streamable("SOXL")).toBe(true);
@@ -228,5 +232,26 @@ describe("streamer do Yahoo: correções do QA (14/12/2026)", () => {
     vi.useRealTimers();
     expect(at.length).toBeGreaterThanOrEqual(4); // ~2 s / 400 ms (fixo de 1,5 s daria 2)
     for (let k = 1; k < at.length; k++) expect(at[k] - at[k - 1]).toBeGreaterThanOrEqual(400);
+  });
+  it("pacote do robô com hora à frente e preço velho não desfaz o negócio do streamer", async () => {
+    const { mergeQuotes } = await import("../assets/live-feed.js");
+    const prev = { quotes: { SOXL: { p: 32.2778, t: 1000, st: 1000, pc: 31 } } };
+    // robô: hora do REST 2 s à frente, mas o último negócio que ele viu era 32,27
+    const a = mergeQuotes(prev, { SOXL: { p: 32.27, t: 1002, pc: 31.1, v: 9 } }, "rest").quotes
+      .SOXL;
+    expect(a).toMatchObject({ p: 32.2778, t: 1000, pc: 31.1, v: 9 });
+    // passado o prazo (robô claramente posterior), o robô vale
+    const b = mergeQuotes(prev, { SOXL: { p: 32.4, t: 1015 } }, "rest").quotes.SOXL;
+    expect(b).toMatchObject({ p: 32.4, t: 1015 });
+    // mesmo preço: nada a proteger
+    const c = mergeQuotes(prev, { SOXL: { p: 32.2778, t: 1003 } }, "rest").quotes.SOXL;
+    expect(c.t).toBe(1003);
+    // pós: idem para xp/xt
+    const pp = {
+      quotes: { SOXL: { p: 32, t: 900, xp: 32.5, xt: 1000, sx: 1000, xk: "post", xc: 0.0156 } },
+    };
+    const d = mergeQuotes(pp, { SOXL: { p: 32, t: 900, xp: 32.4, xt: 1004, xk: "post" } }, "rest")
+      .quotes.SOXL;
+    expect(d).toMatchObject({ xp: 32.5, xt: 1000 });
   });
 });

@@ -89,7 +89,7 @@ export function tickPatch(cur, tick, cfg = STREAM_CFG) {
   if (tick.mh === 1) {
     const ref = cur.p;
     if (!(t >= (cur.t ?? 0)) || Math.abs(price / ref - 1) > cfg.maxJump) return null; // mesmo segundo: o mais novo
-    return { p: price, t };
+    return { p: price, t, st: t }; // st = hora do negócio do streamer (o robô não a sobrescreve)
   }
   if (![0, 2, 3].includes(tick.mh)) return null;
   const reg = cur.p;
@@ -97,7 +97,7 @@ export function tickPatch(cur, tick, cfg = STREAM_CFG) {
     return null;
   // 3 = "estendido" sem dizer qual: antes do meio-dia de NY é pré, depois é pós
   const pre = tick.mh === 0 || (tick.mh === 3 && nyHour(tick.time) < 12);
-  return { xk: pre ? "pre" : "post", xp: price, xt: t, xc: price / reg - 1 };
+  return { xk: pre ? "pre" : "post", xp: price, xt: t, xc: price / reg - 1, sx: t };
 }
 
 /** Junta vários negócios do mesmo ativo (fica o mais novo) sobre as cotações `quotes` (puro). */
