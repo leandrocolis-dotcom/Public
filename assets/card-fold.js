@@ -29,7 +29,8 @@ const HEAD = ":scope > h2, :scope > h3, :scope > .lab, :scope > .pf-btg-head, :s
 
 /** Depois de cada render: põe os botões e aplica o estado salvo. Só nas abas da Carteira. */
 export function foldCards(root, tab) {
-  if (!root || !["wallet", "ifr"].includes(groupOf(tab)?.id)) return; // Carteira e aba IFR (10/12/2026)
+  const g = groupOf(tab); // seção promovida pelo usuário segue a regra da seção de origem (`base`)
+  if (!root || !["wallet", "ifr"].includes(g?.base ?? g?.id)) return; // Carteira e aba IFR (10/12/2026)
   const saved = state.prefs.walletFold ?? {};
   const cards = [...root.querySelectorAll(QUAD)].filter(
     // avisos fecháveis (.dismissible) já têm o ✕ no mesmo canto: não recebem –/Σ (ficavam um em cima do outro)

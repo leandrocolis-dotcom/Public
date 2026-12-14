@@ -172,12 +172,57 @@ export function initDashLayout(rerender) {
 }
 
 let tabsOn = false;
+
+/** Barra (menu principal ou sub-abas) é vertical? (menu lateral do computador). */
+const isVert = (nav) => {
+  const [k0, k1] = [...nav.children].filter((b) => !b.classList.contains("st-ghost"));
+  if (!k0 || !k1) return nav.id === "tabs";
+  const a = k0.getBoundingClientRect();
+  const b = k1.getBoundingClientRect();
+  return Math.abs(b.top - a.top) > Math.abs(b.left - a.left);
+};
+
+/**
+ * Outra barra sob o ponteiro, para mudar a hierarquia (14/12/2026): sub-aba → menu principal (#tabs/#dock) e
+ * seção de uma tela só (data-solo) → barra de sub-abas aberta. Só barras visíveis; 14 px de folga.
+ */
+function crossNav(nav, tab, x, y) {
+  const sub = nav.classList.contains("subtabs");
+  if (!sub && tab.dataset.solo !== "1") return null;
+  const sel = sub ? '[data-order-key="groups"]' : ".subtabs[data-order-key]";
+  return (
+    [...document.querySelectorAll(sel)].find((n) => {
+      if (n === nav) return false;
+      const r = n.getBoundingClientRect();
+      if (!r.width || !r.height) return false;
+      return x >= r.left - 14 && x <= r.right + 14 && y >= r.top - 14 && y <= r.bottom + 14;
+    }) ?? null
+  );
+}
+
+/** Põe o marcador de onde a aba vai entrar na barra de destino. */
+function placeGhost(target, ghost, x, y) {
+  const vert = isVert(target);
+  const p = vert ? y : x;
+  const [lo, hi] = vert ? ["top", "bottom"] : ["left", "right"];
+  const kids = [...target.children].filter((b) => b !== ghost);
+  const next = kids.find((b) => {
+    const r = b.getBoundingClientRect();
+    return p < (r[lo] + r[hi]) / 2;
+  });
+  if (next) {
+    if (ghost.nextSibling !== next) next.before(ghost);
+  } else if (target.lastElementChild !== ghost) target.append(ghost);
+}
+
 /**
  * Sub-abas (Carteira, Oportunidades…): arrastar uma aba muda a ordem. Mouse/caneta: arrasta direto;
  * dedo: segura ~0,35 s e arrasta (o toque rápido abre a aba e o arrasto curto rola a barra, como antes).
  * onSave(key, ids) grava a ordem; o render espera até soltar (holdRender).
+ * onMove({ tab, key, ids, at }) (14/12/2026): a aba foi solta em OUTRA barra: key = "groups" (vira seção) ou a
+ * chave da barra de sub-abas (vira sub-aba); ids = ordem da barra de destino sem ela; at = posição de entrada.
  */
-export function initTabDrag(onSave) {
+export function initTabDrag(onSave, onMove) {
   if (tabsOn || typeof document === "undefined") return;
   tabsOn = true;
   let live = false; // arrasto em curso: bloqueia a rolagem por toque
@@ -203,8 +248,20 @@ export function initTabDrag(onSave) {
     const tab = e.target.closest(".subtabs[data-order-key] > .subtab, [data-order-key] > .tab");
     if (!tab) return;
     const nav = tab.parentElement;
-    const [k0, k1] = nav.children;
-    const vert = !!k1 && Math.abs(k1.getBoundingClientRect().top - k0.getBoundingClientRect().top) > Math.abs(k1.getBoundingClientRect().left - k0.getBoundingClientRect().left); // prettier-ignore
+    const vert = isVert(nav);
+    let target = null; // outra barra (mudança de hierarquia)
+    const ghost = document.createElement("span");
+    ghost.className = "st-ghost";
+    ghost.setAttribute("aria-hidden", "true");
+    ghost.textContent = (tab.querySelector(".lb") ?? tab).textContent;
+    const setTarget = (t) => {
+      if (t === target) return;
+      target?.classList.remove("st-target");
+      target = t;
+      if (t) t.classList.add("st-target");
+      else ghost.remove();
+      tab.classList.toggle("st-out", !!t);
+    };
     const x0 = e.clientX;
     const y0 = e.clientY;
     const touch = e.pointerType === "touch";
@@ -234,6 +291,14 @@ export function initTabDrag(onSave) {
         nav.classList.add("st-dragging");
       }
       ev.preventDefault();
+      if (onMove) {
+        const t = crossNav(nav, tab, ev.clientX, ev.clientY);
+        setTarget(t);
+        if (t) {
+          placeGhost(t, ghost, ev.clientX, ev.clientY);
+          return;
+        }
+      }
       const r0 = nav.getBoundingClientRect();
       if (!vert && ev.clientX < r0.left + 30) nav.scrollLeft -= 12;
       else if (!vert && ev.clientX > r0.right - 30) nav.scrollLeft += 12;
@@ -255,6 +320,13 @@ export function initTabDrag(onSave) {
       document.removeEventListener("pointercancel", cancel);
       tab.classList.remove("st-drag");
       nav.classList.remove("st-dragging");
+      const drop = target;
+      const at = drop ? [...drop.children].indexOf(ghost) : -1;
+      const others = drop
+        ? [...drop.children].filter((b) => b !== ghost).map((b) => b.dataset.gid ?? b.dataset.tab)
+        : null;
+      setTarget(null);
+      ghost.remove();
       const was = live;
       live = false;
       if (!dragging) return;
@@ -267,10 +339,13 @@ export function initTabDrag(onSave) {
         };
         document.addEventListener("click", stop, { capture: true, once: true });
         setTimeout(() => document.removeEventListener("click", stop, { capture: true }), 400);
-        onSave(
-          nav.dataset.orderKey,
-          [...nav.children].map((b) => b.dataset.gid ?? b.dataset.tab),
-        );
+        if (drop && at >= 0)
+          onMove({ tab: tab.dataset.tab, key: drop.dataset.orderKey, ids: others, at });
+        else
+          onSave(
+            nav.dataset.orderKey,
+            [...nav.children].map((b) => b.dataset.gid ?? b.dataset.tab),
+          );
       }
       const fn = afterDrag;
       afterDrag = null;

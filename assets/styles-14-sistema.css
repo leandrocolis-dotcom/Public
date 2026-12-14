@@ -388,3 +388,38 @@ td,
 .cv-plan li {
   overflow-wrap: anywhere;
 }
+
+/* Hierarquia pelo arrasto (14/12/2026): sub-aba ↔ menu principal. Barra de destino realçada, marcador de entrada
+   e a aba de origem esmaecida; o marcador não ocupa mais que uma aba e nunca cruza texto (quebra com …). */
+[data-order-key].st-target {
+  outline: 2px dashed var(--accent, currentColor);
+  outline-offset: 2px;
+  border-radius: 10px;
+}
+[data-order-key] > .st-drag.st-out {
+  opacity: 0.35;
+}
+.st-ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  min-height: 32px;
+  max-width: 140px;
+  padding: 0 10px;
+  border: 1.5px dashed var(--accent, currentColor);
+  border-radius: 8px;
+  color: var(--accent, currentColor);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--accent, #888) 12%, transparent);
+}
+#tabs > .st-ghost {
+  display: flex;
+  max-width: none;
+  margin: 2px 0;
+}
