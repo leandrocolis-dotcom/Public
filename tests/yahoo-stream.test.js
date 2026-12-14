@@ -88,6 +88,7 @@ describe("streamer do Yahoo: correções do QA (14/12/2026)", () => {
     const old = { fetched_at: "2026-12-14T14:30:00Z", count: 1, quotes: { SOXL: { p: 41.5, t: 1002, pc: 38, v: 10 } } }; // prettier-ignore
     // pacote da base mais velho que a busca, mas preço do streamer mais novo: o preço fica
     expect(mergeLive(fresh, old, "price").quotes.SOXL).toMatchObject({ p: 41.5, t: 1002, pc: 40 });
+    expect(mergeLive(fresh, { ...old, errors: ["velho"] }, "price")).toMatchObject({ fetched_at: fresh.fetched_at, errors: undefined }); // prettier-ignore
     // pré já vencido da base antiga não volta
     const pre = { ...old, quotes: { SOXL: { p: 41.5, t: 1002, xp: 39, xt: 500, xk: "pre" } } };
     expect(mergeLive(fresh, pre, "price").quotes.SOXL.xp).toBeUndefined();

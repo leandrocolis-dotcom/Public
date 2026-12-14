@@ -2,7 +2,8 @@
 // posição da carteira, em tempo real. Contas puras em assets/candle-read.js; aqui só a busca e o desenho.
 // Descrição do que está acontecendo, não sinal (padrões reprovados como previsão: docs/ESTUDO-CANDLES-REVERSAO.md).
 import { barsKey, seriesAnywhere, useBars } from "./bars-hub.js";
-import { CONTROL, FRAMES, buildFrames, levels, readFrame, toneOf } from "./candle-read.js";
+import { CONTROL, DAY_FRAME, FRAMES, buildFrames, dayFrame, levels, openOf, readFrame, toneOf } from "./candle-read.js"; // prettier-ignore
+import { fetchJSON } from "./net.js";
 import {
   BAND_TXT,
   MTFA_CFG,
@@ -57,6 +58,7 @@ function seriesFor(syms, win) {
 
 const pctS = (x, d = 2) => (x == null ? "–" : pctF(x, d));
 const pxS = (x) => (x == null ? "–" : num(x, x >= 1000 ? 0 : x >= 10 ? 2 : 3));
+const ddmm = (t) => new Date(t * 1000).toLocaleDateString("pt-BR", { timeZone: "America/New_York", day: "2-digit", month: "2-digit" }); // prettier-ignore
 const hhmm = (t) => new Date(t * 1000).toLocaleTimeString("pt-BR", { timeZone: "America/New_York", hour: "2-digit", minute: "2-digit" }); // prettier-ignore
 const SES = { pre: "pré", post: "pós", reg: "", night: "noite" };
 
@@ -216,9 +218,11 @@ function rsiLine(r) {
 
 function frameCell(f, cd, r, px, a) {
   const main = f.id === "m5";
-  const head = `<div class="cv-fh"><b>${f.label}</b> <small class="mt-role">${ROLE[f.id]}</small>${r?.ok ? `<small>fechada ${hhmm(r.t)}${SES[r.last.s] ? ` · ${SES[r.last.s]}` : ""}</small>` : ""}</div>`; // prettier-ignore
-  const cls = `cv-f${main ? " mt-main" : ""}`;
-  if (!r) return `<div class="${cls}">${head}${miniSvg(cd)}<p class="muted">carregando…</p></div>`;
+  const day = f.id === "d1";
+  const when = !r?.ok ? "" : day ? `fechada ${ddmm(r.t)}` : `fechada ${hhmm(r.t)}${SES[r.last.s] ? ` · ${SES[r.last.s]}` : ""}`; // prettier-ignore
+  const head = `<div class="cv-fh"><b>${f.label}</b> <small class="mt-role">${ROLE[f.id] ?? "Contexto de vários dias (fora do score)"}</small>${when ? `<small>${when}</small>` : ""}</div>`; // prettier-ignore
+  const cls = `cv-f${main ? " mt-main" : ""}${day ? " cv-day1" : ""}`;
+  if (!r) return `<div class="${cls}">${head}${miniSvg(cd)}<p class="muted">${day && a.d1done ? "sem velas diárias na fonte" : "carregando…"}</p></div>`; // prettier-ignore
   const now = r.now ? `<p class="cv-now mt-prov ${r.now.chg > 0 ? "up" : r.now.chg < 0 ? "dn" : ""}">Provisória: ${r.now.chg > 0 ? `alta ${pctS(r.now.chg)}` : r.now.chg < 0 ? `baixa ${pctS(r.now.chg)}` : "sem variação"}</p>` : ""; // prettier-ignore
   if (!r.ok) return `<div class="${cls}">${head}${miniSvg(cd)}<p class="muted">${esc(r.reason)}</p>${now}</div>`; // prettier-ignore
   const lv = levels(cd, px);
@@ -341,6 +345,40 @@ function bindOnce() {
 const HELP =
   "Análise em múltiplos tempos (60 → 30 → 5 → 1 min). Cada tempo é classificado pela leitura das velas FECHADAS (forte/leve compra, neutro, leve/forte venda). Score = 60 min × 25 + 30 min × 30 + 5 min × 35 + 1 min × 10 (−100 a +100): mede direção, não chance de acerto. Alinhamento = |score| ÷ soma das contribuições. Cenários são condicionais (se… então…), qualidade do setup 0–100 por lado. Regras registradas em 14/12/2026, sem backtest ainda: modo sombra. Material educativo, não é recomendação.";
 
+/** Velas diárias (1 ano com abertura/máxima/mínima) da carteira, uma busca por dia em lotes de 40. */
+const dayData = { key: "", series: {}, loading: false, failAt: 0 };
+function dailyFor(syms, now) {
+  const key = `${new Date(now).toISOString().slice(0, 10)}|${[...syms].sort().join(",")}`;
+  // falha de rede: tenta de novo em 60 s (antes marcava o dia como buscado e o Diário ficava "carregando…")
+  const due = dayData.key !== key && !dayData.loading && now - dayData.failAt > 60_000;
+  if (due && typeof window !== "undefined") {
+    dayData.loading = true;
+    const lots = [];
+    for (let i = 0; i < syms.length; i += 40) lots.push(syms.slice(i, i + 40));
+    Promise.all(
+      lots.map((l) =>
+        fetchJSON(`api/history?symbols=${encodeURIComponent(l.join(","))}&range=1y&ohlc=1`, {
+          bg: true,
+        }).catch(() => null),
+      ),
+    ) // prettier-ignore
+      .then((js) => {
+        if (!js.some((j) => j?.series)) {
+          dayData.failAt = Date.now();
+          return;
+        }
+        dayData.series = Object.assign({}, ...js.map((j) => j?.series ?? {}));
+        dayData.key = key;
+        dayData.failAt = 0;
+      })
+      .finally(() => {
+        dayData.loading = false;
+        rerender();
+      });
+  }
+  return { ...dayData, done: dayData.key === key };
+}
+
 /** Tela da aba Velas. */
 export function viewCandles(now = Date.now()) {
   bindOnce();
@@ -351,6 +389,7 @@ export function viewCandles(now = Date.now()) {
   const refs = [...new Set(syms.flatMap((s) => UNDERLYING[s]?.refs ?? []))];
   const c1 = seriesFor(syms, "c1");
   const m5 = seriesFor(syms, "rsix");
+  const day1 = dailyFor(syms, now);
   if (typeof window !== "undefined")
     fetchQuotes([...syms, ...refs], { id: "candles", ttl: 30_000 }).then((x) => x?.fetched && rerender()).catch(() => {}); // prettier-ignore
   const quoteChg = (s) => {
@@ -367,6 +406,13 @@ export function viewCandles(now = Date.now()) {
     const reads = Object.fromEntries(FRAMES.map((f) => [f.id, fr[f.id] ? readFrame(fr[f.id]) : null])); // prettier-ignore
     const px = lp?.px ?? row.price;
     const a = analyze({ sym, fr, reads, px, chg: row.dayPLPct, now, quoteChg });
+    // diário: mesma leitura das velas, só descrição (fora do score, dos cenários e dos alertas)
+    const q = hubQuote(sym);
+    fr.d1 = dayFrame(day1.series[sym], q, q?.t ? openOf(fr.m5 ?? m5.series[sym], new Date(q.t * 1000).toLocaleDateString("en-CA", { timeZone: "America/New_York" })) : null, ses === "open", now); // prettier-ignore
+    reads.d1 = fr.d1 ? readFrame(fr.d1) : null;
+    a.sig.d1 = signalOf(reads.d1);
+    a.rsis.d1 = fr.d1 ? rsiRead(fr.d1, reads.d1?.unit) : null;
+    a.d1done = day1.done;
     return { row, lp, fr, reads, a };
   });
   const sort = state.prefs.cvSort ?? "value";
@@ -375,7 +421,7 @@ export function viewCandles(now = Date.now()) {
   const cards = list.map(({ row, lp, fr, reads, a }) => {
     const sym = row.sym;
     const day = row.dayPLPct;
-    const cells = ORD_FR.map((f) => frameCell(f, fr[f.id], reads[f.id], a.px, a)).join("");
+    const cells = [DAY_FRAME, ...ORD_FR].map((f) => frameCell(f, fr[f.id], reads[f.id], a.px, a)).join(""); // prettier-ignore
     const upd = lp?.at ? hhmm(lp.at) : "–";
     const diagA = `<div class="mt-diag"><span><small>Tendência estrutural</small><b class="${toneV(a.sig.m60)}">${SIGTXT(a.sig.m60)}</b></span><span><small>Viés operacional</small><b class="${toneV(a.score)}">${esc(BAND_TXT[a.band])}</b></span><span><small>Momentum imediato</small><b class="${toneV(a.sig.m1)}">${SIGTXT(a.sig.m1)}</b></span><span><small>Alinhamento</small><b>${esc(a.align.label)}</b></span><span><small>Condição</small><b>${esc(a.sc.text)}</b></span></div><p class="mt-txt">${esc(diagnosis(a))}</p>`; // prettier-ignore
     return `<section class="card cv-card"><div class="cv-head"><button type="button" class="cv-sym" data-sym="${esc(sym)}">${esc(sym)}</button>${nameTip(row.name)}<span class="cv-px">US$ ${pxS(a.px)}${lp?.ses && lp.ses !== "reg" ? ` <small>${SES[lp.ses] ?? ""}</small>` : ""}</span><span class="cv-day ${day > 0 ? "up" : day < 0 ? "dn" : ""}">${pctS(day)}</span><small class="muted">atualizado ${upd} NY</small></div>${summaryLine(a)}${diagA}${stripHtml(a)}<div class="cv-grid">${cells}</div>
@@ -385,7 +431,10 @@ export function viewCandles(now = Date.now()) {
 <details class="mt-more" data-k="${a.sym}|sim"${openSet.has(`${a.sym}|sim`) ? " open" : ""}><summary>Simulador de risco e retorno</summary>${simHtml(a)}</details></section>`; // prettier-ignore
   });
   const sesTxt = ses === "open" ? "pregão" : ses === "pre" ? "pré-mercado (menor liquidez)" : ses === "post" ? "pós-mercado" : "mercado fechado (última leitura)"; // prettier-ignore
-  const loading = c1.loading || m5.loading ? ` · <span class="muted">carregando velas…</span>` : "";
+  const loading =
+    c1.loading || m5.loading || day1.loading
+      ? ` · <span class="muted">carregando velas…</span>`
+      : "";
   const sortSel = `<label class="mt-sort">Ordenar <select data-cvsort><option value="value"${sort === "value" ? " selected" : ""}>tamanho da posição</option><option value="score"${sort === "score" ? " selected" : ""}>|score|</option><option value="align"${sort === "align" ? " selected" : ""}>alinhamento</option><option value="quality"${sort === "quality" ? " selected" : ""}>qualidade</option></select></label>`; // prettier-ignore
-  return `<section class="card cv-top"><h2>Velas da carteira · múltiplos tempos ${it(HELP)}</h2><p class="muted" data-keep>${rows.length} posições · ${sesTxt}${loading} · 60 → 30 → 5 → 1 min; classe só com vela fechada.</p>${sortSel}<details class="mt-more" data-k="top|w"${openSet.has("top|w") ? " open" : ""}><summary>Pesos do score</summary>${weightsHtml()}</details><p class="cv-seal" data-keep>Regras registradas em 14/12/2026, sem backtest: modo sombra. Score mede direção, não chance de acerto. Material educativo, não é recomendação.</p></section>${cards.join("")}`; // prettier-ignore
+  return `<section class="card cv-top"><h2>Velas da carteira · múltiplos tempos ${it(HELP)}</h2><p class="muted" data-keep>${rows.length} posições · ${sesTxt}${loading} · Diário + 60 → 30 → 5 → 1 min; classe só com vela fechada; diário fora do score.</p>${sortSel}<details class="mt-more" data-k="top|w"${openSet.has("top|w") ? " open" : ""}><summary>Pesos do score</summary>${weightsHtml()}</details><p class="cv-seal" data-keep>Regras registradas em 14/12/2026, sem backtest: modo sombra. Score mede direção, não chance de acerto. Material educativo, não é recomendação.</p></section>${cards.join("")}`; // prettier-ignore
 }

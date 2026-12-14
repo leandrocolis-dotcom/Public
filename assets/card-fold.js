@@ -27,6 +27,17 @@ const NAME = {
 };
 const HEAD = ":scope > h2, :scope > h3, :scope > .lab, :scope > .pf-btg-head, :scope > .pf-bar, :scope > .pf-ph, :scope > header, :scope > .card-head, :scope > div:first-child > h3, :scope > div:first-child > h2"; // prettier-ignore
 
+/** Ticker do quadro quando ele é de um ativo só (data-sym, data-asym ou .cv-sym), ou null. */
+export function tickerOf(c) {
+  // só quadro de UM ativo: tabela com vários ativos não ganha o nome do primeiro
+  const set = new Set(
+    [...c.querySelectorAll(".cv-sym, [data-sym], [data-asym]")]
+      .map((el) => (el.dataset.sym || el.dataset.asym || el.textContent || "").trim())
+      .filter((t) => /^[A-Z0-9^][A-Z0-9.=^-]{0,11}$/.test(t)),
+  );
+  return set.size === 1 ? [...set][0] : null;
+}
+
 /** Depois de cada render: põe os botões e aplica o estado salvo. Só nas abas da Carteira. */
 export function foldCards(root, tab) {
   // pela seção de ORIGEM da aba: vale também com a aba promovida ou levada a outra seção (navMove, 14/12/2026)
@@ -43,14 +54,20 @@ export function foldCards(root, tab) {
   cards.forEach((c, i) => {
     const hd = c.querySelector(HEAD);
     const name = Object.keys(NAME).find((k) => c.classList.contains(k));
-    const key = foldKey(
-      tab,
-      (hd && (hd.querySelector("h2, h3, .lab, b, strong") ?? hd).textContent) ||
-        (name && NAME[name]),
-      i,
-    );
+    // quadro de um ativo sem título (ex. cartões da aba Velas): recolhido mostra o ticker, e o estado fica preso
+    // ao ativo, não à posição na lista (que muda com a ordenação) — pedido do usuário, 14/12/2026
+    const tk = hd ? null : tickerOf(c);
+    // ticker vai inteiro na chave (foldKey tira dígitos e "R": ARKK e AKK não podem dividir o estado)
+    const key = tk
+      ? `${tab}:@${tk.toLowerCase()}`
+      : foldKey(
+          tab,
+          (hd && (hd.querySelector("h2, h3, .lab, b, strong") ?? hd).textContent) ||
+            (name && NAME[name]),
+          i,
+        );
     c.classList.add("fold-q");
-    if (!hd) c.dataset.foldName = (name && NAME[name]) || "Quadro";
+    if (!hd) c.dataset.foldName = tk || (name && NAME[name]) || "Quadro";
     c.dataset.foldKey = key;
     hd?.classList.add("fold-hd");
     const hasSum = !!c.querySelector("table tfoot");
