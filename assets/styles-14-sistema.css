@@ -56,7 +56,7 @@ html:is([data-theme="cofre"], [data-theme="marfim"], [data-theme="onix"], [data-
     row-gap: 6px;
   }
   .fresh > span:nth-child(2).fresh-at {
-    flex: 1 1 auto;
+    flex: 0 1 auto;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -634,4 +634,21 @@ html table.crz-fix > tr > :is(td, th) {
 /* Números com largura fixa em todo o app (14/12/2026): preço ao vivo que muda de dígito não empurra o vizinho. */
 body {
   font-variant-numeric: tabular-nums;
+}
+
+/* ── Cabeçalho centralizado e enxuto (14/12/2026, pedido do usuário): detalhes no balão ── */
+.fresh,
+.fresh > .fresh-caps {
+  justify-content: safe center;
+}
+.fresh {
+  text-align: center;
+}
+.hd-cap .pf-zn {
+  display: none; /* faixa do regime fica no balão */
+}
+@media (max-width: 860px) {
+  .top-in {
+    justify-content: center;
+  }
 }

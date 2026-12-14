@@ -137,7 +137,7 @@ function headCaps(sess) {
   const pend = pendHeadHtml(state.flow, state.live?.quotes, sess);
   const p = state.valuation ? pnlHead() : null;
   const pnl = p
-    ? `<button type="button" class="hd-cap pnl-cap ${p.pnl > 0 ? "up" : p.pnl < 0 ? "dn" : ""}" data-tab="pnl" title="P&L de hoje da carteira do exterior (patrimônio agora − foto do BTG do dia anterior). Toque para abrir o P&L."><small>Exterior</small> <b>${usdS(p.pnl, 0)}</b> <small>${pctS(p.pct, 2)}</small></button>` // prettier-ignore
+    ? `<button type="button" class="hd-cap pnl-cap ${p.pnl > 0 ? "up" : p.pnl < 0 ? "dn" : ""}" data-tab="pnl" title="P&L de hoje do exterior: ${usdS(p.pnl, 0)} (${pctS(p.pct, 2)}) = saldo agora − saldo no fechamento anterior. Toque para abrir o P&L."><b>${usdS(p.pnl, 0)}</b> <small>${pctS(p.pct, 2)}</small></button>` // prettier-ignore
     : "";
   return pend + pnl;
 }
@@ -156,12 +156,11 @@ function renderFreshness() {
   const src = state.live
     ? `${state.feedDeferred ? "tempo real" : "ao vivo"} · ${state.live.count}${state.live.total ? `/${state.live.total}` : ""} cotações`
     : `arquivo publicado${state.liveError ? " (ao vivo indisponível)" : ""}`;
+  const tip = `${at ? `Cotação de ${fmtDT(at)} (Brasília) · ${ago(at)}. ` : ""}Fonte: ${src}.`;
   document.getElementById("freshness").innerHTML =
-    `<span class="pill ${f.level}${f.level === "ok" && sess === "closed" ? " closed" : ""}">${esc(sealLabel(f, sess, { mode: state.mode, live: !!state.live }))}</span>${
-      at
-        ? `<span class="fresh-at"><span class="fresh-lb">Cotação de </span><b>${fmtDT(at)}</b><span class="fresh-tz"> (Brasília)</span> · ${ago(at)}</span>`
-        : ""
-    }<span class="fresh-caps">${lagHtml()}${headCaps(sess)}</span><span class="muted fresh-src">${esc(src)}</span>${state.mode === "off" && sess === "open" ? `<span class="pill warn" title="Preços de pré/pós-mercado e futuros como proxy">Off market</span>` : ""}<span id="countdown" class="muted"></span>`;
+    `<span class="pill ${f.level}${f.level === "ok" && sess === "closed" ? " closed" : ""}" title="${esc(tip)}">${esc(sealLabel(f, sess, { mode: state.mode, live: !!state.live }))}</span>${
+      at ? `<span class="fresh-at" title="${esc(tip)}"><b>${fmtDT(at)}</b> · ${ago(at)}</span>` : ""
+    }<span class="fresh-caps">${lagHtml()}${headCaps(sess)}</span>${state.mode === "off" && sess === "open" ? `<span class="pill warn" title="Preços de pré/pós-mercado e futuros como proxy">Off</span>` : ""}<span id="countdown" class="muted" hidden></span>`;
 
   // Avisos sempre visíveis enquanto houver problema (o intradiário é sensível a atraso).
   const msgs = [];

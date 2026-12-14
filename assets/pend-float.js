@@ -69,7 +69,7 @@ export function pendHeadHtml(flow, quotes, ses) {
   } catch {
     /* sem barras: cápsula só com a nota */
   }
-  return `<button type="button" class="hd-cap" data-tab="home" title="Pêndulo do mercado: ${r.label} (${r.depth}). Toque para abrir a Início.">${pendFloatHtml(r, move, rev)}</button>`; // prettier-ignore
+  return `<button type="button" class="hd-cap" data-tab="home" title="Pêndulo do mercado: ${r.label} (${r.depth})${move != null && Number.isFinite(move) ? ` · ${move > 0 ? "+" : ""}${Math.round(move)} na última hora` : ""}. Toque para abrir a Início.">${pendFloatHtml(r, move, rev)}</button>`; // prettier-ignore
 }
 
 let el = null;
