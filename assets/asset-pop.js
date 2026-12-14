@@ -737,7 +737,7 @@ function pinch() {
   bindPinch(
     el,
     () => globalThis.Chart?.getChart?.(el),
-    (z) => applyZoom({ ...z, sess: null }),
+    (z) => applyZoom({ ...z, sess: null, fit: false }),
   );
   bindChartFull(el);
   bindCandle(el);
@@ -815,7 +815,7 @@ const candleColors = () => {
 };
 
 /** Velas da janela intraday (mesmas barras da linha + preço ao vivo). 1min = sempre 1 min; 1D/5D adaptam 5/15/30/60 min. */
-function intraCandles(j, s, win, all = false) {
+function intraCandles(j, s, win, all = false, sel = null) {
   if (!j?.bars?.o?.length || !s.idx?.length) return null;
   const gmt = j.gmtoffset ?? 0;
   const step = win === "1min" ? 60 : 300;
@@ -828,9 +828,12 @@ function intraCandles(j, s, win, all = false) {
   if (s.live) cd = withLiveBar(cd, { p: s.close.at(-1), t: s.t.at(-1), s: s.sess?.at(-1) }, step, gmt); // prettier-ignore
   cd = markForming(cd, step, now);
   let span = step;
-  if (win !== "1min" || all) {
-    // 1min com "↺ Tudo": o dia inteiro de 1 min não cabe; o tempo da vela sobe como nas outras janelas
-    const opts = [...new Set([step, 300, 900, 1800, 3600, 7200, 14400])].map((sp) => [sp, sp === step ? cd.t.length : aggregate(cd, sp, gmt, anchor).t.length]); // prettier-ignore
+  if (win !== "1min" || all || sel?.length) {
+    // 1min com "↺ Tudo" ou uma sessão inteira: não cabe em 1 min; o tempo da vela sobe como nas outras janelas.
+    // Com sessão escolhida, conta só as velas dela (são as que ficam na tela)
+    const vis = (c) =>
+      sel?.length ? c.s.filter((x) => sel.includes(nightToPost(x))).length : c.t.length;
+    const opts = [...new Set([step, 300, 900, 1800, 3600, 7200, 14400])].map((sp) => [sp, vis(sp === step ? cd : aggregate(cd, sp, gmt, anchor))]); // prettier-ignore
     span = pickFrame(opts, plotWidth(), MIN_SLOT);
     if (span !== step) cd = markForming(aggregate(cd, span, gmt, anchor), span, now);
   }
@@ -917,7 +920,8 @@ function drawIntra(sym, j, win) {
     return;
   }
   const all = win === "1min" && zoom?.win === win && !!zoom.all;
-  const k = candleOn() ? intraCandles(j, s, win, all) : null;
+  const sel = zoom?.win === win && zoom.sess?.length ? zoom.sess : null;
+  const k = candleOn() ? intraCandles(j, s, win, all, sel) : null;
   frameZoom(win, k ? `i${k.span}` : "line");
   // série do gráfico: a linha (barras + preço ao vivo) ou as velas
   const v = k ? { labels: k.labels, close: k.c, sess: k.s, t: k.rsiT } : s;
@@ -933,10 +937,19 @@ function drawIntra(sym, j, win) {
     if (sp) zoom = { ...zoom, ...sp, n: v.close.length };
   }
   const n = v.close.length;
-  if (k && win === "1min" && zoom?.win !== win) {
-    // 1min em velas: abre nas últimas que cabem (o dia inteiro de 1 min não cabe na tela); "↺ Tudo" mostra o resto
-    const fit = Math.floor(plotWidth() / ONE_MIN_SLOT);
-    if (n > fit) zoom = { win, min: n - fit, max: n - 1, n, sess: null, fk: `i${k.span}` };
+  if (k && win === "1min" && !all && (zoom?.win !== win || (zoom.fit && !zoom.sess?.length))) {
+    // 1min em velas: as últimas que cabem com 6 px (o dia inteiro de 1 min não cabe na tela), refeito a cada
+    // redesenho e quando a largura muda; "↺ Tudo" agrupa para caber e a pinça vale até trocar de janela
+    const fit = Math.max(1, Math.floor(plotWidth() / ONE_MIN_SLOT));
+    zoom = {
+      win,
+      min: Math.max(0, n - fit),
+      max: n - 1,
+      n,
+      sess: null,
+      fk: `i${k.span}`,
+      fit: true,
+    };
   }
   const z = zoomFor(win, n);
   const base = (i) => EXT_COLOR(s.sess[i]) ?? (up ? pal().buy : pal().sell);
@@ -1240,7 +1253,7 @@ export function mountAssetPanel(sym, local, extra = {}) {
           sess: run ? sel : null,
           ...(run ?? { min: 0, max: n - 1 }),
           n,
-          all: k === "all",
+          all: k === "all" || !sel.length,
         };
         return current?.go?.(current.win);
       }
