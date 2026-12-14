@@ -832,7 +832,7 @@ export function viewDash(ctx) {
   return `
   <div class="dash">
     <div class="dash-bar">
-      ${preview ? "" : `<div class="sb-item verdict ${vtone}"><span class="l">${preview ? `Prévia do regime · ${esc(preview)}` : `Regime ${hk.toUpperCase()}`} ${hq("regime", { on: rg.on, n: rg.n, intensity: rg.strength?.intensity })}</span><b>${esc(rg.verdict)}${rg.strength ? ` · ${esc(rg.strength.level)}` : ""}</b><span class="dim">${rg.strength ? `intensidade ${rg.strength.intensity}/100 · ` : ""}${rg.on}/${rg.n} razões de risco em alta${preview ? " · futuros e pré/pós" : ""}</span></div>`}
+      <div class="sb-item verdict ${vtone}"><span class="l">${preview ? `Prévia do regime · ${esc(preview)}` : `Regime ${hk.toUpperCase()}`} ${hq("regime", { on: rg.on, n: rg.n, intensity: rg.strength?.intensity })}</span><b>${esc(rg.verdict)}${rg.strength ? ` · ${esc(rg.strength.level)}` : ""}</b><span class="dim">${rg.strength ? `intensidade ${rg.strength.intensity}/100 · ` : ""}${rg.on}/${rg.n} razões de risco em alta${preview ? " · futuros e pré/pós" : ""}</span></div>
       ${pf}
       ${flowBarItem(fsum)}
       ${outItem}

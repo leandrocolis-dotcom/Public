@@ -342,7 +342,11 @@ export function intradaySeries(j, days, live = null, nowSec = Date.now() / 1000)
   const b = j?.bars;
   if (!b?.t?.length) return null;
   const gmt = j.gmtoffset ?? 0;
-  const day = (t) => Math.floor((t + gmt) / 86400);
+  // futuro: a sessão da CME abre às 18:00 de NY e já é o pregão do dia seguinte (como no Investing); com o dia do
+  // calendário o 1D começava à meia-noite e a ficha "Pregão" media desde ali (14/12/2026: 0,0% × +0,42%)
+  const fut = !!j.fut || /=F$/.test(j.symbol ?? "");
+  const shift = fut ? 6 * 3600 : 0;
+  const day = (t) => Math.floor((t + gmt + shift) / 86400);
   const keep = [...new Set(b.t.map(day))].slice(-days);
   // 1D com pré/pós: como no Investing, entra também o pós-mercado da véspera (a noite antes do pré de hoje)
   const eve = days === 1 && b.s ? [...new Set(b.t.map(day))].at(-2) : null;
@@ -364,7 +368,7 @@ export function intradaySeries(j, days, live = null, nowSec = Date.now() / 1000)
     const h = ((((lt + gmt) % 86400) + 86400) % 86400) / 3600;
     t.push(Math.floor(lt));
     c.push(live.p);
-    sess?.push(h >= 20 || h < 4 ? "night" : sess.at(-1));
+    sess?.push(!fut && (h >= 20 || h < 4) ? "night" : sess.at(-1)); // futuro não tem "noite": é o pregão da CME
   }
   // referência: fechamento regular anterior ao 1º pregão mostrado (no 1D = fechamento de ontem)
   const first = b.t.findIndex((x) => day(x) === keep[0]);
@@ -387,7 +391,8 @@ export function intradaySeries(j, days, live = null, nowSec = Date.now() / 1000)
     close: c,
     sess,
     ref,
-    regRef: prev >= 0 ? b.c[prev] : null, // último fechamento regular antes do 1º dia mostrado (base do pré)
+    // último fechamento regular antes do 1º dia mostrado (base do pré); futuro no 1D: o ajuste anterior (pc)
+    regRef: fut && days === 1 && live?.pc > 0 ? live.pc : prev >= 0 ? b.c[prev] : null,
     live: c.length > idx.length,
     days: keep.length,
   };
