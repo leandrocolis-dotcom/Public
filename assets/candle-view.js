@@ -228,7 +228,19 @@ function frameCell(f, cd, r, px, a) {
   const lv = levels(cd, px);
   const vr = r.volRel != null ? ` · RVOL vela ${num(r.volRel, 1)}x` : "";
   const lvTxt = lv ? `<p class="mt-lv"><span class="up">compra &gt; ${pxS(lv.r)}</span> · <span class="dn">venda &lt; ${pxS(lv.s)}</span></p>` : ""; // prettier-ignore
-  return `<div class="${cls}">${head}${miniSvg(cd)}<p class="cv-ctl ${toneOf(r.ctl)}">${SIGTXT(a.sig[f.id])} · ${CONTROL[r.ctl]}</p><p class="cv-txt">${esc(r.text)} · ${STRUCT[r.struct]}${vr}</p>${rsiLine(a.rsis[f.id])}${lvTxt}${now}</div>`; // prettier-ignore
+  return `<div class="${cls}">${head}${miniSvg(cd)}<p class="cv-ctl ${toneOf(r.ctl)}">${SIGTXT(a.sig[f.id])} · ${CONTROL[r.ctl]}</p><p class="cv-txt">${esc(r.text)} · ${STRUCT[r.struct]}${vr}</p>${cdlLine(r)}${rsiLine(a.rsis[f.id])}${lvTxt}${now}</div>`; // prettier-ignore
+}
+
+/** Padrões TA-Lib da última vela fechada (ex. "Martelo ▲ após queda · Harami cruz ▲"). */
+function cdlLine(r) {
+  if (!r?.cdl?.length) return `<p class="cv-cdl muted small" title="Nenhum dos 32 padrões da TA-Lib termina nesta vela fechada">Padrão: nenhum</p>`; // prettier-ignore
+  const one = (p) => {
+    const arrow = p.dir > 0 ? "▲" : p.dir < 0 ? "▼" : "◆";
+    const tone = p.dir > 0 ? "up" : p.dir < 0 ? "dn" : "";
+    const tip = `${p.ta}${p.strict === 80 ? " (versão menos estrita: uma ponta igual)" : ""} · ${p.ctx}`;
+    return `<span class="${tone}" title="${esc(tip)}">${esc(p.name)} ${arrow}</span>`;
+  };
+  return `<p class="cv-cdl small">Padrão: ${r.cdl.slice(0, 3).map(one).join(" · ")} <span class="muted">${esc(r.cdl[0].ctx)}</span></p>`; // prettier-ignore
 }
 
 function mapHtml(a) {
@@ -313,7 +325,9 @@ function bindOnce() {
     (e) => {
       const d = e.target;
       if (!d.matches?.("details.mt-more[data-k]")) return;
-      if (d.open) openSet.add(d.dataset.k);
+      // "top|pat" abre por padrão: o conjunto guarda quando foi FECHADO
+      const inv = d.dataset.k === "top|pat";
+      if (d.open !== inv) openSet.add(d.dataset.k);
       else openSet.delete(d.dataset.k);
     },
     true,
@@ -343,7 +357,7 @@ function bindOnce() {
 }
 
 const HELP =
-  "Análise em múltiplos tempos (60 → 30 → 5 → 1 min). Cada tempo é classificado pela leitura das velas FECHADAS (forte/leve compra, neutro, leve/forte venda). Score = 60 min × 25 + 30 min × 30 + 5 min × 35 + 1 min × 10 (−100 a +100): mede direção, não chance de acerto. Alinhamento = |score| ÷ soma das contribuições. Cenários são condicionais (se… então…), qualidade do setup 0–100 por lado. Regras registradas em 14/12/2026, sem backtest ainda: modo sombra. Material educativo, não é recomendação.";
+  "Análise em múltiplos tempos (60 → 30 → 5 → 1 min). Cada tempo é classificado pela leitura das velas FECHADAS (forte/leve compra, neutro, leve/forte venda). Score = 60 min × 25 + 30 min × 30 + 5 min × 35 + 1 min × 10 (−100 a +100): mede direção, não chance de acerto. Alinhamento = |score| ÷ soma das contribuições. Cenários são condicionais (se… então…), qualidade do setup 0–100 por lado. Padrões: os 32 principais da TA-Lib (mesmas regras e parâmetros, conferidos barra a barra contra o pacote oficial), só na vela FECHADA; ▲ altista, ▼ baixista, ◆ indecisão; contexto = movimento das 5 velas anteriores. Padrões de vela foram reprovados como previsão no estudo do app: é descrição, não sinal. Regras registradas em 14/12/2026, sem backtest ainda: modo sombra. Material educativo, não é recomendação.";
 
 /** Velas diárias (1 ano com abertura/máxima/mínima) da carteira, uma busca por dia em lotes de 40. */
 const dayData = { key: "", series: {}, loading: false, failAt: 0 };
@@ -430,11 +444,23 @@ export function viewCandles(now = Date.now()) {
 <details class="mt-more" data-k="${a.sym}|risk"${openSet.has(`${a.sym}|risk`) ? " open" : ""}><summary>Alertas, riscos e subjacente</summary>${riskHtml(a)}</details>
 <details class="mt-more" data-k="${a.sym}|sim"${openSet.has(`${a.sym}|sim`) ? " open" : ""}><summary>Simulador de risco e retorno</summary>${simHtml(a)}</details></section>`; // prettier-ignore
   });
+  // resumo dos padrões TA-Lib da carteira: ativo × tempo, só onde há padrão na última vela fechada
+  const pat = list.flatMap(({ row, reads }) =>
+    [DAY_FRAME, ...ORD_FR].flatMap((f) => {
+      const r = reads[f.id];
+      return r?.ok && r.cdl?.length
+        ? [{ sym: row.sym, f: f.label, p: r.cdl[0], more: r.cdl.length - 1 }]
+        : [];
+    }),
+  );
+  const patHtml = pat.length
+    ? `<ul class="cv-pats">${pat.map((x) => `<li><b>${esc(x.sym)}</b> <small>${esc(x.f)}</small> <span class="${x.p.dir > 0 ? "up" : x.p.dir < 0 ? "dn" : ""}" title="${esc(x.p.ta)} · ${esc(x.p.ctx)}">${esc(x.p.name)} ${x.p.dir > 0 ? "▲" : x.p.dir < 0 ? "▼" : "◆"}</span>${x.more ? ` <small class="muted">+${x.more}</small>` : ""}</li>`).join("")}</ul>` // prettier-ignore
+    : `<p class="muted small">Nenhum padrão da TA-Lib nas últimas velas fechadas.</p>`;
   const sesTxt = ses === "open" ? "pregão" : ses === "pre" ? "pré-mercado (menor liquidez)" : ses === "post" ? "pós-mercado" : "mercado fechado (última leitura)"; // prettier-ignore
   const loading =
     c1.loading || m5.loading || day1.loading
       ? ` · <span class="muted">carregando velas…</span>`
       : "";
   const sortSel = `<label class="mt-sort">Ordenar <select data-cvsort><option value="value"${sort === "value" ? " selected" : ""}>tamanho da posição</option><option value="score"${sort === "score" ? " selected" : ""}>|score|</option><option value="align"${sort === "align" ? " selected" : ""}>alinhamento</option><option value="quality"${sort === "quality" ? " selected" : ""}>qualidade</option></select></label>`; // prettier-ignore
-  return `<section class="card cv-top"><h2>Velas da carteira · múltiplos tempos ${it(HELP)}</h2><p class="muted" data-keep>${rows.length} posições · ${sesTxt}${loading} · Diário + 60 → 30 → 5 → 1 min; classe só com vela fechada; diário fora do score.</p>${sortSel}<details class="mt-more" data-k="top|w"${openSet.has("top|w") ? " open" : ""}><summary>Pesos do score</summary>${weightsHtml()}</details><p class="cv-seal" data-keep>Regras registradas em 14/12/2026, sem backtest: modo sombra. Score mede direção, não chance de acerto. Material educativo, não é recomendação.</p></section>${cards.join("")}`; // prettier-ignore
+  return `<section class="card cv-top"><h2>Velas da carteira · múltiplos tempos ${it(HELP)}</h2><p class="muted" data-keep>${rows.length} posições · ${sesTxt}${loading} · Diário + 60 → 30 → 5 → 1 min; classe só com vela fechada; diário fora do score.</p>${sortSel}<details class="mt-more" data-k="top|pat"${openSet.has("top|pat") ? "" : " open"}><summary>Padrões de vela agora (${pat.length})</summary>${patHtml}</details><details class="mt-more" data-k="top|w"${openSet.has("top|w") ? " open" : ""}><summary>Pesos do score</summary>${weightsHtml()}</details><p class="cv-seal" data-keep>Regras registradas em 14/12/2026, sem backtest: modo sombra. Score mede direção, não chance de acerto. Material educativo, não é recomendação.</p></section>${cards.join("")}`; // prettier-ignore
 }
