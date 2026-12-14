@@ -89,7 +89,9 @@ export function pnlHead(now = Date.now()) {
   const open = sessionInfo(date).open;
   const live = open && eq ? updateDay(store[date], eq, pnlCfg(store.cfg), now, prevPhoto(state.brokerDaily, date)) : store[date]; // prettier-ignore
   const st = dayStatus(live);
-  return st && fin(st.pnl) ? { pnl: st.pnl, pct: st.pct, eq: live.last } : null;
+  return st && fin(st.pnl)
+    ? { pnl: st.pnl, pct: st.pct, eq: live.last, stop: st.state === "perda" }
+    : null;
 }
 
 function bar(st) {

@@ -21,7 +21,7 @@ export const TABS = [
   ["pfperf", "Performance"],
   ["alloc", "IFR"],
   ["pnl", "P&L"],
-  ["candles", "Velas"],
+  ["candles", "Decisão"],
   ["rfix", "Renda fixa BR"],
   ["trig", "Agora"],
   ["screener", "Scanner"],
@@ -128,7 +128,7 @@ export const TAB_INFO = {
   alloc:
     "IFR inteligente em tabela (o que fazer em cada ativo) e a escada de stops de cada posição, pronta para digitar no BTG. O app não envia ordens.",
   candles:
-    "Leitura das velas de 1 min, 5 min, 30 min e 1 hora de cada posição, em tempo real: padrão da última vela, topos e fundos, tamanho e volume. Descrição, não sinal.",
+    "Uma decisão por posição em tempo real (Vender, Reduzir, Manter, Comprar mais) juntando o IFR e as velas de 1, 5, 30 e 60 min: tendência × momento, risco primeiro. Regras sem backtest; o app não envia ordens.",
   pnl: "Meta de lucro do dia em % de toda a conta do exterior (posições + caixa), aviso de PARE ao bater a meta ou o limite de perda e o placar de longo prazo do capital.",
   pfperf:
     "Rentabilidade do exterior por janela (dia, semana, mês, ano, início): curva, queda máxima, volatilidade, Sharpe e mês a mês. BTG oficial + carteira de cada dia.",

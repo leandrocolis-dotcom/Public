@@ -1,5 +1,6 @@
-// Aba Carteira › Velas (14/12/2026, pedido do usuário): leitura das velas de 1 min, 5 min, 30 min e 1 hora de cada
-// posição da carteira, em tempo real. Contas puras em assets/candle-read.js; aqui só a busca e o desenho.
+// Aba Carteira › Decisão (id "candles"; 14/12/2026, pedido do usuário: "mesclar o IFR com a análise de velas"): no topo
+// uma decisão por posição (Vender/Reduzir/Manter/Comprar mais, assets/pos-decide.js) que junta o IFR (rsi-view.js
+// ifrPosition, mesma conta da aba IFR) e as velas de 1, 5, 30 e 60 min (candle-read.js + mtfa.js), recolhidas abaixo.
 // Descrição do que está acontecendo, não sinal (padrões reprovados como previsão: docs/ESTUDO-CANDLES-REVERSAO.md).
 import { barsKey, seriesAnywhere, useBars } from "./bars-hub.js";
 import { CONTROL, FRAMES, buildFrames, levels, readFrame, toneOf } from "./candle-read.js";
@@ -34,6 +35,12 @@ import { quotePx } from "./rsi-live.js";
 import { fetchQuotes, hubQuote, liveQuote } from "./quote-hub.js";
 import { nyClock, usSession } from "./sessions.js";
 import { hooks, savePrefs, state } from "./state.js";
+import { ifrPosition } from "./rsi-view.js";
+import { suggestStop } from "./ifr-stop.js";
+import { POS_KEYS, posDecide, steadyPos } from "./pos-decide.js";
+import { exitCost } from "./broker-costs.js";
+import { loadAlloc } from "./alloc-view.js";
+import { pnlHead } from "./pnl-view.js";
 
 const CHUNK = 40;
 const rerender = () => hooks.render();
@@ -298,6 +305,105 @@ function weightsHtml() {
   return `<form class="mt-w" data-mtw data-no-swipe>${ORDER.map((id) => `<label>${FRAMES.find((f) => f.id === id).label} <input name="${id}" inputmode="decimal" value="${w[id]}"></label>`).join("")}<span class="muted small">Pesos do score (padrão 25/30/35/10). Hipóteses para backtest.</span></form>`; // prettier-ignore
 }
 
+// ---------- Decisão por posição = IFR + velas (14/12/2026, pedido do usuário; regras em assets/pos-decide.js) ----------
+
+/** Limite de perda do principal da posição (mesma conta da escada de stops, alloc-engine: base × (1 − L) + custo). */
+function lossStopOf(row) {
+  const store = loadAlloc();
+  const st = store[`a.${row.sym}`] ?? {};
+  const L = st.lossMax > 0 ? st.lossMax : (store.cfg?.params?.lossMax ?? 0.15);
+  const base = st.rescue?.base > 0 ? st.rescue.base : row.avg;
+  const q = Math.floor((row.qty ?? 0) + 1e-9);
+  if (!(base > 0) || !(q > 0) || !(L > 0)) return null;
+  const p = base * (1 - L);
+  return p + exitCost(q, p).total / q;
+}
+
+/** Decisão de uma posição (com histerese de 2 velas de 5 min fechadas, memória do aparelho por ativo). */
+function decideRow(row, a, ifr, pnlStop) {
+  const read = ifr.read;
+  const dayStop = read?.ok
+    ? suggestStop({ high: ifr.hi, atr: read.ctx?.atr, read, st: ifr.st })
+    : null;
+  const d = posDecide({ ifr, tr: ifr.tr, band: ifr.band, live: ifr.live, sig: a.sig, vwap: a.vwap, rsi5: read?.values?.m5?.v ?? null, atr: a.atr, px: a.px, close: read?.ok ? read.price : null, lossStop: lossStopOf(row), dayStop, pnlStop }); // prettier-ignore
+  const mem = (state.posMem ??= {});
+  const r = steadyPos(mem[row.sym], d, read?.bar ?? null);
+  mem[row.sym] = r.mem;
+  return { ...r.show, pending: r.pending, dayStop, ifr };
+}
+
+const DIR_ICON = (v) => (v == null ? "·" : v > 0 ? "▲" : v < 0 ? "▼" : "◆");
+const DIR_TONE = (v) => (v == null ? "na" : v > 0 ? "up" : v < 0 ? "dn" : "flat");
+const TAG = (src) => `<span class="pd-src ${src === "IFR" ? "ifr" : src === "Velas" ? "vel" : "pre"}">${esc(src)}</span>`; // prettier-ignore
+const VERDICT_TIP = {
+  sell: "Vender = zerar a posição (BTG não permite venda a descoberto). Risco ou tendência e momento contra.",
+  trim: "Reduzir = vender parte (1/3 a 1/2) ou subir o stop.",
+  add: "Comprar mais = tendência e momento a favor, IFR sem mandar proteger, nota de entrada ≥ 55, sem esticar.",
+  hold: "Manter = nada a fazer agora além de manter o stop.",
+  none: "Sem leitura: faltam barras ou os dados estão atrasados.",
+};
+
+function trendTile(d) {
+  const t = d.trend;
+  const txt =
+    t.dir == null ? "Sem leitura" : t.dir > 0 ? "Alta" : t.dir < 0 ? "Baixa" : "Indefinida";
+  const sub = t.dir == null ? `${t.of}/3 fontes com leitura` : `${t.agree} de ${t.of} concordam`;
+  const tip = t.votes.map((v) => `${v.src} · ${v.k}: ${v.txt}`).join("\n");
+  return `<div class="pd-tile ${DIR_TONE(t.dir)}" title="${esc(tip)}"><small>Tendência · horas</small><b>${DIR_ICON(t.dir)} ${txt}</b><span>${esc(sub)}</span></div>`; // prettier-ignore
+}
+
+function nowTile(d) {
+  const n = d.now;
+  const txt =
+    n.dir == null ? "Sem leitura" : n.dir > 0 ? "A favor" : n.dir < 0 ? "Contra" : "Neutro";
+  const sub = n.stretch.length
+    ? `esticado: ${n.stretch[0]}`
+    : n.falling
+      ? "preço caindo agora"
+      : (n.why[0]?.txt ?? "");
+  const tip = n.why.map((w) => `${w.src} · ${w.txt}`).concat(n.stretch.map((x) => `Esticado · ${x}`)).join("\n"); // prettier-ignore
+  return `<div class="pd-tile ${DIR_TONE(n.dir)}" title="${esc(tip)}"><small>Agora · 5 min</small><b>${DIR_ICON(n.dir)} ${txt}</b><span>${esc(sub)}</span></div>`; // prettier-ignore
+}
+
+function riskTile(d) {
+  const r = d.risk;
+  const st = d.dayStop?.stop;
+  if (r) return `<div class="pd-tile ${r.urgent ? "dn" : "wait"}" title="${esc(`${r.txt}. ${r.act}.`)}"><small>Risco</small><b>⚠ ${r.code === "R4" ? "Pare por hoje" : "Disparado"}</b><span>${esc(r.txt)}</span></div>`; // prettier-ignore
+  return `<div class="pd-tile flat" title="${esc(d.dayStop ? `Stop do dia = máxima da sessão − ${d.dayStop.k} ATR de 5 min (${d.dayStop.why}). Lido no fechamento da vela de 5 min.` : "Sem ATR/máxima ainda")}"><small>Risco</small><b>✓ Sob controle</b><span>${st ? `stop do dia ${esc(pxS(st))}` : "stop do dia –"}</span></div>`; // prettier-ignore
+}
+
+function whyHtml(d) {
+  const vt = (v) => (v == null ? "" : ` <b class="${DIR_TONE(v)}">${DIR_ICON(v)}</b>`);
+  const li = d.why.map((w) => `<li>${TAG(w.src)} ${esc(w.txt)}${vt(w.v)}</li>`).join("");
+  const r = d.risk ? `<li>${TAG("Risco")} ${esc(d.risk.txt)}</li>` : "";
+  const b = d.blocked ? `<li>${TAG("Trava")} ${esc(d.blocked)}</li>` : "";
+  return `<ul class="pd-why">${r}${li}${b}</ul><p class="muted small">Regra: tendência (3 votos) × agora (vela de 5 min + IFR 5 min + preço) e risco primeiro. Detalhe em "Como funciona" no topo.</p>`; // prettier-ignore
+}
+
+function verdictHtml(d) {
+  const pend = d.pending ? ` <small class="pd-pend" title="A decisão nova precisa de 2 velas de 5 min fechadas seguidas">→ ${esc(d.pending)}?</small>` : ""; // prettier-ignore
+  return `<div class="pd-verdict ${d.tone}"><span class="pd-pill ${d.tone}" title="${esc(VERDICT_TIP[d.key])}">${esc(d.label)}</span>${pend}<p>${esc(d.plan)}</p></div><div class="pd-tiles">${trendTile(d)}${nowTile(d)}${riskTile(d)}</div>`; // prettier-ignore
+}
+
+/** Painel do topo: uma linha por posição, a mais urgente primeiro. */
+function boardHtml(list) {
+  const rows = list.map(({ row, d, a }) => `<tr><td><button type="button" class="pd-jump" data-cvjump="${esc(row.sym)}" title="Ir ao cartão de ${esc(row.sym)}">${esc(row.sym)}</button></td><td><span class="pd-pill ${d.tone}">${esc(d.label)}</span>${d.pending ? ' <small class="pd-pend">⋯</small>' : ""}</td><td class="${DIR_TONE(d.trend.dir)}">${DIR_ICON(d.trend.dir)}</td><td class="${DIR_TONE(d.now.dir)}">${DIR_ICON(d.now.dir)}</td><td>${d.risk ? `<span class="${d.risk.urgent ? "dn" : "wait"}">⚠</span>` : d.dayStop ? pxS(d.dayStop.stop) : "–"}</td><td class="num ${row.dayPLPct > 0 ? "up" : row.dayPLPct < 0 ? "dn" : ""}">${pctS(row.dayPLPct)}</td><td class="num">${pxS(a.px)}</td></tr>`).join(""); // prettier-ignore
+  return `<table class="pd-board nostk"><thead><tr><th>Ativo</th><th>Decisão</th><th title="Tendência das próximas horas">Tend.</th><th title="Momento da vela de 5 min">Agora</th><th title="Stop do dia (ou ⚠ risco disparado)">Stop</th><th class="num">Dia</th><th class="num">Preço</th></tr></thead><tbody>${rows}</tbody></table>`; // prettier-ignore
+}
+
+const DEC_HELP =
+  "Uma decisão por posição juntando o IFR e as velas. TENDÊNCIA (horas) = 3 votos: faixa do IFR 15 min, velas de 60 e 30 min e tendência curta de 3 h; vale com 2 a favor e nenhum contra. AGORA (minutos) = vela de 5 min fechada, IFR 5 min virando (recuo na alta / repique na baixa) e preço caindo. RISCO vem primeiro: limite de perda do principal → Vender; vela de 5 min fechada abaixo do stop do dia ou queda forte → Reduzir; limite de perda do dia → não comprar. Matriz: alta + a favor = Comprar mais (com nota ≥ 55 e sem esticar); alta + contra = Manter (recuo); sem tendência + contra = Reduzir; baixa = Reduzir; baixa + contra = Vender. A decisão só troca com 2 velas de 5 min fechadas seguidas (risco troca na hora). Regras registradas em 14/12/2026, sem backtest: os estudos do app não acharam vantagem nos sinais do IFR nem nos padrões de vela; a decisão organiza disciplina, não promete acerto. Material educativo, não é recomendação. O app não envia ordens.";
+
+/** Leva ao cartão do ativo; reaplica depois do redesenho (a tela é refeita a cada pacote de preço). */
+function jumpTo(sym) {
+  const go = () => {
+    const el = document.getElementById(`cv-${sym}`);
+    if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 72, behavior: "instant" }); // prettier-ignore
+  };
+  go();
+  for (const ms of [120, 400]) setTimeout(go, ms);
+}
+
 let bound = false;
 const openSet = new Set();
 const simMem = new Map(); // valores digitados no simulador, por ativo (só nesta sessão)
@@ -330,6 +436,20 @@ function bindOnce() {
     savePrefs();
     rerender();
   });
+  document.addEventListener("click", (e) => {
+    // abre/fecha gravado no CLIQUE: o "toggle" chega depois e se perde se a tela for refeita no meio (pacote de preço)
+    const sm = e.target.closest?.("details.mt-more[data-k] > summary");
+    if (sm) {
+      const k = sm.parentElement.dataset.k;
+      if (sm.parentElement.open) openSet.delete(k);
+      else openSet.add(k);
+    }
+    const b = e.target.closest?.("[data-cvjump]");
+    if (b) {
+      b.blur(); // foco no botão do topo: o navegador do celular o traria de volta à vista depois do toque
+      jumpTo(b.dataset.cvjump);
+    }
+  });
   document.addEventListener("change", (e) => {
     if (!e.target.matches?.("select[data-cvsort]")) return;
     state.prefs.cvSort = e.target.value;
@@ -346,7 +466,7 @@ export function viewCandles(now = Date.now()) {
   bindOnce();
   const rows = posRows();
   if (!rows.length)
-    return `<section class="card"><h2>Velas da carteira</h2><p class="muted">Sem posições no exterior. Importe a carteira em Posições.</p></section>`; // prettier-ignore
+    return `<section class="card"><h2>Decisão por posição</h2><p class="muted">Sem posições no exterior. Importe a carteira em Posições.</p></section>`; // prettier-ignore
   const syms = rows.map((r) => r.sym);
   const refs = [...new Set(syms.flatMap((s) => UNDERLYING[s]?.refs ?? []))];
   const c1 = seriesFor(syms, "c1");
@@ -359,6 +479,7 @@ export function viewCandles(now = Date.now()) {
   };
   const nowS = Math.floor(now / 1000);
   const ses = usSession(now);
+  const pnlStop = !!pnlHead(now)?.stop;
   const list = rows.map((row) => {
     const sym = row.sym;
     const lp = quotePx(liveQuote(sym, now) ?? hubQuote(sym));
@@ -367,18 +488,23 @@ export function viewCandles(now = Date.now()) {
     const reads = Object.fromEntries(FRAMES.map((f) => [f.id, fr[f.id] ? readFrame(fr[f.id]) : null])); // prettier-ignore
     const px = lp?.px ?? row.price;
     const a = analyze({ sym, fr, reads, px, chg: row.dayPLPct, now, quoteChg });
-    return { row, lp, fr, reads, a };
+    const ifr = ifrPosition(sym, m5.series[sym] ?? seriesAnywhere(sym, "rsix"), seriesAnywhere(sym, "m1") ?? c1.series[sym], now); // prettier-ignore
+    const d = decideRow(row, a, ifr, pnlStop);
+    return { row, lp, fr, reads, a, d };
   });
-  const sort = state.prefs.cvSort ?? "value";
-  const key = { score: (x) => -Math.abs(x.a.score), align: (x) => -(x.a.align.pct ?? -1), quality: (x) => -Math.max(x.a.qB.total, x.a.qS.total) }[sort]; // prettier-ignore
+  const sort = state.prefs.cvSort ?? "decision";
+  const key = { decision: (x) => x.d.rank * 1e12 - (x.row.value ?? 0), score: (x) => -Math.abs(x.a.score), align: (x) => -(x.a.align.pct ?? -1), quality: (x) => -Math.max(x.a.qB.total, x.a.qS.total) }[sort]; // prettier-ignore
   if (key) list.sort((x, y) => key(x) - key(y));
-  const cards = list.map(({ row, lp, fr, reads, a }) => {
+  const cards = list.map(({ row, lp, fr, reads, a, d }) => {
     const sym = row.sym;
     const day = row.dayPLPct;
     const cells = ORD_FR.map((f) => frameCell(f, fr[f.id], reads[f.id], a.px, a)).join("");
     const upd = lp?.at ? hhmm(lp.at) : "–";
     const diagA = `<div class="mt-diag"><span><small>Tendência estrutural</small><b class="${toneV(a.sig.m60)}">${SIGTXT(a.sig.m60)}</b></span><span><small>Viés operacional</small><b class="${toneV(a.score)}">${esc(BAND_TXT[a.band])}</b></span><span><small>Momentum imediato</small><b class="${toneV(a.sig.m1)}">${SIGTXT(a.sig.m1)}</b></span><span><small>Alinhamento</small><b>${esc(a.align.label)}</b></span><span><small>Condição</small><b>${esc(a.sc.text)}</b></span></div><p class="mt-txt">${esc(diagnosis(a))}</p>`; // prettier-ignore
-    return `<section class="card cv-card"><div class="cv-head"><button type="button" class="cv-sym" data-sym="${esc(sym)}">${esc(sym)}</button>${nameTip(row.name)}<span class="cv-px">US$ ${pxS(a.px)}${lp?.ses && lp.ses !== "reg" ? ` <small>${SES[lp.ses] ?? ""}</small>` : ""}</span><span class="cv-day ${day > 0 ? "up" : day < 0 ? "dn" : ""}">${pctS(day)}</span><small class="muted">atualizado ${upd} NY</small></div>${summaryLine(a)}${diagA}${stripHtml(a)}<div class="cv-grid">${cells}</div>
+    const ifrTxt = d.ifr?.todo?.label ? `<p class="pd-ifr muted small" data-keep>${TAG("IFR")} ${esc(d.ifr.todo.label)}${Number.isFinite(d.ifr.rank?.score) ? ` · nota ${Math.round(d.ifr.rank.score)}` : ""}${d.ifr.band?.label ? ` · ${esc(d.ifr.band.label)}` : ""} ${TAG("Velas")} ${esc(BAND_TXT[a.band])} · score ${a.score > 0 ? "+" : ""}${num(a.score, 0)}</p>` : ""; // prettier-ignore
+    return `<section class="card cv-card pd-card" id="cv-${esc(sym)}"><div class="cv-head"><button type="button" class="cv-sym" data-sym="${esc(sym)}">${esc(sym)}</button>${nameTip(row.name)}<span class="cv-px">US$ ${pxS(a.px)}${lp?.ses && lp.ses !== "reg" ? ` <small>${SES[lp.ses] ?? ""}</small>` : ""}</span><span class="cv-day ${day > 0 ? "up" : day < 0 ? "dn" : ""}">${pctS(day)}</span><small class="muted">atualizado ${upd} NY</small></div>${verdictHtml(d)}${ifrTxt}
+<details class="mt-more" data-k="${a.sym}|why"${openSet.has(`${a.sym}|why`) ? " open" : ""}><summary>Por que (IFR + velas)</summary>${whyHtml(d)}</details>
+<details class="mt-more" data-k="${a.sym}|mtfa"${openSet.has(`${a.sym}|mtfa`) ? " open" : ""}><summary>Velas em 4 tempos (60 · 30 · 5 · 1 min)</summary>${summaryLine(a)}${diagA}${stripHtml(a)}<div class="cv-grid">${cells}</div></details>
 <details class="mt-more" data-k="${a.sym}|map"${openSet.has(`${a.sym}|map`) ? " open" : ""}><summary>Mapa de preços</summary>${mapHtml(a)}</details>
 <details class="mt-more" data-k="${a.sym}|scen"${openSet.has(`${a.sym}|scen`) ? " open" : ""}><summary>Cenários e qualidade do setup</summary>${scenHtml(a)}</details>
 <details class="mt-more" data-k="${a.sym}|risk"${openSet.has(`${a.sym}|risk`) ? " open" : ""}><summary>Alertas, riscos e subjacente</summary>${riskHtml(a)}</details>
@@ -386,6 +512,8 @@ export function viewCandles(now = Date.now()) {
   });
   const sesTxt = ses === "open" ? "pregão" : ses === "pre" ? "pré-mercado (menor liquidez)" : ses === "post" ? "pós-mercado" : "mercado fechado (última leitura)"; // prettier-ignore
   const loading = c1.loading || m5.loading ? ` · <span class="muted">carregando velas…</span>` : "";
-  const sortSel = `<label class="mt-sort">Ordenar <select data-cvsort><option value="value"${sort === "value" ? " selected" : ""}>tamanho da posição</option><option value="score"${sort === "score" ? " selected" : ""}>|score|</option><option value="align"${sort === "align" ? " selected" : ""}>alinhamento</option><option value="quality"${sort === "quality" ? " selected" : ""}>qualidade</option></select></label>`; // prettier-ignore
-  return `<section class="card cv-top"><h2>Velas da carteira · múltiplos tempos ${it(HELP)}</h2><p class="muted" data-keep>${rows.length} posições · ${sesTxt}${loading} · 60 → 30 → 5 → 1 min; classe só com vela fechada.</p>${sortSel}<details class="mt-more" data-k="top|w"${openSet.has("top|w") ? " open" : ""}><summary>Pesos do score</summary>${weightsHtml()}</details><p class="cv-seal" data-keep>Regras registradas em 14/12/2026, sem backtest: modo sombra. Score mede direção, não chance de acerto. Material educativo, não é recomendação.</p></section>${cards.join("")}`; // prettier-ignore
+  const sortSel = `<label class="mt-sort">Ordenar <select data-cvsort><option value="decision"${sort === "decision" ? " selected" : ""}>urgência da decisão</option><option value="value"${sort === "value" ? " selected" : ""}>tamanho da posição</option><option value="score"${sort === "score" ? " selected" : ""}>|score|</option><option value="align"${sort === "align" ? " selected" : ""}>alinhamento</option><option value="quality"${sort === "quality" ? " selected" : ""}>qualidade</option></select></label>`; // prettier-ignore
+  const counts = Object.keys(POS_KEYS).map((k) => [k, list.filter((x) => x.d.key === k).length]).filter(([, n]) => n); // prettier-ignore
+  const sumTxt = counts.map(([k, n]) => `<span class="pd-pill ${POS_KEYS[k].tone}">${n} ${esc(POS_KEYS[k].label)}</span>`).join(" "); // prettier-ignore
+  return `<section class="card cv-top pd-top"><h2>Decisão por posição · IFR + velas ${it(DEC_HELP)}</h2><p class="muted" data-keep>${rows.length} posições · ${sesTxt}${loading} · ${sumTxt}</p>${boardHtml(list)}<div class="pd-tools">${sortSel}<details class="mt-more" data-k="top|w"${openSet.has("top|w") ? " open" : ""}><summary>Pesos do score das velas ${it(HELP)}</summary>${weightsHtml()}</details></div><p class="cv-seal" data-keep>Regras registradas em 14/12/2026, sem backtest: modo sombra. Organiza a disciplina (risco primeiro), não promete acerto. O app não envia ordens. Material educativo, não é recomendação.</p></section>${cards.join("")}`; // prettier-ignore
 }

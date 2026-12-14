@@ -153,6 +153,57 @@ function seriesFor(syms, win) {
   return out;
 }
 
+/** Leitura do IFR de UM ativo (mesma conta da tabela): frames, read, preço ao vivo, máxima da sessão, faixa, tendência curta. */
+function readOne(sym, s5, s1, { now, nowS, ses, ext, loading = false }) {
+  const frames = s5 ? rsiFramesOf(s5, s1, nowS, { regular: ses !== "closed", ext }) : null;
+  const read = frames ? rsiRead(frames) : { ok: false, reason: loading ? "carregando" : "sem barras", values: {} }; // prettier-ignore
+  if (frames) (state.rsiVals ??= {})[sym] = frameValues(frames);
+  const lp = quotePx(liveQuote(sym, now) ?? hubQuote(sym));
+  const mv = lp && frames?.m5?.ok ? liveMove(lp.px, frames.m5.closed.c, read.ctx?.atr) : null;
+  const live = mv
+    ? { ...mv, ses: lp.ses, at: lp.at }
+    : lp
+      ? { px: lp.px, ses: lp.ses, at: lp.at }
+      : null;
+  // máxima da sessão atual (barras de 5 min contínuas) para o stop de day trade da tabela Stops
+  const cl = frames?.m5?.closed;
+  let hi = null;
+  if (cl?.h?.length && read.ok) {
+    let j = cl.t.length - 1;
+    while (j > 0 && cl.t[j] - cl.t[j - 1] <= 900) j--;
+    hi = Math.max(...cl.h.slice(j), live?.px ?? 0);
+    (state.rsiStop ??= {})[sym] = { hi, atr: read.ctx?.atr ?? null, read, st: shownState(sym, read)?.st ?? null }; // prettier-ignore
+  }
+  return {
+    sym,
+    read,
+    live,
+    hi,
+    tail: ext ? tailInfo(s5) : null,
+    tr: s5 ? shortTrend(s5) : null,
+    band: frames ? rsiBand(frames) : null,
+    warm60: !!frames?.m60?.warming,
+  };
+}
+
+/**
+ * IFR de uma posição para a aba Decisão (14/12/2026): mesma leitura e mesma decisão da tabela do IFR (decide +
+ * histerese + queda forte), sobre as barras que a aba já tem (s5 = win=rsix, s1 = 1 min). Devolve a linha do IFR
+ * (todo, rank, alarm, read, sm) + tr, band, live, hi e o estado mostrado (st) para o stop do dia.
+ */
+export function ifrPosition(sym, s5, s1, now = Date.now()) {
+  const ses = usSession(now);
+  const x = readOne(sym, s5, s1, { now, nowS: Math.floor(now / 1000), ses, ext: ses !== "open" });
+  const mkt = pendScore(state.flow, state.live?.quotes, ses);
+  const row = ifrRow(sym, x.read, x.tail, x.live, {
+    tr: x.tr,
+    band: x.band,
+    warm60: x.warm60,
+    mkt,
+  });
+  return { ...row, tr: x.tr, band: x.band, live: x.live, hi: x.hi, st: row.sm?.st ?? null };
+}
+
 /** Leituras de todos os ativos acompanhados (sincrono; barras chegam em segundo plano). */
 export function rsiReads(now = Date.now()) {
   const syms = rsiSymbols();
@@ -166,38 +217,7 @@ export function rsiReads(now = Date.now()) {
   // preço AO VIVO (pregão, pré e pós): canal do app ou central de cotações; o motor segue nas barras fechadas
   if (syms.length && typeof window !== "undefined")
     fetchQuotes(syms, { id: "ifr", ttl: 30_000 }).then((r) => r?.fetched && rerender()).catch(() => {}); // prettier-ignore
-  const rows = syms.map((sym) => {
-    const s5 = b5.series[sym];
-    const s1 = b1.series[sym];
-    const frames = s5 ? rsiFramesOf(s5, s1, nowS, { regular: ses !== "closed", ext }) : null;
-    const read = frames ? rsiRead(frames) : { ok: false, reason: b5.loading ? "carregando" : "sem barras", values: {} }; // prettier-ignore
-    if (frames) (state.rsiVals ??= {})[sym] = frameValues(frames);
-    const lp = quotePx(liveQuote(sym, now) ?? hubQuote(sym));
-    const mv = lp && frames?.m5?.ok ? liveMove(lp.px, frames.m5.closed.c, read.ctx?.atr) : null;
-    const live = mv
-      ? { ...mv, ses: lp.ses, at: lp.at }
-      : lp
-        ? { px: lp.px, ses: lp.ses, at: lp.at }
-        : null;
-    // máxima da sessão atual (barras de 5 min contínuas) para o stop de day trade da tabela Stops
-    const cl = frames?.m5?.closed;
-    if (cl?.h?.length && read.ok) {
-      let j = cl.t.length - 1;
-      while (j > 0 && cl.t[j] - cl.t[j - 1] <= 900) j--;
-      const hi = Math.max(...cl.h.slice(j), live?.px ?? 0);
-      (state.rsiStop ??= {})[sym] = { hi, atr: read.ctx?.atr ?? null, read, st: shownState(sym, read)?.st ?? null }; // prettier-ignore
-    }
-    return {
-      sym,
-      read,
-      live,
-      tracked: trackedSet.has(sym),
-      tail: ext ? tailInfo(s5) : null,
-      tr: s5 ? shortTrend(s5) : null,
-      band: frames ? rsiBand(frames) : null,
-      warm60: !!frames?.m60?.warming,
-    };
-  });
+  const rows = syms.map((sym) => ({ ...readOne(sym, b5.series[sym], b1.series[sym], { now, nowS, ses, ext, loading: b5.loading }), tracked: trackedSet.has(sym) })); // prettier-ignore
   // resumo para a janela do ativo (painel do IFR): sem importar esta tela de lá
   state.rsiBrief = Object.fromEntries(rows.filter((x) => x.read.ok).map(({ sym, read }) => { const sm = shownState(sym, read); return [sym, { label: sm ? stateLabel(sm.st, read.side) : null, prov: !!sm?.prov, m60: read.mtf?.v?.m60 ?? null, mtf: read.mtf?.kind, pr: read.pr?.label }]; })); // prettier-ignore
   return { rows, regular, ses, loading: b5.loading, at: b5.at, src: "Yahoo (api/intraday)" };
