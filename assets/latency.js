@@ -2,7 +2,8 @@
 // está atrasado em relação ao último negócio no mercado. Puro, exceto o registro em memória `lagLog`.
 // Conta: chegada no aparelho − horário do último negócio da cotação (t do pregão ou xt do pré/pós).
 // Só ativos muito líquidos dos EUA (negociam a cada instante: o horário do último negócio ≈ "agora" na bolsa),
-// só com o mercado deles aberto, e a mediana do pacote (um ativo parado não puxa a média).
+// só com o mercado deles aberto, e o negócio MAIS RECENTE entre eles no pacote (14/12/2026: no pré/pós vários
+// ficam minutos sem negócio e a mediana media "tempo sem negócio", não atraso; o mais recente ≈ atraso do caminho).
 // Divide em fonte (robô buscou − negócio: atraso do Yahoo + ciclo de 15 s do robô) e entrega (robô → aparelho).
 import { symOpen } from "./sessions.js";
 
@@ -10,12 +11,6 @@ export const LAG_REF = ["SPY", "QQQ", "IWM", "DIA", "NVDA", "AAPL", "MSFT", "TSL
 export const LAG_KEEP = 20; // pacotes na média (~5 min com o canal de 15 s)
 export const LAG_MAX_AGE = 10 * 60_000; // amostra mais velha sai da média
 const CAP = 30 * 60; // atraso acima de 30 min = ativo parado, não latência
-
-const med = (a) => {
-  const s = [...a].sort((x, y) => x - y);
-  const m = s.length >> 1;
-  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
-};
 
 /** Uma amostra de um pacote: { at, lag, src, net, n } em segundos, ou null (mercado fechado/sem referência). */
 export function lagSample(quotes, now = Date.now(), fetchedAt = null) {
@@ -29,7 +24,7 @@ export function lagSample(quotes, now = Date.now(), fetchedAt = null) {
     if (lag >= -5 && lag <= CAP) lags.push(Math.max(0, lag));
   }
   if (!lags.length) return null;
-  const lag = med(lags);
+  const lag = Math.min(...lags);
   const f = Date.parse(fetchedAt ?? "");
   const net = Number.isFinite(f) ? Math.max(0, Math.min(lag, now / 1000 - f / 1000)) : null;
   return { at: now, lag, src: net == null ? null : lag - net, net, n: lags.length };
@@ -66,7 +61,7 @@ export function lagChip(sum) {
     `Latência média dos preços: ~${secTxt(sum.avg)} (últimos ${sum.n} pacotes, ~5 min).`,
     `Último pacote: ${secTxt(sum.last)}, chegou há ${secTxt(sum.age)}.`,
     sum.src != null ? `Fonte (Yahoo: direto no aparelho ou pelo robô a cada 5 s): ~${secTxt(sum.src)} · entrega até o aparelho: ~${secTxt(sum.net)}.` : null, // prettier-ignore
-    "Conta: chegada no aparelho − horário do último negócio de ativos muito líquidos (SPY, QQQ, NVDA…), mediana por pacote. Ativo pouco negociado pode estar mais atrasado. Depende do relógio do aparelho estar certo.", // prettier-ignore
+    "Conta: chegada no aparelho − horário do negócio mais recente entre ativos muito líquidos (SPY, QQQ, NVDA…), por pacote. Ativo pouco negociado pode estar mais atrasado. Depende do relógio do aparelho estar certo.", // prettier-ignore
   ].filter(Boolean);
   return { text: secTxt(sum.avg), tone: lagTone(sum.avg), tip: tip.join("\n") };
 }
