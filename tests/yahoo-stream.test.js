@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { decodeTick, patchAll, streamable, tickPatch } from "../assets/yahoo-stream.js";
 
 // monta uma mensagem protobuf PricingData mínima (campos 1, 2, 3, 7) em base64
@@ -71,5 +71,50 @@ describe("streamer do Yahoo", () => {
     expect(streamable("^VIX")).toBe(false);
     expect(streamable("ES=F")).toBe(false);
     expect(streamable("PETR4.SA")).toBe(false);
+  });
+});
+
+describe("streamer do Yahoo: correções do QA (14/12/2026)", () => {
+  it("pacote do robô mais velho no preço ainda traz pc/volume/estado", async () => {
+    const { mergeLive } = await import("../assets/live-feed.js");
+    const prev = { fetched_at: "2026-12-14T14:30:01Z", quotes: { SOXL: { p: 41.5, t: 1002, pc: 38, v: 10, ms: "PRE" } } }; // prettier-ignore
+    const msg = { fetched_at: "2026-12-14T14:30:05Z", count: 1, quotes: { SOXL: { p: 41.4, t: 1001, pc: 40, v: 500, ms: "REGULAR" } } }; // prettier-ignore
+    const q = mergeLive(prev, msg).quotes.SOXL;
+    expect(q).toMatchObject({ p: 41.5, t: 1002, pc: 40, v: 500, ms: "REGULAR" });
+  });
+  it("mesmo segundo: fica o negócio mais novo", () => {
+    const out = patchAll({ X: { p: 40, t: 10 } }, [
+      { id: "X", price: 40.1, time: 20_100, mh: 1 },
+      { id: "X", price: 40.5, time: 20_900, mh: 1 },
+    ]);
+    expect(out.X.p).toBe(40.5);
+  });
+  it("sessão 3 (estendida): pré antes do meio-dia de NY, pós depois", () => {
+    const cur = { p: 100, t: 1 };
+    expect(tickPatch(cur, { price: 100, time: Date.parse("2026-12-14T12:00:00Z"), mh: 3 }).xk).toBe(
+      "pre",
+    );
+    expect(tickPatch(cur, { price: 100, time: Date.parse("2026-12-14T22:00:00Z"), mh: 3 }).xk).toBe(
+      "post",
+    );
+  });
+  it("reconexão espera (não tenta a cada segundo)", async () => {
+    const { startYahooStream } = await import("../assets/yahoo-stream.js");
+    vi.useFakeTimers();
+    let tries = 0;
+    class WS {
+      constructor() {
+        tries++;
+        this.readyState = 0;
+        setTimeout(() => this.onclose?.(), 10);
+      }
+      send() {}
+      close() {}
+    }
+    const h = startYahooStream({ syms: () => ["SPY"], quotes: () => ({}), wanted: () => true, onPatch: () => {}, WS }); // prettier-ignore
+    await vi.advanceTimersByTimeAsync(30_000);
+    h.stop();
+    vi.useRealTimers();
+    expect(tries).toBeLessThanOrEqual(5); // 0, 2, 4, 8, 16 s ...
   });
 });

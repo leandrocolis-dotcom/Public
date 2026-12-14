@@ -45,6 +45,19 @@ export function parseFrame(text) {
   return null;
 }
 
+/** Campos de preço/hora: só entram quando a cotação é mais nova (o resto sempre entra). */
+const PRICE_KEYS = new Set(["p", "t", "xp", "xt", "xk", "xc", "b", "a"]);
+/**
+ * Junta `q` em `cur` por ativo: cotação mais nova entra inteira; mais velha (ex.: o streamer do Yahoo já trouxe um
+ * negócio mais recente) ainda traz fechamento anterior, volume, máxima/mínima e estado do mercado (QA 14/12/2026:
+ * sem isso o `pc` da abertura ficava o de sexta e o Dia % somava dois pregões).
+ */
+export function mergeQuote(cur, q) {
+  if (!olderQuote(q, cur)) return { ...cur, ...q };
+  const rest = Object.fromEntries(Object.entries(q).filter(([k]) => !PRICE_KEYS.has(k)));
+  return { ...cur, ...rest };
+}
+
 /** A cotação `q` é mais velha que `cur` (hora do pregão; empate = hora do pré/pós)? */
 export function olderQuote(q, cur) {
   if (!cur || !Number.isFinite(q?.t) || !Number.isFinite(cur.t)) return false;
@@ -69,8 +82,7 @@ export function mergeLive(prev, msg) {
   // e nunca volta no tempo: pacote "só o que mudou" ou foto completa com um ativo mais velho que o que o app
   // já tem (busca própria mais recente) não sobrescreve aquele ativo
   const quotes = { ...(prev?.quotes ?? {}) };
-  for (const [s, q] of Object.entries(msg.quotes))
-    if (!olderQuote(q, quotes[s])) quotes[s] = { ...quotes[s], ...q };
+  for (const [s, q] of Object.entries(msg.quotes)) quotes[s] = mergeQuote(quotes[s], q);
   const missing = (msg.missing ?? []).filter((s) => !quotes[s]);
   return {
     ...msg,
@@ -114,9 +126,10 @@ export function mergeQuotes(prev, quotes) {
   const out = { ...prev.quotes };
   let changed = false;
   for (const [s, q] of Object.entries(quotes))
-    if (q?.p > 0 && !olderQuote(q, out[s])) {
-      out[s] = { ...out[s], ...q };
-      changed = true;
+    if (q?.p > 0) {
+      const m = mergeQuote(out[s], q);
+      if (!out[s] || Object.keys(m).some((k) => m[k] !== out[s][k])) changed = true;
+      out[s] = m;
     }
   return changed ? { ...prev, quotes: out, count: Object.keys(out).length } : prev;
 }

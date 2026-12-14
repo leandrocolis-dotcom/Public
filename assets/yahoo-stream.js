@@ -7,7 +7,7 @@
 // aqui só nos campos 1 (ticker), 2 (preço), 3 (hora, ms) e 7 (sessão: 0 pré, 1 pregão, 2 pós, 3 estendido).
 
 export const STREAM_URL = "wss://streamer.finance.yahoo.com/";
-export const STREAM_CFG = { flushMs: 1_000, maxSyms: 80, maxJump: 0.25, resubMs: 10_000 };
+export const STREAM_CFG = { flushMs: 1_500, maxSyms: 80, maxJump: 0.25, resubMs: 10_000 };
 
 function varint(b, i) {
   let r = 0;
@@ -62,6 +62,9 @@ export function decodeTick(b64) {
   return o.id && o.price > 0 && o.time > 0 ? { ...o, mh: o.mh ?? 1 } : null;
 }
 
+const NY_H = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", hourCycle: "h23" }); // prettier-ignore
+const nyHour = (ms) => +NY_H.format(ms);
+
 /** Só ações/ETFs dos EUA: índices (^), futuros (=F), câmbio e B3 (.SA) seguem com o robô. */
 export const streamable = (s) => typeof s === "string" && /^[A-Z][A-Z0-9-]{0,9}$/.test(s);
 
@@ -79,14 +82,16 @@ export function tickPatch(cur, tick, cfg = STREAM_CFG) {
   const price = tidy(tick.price);
   if (tick.mh === 1) {
     const ref = cur.p;
-    if (!(t > (cur.t ?? 0)) || Math.abs(price / ref - 1) > cfg.maxJump) return null;
+    if (!(t >= (cur.t ?? 0)) || Math.abs(price / ref - 1) > cfg.maxJump) return null; // mesmo segundo: o mais novo
     return { p: price, t };
   }
   if (![0, 2, 3].includes(tick.mh)) return null;
   const reg = cur.p;
-  if (!(t > (cur.xt ?? 0)) || !(t > (cur.t ?? 0)) || Math.abs(price / reg - 1) > cfg.maxJump)
+  if (!(t >= (cur.xt ?? 0)) || !(t > (cur.t ?? 0)) || Math.abs(price / reg - 1) > cfg.maxJump)
     return null;
-  return { xk: tick.mh === 0 ? "pre" : "post", xp: price, xt: t, xc: price / reg - 1 };
+  // 3 = "estendido" sem dizer qual: antes do meio-dia de NY é pré, depois é pós
+  const pre = tick.mh === 0 || (tick.mh === 3 && nyHour(tick.time) < 12);
+  return { xk: pre ? "pre" : "post", xp: price, xt: t, xc: price / reg - 1 };
 }
 
 /** Junta vários negócios do mesmo ativo (fica o mais novo) sobre as cotações `quotes` (puro). */
@@ -120,6 +125,7 @@ export function startYahooStream({
   let backoff = 2_000;
   let timer = null;
   let stopped = false;
+  let nextTryAt = 0; // espera crescente entre tentativas (2 s a 60 s): Yahoo recusando não vira 1 tentativa/s
 
   const want = () => new Set((syms() ?? []).filter(streamable).slice(0, cfg.maxSyms));
   function resub() {
@@ -132,7 +138,7 @@ export function startYahooStream({
     subs = next;
   }
   function connect() {
-    if (stopped || ws || !wanted()) return;
+    if (stopped || ws || !wanted() || Date.now() < nextTryAt) return;
     try {
       ws = new WS(STREAM_URL);
     } catch {
@@ -165,7 +171,8 @@ export function startYahooStream({
     ws.onclose = () => {
       stats.open = false;
       ws = null;
-      if (!stopped) setTimeout(connect, (backoff = Math.min(backoff * 2, 60_000)));
+      nextTryAt = Date.now() + backoff;
+      backoff = Math.min(backoff * 2, 60_000);
     };
     ws.onerror = () => {
       try {
