@@ -263,25 +263,32 @@ function riskHtml(a) {
 function simHtml(a) {
   const sc = a.score >= 0 ? a.scen.buy : a.scen.sell;
   const v = (x) => (x == null ? "" : x.toFixed(2));
+  const m = simMem.get(a.sym) ?? {};
+  const g = (k, d) => esc(m[k] ?? d);
+  const side = m.side ?? sc.side;
   return `<form class="mt-sim" data-mtsim="${esc(a.sym)}" data-no-swipe>
-<label>Lado <select name="side"><option value="long"${sc.side === "long" ? " selected" : ""}>Compra</option><option value="short"${sc.side === "short" ? " selected" : ""}>Venda</option></select></label>
-<label>Entrada <input name="entry" inputmode="decimal" value="${v(sc.confirm ?? a.px)}"></label>
-<label>Stop <input name="stop" inputmode="decimal" value="${v(sc.invalid)}"></label>
-<label>Alvo <input name="target" inputmode="decimal" value="${v(sc.targets[0])}"></label>
-<label>Capital US$ <input name="capital" inputmode="decimal" value="10000"></label>
-<label>Risco máx. % <input name="riskPct" inputmode="decimal" value="1"></label>
-<label>Custos US$ <input name="cost" inputmode="decimal" value="5"></label>
-<label>Slippage/ação <input name="slip" inputmode="decimal" value="0.01"></label>
-<output class="mt-simout"></output></form><p class="muted small">Simulação com níveis editáveis; não envia ordem. Custos padrão = corretagem BTG por ordem.</p>`; // prettier-ignore
+<label>Lado <select name="side"><option value="long"${side === "long" ? " selected" : ""}>Compra</option><option value="short"${side === "short" ? " selected" : ""}>Venda</option></select></label>
+<label>Entrada <input name="entry" inputmode="decimal" value="${g("entry", v(sc.confirm ?? a.px))}"></label>
+<label>Stop <input name="stop" inputmode="decimal" value="${g("stop", v(sc.invalid))}"></label>
+<label>Alvo <input name="target" inputmode="decimal" value="${g("target", v(sc.targets[0]))}"></label>
+<label>Capital US$ <input name="capital" inputmode="decimal" value="${g("capital", "10000")}"></label>
+<label>Risco máx. % <input name="riskPct" inputmode="decimal" value="${g("riskPct", "1")}"></label>
+<label>Custos US$ <input name="cost" inputmode="decimal" value="${g("cost", "5")}"></label>
+<label>Slippage/ação <input name="slip" inputmode="decimal" value="${g("slip", "0.01")}"></label>
+<output class="mt-simout">${simText(m.side ? m : { side, entry: g("entry", v(sc.confirm ?? a.px)), stop: g("stop", v(sc.invalid)), target: g("target", v(sc.targets[0])), capital: g("capital", "10000"), riskPct: g("riskPct", "1"), cost: g("cost", "5"), slip: g("slip", "0.01") })}</output></form><p class="muted small">Simulação com níveis editáveis; não envia ordem. Custos padrão = corretagem BTG por ordem.</p>`; // prettier-ignore
 }
 
 /** Resultado do simulador (sem redesenhar a aba). */
 export function simOut(form) {
   const f = Object.fromEntries(new FormData(form).entries());
-  const r = riskSim(f);
+  simMem.set(form.dataset.mtsim, f);
   const o = form.querySelector(".mt-simout");
-  if (!o) return;
-  o.innerHTML = r.err
+  if (o) o.innerHTML = simText(f);
+}
+
+function simText(f) {
+  const r = riskSim(f);
+  return r.err
     ? `<span class="dn">${esc(r.err)}</span>`
     : `Risco/ação ${num(r.riskU, 3)} · retorno/ação ${num(r.rewU, 3)} · <b>R/R ${num(r.rr, 2)}</b>${r.qty != null ? ` · qtd ${r.qty} · risco US$ ${num(r.risk, 2)} · retorno US$ ${num(r.reward, 2)} · exposição US$ ${num(r.exposure, 0)} (${pctS(r.expPct, 1)} do capital)` : ""}`; // prettier-ignore
 }
@@ -293,6 +300,7 @@ function weightsHtml() {
 
 let bound = false;
 const openSet = new Set();
+const simMem = new Map(); // valores digitados no simulador, por ativo (só nesta sessão)
 function bindOnce() {
   if (bound || typeof document === "undefined") return;
   bound = true;
