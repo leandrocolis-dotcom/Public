@@ -110,7 +110,7 @@ import {
 } from "./live-feed.js";
 import { fetchSnapshot, touchDemand } from "./cloud.js";
 import { liveChanged, mergeQuotes, snapshotUsable } from "./live-feed.js";
-import { startYahooStream } from "./yahoo-stream.js";
+import { STREAM_CFG, startYahooStream } from "./yahoo-stream.js";
 import { demandSyms, setTouch } from "./quote-hub.js";
 import { makeLiveRefresh } from "./live-refresh.js";
 import { sealLabel } from "./status-issues.js";
@@ -504,7 +504,7 @@ async function load({ notify = false } = {}) {
   if (liveR.status === "fulfilled" && liveR.value?.count > 0) {
     // a busca passa pelo cache da borda (até 60 s): se o canal já trouxe preço mais novo, ele prevalece
     noteLag(liveR.value.quotes, liveR.value.fetched_at);
-    state.liveRaw = mergeLive(liveR.value, state.liveRaw) ?? liveR.value;
+    state.liveRaw = mergeLive(liveR.value, state.liveRaw, "price") ?? liveR.value;
     state.liveError = null;
   } else {
     state.liveRaw = null; // sem cotação nova: volta ao arquivo publicado, com o selo mostrando a idade real
@@ -813,7 +813,7 @@ function nextReloadAt(now = Date.now()) {
 /** Pacote empurrado pelo servidor: aplica o preço na hora, sem esperar a próxima busca. */
 function applyFeed(data) {
   if (state.loading || !state.base) return;
-  const next = mergeLive(state.liveRaw, data);
+  const next = mergeLive(state.liveRaw, data, "rest");
   if (!next) return;
   noteLag(data?.quotes, data?.fetched_at);
   const changed = liveChanged(state.liveRaw, next, data);
@@ -852,7 +852,10 @@ function applyStream(patch) {
   const next = mergeQuotes(state.liveRaw, full);
   if (next === state.liveRaw) return;
   noteLag(full, null);
+  const prev = state.liveRaw.quotes ?? {};
+  const moved = Object.keys(patch).some((s) => full[s].p !== prev[s]?.p || full[s].xp !== prev[s]?.xp); // prettier-ignore
   state.liveRaw = next;
+  if (!moved) return; // só a hora andou (mesmo preço): não refaz contas nem tela (CPU do celular, QA 14/12/2026)
   try {
     rebuild({ fromFeed: true });
   } catch {
@@ -1103,7 +1106,10 @@ startFeed({
   touch: () => touchDemand({ syms: demandSyms(Date.now(), heldSyms()), tab: state.prefs.tab }),
 });
 // preço direto do Yahoo no aparelho (~2,4 s do negócio), por cima do canal do robô (~5-6 s)
+// celular (toque): aplica a cada 3 s em vez de 1,5 s; cada aplicação refaz contas e tela (QA 14/12/2026)
+const coarseTouch = globalThis.matchMedia?.("(pointer: coarse)")?.matches;
 hooks.ystream = startYahooStream({
+  cfg: coarseTouch ? { ...STREAM_CFG, flushMs: 3_000 } : STREAM_CFG,
   syms: () => demandSyms(Date.now(), heldSyms()),
   quotes: () => state.liveRaw?.quotes ?? {},
   wanted: () =>

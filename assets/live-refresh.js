@@ -19,7 +19,7 @@ const heldSyms = () => (state.portfolio?.holdings ?? []).map((h) => h.sym);
 export function injectQuotes(quotes) {
   absorb(quotes);
   if (!state.liveRaw) return false;
-  const next = mergeQuotes(state.liveRaw, quotes);
+  const next = mergeQuotes(state.liveRaw, quotes, "rest"); // busca fresca: pc/volume entram mesmo com preço do streamer mais novo
   if (next === state.liveRaw) return false;
   state.liveRaw = next;
   return true;
@@ -30,18 +30,24 @@ export function makeLiveRefresh({ rebuild, render, scheduleRender, toast }) {
   // máximo a cada 30 s. Cobre o que o canal ainda não traz (sem login, ativo fora da presença) e o pré/pós ralo.
   let heldAt = 0;
   let heldBusy = false;
+  const heldFull = new Map(); // ativo -> última busca completa (pc, volume)
   const heldTried = new Map(); // ativo -> última tentativa (o que não negocia no pré/pós não é pedido a cada 30 s)
   function refreshHeld(now = Date.now()) {
     if (heldBusy || now - heldAt < 30_000 || !state.liveRaw || state.loading) return;
-    const syms = staleHeld(
-      heldSyms().filter((x) => symOpen(x, now) && now - (heldTried.get(x) ?? 0) > 120_000),
+    const open = heldSyms().filter((x) => symOpen(x, now));
+    const stale = staleHeld(
+      open.filter((x) => now - (heldTried.get(x) ?? 0) > 120_000),
       state.liveRaw.quotes,
       now / 1000,
-    ).slice(0, 60);
+    );
+    // o streamer mantém a hora do preço sempre nova, então "preço velho" nunca dispara: a cada 10 min a carteira
+    // aberta é buscada inteira mesmo assim (fechamento anterior, volume e máx./mín. do dia certos; QA 14/12/2026)
+    const due = open.filter((x) => now - (heldFull.get(x) ?? 0) > 600_000);
+    const syms = [...new Set([...stale, ...due])].slice(0, 60);
     if (!syms.length) return;
     heldAt = now;
     heldBusy = true;
-    for (const x of syms) heldTried.set(x, now);
+    for (const x of syms) (heldTried.set(x, now), heldFull.set(x, now));
     fetchJSON(`api/quotes?only=1&extra=${encodeURIComponent(syms.join(","))}`)
       .then((j) => {
         const before = state.liveRaw.quotes;

@@ -147,7 +147,6 @@ export function startYahooStream({
     }
     ws.onopen = () => {
       stats.open = true;
-      backoff = 2_000;
       subs = new Set();
       resub();
     };
@@ -163,6 +162,7 @@ export function startYahooStream({
       const tk = decodeTick(raw);
       if (!tk) return;
       stats.ticks++;
+      backoff = 2_000; // só zera a espera com negócio chegando: servidor que aceita e derruba não vira loop
       stats.lastAt = Date.now();
       stats.lag.push((stats.lastAt - tk.time) / 1000);
       if (stats.lag.length > 200) stats.lag.shift();
