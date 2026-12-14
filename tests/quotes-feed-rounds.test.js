@@ -105,7 +105,9 @@ describe("quotes-feed: 3 rodadas por chamada (latência, 14/12/2026)", () => {
   it("instância nova: 1ª rodada só a quente (1 consulta), 2ª completa, 3ª quente", async () => {
     const r = await call();
     expect(r.rounds).toBe(5); // a própria marca (claimed_at = t0) não derruba a chamada
-    expect(r.each).toEqual(["hot", "full", "hot", "hot", "hot"]);
+    // a completa roda em segundo plano (14/12, pregão): as 5 rodadas da chamada são todas quentes
+    expect(r.each).toEqual(["hot", "hot", "hot", "hot", "hot"]);
+    expect(new Set(log.yahoo.flat()).size).toBeGreaterThan(100); // a completa rodou (em lotes)
     expect(log.yahoo[0].length).toBeLessThanOrEqual(60);
     expect(log.yahoo.length).toBeGreaterThan(3);
     // a foto completa só é gravada depois da rodada completa (a quente sozinha teria ~10 ativos)

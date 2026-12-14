@@ -159,10 +159,12 @@ async function run(force: boolean) {
       out.push({ error: String((e as Error)?.message ?? e) });
     }
   }
+  if (bg) await bg; // completa em segundo plano termina antes da resposta (prazo até t0 + 27 s)
   return {
     ...out[0],
     rounds: out.length,
     each: out.map((r) => r?.tier ?? r?.error ?? r?.idle ?? null),
+    bg: !!bg,
   };
 }
 
@@ -209,9 +211,36 @@ async function round(s: string | null, last: Last, until = Date.now() + 22_000) 
   const hot = hotList(dem, now);
   const coldHot = instRounds === 0 && ROUNDS > 1; // só vale com a rodada completa logo atrás, 5 s depois
   instRounds++;
-  const pick = pickTier({ now, universe: SYMBOLS, extra: ex, hot, lastWarmAt, session: s, coldHot }); // prettier-ignore
+  let pick = pickTier({ now, universe: SYMBOLS, extra: ex, hot, lastWarmAt, session: s, coldHot }); // prettier-ignore
   if (!pick.tier) return { skipped: true, session: s, idle: true };
+  // rodada completa/morna (~375 ativos, 8–14 s) em SEGUNDO PLANO (pregão de 14/12: vãos de até 15,6 s entre
+  // pacotes porque ela segurava as rodadas quentes); esta rodada e as seguintes fazem só a quente
+  if (pick.tier !== "hot" && s !== "night" && ROUNDS > 1) {
+    const hp = pickTier({ now, universe: SYMBOLS, extra: ex, hot, lastWarmAt: now, session: s });
+    if (hp.tier === "hot") {
+      if (!bg) {
+        const big = pick;
+        bg = fetchRound(big, s, last, now, until, hot.length, ex.length)
+          .catch(() => null)
+          .finally(() => (bg = null));
+      }
+      pick = hp;
+    }
+  }
+  return await fetchRound(pick, s, last, now, until, hot.length, ex.length);
+}
 
+let bg: Promise<unknown> | null = null; // rodada completa/morna em andamento (a chamada espera por ela no fim)
+
+async function fetchRound(
+  pick: { tier: string; syms: string[]; extra: string[] },
+  s: string | null,
+  last: Last,
+  now: number,
+  until: number,
+  nHot: number,
+  nExtra: number,
+) {
   // mesmo prazo do /api/quotes (22 s): responde com o que já tem antes do teto do pg_net (30 s)
   const data = await fetchAll(pick.syms, pick.extra, { deadline: Math.min(Date.now() + 22_000, until) }); // prettier-ignore
   if (!(data?.count > 0))
@@ -273,8 +302,8 @@ async function round(s: string | null, last: Last, until = Date.now() + 22_000) 
     fetched: data.count,
     yahoo_calls: calls,
     bytes_sent: bytes,
-    hot: hot.length,
-    extra: ex.length,
+    hot: nHot,
+    extra: nExtra,
     saved,
   };
 }
