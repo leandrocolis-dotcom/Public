@@ -206,7 +206,8 @@ export function startYahooStream({
   }
   function schedule() {
     if (pend || stopped) return;
-    const wait = Math.max(cfg.burstMs ?? 50, lastFlush + cfg.flushMs - Date.now());
+    const gap = cfg.gapMs?.() ?? cfg.flushMs; // intervalo mínimo entre aplicações (adaptável pelo custo da tela)
+    const wait = Math.max(cfg.burstMs ?? 50, lastFlush + gap - Date.now());
     pend = setTimeout(flush, wait);
   }
   let resubAt = 0;

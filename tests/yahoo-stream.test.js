@@ -190,4 +190,43 @@ describe("streamer do Yahoo: correções do QA (14/12/2026)", () => {
     h.stop();
     vi.useRealTimers();
   });
+  it("intervalo mínimo adaptável (gapMs) substitui o fixo", async () => {
+    const { startYahooStream } = await import("../assets/yahoo-stream.js");
+    vi.useFakeTimers({ now: 1_797_246_000_000 });
+    let sock;
+    class WS {
+      constructor() {
+        sock = this;
+        this.readyState = 1;
+        setTimeout(() => this.onopen?.(), 1);
+      }
+      send() {}
+      close() {}
+    }
+    const at = [];
+    const h = startYahooStream({
+      syms: () => ["SPY"],
+      quotes: () => ({ SPY: { p: 699, t: 1 } }),
+      wanted: () => true,
+      onPatch: () => at.push(Date.now()),
+      cfg: {
+        flushMs: 1_500,
+        burstMs: 50,
+        maxSyms: 80,
+        maxJump: 0.25,
+        resubMs: 10_000,
+        gapMs: () => 400,
+      },
+      WS,
+    });
+    await vi.advanceTimersByTimeAsync(10);
+    for (let k = 0; k < 20; k++) {
+      sock.onmessage({ data: enc({ id: "SPY", price: 700 + k / 10, time: Date.now(), mh: 1 }) });
+      await vi.advanceTimersByTimeAsync(100);
+    }
+    h.stop();
+    vi.useRealTimers();
+    expect(at.length).toBeGreaterThanOrEqual(4); // ~2 s / 400 ms (fixo de 1,5 s daria 2)
+    for (let k = 1; k < at.length; k++) expect(at[k] - at[k - 1]).toBeGreaterThanOrEqual(400);
+  });
 });
