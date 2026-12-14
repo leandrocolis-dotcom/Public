@@ -124,3 +124,25 @@ describe("tique ao vivo fora do horário redondo", () => {
     expect(r.t).toBe(last - 300);
   });
 });
+
+describe("níveis, plano e IFR", () => {
+  it("suporte abaixo e resistência acima do preço; plano entrada/segurar/vender", async () => {
+    const { levels, planOf, rsiLive } = await import("../assets/candle-read.js");
+    // vai e volta entre 100 e 110
+    const bars = [];
+    for (let i = 0; i < 30; i++) {
+      const m = 105 + 5 * Math.sin(i / 2);
+      bars.push([m - 0.5, m + 0.5, m - 0.5, m]);
+    }
+    const k = cd(bars);
+    const lv = levels(k, 105);
+    expect(lv.s).toBeLessThan(105);
+    expect(lv.r).toBeGreaterThan(105);
+    const p = planOf(lv);
+    expect(p.entry).toBe(lv.r);
+    expect(p.exit).toBe(lv.s);
+    expect(p.hold).toEqual([lv.s, lv.r]);
+    expect(rsiLive(cd(rising(20)))).toBe(100);
+    expect(rsiLive(cd(rising(5)))).toBeNull();
+  });
+});
