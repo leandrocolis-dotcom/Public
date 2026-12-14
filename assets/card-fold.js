@@ -57,13 +57,15 @@ export function foldCards(root, tab) {
     // quadro de um ativo sem título (ex. cartões da aba Velas): recolhido mostra o ticker, e o estado fica preso
     // ao ativo, não à posição na lista (que muda com a ordenação) — pedido do usuário, 14/12/2026
     const tk = hd ? null : tickerOf(c);
-    const key = foldKey(
-      tab,
-      (hd && (hd.querySelector("h2, h3, .lab, b, strong") ?? hd).textContent) ||
-        tk ||
-        (name && NAME[name]),
-      i,
-    );
+    // ticker vai inteiro na chave (foldKey tira dígitos e "R": ARKK e AKK não podem dividir o estado)
+    const key = tk
+      ? `${tab}:@${tk.toLowerCase()}`
+      : foldKey(
+          tab,
+          (hd && (hd.querySelector("h2, h3, .lab, b, strong") ?? hd).textContent) ||
+            (name && NAME[name]),
+          i,
+        );
     c.classList.add("fold-q");
     if (!hd) c.dataset.foldName = tk || (name && NAME[name]) || "Quadro";
     c.dataset.foldKey = key;

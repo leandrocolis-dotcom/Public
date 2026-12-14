@@ -222,7 +222,7 @@ function frameCell(f, cd, r, px, a) {
   const when = !r?.ok ? "" : day ? `fechada ${ddmm(r.t)}` : `fechada ${hhmm(r.t)}${SES[r.last.s] ? ` · ${SES[r.last.s]}` : ""}`; // prettier-ignore
   const head = `<div class="cv-fh"><b>${f.label}</b> <small class="mt-role">${ROLE[f.id] ?? "Contexto de vários dias (fora do score)"}</small>${when ? `<small>${when}</small>` : ""}</div>`; // prettier-ignore
   const cls = `cv-f${main ? " mt-main" : ""}${day ? " cv-day1" : ""}`;
-  if (!r) return `<div class="${cls}">${head}${miniSvg(cd)}<p class="muted">carregando…</p></div>`;
+  if (!r) return `<div class="${cls}">${head}${miniSvg(cd)}<p class="muted">${day && a.d1done ? "sem velas diárias na fonte" : "carregando…"}</p></div>`; // prettier-ignore
   const now = r.now ? `<p class="cv-now mt-prov ${r.now.chg > 0 ? "up" : r.now.chg < 0 ? "dn" : ""}">Provisória: ${r.now.chg > 0 ? `alta ${pctS(r.now.chg)}` : r.now.chg < 0 ? `baixa ${pctS(r.now.chg)}` : "sem variação"}</p>` : ""; // prettier-ignore
   if (!r.ok) return `<div class="${cls}">${head}${miniSvg(cd)}<p class="muted">${esc(r.reason)}</p>${now}</div>`; // prettier-ignore
   const lv = levels(cd, px);
@@ -346,10 +346,12 @@ const HELP =
   "Análise em múltiplos tempos (60 → 30 → 5 → 1 min). Cada tempo é classificado pela leitura das velas FECHADAS (forte/leve compra, neutro, leve/forte venda). Score = 60 min × 25 + 30 min × 30 + 5 min × 35 + 1 min × 10 (−100 a +100): mede direção, não chance de acerto. Alinhamento = |score| ÷ soma das contribuições. Cenários são condicionais (se… então…), qualidade do setup 0–100 por lado. Regras registradas em 14/12/2026, sem backtest ainda: modo sombra. Material educativo, não é recomendação.";
 
 /** Velas diárias (1 ano com abertura/máxima/mínima) da carteira, uma busca por dia em lotes de 40. */
-const dayData = { key: "", series: {}, loading: false };
+const dayData = { key: "", series: {}, loading: false, failAt: 0 };
 function dailyFor(syms, now) {
   const key = `${new Date(now).toISOString().slice(0, 10)}|${[...syms].sort().join(",")}`;
-  if (dayData.key !== key && !dayData.loading && typeof window !== "undefined") {
+  // falha de rede: tenta de novo em 60 s (antes marcava o dia como buscado e o Diário ficava "carregando…")
+  const due = dayData.key !== key && !dayData.loading && now - dayData.failAt > 60_000;
+  if (due && typeof window !== "undefined") {
     dayData.loading = true;
     const lots = [];
     for (let i = 0; i < syms.length; i += 40) lots.push(syms.slice(i, i + 40));
@@ -361,15 +363,20 @@ function dailyFor(syms, now) {
       ),
     ) // prettier-ignore
       .then((js) => {
+        if (!js.some((j) => j?.series)) {
+          dayData.failAt = Date.now();
+          return;
+        }
         dayData.series = Object.assign({}, ...js.map((j) => j?.series ?? {}));
         dayData.key = key;
+        dayData.failAt = 0;
       })
       .finally(() => {
         dayData.loading = false;
         rerender();
       });
   }
-  return dayData;
+  return { ...dayData, done: dayData.key === key };
 }
 
 /** Tela da aba Velas. */
@@ -405,6 +412,7 @@ export function viewCandles(now = Date.now()) {
     reads.d1 = fr.d1 ? readFrame(fr.d1) : null;
     a.sig.d1 = signalOf(reads.d1);
     a.rsis.d1 = fr.d1 ? rsiRead(fr.d1, reads.d1?.unit) : null;
+    a.d1done = day1.done;
     return { row, lp, fr, reads, a };
   });
   const sort = state.prefs.cvSort ?? "value";

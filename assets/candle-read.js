@@ -113,7 +113,9 @@ export function dayFrame(
   dc = withLiveDay(dc, qr, openHint, forming);
   // pregão aberto e a fonte já traz a linha de hoje (sem cotação ainda): ela é parcial, nunca "fechada"
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date(nowMs)); // prettier-ignore
-  if (forming && dc.dates.at(-1) === today && !dc.prov.at(-1)) dc = { ...dc, prov: [...dc.prov.slice(0, -1), true] }; // prettier-ignore
+  // linha de hoje antes das 16h de NY (pré-mercado ou pregão sem estado) é parcial: nunca "fechada"
+  const nyMin = Number(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "numeric", hourCycle: "h23" }).formatToParts(new Date(nowMs)).reduce((a, x) => (x.type === "hour" ? a + x.value * 60 : x.type === "minute" ? a + +x.value : a), 0)); // prettier-ignore
+  if ((forming || nyMin < 960) && dc.dates.at(-1) === today && !dc.prov.at(-1)) dc = { ...dc, prov: [...dc.prov.slice(0, -1), true] }; // prettier-ignore
   const t = dc.dates.map((x) => Math.floor(Date.parse(`${x}T21:00:00Z`) / 1000)); // fechamento (~16h NY)
   return { t, o: dc.o, h: dc.h, l: dc.l, c: dc.c, v: dc.v, s: dc.dates.map(() => "reg"), last: t, prov: dc.prov }; // prettier-ignore
 }

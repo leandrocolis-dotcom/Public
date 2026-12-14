@@ -187,6 +187,12 @@ describe("tempo diário (dayFrame)", () => {
     const cd = dayFrame(d, null, null, true, Date.parse("2026-11-30T16:00:00Z"));
     expect(cd.prov.at(-1)).toBe(true);
   });
+  it("pré-mercado com a linha de hoje na fonte: provisória (não lida como fechada)", () => {
+    const cd = dayFrame(d, null, null, false, Date.parse("2026-11-30T13:00:00Z")); // 8h NY
+    expect(cd.prov.at(-1)).toBe(true);
+    const pos = dayFrame(d, null, null, false, Date.parse("2026-11-30T22:00:00Z")); // 17h NY: dia fechado
+    expect(pos.prov.at(-1)).toBe(false);
+  });
   it("sem abertura/máxima/mínima na fonte: null", () => {
     expect(dayFrame({ dates, close })).toBeNull();
   });
