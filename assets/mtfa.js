@@ -59,6 +59,13 @@ export function dirScore(sig, w = MTFA_CFG.w) {
     score += contrib[id];
     used++;
   }
+  // pesos editados podem não somar 100: normaliza para o score seguir em −100..+100 (faixas ±20/±60 valem)
+  const tot = ORDER.reduce((a, id) => a + (w[id] > 0 ? w[id] : 0), 0);
+  const k = tot > 0 ? 100 / tot : 1;
+  if (k !== 1) {
+    score *= k;
+    for (const id of ORDER) if (contrib[id] != null) contrib[id] *= k;
+  }
   return { score: Math.round(score * 10) / 10, contrib, used };
 }
 

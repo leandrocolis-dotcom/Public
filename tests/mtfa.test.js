@@ -35,6 +35,11 @@ describe("score direcional", () => {
     expect(scoreBand(-60)).toBe("strongSell");
     expect(scoreBand(null)).toBe("na");
   });
+  it("pesos editados que não somam 100: score segue em −100..+100", () => {
+    const w = { m60: 100, m30: 30, m5: 35, m1: 10 };
+    expect(dirScore({ m60: 1, m30: 1, m5: 1, m1: 1 }, w).score).toBe(100);
+    expect(dirScore({ m60: 1, m30: 0, m5: 0, m1: 0 }, w).score).toBeCloseTo(57.1, 1);
+  });
   it("tempo sem leitura fica fora; classe vem do controle das velas", () => {
     expect(dirScore({ m60: null, m30: 1, m5: 1, m1: null }).used).toBe(2);
     expect(signalOf({ ok: true, ctl: "lsell" })).toBe(-0.5);
