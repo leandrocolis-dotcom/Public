@@ -781,10 +781,31 @@ function bindCandle(canvas) {
     });
     main.append(b);
   }
+  watchWidth(main);
   const on = candleOn();
   b.setAttribute("aria-pressed", String(on));
   b.title = on ? "Voltar ao gráfico de linha" : "Ver em velas (candles)";
   b.setAttribute("aria-label", b.title);
+}
+
+/**
+ * Largura do gráfico mudou (janela do navegador, celular girado, entrar/sair da tela cheia): em velas o tempo da
+ * vela depende da largura (≥ 4 px por vela), então redesenha a janela atual depois que o Chart.js se ajusta.
+ */
+function watchWidth(main) {
+  if (main.$rw || typeof ResizeObserver !== "function") return;
+  let last = main.clientWidth;
+  let timer = 0;
+  main.$rw = new ResizeObserver(() => {
+    const w = main.clientWidth;
+    if (Math.abs(w - last) < 8) return;
+    last = w;
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      if (candleOn() && main.isConnected) current?.go?.(current.win);
+    }, 220);
+  });
+  main.$rw.observe(main);
 }
 
 const nightToPost = (k) => (k === "night" ? "post" : k);
