@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { foldKey, nextFold } from "../assets/card-fold.js";
+import { foldKey, nextFold, tickerOf } from "../assets/card-fold.js";
 
 describe("quadros recolhíveis da Carteira", () => {
   it("chave ignora números (preço muda, a chave não)", () => {
@@ -12,5 +12,16 @@ describe("quadros recolhíveis da Carteira", () => {
     expect(nextFold(undefined, "min")).toBe("min");
     expect(nextFold("min", "min")).toBeUndefined();
     expect(nextFold("sum", "min")).toBe("min");
+  });
+});
+
+describe("tickerOf (quadro recolhido mostra o ativo)", () => {
+  const card = (els) => ({ querySelectorAll: () => els });
+  it("quadro de um ativo: devolve o ticker", () => {
+    expect(tickerOf(card([{ dataset: { sym: "SOXL" }, textContent: "SOXL" }, { dataset: { asym: "SOXL" } }]))).toBe("SOXL"); // prettier-ignore
+  });
+  it("vários ativos ou nenhum: null (tabela não ganha o nome do 1º)", () => {
+    expect(tickerOf(card([{ dataset: { sym: "SOXL" } }, { dataset: { sym: "NVDA" } }]))).toBeNull();
+    expect(tickerOf(card([]))).toBeNull();
   });
 });

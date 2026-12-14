@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { buildFrames, extraPatterns, readFrame, synth } from "../assets/candle-read.js";
+import {
+  buildFrames,
+  dayFrame,
+  extraPatterns,
+  openOf,
+  readFrame,
+  synth,
+} from "../assets/candle-read.js";
 
 /** Velas sintéticas: lista de [o, h, l, c] a partir de t0, passo step (s), todas fechadas e do pregão. */
 const cd = (bars, step = 300, t0 = 1_765_000_000) => ({
@@ -144,5 +151,54 @@ describe("níveis, plano e IFR", () => {
     expect(p.hold).toEqual([lv.s, lv.r]);
     expect(rsiLive(cd(rising(20)))).toBe(100);
     expect(rsiLive(cd(rising(5)))).toBeNull();
+  });
+});
+
+describe("tempo diário (dayFrame)", () => {
+  const rf = readFrame;
+  const dates = Array.from({ length: 30 }, (_, i) => `2026-11-${String(i + 1).padStart(2, "0")}`);
+  const close = dates.map((_, i) => 100 + i);
+  const d = { dates, close, open: close.map((c) => c - 0.5), high: close.map((c) => c + 1), low: close.map((c) => c - 1), vol: close.map(() => 1e6) }; // prettier-ignore
+  it("monta velas no formato dos outros tempos e lê a vela fechada", () => {
+    const cd = dayFrame(d);
+    expect(cd.t.length).toBe(30);
+    expect(cd.s.every((x) => x === "reg")).toBe(true);
+    const r = rf(cd);
+    expect(r.ok).toBe(true);
+    expect(r.struct).toBe("up");
+  });
+  it("vela de hoje no pregão: provisória com a abertura da 1ª barra regular; fora do pregão usa o último regular", () => {
+    const t = Math.floor(Date.parse("2026-12-01T15:00:00Z") / 1000);
+    const open = dayFrame(d, { p: 131, t, dh: 132, dl: 129.5, ms: "REGULAR" }, 130);
+    expect(open.c.at(-1)).toBe(131);
+    expect(open.o.at(-1)).toBe(130);
+    expect(open.prov.at(-1)).toBe(true);
+    const post = dayFrame(d, { p: 140, t, ms: "POST", regP: 131, regT: t });
+    expect(post.c.at(-1)).toBe(131);
+    expect(post.prov.at(-1)).toBe(false);
+  });
+  it("pregão aberto sem estado na cotação: a vela de hoje segue provisória (não lê a parcial como fechada)", () => {
+    const t = Math.floor(Date.parse("2026-11-30T16:00:00Z") / 1000);
+    const cd = dayFrame(d, { p: 129.5, t }, null, true);
+    expect(cd.prov.at(-1)).toBe(true);
+    expect(readFrame(cd).t).toBe(cd.t.at(-2));
+  });
+  it("pregão aberto, fonte com a linha de hoje e sem cotação: provisória", () => {
+    const cd = dayFrame(d, null, null, true, Date.parse("2026-11-30T16:00:00Z"));
+    expect(cd.prov.at(-1)).toBe(true);
+  });
+  it("pré-mercado com a linha de hoje na fonte: provisória (não lida como fechada)", () => {
+    const cd = dayFrame(d, null, null, false, Date.parse("2026-11-30T13:00:00Z")); // 8h NY
+    expect(cd.prov.at(-1)).toBe(true);
+    const pos = dayFrame(d, null, null, false, Date.parse("2026-11-30T22:00:00Z")); // 17h NY: dia fechado
+    expect(pos.prov.at(-1)).toBe(false);
+  });
+  it("sem abertura/máxima/mínima na fonte: null", () => {
+    expect(dayFrame({ dates, close })).toBeNull();
+  });
+  it("openOf pega a 1ª barra regular do dia", () => {
+    const t0 = Math.floor(Date.parse("2026-12-01T14:00:00Z") / 1000);
+    const m5 = { t: [t0, t0 + 1800, t0 + 2100], o: [99, 100, 101], s: ["pre", "reg", "reg"] };
+    expect(openOf(m5, "2026-12-01")).toBe(100);
   });
 });
