@@ -57,7 +57,13 @@ export function mergeQuote(cur, q, mode = "strict") {
     Object.fromEntries(Object.entries(q).filter(([k]) => PRICE_KEYS.has(k) === keep));
   if (olderQuote(q, cur)) return mode === "rest" ? { ...cur, ...pick(false) } : cur;
   // recarga: a busca nova (cur) tem fechamento anterior/volume certos; de q (base antiga) só o preço mais novo
-  return mode === "price" ? { ...cur, ...pick(true) } : { ...cur, ...q };
+  if (mode !== "price") return { ...cur, ...q };
+  // recarga: só o que de fato é mais novo (pregão por `t`, pré/pós por `xt`); nunca um pré já vencido
+  const out = { ...cur };
+  if (q.t > cur.t) Object.assign(out, { p: q.p, t: q.t });
+  if (Number.isFinite(q.xt) && !(q.xt <= cur.xt) && q.xt > out.t)
+    Object.assign(out, { xp: q.xp, xt: q.xt, xk: q.xk, xc: q.xc });
+  return out;
 }
 
 /** A cotação `q` é mais velha que `cur` (hora do pregão; empate = hora do pré/pós)? */
@@ -80,6 +86,7 @@ export function olderQuote(q, cur) {
 export function mergeLive(prev, msg, mode = "strict") {
   if (!msg?.quotes || !(msg.count > 0)) return null;
   if (
+    mode !== "price" && // recarga: a base antiga pode ter preço do streamer mais novo que o pacote dela
     prev?.fetched_at &&
     msg.fetched_at &&
     Date.parse(msg.fetched_at) <= Date.parse(prev.fetched_at)
