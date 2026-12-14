@@ -292,9 +292,20 @@ function weightsHtml() {
 }
 
 let bound = false;
+const openSet = new Set();
 function bindOnce() {
   if (bound || typeof document === "undefined") return;
   bound = true;
+  document.addEventListener(
+    "toggle",
+    (e) => {
+      const d = e.target;
+      if (!d.matches?.("details.mt-more[data-k]")) return;
+      if (d.open) openSet.add(d.dataset.k);
+      else openSet.delete(d.dataset.k);
+    },
+    true,
+  );
   document.addEventListener("input", (e) => {
     const sim = e.target.closest?.("form[data-mtsim]");
     if (sim) simOut(sim);
@@ -360,13 +371,13 @@ export function viewCandles(now = Date.now()) {
     const upd = lp?.at ? hhmm(lp.at) : "–";
     const diagA = `<div class="mt-diag"><span><small>Tendência estrutural</small><b class="${toneV(a.sig.m60)}">${SIGTXT(a.sig.m60)}</b></span><span><small>Viés operacional</small><b class="${toneV(a.score)}">${esc(BAND_TXT[a.band])}</b></span><span><small>Momentum imediato</small><b class="${toneV(a.sig.m1)}">${SIGTXT(a.sig.m1)}</b></span><span><small>Alinhamento</small><b>${esc(a.align.label)}</b></span><span><small>Condição</small><b>${esc(a.sc.text)}</b></span></div><p class="mt-txt">${esc(diagnosis(a))}</p>`; // prettier-ignore
     return `<section class="card cv-card"><div class="cv-head"><button type="button" class="cv-sym" data-sym="${esc(sym)}">${esc(sym)}</button>${nameTip(row.name)}<span class="cv-px">US$ ${pxS(a.px)}${lp?.ses && lp.ses !== "reg" ? ` <small>${SES[lp.ses] ?? ""}</small>` : ""}</span><span class="cv-day ${day > 0 ? "up" : day < 0 ? "dn" : ""}">${pctS(day)}</span><small class="muted">atualizado ${upd} NY</small></div>${summaryLine(a)}${diagA}${stripHtml(a)}<div class="cv-grid">${cells}</div>
-<details class="mt-more"><summary>Mapa de preços</summary>${mapHtml(a)}</details>
-<details class="mt-more"><summary>Cenários e qualidade do setup</summary>${scenHtml(a)}</details>
-<details class="mt-more"><summary>Alertas, riscos e subjacente</summary>${riskHtml(a)}</details>
-<details class="mt-more"><summary>Simulador de risco e retorno</summary>${simHtml(a)}</details></section>`; // prettier-ignore
+<details class="mt-more" data-k="${a.sym}|map"${openSet.has(`${a.sym}|map`) ? " open" : ""}><summary>Mapa de preços</summary>${mapHtml(a)}</details>
+<details class="mt-more" data-k="${a.sym}|scen"${openSet.has(`${a.sym}|scen`) ? " open" : ""}><summary>Cenários e qualidade do setup</summary>${scenHtml(a)}</details>
+<details class="mt-more" data-k="${a.sym}|risk"${openSet.has(`${a.sym}|risk`) ? " open" : ""}><summary>Alertas, riscos e subjacente</summary>${riskHtml(a)}</details>
+<details class="mt-more" data-k="${a.sym}|sim"${openSet.has(`${a.sym}|sim`) ? " open" : ""}><summary>Simulador de risco e retorno</summary>${simHtml(a)}</details></section>`; // prettier-ignore
   });
   const sesTxt = ses === "open" ? "pregão" : ses === "pre" ? "pré-mercado (menor liquidez)" : ses === "post" ? "pós-mercado" : "mercado fechado (última leitura)"; // prettier-ignore
   const loading = c1.loading || m5.loading ? ` · <span class="muted">carregando velas…</span>` : "";
   const sortSel = `<label class="mt-sort">Ordenar <select data-cvsort><option value="value"${sort === "value" ? " selected" : ""}>tamanho da posição</option><option value="score"${sort === "score" ? " selected" : ""}>|score|</option><option value="align"${sort === "align" ? " selected" : ""}>alinhamento</option><option value="quality"${sort === "quality" ? " selected" : ""}>qualidade</option></select></label>`; // prettier-ignore
-  return `<section class="card cv-top"><h2>Velas da carteira · múltiplos tempos ${it(HELP)}</h2><p class="muted" data-keep>${rows.length} posições · ${sesTxt}${loading} · 60 → 30 → 5 → 1 min; classe só com vela fechada.</p>${sortSel}<details class="mt-more"><summary>Pesos do score</summary>${weightsHtml()}</details><p class="cv-seal" data-keep>Regras registradas em 14/12/2026, sem backtest: modo sombra. Score mede direção, não chance de acerto. Material educativo, não é recomendação.</p></section>${cards.join("")}`; // prettier-ignore
+  return `<section class="card cv-top"><h2>Velas da carteira · múltiplos tempos ${it(HELP)}</h2><p class="muted" data-keep>${rows.length} posições · ${sesTxt}${loading} · 60 → 30 → 5 → 1 min; classe só com vela fechada.</p>${sortSel}<details class="mt-more" data-k="top|w"${openSet.has("top|w") ? " open" : ""}><summary>Pesos do score</summary>${weightsHtml()}</details><p class="cv-seal" data-keep>Regras registradas em 14/12/2026, sem backtest: modo sombra. Score mede direção, não chance de acerto. Material educativo, não é recomendação.</p></section>${cards.join("")}`; // prettier-ignore
 }
