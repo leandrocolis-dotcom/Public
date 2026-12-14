@@ -336,10 +336,16 @@ function paintLegend(items) {
     .join("");
 }
 
-const HM = (gmt) => (t) => new Date((t + (gmt ?? 0)) * 1000).toISOString().slice(11, 16);
-const DHM = (gmt) => (t) => {
-  const iso = new Date((t + (gmt ?? 0)) * 1000).toISOString();
-  return `${iso.slice(8, 10)}/${iso.slice(5, 7)} ${iso.slice(11, 16)}`;
+// Rótulos de hora no fuso do APARELHO (Brasília para o usuário), não no da bolsa: 05:41 de NY lido como
+// hora local parecia "IFR parado há 2 h" (14/12/2026). `gmt` segue só para o corte de dias/sessões.
+const two = (n) => String(n).padStart(2, "0");
+const HM = () => (t) => {
+  const d = new Date(t * 1000);
+  return `${two(d.getHours())}:${two(d.getMinutes())}`;
+};
+const DHM = () => (t) => {
+  const d = new Date(t * 1000);
+  return `${two(d.getDate())}/${two(d.getMonth() + 1)} ${two(d.getHours())}:${two(d.getMinutes())}`;
 };
 
 /**

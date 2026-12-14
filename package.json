@@ -9,7 +9,7 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "vitest run",
+    "test": "TZ=America/New_York vitest run",
     "verify:data": "node scripts/verify-data.mjs",
     "test:watch": "vitest",
     "vendor": "node scripts/copy_vendor.mjs",
