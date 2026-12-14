@@ -201,15 +201,17 @@ export function taPlugin(ctx) {
     c.font = `600 11px ${monoFam()}`;
     const w = Math.max(c.measureText(text).width + 12, a.w);
     const yy = Math.min(Math.max(y, a.top + 9), a.bottom - 9);
+    // régua estreita (celular, 50 px): a etiqueta encosta na borda direita em vez de sair cortada
+    const x = Math.min(a.x, a.x + a.w + 1 - w);
     c.fillStyle = bg;
     c.beginPath();
-    c.roundRect?.(a.x, yy - 9, w, 18, 4);
-    if (!c.roundRect) c.rect(a.x, yy - 9, w, 18);
+    c.roundRect?.(x, yy - 9, w, 18, 4);
+    if (!c.roundRect) c.rect(x, yy - 9, w, 18);
     c.fill();
     c.fillStyle = fg;
     c.textBaseline = "middle";
     c.textAlign = "left";
-    c.fillText(text, a.x + 6, yy + 0.5);
+    c.fillText(text, x + 6, yy + 0.5);
   };
   const toData = (chart, x, y) => {
     const { x: sx, y: sy } = chart.scales;
@@ -275,7 +277,8 @@ export function taPlugin(ctx) {
       const avgIn = Number.isFinite(avg) && avg >= sy.min && avg <= sy.max;
       if (avgIn) {
         const ya = Y(avg);
-        for (let i = 0; i < ctx.close.length - 1; i++) {
+        // véu só no gráfico de linha (nas velas cobriria os corpos)
+        for (let i = 0; ctx.veil !== false && i < ctx.close.length - 1; i++) {
           const v0 = ctx.close[i];
           const v1 = ctx.close[i + 1];
           if (!Number.isFinite(v0) || !Number.isFinite(v1)) continue;
@@ -401,13 +404,14 @@ function costChip(c, a, avg, last, y, above, fmt, col, ax) {
     const yy = Math.min(Math.max(y, ax.top + 9), ax.bottom - 9);
     c.fillStyle = col.bg;
     c.strokeStyle = col.cost;
+    const tx = Math.min(ax.x, ax.x + ax.w + 1 - tw); // encosta na borda direita se não couber
     c.beginPath();
-    c.roundRect?.(ax.x, yy - 9, tw, 18, 4);
-    if (!c.roundRect) c.rect(ax.x, yy - 9, tw, 18);
+    c.roundRect?.(tx, yy - 9, tw, 18, 4);
+    if (!c.roundRect) c.rect(tx, yy - 9, tw, 18);
     c.fill();
     c.stroke();
     c.fillStyle = col.cost;
-    c.fillText(lab, ax.x + 6, yy + 0.5);
+    c.fillText(lab, tx + 6, yy + 0.5);
     return;
   }
   const label = `${above ? "▲" : "▼"} ${text}`;
