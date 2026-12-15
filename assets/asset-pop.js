@@ -1468,7 +1468,9 @@ export function mountAssetPanel(sym, local, extra = {}) {
         if (e.key === "Escape" && menu && !menu.hidden) {
           // Esc com o menu aberto fecha só o menu (não a janela do ativo)
           menu.hidden = true;
-          document.querySelector("#drawerBody [data-ap-tamenu]")?.setAttribute("aria-expanded", "false");
+          document
+            .querySelector("#drawerBody [data-ap-tamenu]")
+            ?.setAttribute("aria-expanded", "false");
           e.stopImmediatePropagation();
           return;
         }
