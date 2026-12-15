@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { estSession, withFutureNight } from "../assets/index-night.js";
+import {
+  barBeta,
+  estSession,
+  inNight,
+  withFutureNight,
+  withNightEstimate,
+} from "../assets/index-night.js";
+import { addPrint } from "../assets/night-trail.js";
 import { intradaySeries } from "../assets/asset-pop.js";
 
 // segunda 14/12/2026 em NY (UTC−5): 15:58 e 15:59 = últimas barras do índice
@@ -71,5 +78,90 @@ describe("noite do índice pelo futuro", () => {
     expect(s.t[0]).toBe(at("2026-12-14T23:00:00Z")); // pós da véspera (estimado)
     expect(s.sess).toEqual(["post", "pre", "pre"]);
     expect(s.close.at(-1)).toBe(101.2);
+  });
+});
+
+describe("noite de ação/ETF (20h–4h NY) pelos negócios noturnos + futuro", () => {
+  const eq = {
+    symbol: "SOXL",
+    gmtoffset: NY,
+    bars: {
+      t: [at("2026-12-15T00:55:00Z"), at("2026-12-15T09:00:00Z")], // 19:55 NY (pós) e 4:00 NY (pré)
+      o: [30, 31],
+      h: [30, 31],
+      l: [30, 31],
+      c: [30, 31],
+      v: [0, 0],
+      s: ["post", "pre"],
+    },
+  };
+  const nq = {
+    gmtoffset: NY,
+    bars: {
+      t: [
+        "2026-12-15T00:55:00Z",
+        "2026-12-15T02:00:00Z",
+        "2026-12-15T05:00:00Z",
+        "2026-12-15T07:00:00Z",
+      ].map(at),
+      c: [100, 101, 99, 100],
+    },
+  };
+
+  it("inNight: 20h–24h dom–qui, 0h–4h seg–sex", () => {
+    expect(inNight(at("2026-12-15T02:00:00Z"), NY)).toBe(true); // seg 21h
+    expect(inNight(at("2026-12-15T08:00:00Z"), NY)).toBe(true); // ter 3h
+    expect(inNight(at("2026-12-15T09:30:00Z"), NY)).toBe(false); // ter 4h30
+    expect(inNight(at("2026-12-12T02:00:00Z"), NY)).toBe(false); // sexta 21h
+  });
+
+  it("passa EXATAMENTE pelos preços reais (pós, negócio da noite, pré) e segue o futuro × k entre eles", () => {
+    const m = withNightEstimate(eq, nq, 3, [[at("2026-12-15T05:00:00Z"), 29]]);
+    expect(m.nightEst).toBe("fut");
+    const c = (iso) => m.bars.c[m.bars.t.indexOf(at(iso))];
+    expect(c("2026-12-15T00:55:00Z")).toBe(30);
+    expect(c("2026-12-15T05:00:00Z")).toBeCloseTo(29, 9); // negócio real
+    expect(c("2026-12-15T09:00:00Z")).toBe(31);
+    // 21h: futuro +1% × 3 = +3% sobre 30 = 30,9, mais a correção em reta até o ponto real
+    const raw = 30 * 1.03;
+    const resid5 = 29 - 30 * (1 + 3 * -0.01);
+    const w = (at("2026-12-15T02:00:00Z") - at("2026-12-15T00:55:00Z")) / (at("2026-12-15T05:00:00Z") - at("2026-12-15T00:55:00Z")); // prettier-ignore
+    expect(c("2026-12-15T02:00:00Z")).toBeCloseTo(raw + w * resid5, 9);
+    expect(m.bars.s.filter((x) => x === "night")).toHaveLength(3);
+  });
+
+  it("sem futuro: só os pontos reais da noite; sem nada, devolve como está", () => {
+    const m = withNightEstimate(eq, null, 1, [[at("2026-12-15T05:00:00Z"), 29]]);
+    expect(m.nightEst).toBe("real");
+    expect(m.bars.c).toEqual([30, 29, 31]);
+    expect(withNightEstimate({ ...eq, bars: { ...eq.bars, t: [eq.bars.t[0]], c: [30], s: ["post"] } }, null, 1, [])).toBeTruthy(); // prettier-ignore
+  });
+
+  it("trilha: grava só preço novo (ou a cada 5 min) e esquece o que tem mais de 14 h", () => {
+    let tr = addPrint({}, "SOXL", 1000, 30);
+    tr = addPrint(tr, "SOXL", 1060, 30); // igual e < 5 min: não grava
+    tr = addPrint(tr, "SOXL", 1120, 30.5);
+    expect(tr.SOXL).toEqual([
+      [1000, 30],
+      [1120, 30.5],
+    ]);
+    tr = addPrint(tr, "TQQQ", 1000 + 15 * 3600, 50, 1000 + 15 * 3600);
+    expect(tr.SOXL).toBeUndefined();
+    expect(tr.TQQQ).toHaveLength(1);
+  });
+});
+
+describe("beta do ativo contra o futuro nas barras do pregão", () => {
+  it("ativo que anda 3x o futuro dá k = 3 e r = 1; menos de 30 pares = null", () => {
+    const t = Array.from({ length: 40 }, (_, i) => 1000 + i * 300);
+    const fc = t.map((_, i) => 100 * (1 + 0.001 * Math.sin(i)));
+    const ac = [50];
+    for (let i = 1; i < t.length; i++) ac.push(ac[i - 1] * (1 + 3 * (fc[i] / fc[i - 1] - 1)));
+    const b = barBeta({ bars: { t, c: ac } }, { bars: { t, c: fc } });
+    expect(b.k).toBeCloseTo(3, 9);
+    expect(b.r).toBeCloseTo(1, 9);
+    expect(
+      barBeta({ bars: { t: t.slice(0, 10), c: ac.slice(0, 10) } }, { bars: { t, c: fc } }),
+    ).toBeNull();
   });
 });

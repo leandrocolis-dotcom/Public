@@ -17,7 +17,8 @@ import { fetchQuotes, hubQuote, overlayNight } from "./quote-hub.js";
 import { meanOrNull as mean } from "./num-util.js";
 import { chartM5 } from "./rsi-calc.js";
 import { PROXY } from "./offmarket.js";
-import { withFutureNight } from "./index-night.js";
+import { barBeta, withFutureNight, withNightEstimate } from "./index-night.js";
+import { nightTrail, noteNight } from "./night-trail.js";
 import { nyClock, overnightOpen, usSession } from "./sessions.js";
 import { aggregate, barsToCandles, candlePlugin, candleTip, candleTone, dailyCandles, markForming, monthOf, nyDate, periodCandles, pickFrame, sampleAt, weekOf, withLiveBar, withLiveDay } from "./candles.js"; // prettier-ignore
 
@@ -309,6 +310,7 @@ async function loadNight(sym) {
     const v = r.night?.[sym];
     const n = v?.xp > 0 ? { ...v, at: Date.parse(r.fetched_at) || Date.now() } : null;
     nightOne.set(sym, { n, fetched: Date.now() });
+    if (n) noteNight({ [sym]: n }, n.at); // trilha da noite para o gráfico
     return n;
   } catch {
     return c?.n ?? null;
@@ -368,7 +370,7 @@ export function intradaySeries(j, days, live = null, nowSec = Date.now() / 1000)
   const eve = days === 1 && b.s ? [...new Set(b.t.map(day))].at(-2) : null;
   const idx = b.t
     .map((t, i) => i)
-    .filter((i) => keep.includes(day(b.t[i])) || (eve != null && day(b.t[i]) === eve && b.s[i] === "post")); // prettier-ignore
+    .filter((i) => keep.includes(day(b.t[i])) || (eve != null && day(b.t[i]) === eve && (b.s[i] === "post" || (b.s[i] === "night" && (((b.t[i] + gmt) % 86400) + 86400) % 86400 >= 72000)))); // prettier-ignore
   const t = idx.map((i) => b.t[i]);
   const c = idx.map((i) => b.c[i]);
   const sess = b.s ? idx.map((i) => b.s[i]) : null;
@@ -435,13 +437,30 @@ function loadIntra(sym, force = false, iv = null) {
 const nightFut = (sym) =>
   /^\^/.test(sym) && PROXY[sym]?.[2] && /=F$/.test(PROXY[sym][0]) ? PROXY[sym][0] : null;
 
-/** Barras do gráfico intradiário: as do ativo e, em índice com futuro, os vãos fora do pregão pelo futuro. */
+/** Ação/ETF dos EUA (tem sessão noturna 20h–4h NY no BTG/corretoras 24 h). */
+const isUsEq = (sym) => /^[A-Z]{1,5}(-[A-Z])?$/.test(sym);
+const NIGHT_FUTS = ["ES=F", "NQ=F"];
+const MIN_R = 0.5; // correlação mínima com o futuro para o caminho da noite seguir ele
+
+/**
+ * Barras do gráfico intradiário: as do ativo; índice com futuro = vãos fora do pregão pelo futuro; ação/ETF = a
+ * noite (20h–4h NY) pelos negócios noturnos vistos pelo app, com o caminho entre eles pelo futuro × beta.
+ */
 async function loadChartBars(sym, iv) {
   const j = await loadIntra(sym, false, iv);
+  if (!j) return j;
   const fs = nightFut(sym);
-  if (!j || !fs) return j;
-  const fj = await loadIntra(fs, false, iv);
-  return withFutureNight(j, fj, chartQuote(sym), fs);
+  if (fs) return withFutureNight(j, await loadIntra(fs, false, iv), chartQuote(sym), fs);
+  if (!isUsEq(sym)) return j;
+  // futuro que mais acompanha o ativo no pregão (S&P ou Nasdaq), com o beta medido nas próprias barras
+  const fs2 = await Promise.all(NIGHT_FUTS.map((s) => loadIntra(s, false, iv)));
+  let best = null;
+  fs2.forEach((fj, i) => {
+    const b = barBeta(j, fj);
+    if (b && b.r >= MIN_R && (!best || b.r > best.b.r)) best = { fj, b, sym: NIGHT_FUTS[i] };
+  });
+  const m = withNightEstimate(j, best?.fj ?? null, best?.b.k ?? 1, nightTrail(sym));
+  return m.nightEst === "fut" ? { ...m, nightFut: `${best.sym} × ${num(best.b.k, 1)}` } : m;
 }
 
 const EXT_COLOR = (k) =>
@@ -1066,7 +1085,7 @@ function drawIntra(sym, j, win) {
   if (note) {
     const open = state.live?.market_state === "REGULAR";
     const bars = k ? `Velas de ${k.span / 60} min${k.span !== k.step ? ` (barras de ${k.step / 60} min agrupadas para caber na tela; IFR e Bollinger no fechamento de cada vela)` : ""}` : `Barras de ${win === "1min" ? "1 min" : "5 min"}`; // prettier-ignore
-    const ext = s.sess?.some((x) => x !== "reg") ? (k ? " · pré e pós-mercado mais claros" : ` · pré-mercado em azul, pós em violeta (tracejado)`) + (INTRA[win] === 1 ? ", desde o pós da véspera" : "") + (j.est ? ` · fora do pregão o índice é estimado pelo futuro (${j.est})` : "") : ""; // prettier-ignore
+    const ext = s.sess?.some((x) => x !== "reg") ? (k ? " · pré e pós-mercado mais claros" : ` · pré-mercado em azul, pós em violeta (tracejado)`) + (INTRA[win] === 1 ? ", desde o pós da véspera" : "") + (j.est ? ` · fora do pregão o índice é estimado pelo futuro (${j.est})` : "") + (j.nightEst ? ` · noite (20h–4h) pelos negócios noturnos vistos pelo app${j.nightFut ? `, caminho entre eles estimado pelo futuro (${j.nightFut})` : ""}` : "") : ""; // prettier-ignore
     note.textContent = `${bars}${ext}${win === "5D" ? ` (${s.days} pregões)` : ""}${s.live ? " + preço ao vivo" : ""}${k?.prov?.at(-1) ? " · última vela em formação (vazada)" : ""}${open ? (win === "1min" ? " · atualiza a cada 15 s" : " · atualiza a cada minuto") : ""}. Horário da bolsa.`; // prettier-ignore
   }
 }
@@ -1265,7 +1284,13 @@ export function mountAssetPanel(sym, local, extra = {}) {
       const j = await loadChartBars(sym, iv);
       if (current !== token || token.win !== win || !document.getElementById("apChart")) return;
       drawIntra(sym, j, win);
-      loadNight(sym).then((n) => n && current === token && token.win === win && document.getElementById("apChart") && drawIntra(sym, j, win)); // prettier-ignore
+      // com o preço da noite chegando, refaz as barras (a trilha da noite ganha o ponto de agora)
+      loadNight(sym).then(async (n) => {
+        if (!n) return;
+        const jj = await loadChartBars(sym, iv);
+        if (current === token && token.win === win && document.getElementById("apChart"))
+          drawIntra(sym, jj, win);
+      });
       // dia ao vivo: redesenha a cada minuto com o preço ao vivo; as barras renovam na virada (central de barras)
       tick = setInterval(
         async () => {

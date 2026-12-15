@@ -8,6 +8,7 @@ import { barsKey, refreshBars } from "./bars-hub.js";
 import { fmtTime } from "./format.js";
 import { mergeQuotes, quoteTime, staleHeld } from "./live-feed.js";
 import { fetchJSON } from "./net.js";
+import { noteNight } from "./night-trail.js";
 import { absorb, demandSyms, hub } from "./quote-hub.js";
 import { REGIME_SYMS } from "./regime-history.js";
 import { overnightOpen, symOpen } from "./sessions.js";
@@ -87,6 +88,7 @@ export function makeLiveRefresh({ rebuild, render, scheduleRender, toast }) {
       const q = Object.assign({}, ...rs.map((r) => r.night ?? {}));
       const at = Date.parse(rs[0]?.fetched_at) || Date.now();
       hub.night = { at, q };
+      noteNight(q, at); // trilha da noite: o gráfico da janela do ativo passa por esses negócios
       state.night = { at, q: Object.fromEntries(held.filter((s) => q[s]).map((s) => [s, q[s]])) };
       if (state.base) {
         rebuild();
