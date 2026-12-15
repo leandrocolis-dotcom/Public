@@ -17,23 +17,25 @@
 //      com a vela não compradora; 0 = resto. "Recuo na alta" (IFR) conta +1 quando a vela 5 min não é vendedora.
 //      Esticado = alta ≥ 1 ATR em 30 min (liveMove.late) OU preço ≥ 2 ATR acima da VWAP OU IFR 5 min ≥ 70.
 //    RISCO (precedência, a primeira que valer ganha — exit-manager):
-//      R1 preço ≤ limite de perda do principal (alloc-engine) → VENDER (zerar ou stop de resgate);
+//      R1 preço ≤ limite de perda do principal (alloc-engine) → VENDER (zerar ou stop de resgate), na hora;
+//      R3 queda forte da carteira (ifr-rank.js strongDown) → REDUZIR no mínimo, na hora;
+//      R4 limite de perda do dia batido (aba P&L) → COMPRAR MAIS vira MANTER ("pare por hoje");
 //      R2 vela de 5 min FECHADA ≤ stop do dia (ifr-stop.js, k × ATR de 5 min abaixo da máxima da sessão) → só trava
-//         COMPRAR MAIS (15/12/2026: na 1ª conferência disparava em 6 de 8 posições num dia comum de recuo; stop de
-//         2 ATR de 5 min é de day trade, não de posição — ESTUDO-IFR-NOTA: ~94% das saídas no stop);
-//      R3 queda forte da carteira (ifr-rank.js strongDown) → REDUZIR no mínimo;
-//      R4 limite de perda do dia batido (aba P&L) → COMPRAR MAIS vira MANTER ("pare por hoje").
-//      R1 e R3 são urgentes (trocam na hora); R2 e R4 só travam compra.
+//         COMPRAR MAIS, sem alerta (15/12/2026, QA: disparava em ~90% das posições num dia comum; stop de 2 ATR de
+//         5 min é de day trade, não de posição). Stop só é sugerido como proteção quando está abaixo do preço.
 // 2. Matriz Tendência × Agora (sem risco disparado):
-//      +1/+1 COMPRAR MAIS se o IFR não manda proteger, nota de entrada ≥ 55, sem esticar, sem preço caindo, dados
-//            frescos; senão MANTER com o motivo do bloqueio;
-//      +1/0  MANTER;  +1/−1 MANTER (recuo dentro da alta: só o stop protege);
-//       0/+1 MANTER (não aumentar);  0/0 MANTER;  0/−1 REDUZIR;
-//      −1/+1 REDUZIR (use o repique); −1/0 REDUZIR;  −1/−1 VENDER.
+//      +1/+1 COMPRAR MAIS se o IFR também diz comprar ou manter (nunca com Aguardar/Proteger/Não comprar), nota de
+//            entrada ≥ 55, sem esticar, sem preço caindo, acima do stop do dia; senão MANTER com o motivo;
+//      +1/0  MANTER;  +1/−1 MANTER (recuo dentro da alta);
+//       0/+1 MANTER;  0/0 MANTER;  0/−1 MANTER, não aumentar (15/12: uma vela de 5 min vermelha sem tendência não
+//            manda vender — a 1ª versão trocava a decisão de 56% das posições a cada 30 min);
+//      −1/+1 REDUZIR (use o repique); −1/0 REDUZIR;  −1/−1 VENDER só com as 3 fontes em baixa (2 de 3 = REDUZIR).
+//      IFR em "Proteger" + tendência sem alta: MANTER vira REDUZIR (os dois motores não dizem coisas opostas).
 // 3. Sem venda a descoberto (BTG): VENDER = zerar a posição; REDUZIR = vender parte (sugestão 1/3 a 1/2) ou subir
 //    o stop. O app não envia ordens.
 // 4. Histerese: decisão nova sem risco só vale depois de 2 barras de 5 min fechadas DIFERENTES com ela (como o
-//    "O que fazer" do IFR); decisão por risco vale na hora. A memória é do aparelho (sessão), por ativo.
+//    "O que fazer" do IFR); decisão por risco vale na hora; troca na hora nos 90 s após a 1ª leitura (dados chegando)
+//    e após 15 min sem vela nova (madrugada). A memória é do aparelho (sessão), por ativo.
 
 export const POS_CFG = Object.freeze({
   bigCut: 0.4, // soma das velas 60 + 30 min para votar
@@ -42,6 +44,8 @@ export const POS_CFG = Object.freeze({
   vwapK: 2, // ATR acima da VWAP = esticado
   hiIfr: 70, // IFR 5 min ≥ 70 = esticado
   hold: 2, // barras fechadas seguidas para trocar a decisão (histerese)
+  settleMs: 90_000, // dados ainda chegando ao abrir a tela: troca na hora na mesma vela
+  idleMs: 15 * 60_000, // sem vela nova (madrugada/fim de semana): a nova vale depois de 15 min
 });
 
 /** Decisões: rótulo curto, tom de cor (mesmo do app: up/down/wait/dim) e ordem de urgência (0 = mais urgente). */
@@ -123,16 +127,19 @@ export function nowPillar({ sig, band, live, vwap, rsi5, atr }, cfg = POS_CFG) {
 }
 
 /** Pilar RISCO: a primeira regra que vale (R1..R4) ou null. */
-export function riskPillar({ px, close = null, lossStop, dayStop, alarm, pnlStop }) {
-  const cx = fin(close) ? close : px; // stop do dia lido no FECHAMENTO da vela de 5 min (evita o ruído do tique)
+export function riskPillar({ px, lossStop, alarm, pnlStop }) {
   if (fin(px) && fin(lossStop) && px <= lossStop)
     return { key: "sell", code: "R1", urgent: true, txt: `Preço ${usd(px)} abaixo do limite de perda do principal (${usd(lossStop)})`, act: "zerar ou pôr o stop de resgate (aba IFR › Stops)" }; // prettier-ignore
-  if (fin(cx) && fin(dayStop?.stop) && cx <= dayStop.stop)
-    return { key: null, code: "R2", urgent: false, txt: `Vela de 5 min fechou em ${usd(cx)}, abaixo do stop do dia (${usd(dayStop.stop)})`, act: "não aumente; se opera no dia, é a saída do day trade" }; // prettier-ignore
   if (alarm)
     return { key: "trim", code: "R3", urgent: true, txt: "Queda forte: tendência ≤ −50 e momento vendedor no IFR", act: "confira o stop na corretora; sem stop, reduza" }; // prettier-ignore
   if (pnlStop) return { key: null, code: "R4", urgent: false, txt: "Limite de perda do dia batido (aba P&L)", act: "não aumente posição hoje" }; // prettier-ignore
   return null;
+}
+
+/** Fechamento da última vela de 5 min abaixo do stop do dia (ifr-stop.js): só trava compra (regra 1, R2). */
+export function belowDayStop({ px, close, dayStop }) {
+  const cx = fin(close) ? close : px; // lido no FECHAMENTO da vela de 5 min (evita o ruído do tique)
+  return fin(cx) && fin(dayStop?.stop) && cx <= dayStop.stop;
 }
 
 const MATRIX = {
@@ -141,7 +148,7 @@ const MATRIX = {
   "1|-1": "hold",
   "0|1": "hold",
   "0|0": "hold",
-  "0|-1": "trim",
+  "0|-1": "hold",
   "-1|1": "trim",
   "-1|0": "trim",
   "-1|-1": "sell",
@@ -166,39 +173,51 @@ export function posDecide(x, cfg = POS_CFG) {
   if (ifrTodo?.label) why.push({ src: "IFR", txt: `O que fazer do IFR: ${ifrTodo.label}${fin(x.ifr?.rank?.score) ? ` · nota ${Math.round(x.ifr.rank.score)}` : ""}`, v: null }); // prettier-ignore
   let key;
   let blocked = null;
+  const tone = ifrTodo?.tone ?? null;
+  const under = belowDayStop(x);
   if (trend.dir == null || nowP.dir == null || stale) {
     key = "none";
     blocked = stale ? "dados atrasados" : trend.dir == null ? "faltam leituras de tendência" : "falta a vela de 5 min fechada"; // prettier-ignore
   } else {
     key = MATRIX[`${trend.dir}|${nowP.dir}`];
+    // Vender (zerar) só com a baixa confirmada pelas 3 fontes; com 2 de 3, reduzir
+    if (key === "sell" && trend.agree < 3) key = "trim";
     if (key === "add") {
       const score = x.ifr?.rank?.score;
-      blocked =
-        ifrTodo?.tone === "sell"
-          ? `o IFR manda proteger (${ifrTodo.label})`
+      blocked = !x.ifr?.read?.ok
+        ? "IFR ainda sem leitura"
+        : tone !== "buy" && tone !== "hold"
+          ? `o IFR não confirma a compra (${ifrTodo?.label ?? "sem leitura"})`
           : !fin(score) || score < cfg.minBuy
             ? `nota de entrada ${fin(score) ? Math.round(score) : "–"} < ${cfg.minBuy}`
             : nowP.stretch.length
               ? `esticado: ${nowP.stretch.join(", ")}`
               : nowP.falling
                 ? "preço caindo agora"
-                : null;
+                : under
+                  ? `abaixo do stop do dia (${usd(x.dayStop.stop)})`
+                  : null;
       if (blocked) key = "hold";
     }
+    // IFR pedindo proteção não convive com "Manter" sem tendência de alta: reduz (com alta, mantém e sobe o stop)
+    if (tone === "sell" && key === "hold" && trend.dir <= 0) key = "trim";
   }
   if (risk?.key && key !== "none") key = WORST(key, risk.key);
   else if (risk?.key) key = risk.key;
-  if ((risk?.code === "R4" || risk?.code === "R2") && key === "add") {
+  if (risk?.code === "R4" && key === "add") {
     key = "hold";
-    blocked = risk.code === "R4" ? "limite de perda do dia batido" : "abaixo do stop do dia";
+    blocked = "limite de perda do dia batido";
   }
   const K = POS_KEYS[key];
-  const stopTxt = fin(x.dayStop?.stop) ? `stop do dia ${usd(x.dayStop.stop)}` : null;
+  // stop só é sugerido como proteção quando está ABAIXO do preço (acima, uma venda stop dispararia na hora)
+  const stopOk = fin(x.dayStop?.stop) && fin(x.px) && x.dayStop.stop < x.px && !under;
+  const stopTxt = stopOk ? `stop do dia ${usd(x.dayStop.stop)}` : null;
+  const ifrProt = tone === "sell" ? ` O IFR pede proteção (${ifrTodo.label}): suba o stop.` : "";
   const plan = {
-    sell: risk?.code === "R1" ? "Zere a posição ou ponha o stop de resgate (aba IFR › Stops)." : "Tendência e momento contra: zere a posição (sem venda a descoberto).", // prettier-ignore
-    trim: risk?.urgent ? `${risk.txt}: ${risk.act}.` : trend.dir < 0 ? "Tendência virou contra: venda 1/3 a 1/2 ou suba o stop; use repiques para sair." : "Momento virou contra sem tendência definida: reduza parte ou aperte o stop.", // prettier-ignore
-    add: `Tendência e momento a favor; compra só com stop${stopTxt ? ` (${stopTxt})` : ""}.`,
-    hold: blocked ? `Mantenha; não aumente: ${blocked}.${stopTxt ? ` Proteção: ${stopTxt}.` : ""}` : trend.dir > 0 && nowP.dir < 0 ? `Recuo dentro da alta: mantenha; só o stop protege${stopTxt ? ` (${stopTxt})` : ""}.` : `Mantenha${stopTxt ? `; proteção: ${stopTxt}` : ""}.`, // prettier-ignore
+    sell: risk?.code === "R1" ? "Zere a posição ou ponha o stop de resgate (aba IFR › Stops)." : "Baixa confirmada nas 3 fontes e momento contra: zere a posição (sem venda a descoberto).", // prettier-ignore
+    trim: risk?.urgent ? `${risk.txt}: ${risk.act}.` : trend.dir < 0 ? "Tendência virou contra: venda 1/3 a 1/2 ou suba o stop; use repiques para sair." : `O IFR pede proteção (${ifrTodo?.label ?? "–"}) sem tendência de alta: reduza parte ou aperte o stop.`, // prettier-ignore
+    add: `Tendência e momento a favor e o IFR confirma; compra só com stop${stopTxt ? ` (${stopTxt})` : ""}.`,
+    hold: (blocked ? `Mantenha; não aumente: ${blocked}.` : trend.dir > 0 && nowP.dir < 0 ? "Recuo dentro da alta: mantenha." : trend.dir === 0 && nowP.dir < 0 ? "Sem tendência e momento contra: mantenha, não aumente." : "Mantenha.") + (stopTxt ? ` Proteção: ${stopTxt}.` : under ? ` Preço abaixo do stop do dia (${usd(x.dayStop.stop)}): saída de quem opera no dia.` : "") + ifrProt, // prettier-ignore
     none: `Sem leitura suficiente: ${blocked ?? "aguarde as barras"}.`,
   }[key];
   const tTxt = trend.dir == null ? "sem leitura" : trend.dir > 0 ? `alta ${trend.agree}/${trend.of}` : trend.dir < 0 ? `baixa ${trend.agree}/${trend.of}` : "indefinida"; // prettier-ignore
@@ -210,20 +229,26 @@ export function posDecide(x, cfg = POS_CFG) {
         : nowP.dir < 0
           ? "contra"
           : "neutro";
-  const line = `Tendência ${tTxt} · agora ${nTxt}${risk ? ` · ${risk.code === "R4" ? "pare por hoje" : risk.urgent ? "risco" : "abaixo do stop do dia"}` : ""}`;
-  return { key, label: K.label, tone: K.tone, rank: K.rank, line, plan, trend, now: nowP, risk, why, blocked, urgent: !!risk?.urgent }; // prettier-ignore
+  const line = `Tendência ${tTxt} · agora ${nTxt}${risk ? ` · ${risk.code === "R4" ? "pare por hoje" : "risco"}` : ""}`;
+  return { key, label: K.label, tone: K.tone, rank: K.rank, line, plan, trend, now: nowP, risk, why, blocked, under, urgent: !!risk?.urgent }; // prettier-ignore
 }
 
 /**
  * Histerese: a decisão mostrada só troca depois de `cfg.hold` barras de 5 min FECHADAS diferentes com a nova; risco
- * urgente e "sem leitura" trocam na hora. `mem` = { shown, cand, n, bar } por ativo.
+ * urgente e "sem leitura" trocam na hora. Também troca na hora se a mudança vem na MESMA vela até `settleMs` depois da
+ * 1ª leitura (dados ainda chegando ao abrir a tela) e quando a nova persiste `idleMs` sem vela nova (madrugada, fim de
+ * semana). `mem` = { shown, cand, n, bar, at, cs } por ativo.
  */
-export function steadyPos(mem, d, bar, cfg = POS_CFG) {
-  const fresh = { shown: d.key, cand: null, n: 0, bar };
+export function steadyPos(mem, d, bar, now = Date.now(), cfg = POS_CFG) {
+  const fresh = { shown: d.key, cand: null, n: 0, bar, at: now, cs: null };
   if (!mem?.shown || d.urgent || d.key === "none" || mem.shown === "none" || bar == null) return { show: d, pending: null, mem: fresh }; // prettier-ignore
-  if (d.key === mem.shown) return { show: d, pending: null, mem: fresh };
-  const n = mem.cand === d.key ? mem.n + (bar !== mem.bar ? 1 : 0) : 1;
-  if (n >= cfg.hold) return { show: d, pending: null, mem: fresh };
+  if (d.key === mem.shown) return { show: d, pending: null, mem: { ...fresh, at: mem.at ?? now } };
+  if (bar === mem.bar && now - (mem.at ?? now) <= cfg.settleMs)
+    return { show: d, pending: null, mem: fresh };
+  const same = mem.cand === d.key;
+  const n = same ? mem.n + (bar !== mem.bar ? 1 : 0) : 1;
+  const cs = same && mem.cs != null ? mem.cs : now;
+  if (n >= cfg.hold || now - cs >= cfg.idleMs) return { show: d, pending: null, mem: fresh };
   const K = POS_KEYS[mem.shown];
-  return { show: { ...d, key: mem.shown, label: K.label, tone: K.tone, rank: K.rank, plan: `Sinal novo "${d.label}" em confirmação: vale se a próxima vela de 5 min fechar igual. Por ora, ${K.label.toLowerCase()}.` }, pending: d.label, mem: { shown: mem.shown, cand: d.key, n, bar } }; // prettier-ignore
+  return { show: { ...d, key: mem.shown, label: K.label, tone: K.tone, rank: K.rank, plan: `Sinal novo "${d.label}" em confirmação: vale se a próxima vela de 5 min fechar igual. Por ora, ${K.label.toLowerCase()}.` }, pending: d.label, mem: { ...mem, cand: d.key, n, bar, cs } }; // prettier-ignore
 }

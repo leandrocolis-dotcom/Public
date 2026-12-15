@@ -343,7 +343,7 @@ function decideRow(row, a, ifr, pnlStop) {
     : null;
   const d = posDecide({ ifr, tr: ifr.tr, band: ifr.band, live: ifr.live, sig: a.sig, vwap: a.vwap, rsi5: read?.values?.m5?.v ?? null, atr: a.atr, px: a.px, close: read?.ok ? read.price : null, lossStop: lossStopOf(row), dayStop, pnlStop }); // prettier-ignore
   const mem = (state.posMem ??= {});
-  const r = steadyPos(mem[row.sym], d, read?.bar ?? null);
+  const r = steadyPos(mem[row.sym], d, read?.bar ?? null, Date.now());
   mem[row.sym] = r.mem;
   return { ...r.show, pending: r.pending, dayStop, ifr };
 }
@@ -372,11 +372,7 @@ function nowTile(d) {
   const n = d.now;
   const txt =
     n.dir == null ? "Sem leitura" : n.dir > 0 ? "A favor" : n.dir < 0 ? "Contra" : "Neutro";
-  const sub = n.stretch.length
-    ? `esticado: ${n.stretch[0]}`
-    : n.falling
-      ? "preço caindo agora"
-      : (n.why[0]?.txt ?? "");
+  const sub = n.falling ? "preço caindo agora" : n.dir > 0 && n.stretch.length ? `esticado: ${n.stretch[0]}` : (n.why[0]?.txt ?? ""); // prettier-ignore
   const tip = n.why.map((w) => `${w.src} · ${w.txt}`).concat(n.stretch.map((x) => `Esticado · ${x}`)).join("\n"); // prettier-ignore
   return `<div class="pd-tile ${DIR_TONE(n.dir)}" title="${esc(tip)}"><small>Agora · 5 min</small><b>${DIR_ICON(n.dir)} ${txt}</b><span>${esc(sub)}</span></div>`; // prettier-ignore
 }
@@ -384,8 +380,15 @@ function nowTile(d) {
 function riskTile(d) {
   const r = d.risk;
   const st = d.dayStop?.stop;
-  if (r) return `<div class="pd-tile ${r.urgent ? "dn" : "wait"}" title="${esc(`${r.txt}. ${r.act}.`)}"><small>Risco</small><b>⚠ ${r.code === "R4" ? "Pare por hoje" : r.code === "R2" ? "Stop do dia" : "Disparado"}</b><span>${esc(r.txt)}</span></div>`; // prettier-ignore
-  return `<div class="pd-tile flat" title="${esc(d.dayStop ? `Stop do dia = máxima da sessão − ${d.dayStop.k} ATR de 5 min (${d.dayStop.why}). Lido no fechamento da vela de 5 min.` : "Sem ATR/máxima ainda")}"><small>Risco</small><b>✓ Sob controle</b><span>${st ? `stop do dia ${esc(pxS(st))}` : "stop do dia –"}</span></div>`; // prettier-ignore
+  if (r) return `<div class="pd-tile ${r.urgent ? "dn" : "wait"}" title="${esc(`${r.txt}. ${r.act}.`)}"><small>Risco</small><b>⚠ ${r.code === "R4" ? "Pare por hoje" : r.code === "R3" ? "Queda forte" : "Limite de perda"}</b><span>${esc(r.act)}</span></div>`; // prettier-ignore
+  if (d.key === "none") return `<div class="pd-tile na"><small>Risco</small><b>· Sem leitura</b><span>aguardando as barras</span></div>`; // prettier-ignore
+  const tip = d.dayStop ? `Stop do dia = máxima da sessão − ${d.dayStop.k} ATR de 5 min (${d.dayStop.why}). Stop de day trade: abaixo dele só trava compra.` : "Sem ATR/máxima ainda"; // prettier-ignore
+  const sub = d.under
+    ? `abaixo do stop do dia ${pxS(st)}: não aumente`
+    : st
+      ? `stop do dia ${pxS(st)}`
+      : "stop do dia –";
+  return `<div class="pd-tile flat" title="${esc(tip)}"><small>Risco</small><b>✓ Sem alerta</b><span>${esc(sub)}</span></div>`; // prettier-ignore
 }
 
 function whyHtml(d) {
@@ -393,7 +396,7 @@ function whyHtml(d) {
   const li = d.why.map((w) => `<li>${TAG(w.src)} ${esc(w.txt)}${vt(w.v)}</li>`).join("");
   const r = d.risk ? `<li>${TAG("Risco")} ${esc(d.risk.txt)}</li>` : "";
   const b = d.blocked ? `<li>${TAG("Trava")} ${esc(d.blocked)}</li>` : "";
-  return `<ul class="pd-why">${r}${li}${b}</ul><p class="muted small">Regra: tendência (3 votos) × agora (vela de 5 min + IFR 5 min + preço) e risco primeiro. Detalhe em "Como funciona" no topo.</p>`; // prettier-ignore
+  return `<ul class="pd-why">${r}${li}${b}</ul>`; // prettier-ignore
 }
 
 function verdictHtml(d) {
@@ -403,12 +406,12 @@ function verdictHtml(d) {
 
 /** Painel do topo: uma linha por posição, a mais urgente primeiro. */
 function boardHtml(list) {
-  const rows = list.map(({ row, d, a }) => `<tr><td><button type="button" class="pd-jump" data-cvjump="${esc(row.sym)}" title="Ir ao cartão de ${esc(row.sym)}">${esc(row.sym)}</button></td><td><span class="pd-pill ${d.tone}">${esc(d.label)}</span>${d.pending ? ' <small class="pd-pend">⋯</small>' : ""}</td><td class="${DIR_TONE(d.trend.dir)}">${DIR_ICON(d.trend.dir)}</td><td class="${DIR_TONE(d.now.dir)}">${DIR_ICON(d.now.dir)}</td><td>${d.risk ? `<span class="${d.risk.urgent ? "dn" : "wait"}">⚠</span>` : d.dayStop ? pxS(d.dayStop.stop) : "–"}</td><td class="num ${row.dayPLPct > 0 ? "up" : row.dayPLPct < 0 ? "dn" : ""}">${pctS(row.dayPLPct)}</td><td class="num">${pxS(a.px)}</td></tr>`).join(""); // prettier-ignore
-  return `<table class="pd-board nostk"><thead><tr><th>Ativo</th><th>Decisão</th><th title="Tendência das próximas horas">Tend.</th><th title="Momento da vela de 5 min">Agora</th><th title="Stop do dia (ou ⚠ risco disparado)">Stop</th><th class="num">Dia</th><th class="num">Preço</th></tr></thead><tbody>${rows}</tbody></table>`; // prettier-ignore
+  const rows = list.map(({ row, d, a }) => `<tr><td><button type="button" class="pd-jump" data-cvjump="${esc(row.sym)}" title="Ir ao cartão de ${esc(row.sym)}">${esc(row.sym)}</button></td><td><span class="pd-pill ${d.tone}">${esc(d.label)}</span>${d.pending ? ' <small class="pd-pend">⋯</small>' : ""}</td><td class="${DIR_TONE(d.trend.dir)}">${DIR_ICON(d.trend.dir)}</td><td class="${DIR_TONE(d.now.dir)}">${DIR_ICON(d.now.dir)}</td><td>${d.risk ? `<span class="${d.risk.urgent ? "dn" : "wait"}" title="${esc(d.risk.txt)}">⚠</span>` : d.dayStop && !d.under ? pxS(d.dayStop.stop) : `<span class="muted" title="Preço abaixo do stop do dia: só trava compra">–</span>`}</td><td class="num ${row.dayPLPct > 0 ? "up" : row.dayPLPct < 0 ? "dn" : ""}">${pctS(row.dayPLPct)}</td><td class="num">${pxS(a.px)}</td></tr>`).join(""); // prettier-ignore
+  return `<table class="pd-board nostk"><thead><tr><th>Ativo</th><th>Decisão</th><th title="Tendência das próximas horas">Tend.</th><th title="Momento da vela de 5 min">Agora</th><th title="Stop do dia abaixo do preço (– = preço já abaixo dele; ⚠ = limite de perda, queda forte ou pare por hoje)">Stop</th><th class="num">Dia</th><th class="num">Preço</th></tr></thead><tbody>${rows}</tbody></table>`; // prettier-ignore
 }
 
 const DEC_HELP =
-  "Uma decisão por posição juntando o IFR e as velas. TENDÊNCIA (horas) = 3 votos: faixa do IFR 15 min, velas de 60 e 30 min e tendência curta de 3 h; vale com 2 a favor e nenhum contra. AGORA (minutos) = vela de 5 min fechada, IFR 5 min virando (recuo na alta / repique na baixa) e preço caindo. RISCO vem primeiro: limite de perda do principal → Vender; queda forte → Reduzir; vela de 5 min fechada abaixo do stop do dia ou limite de perda do dia → não comprar mais. Matriz: alta + a favor = Comprar mais (com nota ≥ 55 e sem esticar); alta + contra = Manter (recuo); sem tendência + contra = Reduzir; baixa = Reduzir; baixa + contra = Vender. A decisão só troca com 2 velas de 5 min fechadas seguidas (risco troca na hora). Regras registradas em 14/12/2026, sem backtest: os estudos do app não acharam vantagem nos sinais do IFR nem nos padrões de vela; a decisão organiza disciplina, não promete acerto. Material educativo, não é recomendação. O app não envia ordens.";
+  "Uma decisão por posição juntando o IFR e as velas. TENDÊNCIA (horas) = 3 votos: faixa do IFR 15 min, velas de 60 e 30 min e tendência curta de 3 h; vale com 2 a favor e nenhum contra. AGORA (minutos) = vela de 5 min fechada, IFR 5 min virando (recuo na alta / repique na baixa) e preço caindo. RISCO vem primeiro: limite de perda do principal → Vender; queda forte → Reduzir; vela de 5 min fechada abaixo do stop do dia ou limite de perda do dia → não comprar mais. Matriz: alta + a favor = Comprar mais (só com o IFR dizendo comprar ou manter, nota ≥ 55 e sem esticar); alta + contra = Manter (recuo); sem tendência = Manter; IFR pedindo proteção sem alta = Reduzir; baixa = Reduzir; baixa nas 3 fontes + contra = Vender. A decisão só troca com 2 velas de 5 min fechadas seguidas (risco troca na hora). Regras registradas em 14/12/2026, sem backtest: os estudos do app não acharam vantagem nos sinais do IFR nem nos padrões de vela; a decisão organiza disciplina, não promete acerto. Material educativo, não é recomendação. O app não envia ordens.";
 
 /** Leva ao cartão do ativo; reaplica depois do redesenho (a tela é refeita a cada pacote de preço). */
 function jumpTo(sym) {

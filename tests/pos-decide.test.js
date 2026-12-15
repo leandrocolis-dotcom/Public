@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   POS_KEYS,
+  belowDayStop,
   nowPillar,
   posDecide,
   riskPillar,
@@ -61,16 +62,27 @@ describe("pilar Risco (precedência)", () => {
       "R1",
     );
   });
-  it("R2 lê o fechamento da vela, não o tique", () => {
-    expect(riskPillar({ px: 96, close: 98, dayStop: { stop: 97 } })).toBe(null);
-    expect(riskPillar({ px: 98, close: 96.5, dayStop: { stop: 97 } }).code).toBe("R2");
+  it("stop do dia lê o fechamento da vela, não o tique", () => {
+    expect(belowDayStop({ px: 96, close: 98, dayStop: { stop: 97 } })).toBe(false);
+    expect(belowDayStop({ px: 98, close: 96.5, dayStop: { stop: 97 } })).toBe(true);
   });
-  it("R2 (stop do dia) só trava compra: não manda reduzir", () => {
+  it("abaixo do stop do dia só trava compra, sem alerta de risco", () => {
     const d = posDecide(base({ close: 96.5, dayStop: { stop: 97, k: 2 } }));
-    expect(d.risk.code).toBe("R2");
+    expect(d.risk).toBe(null);
     expect(d.key).toBe("hold");
     expect(d.blocked).toMatch(/stop do dia/);
     expect(d.urgent).toBe(false);
+  });
+  it("QA falha 1: queda forte vale mesmo abaixo do stop do dia", () => {
+    const d = posDecide({ ifr: { read: { ok: true, stale: false, price: 438.98, bar: 1 }, rank: { score: 36 }, todo: { label: "Proteger: queda forte", tone: "sell" }, alarm: true }, band: { key: "trans", r5: 45 }, tr: { key: "none" }, sig: { m60: 0, m30: 0.5, m5: 0 }, live: { px: 438.9, falling: false }, px: 438.9, close: 438.98, lossStop: 380, dayStop: { stop: 442.3, k: 2 } }); // prettier-ignore
+    expect(d.key).toBe("trim");
+    expect(d.risk.code).toBe("R3");
+  });
+  it("QA falha 2: plano nunca sugere stop acima do preço", () => {
+    const d = posDecide(base({ px: 637.49, close: 637.5, dayStop: { stop: 648.74, k: 2 }, lossStop: 500, sig: { ...up.sig, m5: 0 } })); // prettier-ignore
+    expect(d.key).toBe("hold");
+    expect(d.plan).not.toMatch(/Proteção: stop do dia/);
+    expect(d.plan).toMatch(/abaixo do stop do dia/);
   });
   it("R4 só trava compra", () => {
     const r = riskPillar({ px: 100, pnlStop: true });
@@ -102,8 +114,31 @@ describe("matriz Tendência × Agora", () => {
     expect(d.key).toBe("hold");
     expect(d.plan).toMatch(/Recuo/);
   });
-  it("sem tendência + contra = Reduzir", () => {
-    expect(posDecide(base({ tr: { key: "down" }, sig: { ...up.sig, m5: -1 } })).key).toBe("trim");
+  it("sem tendência + contra = Manter, não aumentar", () => {
+    const d = posDecide(base({ tr: { key: "down" }, sig: { ...up.sig, m5: -1 } }));
+    expect(d.key).toBe("hold");
+    expect(d.plan).toMatch(/não aumente/);
+  });
+  it("QA falha 4: IFR em Aguardar/Não comprar trava Comprar mais", () => {
+    for (const label of ["Não comprar agora", "Aguardar o recuo", "Aguardar"]) {
+      const d = posDecide(
+        base({ ifr: ifr({ todo: { label, tone: "wait" }, rank: { score: 60 } }) }),
+      );
+      expect(d.key).toBe("hold");
+      expect(d.blocked).toMatch(/IFR não confirma/);
+    }
+  });
+  it("IFR pedindo proteção sem tendência de alta = Reduzir (não Manter)", () => {
+    const d = posDecide(base({ tr: { key: "down" }, ifr: ifr({ todo: { label: "Proteger: repique na baixa", tone: "sell" } }) })); // prettier-ignore
+    expect(d.key).toBe("trim");
+  });
+  it("baixa com 2 de 3 fontes + contra = Reduzir (Vender exige as 3)", () => {
+    const dn = {
+      band: { key: "trans", r5: 40 },
+      tr: { key: "down" },
+      sig: { m60: -1, m30: -1, m5: -1 },
+    };
+    expect(posDecide(base(dn)).key).toBe("trim");
   });
   it("baixa + a favor = Reduzir (use o repique)", () => {
     const dn = {
@@ -145,20 +180,34 @@ describe("matriz Tendência × Agora", () => {
 describe("histerese", () => {
   const hold = posDecide(base({ sig: { ...up.sig, m5: -1 } }));
   const add = posDecide(base());
+  const T = 1_700_000_000_000;
   it("troca só na 2ª vela de 5 min fechada diferente", () => {
-    let r = steadyPos(null, hold, 1000);
+    let r = steadyPos(null, hold, 1000, T);
     expect(r.show.key).toBe("hold");
-    r = steadyPos(r.mem, add, 1300);
+    r = steadyPos(r.mem, add, 1300, T + 300_000);
     expect(r.show.key).toBe("hold");
     expect(r.pending).toBe("Comprar mais");
-    r = steadyPos(r.mem, add, 1300); // mesma vela de novo não conta
+    r = steadyPos(r.mem, add, 1300, T + 330_000); // mesma vela de novo não conta
     expect(r.show.key).toBe("hold");
-    r = steadyPos(r.mem, add, 1600);
+    r = steadyPos(r.mem, add, 1600, T + 600_000);
     expect(r.show.key).toBe("add");
   });
   it("risco urgente troca na hora", () => {
-    const r0 = steadyPos(null, add, 1000);
+    const r0 = steadyPos(null, add, 1000, T);
     const sell = posDecide(base({ px: 80, lossStop: 85 }));
-    expect(steadyPos(r0.mem, sell, 1000).show.key).toBe("sell");
+    expect(steadyPos(r0.mem, sell, 1000, T + 1000).show.key).toBe("sell");
+  });
+  it("QA falha 5: dados chegando ao abrir a tela (mesma vela, < 90 s) trocam na hora", () => {
+    const r0 = steadyPos(null, hold, 1000, T);
+    expect(steadyPos(r0.mem, add, 1000, T + 30_000).show.key).toBe("add");
+  });
+  it("QA falha 5: sem vela nova (madrugada) a nova vale após 15 min", () => {
+    const r0 = steadyPos(null, hold, 1000, T);
+    let r = steadyPos(r0.mem, add, 1000, T + 120_000);
+    expect(r.show.key).toBe("hold");
+    r = steadyPos(r.mem, add, 1000, T + 10 * 60_000);
+    expect(r.show.key).toBe("hold");
+    r = steadyPos(r.mem, add, 1000, T + 18 * 60_000);
+    expect(r.show.key).toBe("add");
   });
 });
