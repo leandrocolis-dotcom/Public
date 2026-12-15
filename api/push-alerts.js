@@ -128,7 +128,7 @@ export const ESC_ROUND = 2;
  * Escadinha com o app fechado (v2, 15/12/2026): carteira + listas da Watchlist, barras de 1 min (win=m1, as MESMAS do
  * app) + QQQ. Rodada PRÓPRIA da função push (sem esperar o resto dos avisos): `st` guarda as barras entre as passadas
  * do mesmo minuto (segundos 5/20/35/50); a 1ª busca todos, as seguintes só quem ainda não tem a barra que acabou de
- * fechar e negociou nela (hora do último negócio na cotação) ou no minuto anterior, furando o cache. Devolve { idDoUsuário: avisos } e grava em st.missing quantos ainda faltam.
+ * fechar e negociou dela em diante (hora do último negócio na cotação) ou no minuto anterior, furando o cache. Devolve { idDoUsuário: avisos } e grava em st.missing quantos ainda faltam.
  */
 export async function escAlertsAll(users, get, nowS = Date.now() / 1000, st = {}) {
   if (usSession() === "closed") return {};
@@ -150,7 +150,7 @@ export async function escAlertsAll(users, get, nowS = Date.now() / 1000, st = {}
   const late = (s) => {
     if (has(s, t0)) return false;
     const lt = lastTrade(s);
-    return (lt >= t0 && lt < t0 + 60) || has(s, t0 - 60) || s === ESC_CFG.mkt;
+    return lt >= t0 || has(s, t0 - 60) || s === ESC_CFG.mkt; // negociou da barra em diante
   };
   const ask = st.n === 0 ? esyms : esyms.filter(late);
   if (ask.length) {

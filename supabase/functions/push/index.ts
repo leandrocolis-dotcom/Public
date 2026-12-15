@@ -428,7 +428,7 @@ async function escRounds(dry: boolean) {
       out.push({ at, error: String((e as Error)?.message ?? e) }); // falhou: a passada seguinte tenta de novo
       continue;
     }
-    if (st.missing === 0) break;
+    if (!st.missing) break; // ninguém faltando (ou nada a vigiar: sessão fechada, sem usuários)
   }
   return out;
 }
