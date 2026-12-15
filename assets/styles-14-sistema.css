@@ -655,3 +655,21 @@ body {
     justify-content: center;
   }
 }
+
+/* Velas: resumo dos padrões TA-Lib da carteira (14/12/2026) — itens quebram linha, nunca cruzam */
+.cv-pats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.cv-pats li {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.cv-cdl {
+  margin: 2px 0;
+  overflow-wrap: anywhere;
+}

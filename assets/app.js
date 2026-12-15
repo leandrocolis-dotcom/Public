@@ -111,6 +111,7 @@ import {
 import { fetchSnapshot, touchDemand } from "./cloud.js";
 import { liveChanged, mergeQuotes, snapshotUsable } from "./live-feed.js";
 import { STREAM_CFG, startYahooStream } from "./yahoo-stream.js";
+import { WB_CFG, startWebullPoll } from "./webull-poll.js";
 import { demandSyms, setTouch } from "./quote-hub.js";
 import { makeLiveRefresh } from "./live-refresh.js";
 import { sealLabel } from "./status-issues.js";
@@ -225,6 +226,18 @@ const RENDER_GAP = 350;
 let rPending = false;
 let lastRender = 0;
 const USER_EVENTS = new Set(["click", "input", "change", "keydown", "submit", "pointerup", "touchend"]); // prettier-ignore
+// custo médio (ms) de contas + tela a cada preço novo: o streamer do PC espaça as aplicações para gastar
+// no máximo ~1/STREAM_LOAD do processador (máquina rápida = preço mais cedo; lenta = mais espaçado)
+let paintCost = 120;
+let feedMs = 0; // contas do último preço ainda sem tela
+const noteCost = (ms) => {
+  const all = ms + feedMs;
+  feedMs = 0;
+  if (Number.isFinite(all) && all >= 0) paintCost = paintCost * 0.8 + all * 0.2;
+};
+const STREAM_LOAD = 10;
+const streamGap = () => Math.min(1_500, Math.max(400, STREAM_LOAD * paintCost));
+
 function scheduleRender() {
   // pedido de dentro de um toque/digitação do usuário: desenha na hora (sem atraso perceptível)
   const ev = globalThis.event;
@@ -236,7 +249,10 @@ function scheduleRender() {
   setTimeout(() => {
     if (!rPending) return; // um render() direto já desenhou
     rPending = false;
-    if (!document.hidden) render({ bg: true });
+    if (document.hidden) return;
+    const t0 = performance.now();
+    render({ bg: true });
+    noteCost(performance.now() - t0);
   }, wait);
 }
 
@@ -855,11 +871,13 @@ function applyStream(patch) {
   const moved = Object.keys(patch).some((s) => full[s].p !== prev[s]?.p || full[s].xp !== prev[s]?.xp); // prettier-ignore
   state.liveRaw = next;
   if (!moved) return; // só a hora andou (mesmo preço): não refaz contas nem tela (CPU do celular, QA 14/12/2026)
+  const t0 = performance.now();
   try {
     rebuild({ fromFeed: true });
   } catch {
     return;
   }
+  feedMs += performance.now() - t0;
   const typing = document.activeElement?.closest?.("#view input, #view textarea, #view select");
   if (!document.hidden && !typing) scheduleRender();
 }
@@ -1108,12 +1126,20 @@ startFeed({
 // celular (toque): aplica a cada 3 s em vez de 1,5 s; cada aplicação refaz contas e tela (QA 14/12/2026)
 const coarseTouch = globalThis.matchMedia?.("(pointer: coarse)")?.matches;
 hooks.ystream = startYahooStream({
-  cfg: coarseTouch ? { ...STREAM_CFG, flushMs: 3_000 } : STREAM_CFG,
+  cfg: coarseTouch ? { ...STREAM_CFG, flushMs: 3_000 } : { ...STREAM_CFG, gapMs: streamGap },
   syms: () => demandSyms(Date.now(), heldSyms()),
   quotes: () => state.liveRaw?.quotes ?? {},
   wanted: () =>
     feedWanted() && feedSession(Date.now(), usSession) !== "night" && state.prefs.ystream !== 0,
   onPatch: applyStream,
+});
+// Webull no aparelho (negócio → aparelho ~0,8 s × ~1,2–2,5 s do Yahoo, 14/12/2026): mesma fila do streamer
+hooks.wbpoll = startWebullPoll({
+  cfg: WB_CFG, // 1 s também no celular: consulta é leve; o redesenho segue limitado pelo streamer (3 s)
+  syms: () => demandSyms(Date.now(), heldSyms()),
+  wanted: () =>
+    feedWanted() && feedSession(Date.now(), usSession) !== "night" && state.prefs.wbpoll !== 0,
+  inject: (ticks) => hooks.ystream?.inject?.(ticks),
 });
 // telas que pedem cotação à central avisam presença com os ativos visíveis (viram camada quente no servidor)
 setTouch((syms) => touchDemand({ syms, tab: state.prefs.tab }));

@@ -43,7 +43,11 @@ describe("streamer do Yahoo", () => {
   });
   it("pregão: preço e hora; nunca volta no tempo; salto absurdo fora", () => {
     const cur = { p: 100, t: 1000, pc: 99 };
-    expect(tickPatch(cur, { price: 100.5, time: 1001_000, mh: 1 })).toEqual({ p: 100.5, t: 1001 });
+    expect(tickPatch(cur, { price: 100.5, time: 1001_000, mh: 1 })).toEqual({
+      p: 100.5,
+      t: 1001,
+      st: 1001,
+    });
     expect(tickPatch(cur, { price: 100.5, time: 999_000, mh: 1 })).toBeNull();
     expect(tickPatch(cur, { price: 140, time: 1001_000, mh: 1 })).toBeNull();
     expect(tickPatch(null, { price: 1, time: 1_000_000, mh: 1 })).toBeNull();
@@ -63,7 +67,7 @@ describe("streamer do Yahoo", () => {
       { id: "NVDA", price: 180.5, time: 20_000, mh: 1 },
       { id: "XXX", price: 5, time: 30_000, mh: 1 },
     ]);
-    expect(out).toEqual({ NVDA: { p: 181, t: 30 } });
+    expect(out).toEqual({ NVDA: { p: 181, t: 30, st: 30 } });
   });
   it("só ações/ETFs dos EUA", () => {
     expect(streamable("SOXL")).toBe(true);
@@ -159,5 +163,120 @@ describe("streamer do Yahoo: correções do QA (14/12/2026)", () => {
     h.stop();
     vi.useRealTimers();
     expect(tries).toBeLessThanOrEqual(5); // 0, 2, 4, 8, 16 s ...
+  });
+  it("aplica o preço assim que chega e mantém no máximo 1 redesenho por flushMs", async () => {
+    const { startYahooStream } = await import("../assets/yahoo-stream.js");
+    vi.useFakeTimers({ now: 1_797_246_000_000 });
+    let sock;
+    class WS {
+      constructor() {
+        sock = this;
+        this.readyState = 1;
+        setTimeout(() => this.onopen?.(), 1);
+      }
+      send() {}
+      close() {}
+    }
+    const at = [];
+    const h = startYahooStream({ syms: () => ["SPY"], quotes: () => ({ SPY: { p: 699, t: 1 } }), wanted: () => true, onPatch: () => at.push(Date.now()), WS }); // prettier-ignore
+    await vi.advanceTimersByTimeAsync(400); // no meio do ciclo fixo de 1,5 s
+    const t0 = Date.now();
+    sock.onmessage({ data: enc({ id: "SPY", price: 700, time: t0, mh: 1 }) });
+    await vi.advanceTimersByTimeAsync(60);
+    expect(at.length).toBe(1);
+    expect(at[0] - t0).toBeLessThanOrEqual(60); // antes esperava até 1,1 s pelo ciclo
+    sock.onmessage({ data: enc({ id: "SPY", price: 701, time: Date.now(), mh: 1 }) });
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(at.length).toBe(1); // segura até completar 1,5 s desde a última aplicação
+    await vi.advanceTimersByTimeAsync(600);
+    expect(at.length).toBe(2);
+    expect(at[1] - at[0]).toBeGreaterThanOrEqual(1_500);
+    h.stop();
+    vi.useRealTimers();
+  });
+  it("intervalo mínimo adaptável (gapMs) substitui o fixo", async () => {
+    const { startYahooStream } = await import("../assets/yahoo-stream.js");
+    vi.useFakeTimers({ now: 1_797_246_000_000 });
+    let sock;
+    class WS {
+      constructor() {
+        sock = this;
+        this.readyState = 1;
+        setTimeout(() => this.onopen?.(), 1);
+      }
+      send() {}
+      close() {}
+    }
+    const at = [];
+    const h = startYahooStream({
+      syms: () => ["SPY"],
+      quotes: () => ({ SPY: { p: 699, t: 1 } }),
+      wanted: () => true,
+      onPatch: () => at.push(Date.now()),
+      cfg: {
+        flushMs: 1_500,
+        burstMs: 50,
+        maxSyms: 80,
+        maxJump: 0.25,
+        resubMs: 10_000,
+        gapMs: () => 400,
+      },
+      WS,
+    });
+    await vi.advanceTimersByTimeAsync(10);
+    for (let k = 0; k < 20; k++) {
+      sock.onmessage({ data: enc({ id: "SPY", price: 700 + k / 10, time: Date.now(), mh: 1 }) });
+      await vi.advanceTimersByTimeAsync(100);
+    }
+    h.stop();
+    vi.useRealTimers();
+    expect(at.length).toBeGreaterThanOrEqual(4); // ~2 s / 400 ms (fixo de 1,5 s daria 2)
+    for (let k = 1; k < at.length; k++) expect(at[k] - at[k - 1]).toBeGreaterThanOrEqual(400);
+  });
+  it("pacote do robô com hora à frente e preço velho não desfaz o negócio do streamer", async () => {
+    const { mergeQuotes } = await import("../assets/live-feed.js");
+    const prev = { quotes: { SOXL: { p: 32.2778, t: 1000, st: 1000, pc: 31 } } };
+    // robô: hora do REST 2 s à frente, mas o último negócio que ele viu era 32,27
+    const a = mergeQuotes(prev, { SOXL: { p: 32.27, t: 1002, pc: 31.1, v: 9 } }, "rest").quotes
+      .SOXL;
+    expect(a).toMatchObject({ p: 32.2778, t: 1000, pc: 31.1, v: 9 });
+    // passado o prazo (robô claramente posterior), o robô vale
+    const b = mergeQuotes(prev, { SOXL: { p: 32.4, t: 1015 } }, "rest").quotes.SOXL;
+    expect(b).toMatchObject({ p: 32.4, t: 1015 });
+    // mesmo preço: nada a proteger
+    const c = mergeQuotes(prev, { SOXL: { p: 32.2778, t: 1003 } }, "rest").quotes.SOXL;
+    expect(c.t).toBe(1003);
+    // pós: idem para xp/xt
+    const pp = {
+      quotes: { SOXL: { p: 32, t: 900, xp: 32.5, xt: 1000, sx: 1000, xk: "post", xc: 0.0156 } },
+    };
+    const d = mergeQuotes(pp, { SOXL: { p: 32, t: 900, xp: 32.4, xt: 1004, xk: "post" } }, "rest")
+      .quotes.SOXL;
+    expect(d).toMatchObject({ xp: 32.5, xt: 1000 });
+    // negócio novo do próprio streamer passa na hora (não é barrado pela janela)
+    const e = mergeQuotes(prev, { SOXL: { p: 32.3, t: 1001, st: 1001, pc: 31 } }).quotes.SOXL;
+    expect(e).toMatchObject({ p: 32.3, t: 1001, st: 1001 });
+  });
+  it("inject: negócio de outra fonte entra na mesma fila e respeita o limite", async () => {
+    const { startYahooStream } = await import("../assets/yahoo-stream.js");
+    vi.useFakeTimers({ now: 1_797_246_000_000 });
+    class WS {
+      constructor() {
+        this.readyState = 1;
+      }
+      send() {}
+      close() {}
+    }
+    const at = [];
+    const h = startYahooStream({ syms: () => ["SPY"], quotes: () => ({ SPY: { p: 699, t: 1 } }), wanted: () => true, onPatch: (p) => at.push([Date.now(), p.SPY.p]), WS }); // prettier-ignore
+    h.inject([{ id: "SPY", price: 700, time: Date.now(), mh: 1 }]);
+    await vi.advanceTimersByTimeAsync(60);
+    h.inject([{ id: "SPY", price: 701, time: Date.now(), mh: 1 }]);
+    await vi.advanceTimersByTimeAsync(600);
+    expect(at).toEqual([[1_797_246_000_050, 700]]);
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(at.at(-1)[1]).toBe(701);
+    h.stop();
+    vi.useRealTimers();
   });
 });
