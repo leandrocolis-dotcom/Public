@@ -69,7 +69,7 @@ export const CFG = Object.freeze({
 const SESS = ["all", "pre", "reg", "post"];
 
 // ── dados ───────────────────────────────────────────────────────────────────────────────────────────────────
-async function fetchBars(sym, range) {
+export async function fetchBars(sym, range) {
   const f = CACHE ? `${CACHE}/${sym}_rsix5m_${range}.json` : null;
   if (f) {
     try {
