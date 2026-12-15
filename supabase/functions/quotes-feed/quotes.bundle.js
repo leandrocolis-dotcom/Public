@@ -588,6 +588,8 @@ async function fetchAll(symbols = SYMBOLS, extra = [], { deadline = null } = {})
           mc: q.marketCap ?? null,
           av: q.averageDailyVolume10Day ?? null,
           pc: q.regularMarketPreviousClose ?? null,
+          ro: q.regularMarketOpen ?? null,
+          // abertura oficial do pregão (Motor Intraday V1, M1)
           ...extendedHours(q),
           ...bidAsk(q),
           ...extraSet.has(q.symbol) ? { n: q.shortName ?? q.longName ?? null } : {}

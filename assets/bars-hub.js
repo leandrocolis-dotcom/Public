@@ -41,7 +41,7 @@ export const barMinOf = (key) =>
     ? 60
     : /[?&]win=long\b/.test(key)
       ? BAR_MIN.long
-      : /[?&](win=m1|win=c1|iv=1m)\b/.test(key)
+      : /[?&](win=m1|win=c1|win=ix|iv=1m)\b/.test(key)
         ? BAR_MIN.m1
         : BAR_MIN.short;
 

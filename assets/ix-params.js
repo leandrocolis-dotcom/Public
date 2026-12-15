@@ -17,7 +17,7 @@ export const IX_CFG = Object.freeze({
     slackAtrK: 0.05, // [HIPÓTESE] folga do stop = max(1 tick, 0,05 × ATR 1 min congelado)
     maxTries: 2, // [V1] até 2 tentativas por (tipo × variante × timeframe)
     horizonMin: 30, // [V1] horizonte da simulação
-    orMin: null, // [NE] duração do opening range: "em configuração", sem valor na spec
+    orMin: null, // [NE] duração do opening range: "em configuração", sem valor na spec (pendente com o usuário). Variante C e push da gradual também sem definição na spec: C = observação sem push; gradual sem push
   }),
   m2: Object.freeze({
     emergN: 5, // [V1] Emergente-5

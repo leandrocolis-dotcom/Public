@@ -58,12 +58,12 @@ let warm = false; // 1ª chamada da instância: sem cache, pula a varredura de l
 /** Avisos de cada usuário: calcula aqui; se o pacote não carregar, pede à rota antiga da Vercel (reserva). */
 async function alertsOf(
   body: Record<string, unknown>,
-): Promise<{ alerts: Record<string, any[]>; via: string }> {
+): Promise<{ alerts: Record<string, any[]>; ixlog: Record<string, any>; via: string }> {
   try {
     const { m, get } = await loadCore();
     const r = await m.computeAlerts(body.only ? body : { ...body, noLeaders: !warm }, get);
     warm = true;
-    return { alerts: r.alerts ?? {}, via: "local" };
+    return { alerts: r.alerts ?? {}, ixlog: r.ixlog ?? {}, via: "local" };
   } catch (e) {
     const r = await fetch(`${APP}/api/push-alerts`, {
       method: "POST",
@@ -73,7 +73,12 @@ async function alertsOf(
     });
     if (!r.ok)
       throw new Error(`pacote: ${(e as Error)?.message}; reserva push-alerts HTTP ${r.status}`);
-    return { alerts: (await r.json()).alerts ?? {}, via: `vercel (${(e as Error)?.message})` };
+    const j = await r.json();
+    return {
+      alerts: j.alerts ?? {},
+      ixlog: j.ixlog ?? {},
+      via: `vercel (${(e as Error)?.message})`,
+    };
   }
 }
 
@@ -162,9 +167,36 @@ async function send(dry: boolean, only: string | null = null) {
     users.push({ id, holdings, prefs: last?.prefs ?? {}, sent: sent.map((r: any) => r.key), broker: brokerBy.get(id) ?? null, alloc: allocBy.get(id) ?? null, cp: cpBy.get(id) ?? null }); // prettier-ignore
   }
   if (!users.length) return { users: byUser.size, sent: 0, log: [] };
-  const { alerts, via } = await alertsOf(only ? { users, only } : { users });
+  const { alerts, ixlog, via } = await alertsOf(only ? { users, only } : { users });
   let sentN = 0;
   const log: string[] = [];
+  // Motor intraday (docs/MOTOR-INTRADAY.md): log de eventos e cobertura por ativo/dia. Falha no log não
+  // impede o envio dos avisos; vira linha no log da execução.
+  if (!dry)
+    for (const [uid, x] of Object.entries(ixlog ?? {})) {
+      try {
+        const rows = (x?.log ?? []).map((r: any) => ({ user_id: uid, ...r }));
+        if (rows.length)
+          await rest("pendulo_ix_log?on_conflict=user_id,ev_key", {
+            method: "POST",
+            prefer: "resolution=ignore-duplicates,return=minimal",
+            body: rows,
+          });
+        const cov = (x?.cov ?? []).map((r: any) => ({
+          user_id: uid,
+          ...r,
+          updated_at: new Date().toISOString(),
+        }));
+        if (cov.length)
+          await rest("pendulo_ix_cov?on_conflict=user_id,sym,day", {
+            method: "POST",
+            prefer: "resolution=merge-duplicates,return=minimal",
+            body: cov,
+          });
+      } catch (e) {
+        log.push(`ix log: ${(e as Error)?.message}`);
+      }
+    }
   for (const u of users) {
     const devices = byUser.get(u.id)!;
     const dead = new Set<string>();
