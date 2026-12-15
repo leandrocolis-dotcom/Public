@@ -21,4 +21,12 @@ describe("BTG: exterior todo em caixa", () => {
     const r = checkSnapshot(raw({ totalUsd: 7302.62, investedUsd: 5000, cashUsd: 2302.62, positions: [] }), NOW); // prettier-ignore
     expect(r.ok).toBe(false);
   });
+  it("exterior zerado (BTG trouxe só a conta vazia) é recusado, inclusive como foto parcial", () => {
+    expect(checkSnapshot(raw({ totalUsd: 0, investedUsd: 0, cashUsd: 0, totalBrl: 0, positions: [] }), NOW).ok).toBe(false); // prettier-ignore
+    const part = {
+      ...raw({ totalUsd: 0, investedUsd: 0, cashUsd: 0, totalBrl: 0 }),
+      keepPositions: true,
+    };
+    expect(checkSnapshot(part, NOW).ok).toBe(false);
+  });
 });

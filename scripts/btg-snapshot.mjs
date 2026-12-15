@@ -37,6 +37,9 @@ export function checkSnapshot(raw, now = Date.now()) {
   const [totalUsd, investedUsd, cashUsd, totalBrl] = [off?.totalUsd, off?.investedUsd, off?.cashUsd, off?.totalBrl].map(n); // prettier-ignore
   if ([totalUsd, investedUsd, cashUsd, totalBrl].some((x) => x == null || x < 0)) return bad("conta internacional incompleta"); // prettier-ignore
   if (!near(investedUsd + cashUsd, totalUsd, 1)) return bad("investido + caixa não fecha com o total"); // prettier-ignore
+  // exterior zerado = resposta incompleta do BTG (15/12/2026, 19:55 UTC: veio só a conta Banking vazia, sem a de
+  // Investimentos onde estava o caixa de US$ 7,3 mil, e o app apagou a carteira). Recusa: fica a última foto boa.
+  if (totalUsd < 1) return bad("exterior zerado (leitura incompleta do BTG)");
   // Desde 26/11/2026 o conector do BTG não traz mais as posições do exterior ativo a ativo (get_offshore_position
   // saiu; get_balances só dá patrimônio, investido e caixa em US$). Foto parcial: Brasil + totais do exterior;
   // as posições ficam as da última foto completa (o banco as carrega, ver pendulo_btg_apply).
