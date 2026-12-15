@@ -121,11 +121,14 @@ const encL = (l) => encodeURIComponent(l.join(","));
 const heldOf = (u) =>
   (u.holdings ?? []).map((h) => String(h.sym).toUpperCase()).filter((s) => !s.includes("."));
 
+/** Versão da rodada própria da escadinha no pacote: a função push só a usa se o pacote do site a tiver. */
+export const ESC_ROUND = 2;
+
 /**
  * Escadinha com o app fechado (v2, 15/12/2026): carteira + listas da Watchlist, barras de 1 min (win=m1, as MESMAS do
  * app) + QQQ. Rodada PRÓPRIA da função push (sem esperar o resto dos avisos): `st` guarda as barras entre as passadas
- * do mesmo minuto; a 1ª busca todos, as seguintes só quem ainda não tem a barra que acabou de fechar (e negociou no
- * minuto anterior), furando o cache. Devolve { idDoUsuário: avisos } e grava em st.missing quantos ainda faltam.
+ * do mesmo minuto (segundos 5/20/35/50); a 1ª busca todos, as seguintes só quem ainda não tem a barra que acabou de
+ * fechar e negociou nela (hora do último negócio na cotação) ou no minuto anterior, furando o cache. Devolve { idDoUsuário: avisos } e grava em st.missing quantos ainda faltam.
  */
 export async function escAlertsAll(users, get, nowS = Date.now() / 1000, st = {}) {
   if (usSession() === "closed") return {};
@@ -136,7 +139,20 @@ export async function escAlertsAll(users, get, nowS = Date.now() / 1000, st = {}
   const t0 = Math.floor(nowS / 60) * 60 - 60; // início da barra de 1 min que acabou de fechar
   if (st.t0 !== t0) Object.assign(st, { t0, series: {}, n: 0 });
   const has = (s, t) => !!st.series[s]?.t?.includes(t);
-  const ask = st.n === 0 ? esyms : esyms.filter((s) => !has(s, t0) && has(s, t0 - 60));
+  // cotação primeiro (cache de 15 s): a hora do último negócio diz quem negociou no minuto que fechou
+  const q = await get(`api/quotes?only=1&extra=${encL(esyms)}`);
+  const lastTrade = (s) => {
+    const x = q?.quotes?.[s];
+    const sec = (v) => (v > 1e11 ? v / 1000 : v);
+    return Math.max(sec(+x?.t || 0), sec(+x?.xt || 0));
+  };
+  // falta a barra t0 de quem negociou nela (ou no minuto anterior): ativo parado não tem barra nova para esperar
+  const late = (s) => {
+    if (has(s, t0)) return false;
+    const lt = lastTrade(s);
+    return (lt >= t0 && lt < t0 + 60) || has(s, t0 - 60) || s === ESC_CFG.mkt;
+  };
+  const ask = st.n === 0 ? esyms : esyms.filter(late);
   if (ask.length) {
     const tag = st.n ? `&r=${st.n}` : "";
     const got = await Promise.all(
@@ -152,8 +168,7 @@ export async function escAlertsAll(users, get, nowS = Date.now() / 1000, st = {}
     }
   }
   st.n++;
-  st.missing = esyms.filter((s) => !has(s, t0) && has(s, t0 - 60)).length;
-  const q = await get(`api/quotes?only=1&extra=${encL(esyms)}`);
+  st.missing = esyms.filter(late).length;
   const nowE = Math.max(nowS, Date.now() / 1000);
   const regular = usSession() === "open";
   const out = {};

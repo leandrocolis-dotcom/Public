@@ -21,23 +21,38 @@ describe("rodada própria da escadinha (push)", () => {
     const asked = [];
     let pass = 0;
     const get = async (url) => {
-      if (url.startsWith("api/quotes")) return { quotes: {} };
+      // CCC: parado no minuto anterior, mas negociou no minuto que fechou (barra publicada tarde)
+      if (url.startsWith("api/quotes")) return { quotes: { CCC: { p: 10, xt: t0 + 30 } } };
       const syms = decodeURIComponent(url.match(/symbols=([^&]+)/)[1]).split(",");
       asked.push({ pass, syms, r: /&r=/.test(url) });
       const series = {};
-      for (const s of syms) series[s] = ser(s === "AAA" && pass === 0 ? t0 - 60 : t0);
+      for (const s of syms)
+        series[s] =
+          s === "AAA" && pass === 0
+            ? ser(t0 - 60)
+            : s === "CCC" && pass === 0
+              ? ser(t0 - 120)
+              : s === "DDD"
+                ? ser(t0 - 300) // parado há minutos: não é buscado de novo
+                : ser(t0);
       return { series, fetched_at: new Date(Date.now()).toISOString() };
     };
     const users = [
-      { id: "u", holdings: [{ sym: "AAA" }, { sym: "BBB" }], cp: {}, prefs: {}, sent: [] },
+      {
+        id: "u",
+        holdings: [{ sym: "AAA" }, { sym: "BBB" }, { sym: "CCC" }, { sym: "DDD" }],
+        cp: {},
+        prefs: {},
+        sent: [],
+      },
     ];
     const st = {};
     await escAlertsAll(users, get, now / 1000, st);
-    expect(asked[0].syms.sort()).toEqual(["AAA", "BBB", "QQQ"]);
-    expect(st.missing).toBe(1); // AAA sem a barra que fechou agora
+    expect(asked[0].syms.sort()).toEqual(["AAA", "BBB", "CCC", "DDD", "QQQ"]);
+    expect(st.missing).toBe(2); // AAA e CCC sem a barra que fechou agora (DDD parado não conta)
     pass = 1;
     await escAlertsAll(users, get, now / 1000 + 15, st);
-    expect(asked[1]).toEqual({ pass: 1, syms: ["AAA"], r: true });
+    expect(asked[1]).toEqual({ pass: 1, syms: ["AAA", "CCC"], r: true });
     expect(st.missing).toBe(0);
     vi.useRealTimers();
   });

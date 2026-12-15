@@ -32,7 +32,7 @@ export async function bundlePush() {
   const r = await build({
     stdin: {
       contents: [
-        'export { computeAlerts } from "./api/push-alerts.js";',
+        'export { computeAlerts, ESC_ROUND } from "./api/push-alerts.js";',
         'export { localGet } from "./scripts/lib/push-local.mjs";',
       ].join("\n"),
       resolveDir: ROOT,

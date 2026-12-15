@@ -35,6 +35,7 @@ const getStatic = (p: string) =>
 const BUNDLE = `${APP}/supabase/functions/push/push.bundle.js`;
 type Core = {
   computeAlerts: (body: unknown, get: unknown) => Promise<any>;
+  ESC_ROUND?: number;
   localGet: (o: unknown) => unknown;
 };
 let core: Promise<{ m: Core; get: unknown }> | null = null;
@@ -416,16 +417,27 @@ function globexOpen(now = new Date()) {
 async function escRounds(dry: boolean) {
   const st: Record<string, any> = {};
   const out: any[] = [];
-  for (const at of [5, 20, 35]) {
+  for (const at of [5, 20, 35, 50]) {
     const sec = new Date().getUTCSeconds();
     if (sec > at + 10) continue; // atrasou (instância nova): segue para a próxima passada
     if (sec < at) await new Promise((r) => setTimeout(r, (at - sec) * 1000));
-    const r: any = await send(dry, "esc", { escState: st });
-    out.push({ at, sent: r?.sent ?? 0, missing: st.missing ?? null });
-    if (!st.missing) break;
+    try {
+      const r: any = await send(dry, "esc", { escState: st });
+      out.push({ at, sent: r?.sent ?? 0, missing: st.missing ?? null });
+    } catch (e) {
+      out.push({ at, error: String((e as Error)?.message ?? e) }); // falhou: a passada seguinte tenta de novo
+      continue;
+    }
+    if (st.missing === 0) break;
   }
   return out;
 }
+
+/** O pacote do site tem a rodada própria da escadinha? (pacote antigo trataria only=esc como rodada completa) */
+const escReady = () =>
+  loadCore()
+    .then((c) => (c.m.ESC_ROUND ?? 0) >= 2)
+    .catch(() => false);
 
 /** Pré, pregão ou pós de NY (seg–sex, 4h–20h): o cron chama a cada minuto; fora disso só roda de 10 em 10 min. */
 function fastWindow(now = new Date()) {
@@ -471,7 +483,7 @@ Deno.serve(async (req) => {
     // agenda, análises e a espera do IFR (até ~35 s) antes de sair; a completa então pula o regime (noMkt)
     const fast = !only && q.has("tick");
     // escadinha numa rodada PRÓPRIA (15/12/2026), em paralelo: antes saía junto com tudo (segundo ~21 a ~50)
-    const escP = fast && !q.has("noesc") ? escRounds(q.has("dry")).catch((e) => ({ error: String(e) })) : null; // prettier-ignore
+    const escP = fast && !q.has("noesc") && (await escReady()) ? escRounds(q.has("dry")).catch((e) => ({ error: String(e) })) : null; // prettier-ignore
     const mkt = fast ? await send(q.has("dry"), "mkt").catch((e) => ({ error: String(e) })) : null;
     const rest_ = await send(q.has("dry"), only, {
       ...(fast && !(mkt as any)?.error ? { noMkt: true } : {}),
