@@ -1464,6 +1464,14 @@ export function mountAssetPanel(sym, local, extra = {}) {
     document.addEventListener(
       "keydown",
       (e) => {
+        const menu = document.querySelector("#drawerBody .ap-ta-menu");
+        if (e.key === "Escape" && menu && !menu.hidden) {
+          // Esc com o menu aberto fecha só o menu (não a janela do ativo)
+          menu.hidden = true;
+          document.querySelector("#drawerBody [data-ap-tamenu]")?.setAttribute("aria-expanded", "false");
+          e.stopImmediatePropagation();
+          return;
+        }
         if (e.key !== "Escape" || !ta.plugin || ta.tool === "cross") return;
         // Esc com ferramenta ativa: cancela o desenho e volta à mira (não fecha a janela)
         ta.plugin.reset();
