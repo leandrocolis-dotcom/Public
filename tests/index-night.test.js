@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   barBeta,
   estSession,
+  fillEstRsi,
   inNight,
   withFutureNight,
   withNightEstimate,
@@ -163,5 +164,16 @@ describe("beta do ativo contra o futuro nas barras do pregão", () => {
     expect(
       barBeta({ bars: { t: t.slice(0, 10), c: ac.slice(0, 10) } }, { bars: { t, c: fc } }),
     ).toBeNull();
+  });
+});
+
+describe("IFR nas barras estimadas", () => {
+  it("completa só onde o motor não tem valor e a barra é estimada; mantém prov", () => {
+    const eng = [55, null, null, 60];
+    eng.prov = [null, null, null, 61];
+    const out = fillEstRsi(eng, [50, 51, 52, 53], [0, 1, 0, 0]);
+    expect([...out]).toEqual([55, 51, null, 60]);
+    expect(out.prov).toEqual(eng.prov);
+    expect(fillEstRsi(eng, [1, 2, 3, 4], [0, 0, 0, 0])).toBe(eng);
   });
 });

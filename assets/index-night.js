@@ -102,8 +102,9 @@ export function withNightEstimate(j, fj = null, k = 1, knots = []) {
   if (!b?.t?.length) return j;
   const gmt = j.gmtoffset ?? 0;
   const f = fj?.bars?.t?.length ? fj.bars : null;
-  const out = { t: [], o: [], h: [], l: [], c: [], v: [], s: [] };
-  const put = (t, o, h, l, c, v, s) => {
+  const out = { t: [], o: [], h: [], l: [], c: [], v: [], s: [], e: [] }; // e = 1: barra estimada (sem IFR do motor)
+  const put = (t, o, h, l, c, v, s, e = 0) => {
+    out.e.push(e);
     out.t.push(t);
     out.o.push(o);
     out.h.push(h);
@@ -151,7 +152,7 @@ export function withNightEstimate(j, fj = null, k = 1, knots = []) {
     for (const t of times) {
       const p = okFut ? (raw(t) ?? lerp(real, t)) + lerp(resid, t) : lerp(real, t);
       if (!(p > 0)) continue;
-      put(t, p, p, p, p, 0, "night");
+      put(t, p, p, p, p, 0, "night", 1);
       added++;
     }
     if (okFut) viaFut = true;
@@ -160,7 +161,7 @@ export function withNightEstimate(j, fj = null, k = 1, knots = []) {
   // pontos reais podem cair entre barras: reordena pelo tempo
   const ord = out.t.map((_, x) => x).sort((a, z) => out.t[a] - out.t[z]);
   const pick = (arr) => ord.map((x) => arr[x]);
-  const bars = { t: pick(out.t), o: pick(out.o), h: pick(out.h), l: pick(out.l), c: pick(out.c), v: pick(out.v), s: pick(out.s) }; // prettier-ignore
+  const bars = { t: pick(out.t), o: pick(out.o), h: pick(out.h), l: pick(out.l), c: pick(out.c), v: pick(out.v), s: pick(out.s), e: pick(out.e) }; // prettier-ignore
   return { ...j, bars, nightEst: viaFut ? "fut" : "real" };
 }
 
@@ -174,8 +175,9 @@ export function withFutureNight(j, fj, live = null, futSym = null) {
   const f = fj?.bars;
   if (!b?.t?.length || !f?.t?.length) return j;
   const gmt = j.gmtoffset ?? fj.gmtoffset ?? 0;
-  const out = { t: [], o: [], h: [], l: [], c: [], v: [], s: [] };
-  const put = (t, o, h, l, c, v, s) => {
+  const out = { t: [], o: [], h: [], l: [], c: [], v: [], s: [], e: [] }; // e = 1: barra estimada (sem IFR do motor)
+  const put = (t, o, h, l, c, v, s, e = 0) => {
+    out.e.push(e);
     out.t.push(t);
     out.o.push(o);
     out.h.push(h);
@@ -206,10 +208,21 @@ export function withFutureNight(j, fj, live = null, futSym = null) {
       const s = estSession(f.t[k], gmt);
       if (!s || !(f.c[k] > 0)) continue;
       const c = f.c[k] * ratio;
-      put(f.t[k], (f.o?.[k] ?? f.c[k]) * ratio, (f.h?.[k] ?? f.c[k]) * ratio, (f.l?.[k] ?? f.c[k]) * ratio, c, 0, s); // prettier-ignore
+      put(f.t[k], (f.o?.[k] ?? f.c[k]) * ratio, (f.h?.[k] ?? f.c[k]) * ratio, (f.l?.[k] ?? f.c[k]) * ratio, c, 0, s, 1); // prettier-ignore
       added++;
     }
   }
   if (!added) return j;
   return { ...j, bars: out, est: futSym ?? true };
+}
+
+/**
+ * IFR do gráfico com barras estimadas: o motor do IFR só conhece as barras reais do ativo, então nas estimadas
+ * (noite, índice fora do pregão) entra o IFR calculado na própria série do gráfico (`local`). Mantém `prov`. Pura.
+ */
+export function fillEstRsi(eng, local, est) {
+  if (!eng || !local || !est?.some(Boolean)) return eng;
+  const out = eng.map((v, i) => (v == null && est[i] && Number.isFinite(local[i]) ? local[i] : v));
+  if (eng.prov) out.prov = eng.prov;
+  return out;
 }

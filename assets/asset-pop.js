@@ -17,7 +17,7 @@ import { fetchQuotes, hubQuote, overlayNight } from "./quote-hub.js";
 import { meanOrNull as mean } from "./num-util.js";
 import { chartM5 } from "./rsi-calc.js";
 import { PROXY } from "./offmarket.js";
-import { barBeta, withFutureNight, withNightEstimate } from "./index-night.js";
+import { barBeta, fillEstRsi, withFutureNight, withNightEstimate } from "./index-night.js";
 import { nightTrail, noteNight } from "./night-trail.js";
 import { nyClock, overnightOpen, usSession } from "./sessions.js";
 import { aggregate, barsToCandles, candlePlugin, candleTip, candleTone, dailyCandles, markForming, monthOf, nyDate, periodCandles, pickFrame, sampleAt, weekOf, withLiveBar, withLiveDay } from "./candles.js"; // prettier-ignore
@@ -609,6 +609,8 @@ function touchTip(ch) {
  * fechamento entra na conta (10/12/2026); a barra em formação fica sem ponto. Sem as barras do motor
  * ainda, desenha o cálculo local e troca quando chegam.
  */
+// completa o IFR do motor nas barras estimadas do gráfico aberto (definido a cada desenho em drawIntra)
+let rsiFill = (e) => e;
 function engineRsi(sym, win, s) {
   if (win === "1min" || !s?.t) return null;
   const key = barsKey({ symbols: [sym], win: "rsix" });
@@ -621,7 +623,7 @@ function engineRsi(sym, win, s) {
     getBars(key, { bg: true })
       .then(() => {
         if (current?.sym === sym && current?.win === win && peekBars(key)?.data?.series?.[sym])
-          paintRsi(s.labels, s.close, 0, engineRsi(sym, win, s));
+          paintRsi(s.labels, s.close, 0, rsiFill(engineRsi(sym, win, s)));
       }) // prettier-ignore
       .catch(() => {});
   }
@@ -1071,7 +1073,15 @@ function drawIntra(sym, j, win) {
     }),
   );
   if (ch) ch.$ySeries = ys;
-  const eng = engineRsi(sym, win, v);
+  rsiFill = (e) => e;
+  if (!k && j.bars?.e) {
+    // barras estimadas (noite/índice fora do pregão): IFR na série inteira do gráfico (5 pregões de aquecimento)
+    const all = rsi(j.bars.c);
+    const loc = s.idx.map((i) => all[i]).concat(s.live ? [rsi(s.close).at(-1)] : []);
+    const est = s.idx.map((i) => j.bars.e[i]).concat(s.live ? [0] : []);
+    rsiFill = (e) => fillEstRsi(e, loc, est);
+  }
+  const eng = rsiFill(engineRsi(sym, win, v));
   paintRsi(v.labels, v.close, 0, eng ?? (k && k.span !== k.step ? sampled(rsi(s.close)) : null));
   if (zoom?.win !== win) zoom = { win, min: 0, max: n - 1, n, sess: null, fk: k ? `i${k.span}` : "line", all }; // prettier-ignore
   if (z) applyZoom({ min: z.min, max: z.max });
