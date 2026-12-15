@@ -459,9 +459,10 @@ function summarize(rows, baseOf, legs, days) {
   for (const k of Object.keys(out)) {
     const rule = k.split(/[ +]/)[0];
     const fm = k.includes("+Fm");
+    const prod = k.startsWith("R0 ("); // produção: só o 1º aviso da sessão
     let hit = 0;
     for (const l of L) {
-      const ok = (by.get(`${l.sym}|${rule}`) ?? []).some((r) => (!fm || r.fm) && r.i > l.lo && r.i <= l.hi && (l.H - r.p) / (l.H - l.L) >= 0.5); // prettier-ignore
+      const ok = (by.get(`${l.sym}|${rule}`) ?? []).some((r) => (!fm || r.fm) && (!prod || r.first) && r.i > l.lo && r.i <= l.hi && (l.H - r.p) / (l.H - l.L) >= 0.5); // prettier-ignore
       if (ok) hit++;
     }
     cov[k] = L.length ? hit / L.length : null;
@@ -558,7 +559,7 @@ ${tbl(sum.all)}
 
 ${verdict.map(({ k, ok, fewer: f }) => `- ${k}: ${ok ? "**passa**" : "não passa"}; falsos positivos em número ≤ produção: ${f ? "sim" : "não"}`).join("\n")}
 
-**Regra que passa: ${chosen ?? "nenhuma"} sem aumentar o número de falsos positivos.** E1+Fm passa em taxa (menos tardios, acerto ≥, excesso ≥) mas, com até 3 avisos por sessão, dá ${sum.val.rules["E1+Fm"].n} avisos e ${sum.val.rules["E1+Fm"].fpN} falsos positivos na validação contra ${sum.val.rules[P].n} e ${sum.val.rules[P].fpN} da produção. **Publicada: E1F1** (a mesma regra com 1 aviso por ativo por sessão, como antes): ${sum.val.rules.E1F1.n} avisos e ${sum.val.rules.E1F1.fpN} falsos positivos na validação (${sum.dev.rules.E1F1.n} e ${sum.dev.rules.E1F1.fpN} no desenvolvimento, contra ${sum.dev.rules[P].n} e ${sum.dev.rules[P].fpN}), ou seja, praticamente o mesmo volume, com o aviso ${(sum.val.rules[P].minLo - sum.val.rules.E1F1.minLo).toFixed(0)} min mais perto do fundo e ${pc(sum.val.rules.E1F1.sobra, 0)} da perna pela frente (antes ${pc(sum.val.rules[P].sobra, 0)}). Não passa no critério estrito de número (+${pc(sum.val.rules.E1F1.fpN / sum.val.rules[P].fpN - 1, 0)} na validação, +${pc(sum.dev.rules.E1F1.fpN / sum.dev.rules[P].fpN - 1, 0)} no desenvolvimento): troca atraso por quase o mesmo ruído. Nenhuma regra passa do custo: acerto abaixo do empate (~33% + custo) e excesso sobre o sorteio ≈ 0; só descreve, não cria vantagem para operar.
+**Regra que passa: ${chosen ?? "nenhuma"} sem aumentar o número de falsos positivos.** E1+Fm passa em taxa (menos tardios, acerto ≥, excesso ≥) mas, com até 3 avisos por sessão, dá ${sum.val.rules["E1+Fm"].n} avisos e ${sum.val.rules["E1+Fm"].fpN} falsos positivos na validação contra ${sum.val.rules[P].n} e ${sum.val.rules[P].fpN} da produção. **Publicada: E1F1** (a mesma regra com 1 aviso por ativo por sessão, como antes): ${sum.val.rules.E1F1.n} avisos e ${sum.val.rules.E1F1.fpN} falsos positivos na validação (${sum.dev.rules.E1F1.n} e ${sum.dev.rules.E1F1.fpN} no desenvolvimento, contra ${sum.dev.rules[P].n} e ${sum.dev.rules[P].fpN}), com o aviso ${(sum.val.rules[P].minLo - sum.val.rules.E1F1.minLo).toFixed(0)} min mais perto do fundo e ${pc(sum.val.rules.E1F1.sobra, 0)} da perna pela frente (antes ${pc(sum.val.rules[P].sobra, 0)}). **E1F1 NÃO passa no critério registrado**: acerto no desenvolvimento ${pc(sum.dev.rules.E1F1.hit)} < ${pc(sum.dev.rules[P].hit)} da produção e falsos positivos em número +${pc(sum.val.rules.E1F1.fpN / sum.val.rules[P].fpN - 1, 0)} (validação) / +${pc(sum.dev.rules.E1F1.fpN / sum.dev.rules[P].fpN - 1, 0)} (desenvolvimento), diferenças de ~1 erro-padrão. Foi publicada como TROCA explícita (aviso mais cedo pelo mesmo ruído, dentro do erro), sujeita ao aval do usuário; nenhuma regra testada adianta o aviso E reduz os falsos positivos ao mesmo tempo. Nenhuma regra passa do custo: acerto abaixo do empate (~33% + custo) e excesso sobre o sorteio ≈ 0; só descreve, não cria vantagem para operar.
 `;
   await writeFile("docs/ESTUDO-ESCADINHA-LATENCIA.md", md);
   console.log(tbl(sum.val));

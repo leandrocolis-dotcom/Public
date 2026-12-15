@@ -5,10 +5,10 @@
 // a regra v1 (≥ 7 de 9 janelas de 1 min a 5 h + 5 min a 1 h, lida no fechamento da barra de 5 min) avisava ~50 min
 // depois do fundo, com ~20% da perna de alta restando (56% dos avisos com ≤ 25%). A regra E1+Fm (abaixo) avisou com
 // ~1/3 da perna restando, menos avisos tardios e acerto/falso positivo (taxa) iguais ou melhores no desenvolvimento E
-// na validação. Ler cada MINUTO (em vez de esperar a barra de 5 min) quase não muda a sobra: o atraso era a regra.
-// Com até 3 avisos por sessão o NÚMERO de falsos positivos quase dobrava (QA de 15/12/2026): publicada com 1 aviso
-// por ativo por sessão (E1F1 no estudo): mesmo volume de avisos e de falsos positivos da regra antiga (+2% na
-// validação, +9% no desenvolvimento), o aviso ~21 min mais perto do fundo.
+// na validação, mas com até 3 avisos por sessão o NÚMERO de falsos positivos quase dobrava (QA de 15/12/2026).
+// Publicada a política E1F1 (1 aviso por ativo por sessão): aviso ~21 min mais perto do fundo com quase o mesmo
+// ruído — NÃO passa no critério registrado (acerto no desenvolvimento 24,5% × 25,0%; falsos positivos em número +2% na
+// validação, +9% no desenvolvimento; ~1 erro-padrão). Troca explícita, sujeita ao aval do usuário.
 // REGRA REGISTRADA v2 (não reajustar pelo resultado):
 //   barras de 1 min FECHADAS (pré, pregão e pós; relógio de negócio igual ao streak.js: vão > 30 min vale 1 barra)
 //   liga    = 1, 5, 15 e 30 min subindo
