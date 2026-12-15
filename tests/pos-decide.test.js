@@ -65,6 +65,13 @@ describe("pilar Risco (precedência)", () => {
     expect(riskPillar({ px: 96, close: 98, dayStop: { stop: 97 } })).toBe(null);
     expect(riskPillar({ px: 98, close: 96.5, dayStop: { stop: 97 } }).code).toBe("R2");
   });
+  it("R2 (stop do dia) só trava compra: não manda reduzir", () => {
+    const d = posDecide(base({ close: 96.5, dayStop: { stop: 97, k: 2 } }));
+    expect(d.risk.code).toBe("R2");
+    expect(d.key).toBe("hold");
+    expect(d.blocked).toMatch(/stop do dia/);
+    expect(d.urgent).toBe(false);
+  });
   it("R4 só trava compra", () => {
     const r = riskPillar({ px: 100, pnlStop: true });
     expect(r.code).toBe("R4");

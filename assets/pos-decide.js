@@ -18,9 +18,12 @@
 //      Esticado = alta ≥ 1 ATR em 30 min (liveMove.late) OU preço ≥ 2 ATR acima da VWAP OU IFR 5 min ≥ 70.
 //    RISCO (precedência, a primeira que valer ganha — exit-manager):
 //      R1 preço ≤ limite de perda do principal (alloc-engine) → VENDER (zerar ou stop de resgate);
-//      R2 vela de 5 min FECHADA ≤ stop do dia (ifr-stop.js, k × ATR de 5 min abaixo da máxima da sessão) → REDUZIR;
+//      R2 vela de 5 min FECHADA ≤ stop do dia (ifr-stop.js, k × ATR de 5 min abaixo da máxima da sessão) → só trava
+//         COMPRAR MAIS (15/12/2026: na 1ª conferência disparava em 6 de 8 posições num dia comum de recuo; stop de
+//         2 ATR de 5 min é de day trade, não de posição — ESTUDO-IFR-NOTA: ~94% das saídas no stop);
 //      R3 queda forte da carteira (ifr-rank.js strongDown) → REDUZIR no mínimo;
 //      R4 limite de perda do dia batido (aba P&L) → COMPRAR MAIS vira MANTER ("pare por hoje").
+//      R1 e R3 são urgentes (trocam na hora); R2 e R4 só travam compra.
 // 2. Matriz Tendência × Agora (sem risco disparado):
 //      +1/+1 COMPRAR MAIS se o IFR não manda proteger, nota de entrada ≥ 55, sem esticar, sem preço caindo, dados
 //            frescos; senão MANTER com o motivo do bloqueio;
@@ -125,7 +128,7 @@ export function riskPillar({ px, close = null, lossStop, dayStop, alarm, pnlStop
   if (fin(px) && fin(lossStop) && px <= lossStop)
     return { key: "sell", code: "R1", urgent: true, txt: `Preço ${usd(px)} abaixo do limite de perda do principal (${usd(lossStop)})`, act: "zerar ou pôr o stop de resgate (aba IFR › Stops)" }; // prettier-ignore
   if (fin(cx) && fin(dayStop?.stop) && cx <= dayStop.stop)
-    return { key: "trim", code: "R2", urgent: true, txt: `Vela de 5 min fechou em ${usd(cx)}, abaixo do stop do dia (${usd(dayStop.stop)})`, act: "o stop do dia foi rompido: reduzir ou sair" }; // prettier-ignore
+    return { key: null, code: "R2", urgent: false, txt: `Vela de 5 min fechou em ${usd(cx)}, abaixo do stop do dia (${usd(dayStop.stop)})`, act: "não aumente; se opera no dia, é a saída do day trade" }; // prettier-ignore
   if (alarm)
     return { key: "trim", code: "R3", urgent: true, txt: "Queda forte: tendência ≤ −50 e momento vendedor no IFR", act: "confira o stop na corretora; sem stop, reduza" }; // prettier-ignore
   if (pnlStop) return { key: null, code: "R4", urgent: false, txt: "Limite de perda do dia batido (aba P&L)", act: "não aumente posição hoje" }; // prettier-ignore
@@ -185,9 +188,9 @@ export function posDecide(x, cfg = POS_CFG) {
   }
   if (risk?.key && key !== "none") key = WORST(key, risk.key);
   else if (risk?.key) key = risk.key;
-  if (risk?.code === "R4" && key === "add") {
+  if ((risk?.code === "R4" || risk?.code === "R2") && key === "add") {
     key = "hold";
-    blocked = "limite de perda do dia batido";
+    blocked = risk.code === "R4" ? "limite de perda do dia batido" : "abaixo do stop do dia";
   }
   const K = POS_KEYS[key];
   const stopTxt = fin(x.dayStop?.stop) ? `stop do dia ${usd(x.dayStop.stop)}` : null;
@@ -207,7 +210,7 @@ export function posDecide(x, cfg = POS_CFG) {
         : nowP.dir < 0
           ? "contra"
           : "neutro";
-  const line = `Tendência ${tTxt} · agora ${nTxt}${risk ? ` · ${risk.code === "R4" ? "pare por hoje" : "risco"}` : ""}`;
+  const line = `Tendência ${tTxt} · agora ${nTxt}${risk ? ` · ${risk.code === "R4" ? "pare por hoje" : risk.urgent ? "risco" : "abaixo do stop do dia"}` : ""}`;
   return { key, label: K.label, tone: K.tone, rank: K.rank, line, plan, trend, now: nowP, risk, why, blocked, urgent: !!risk?.urgent }; // prettier-ignore
 }
 

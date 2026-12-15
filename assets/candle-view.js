@@ -384,7 +384,7 @@ function nowTile(d) {
 function riskTile(d) {
   const r = d.risk;
   const st = d.dayStop?.stop;
-  if (r) return `<div class="pd-tile ${r.urgent ? "dn" : "wait"}" title="${esc(`${r.txt}. ${r.act}.`)}"><small>Risco</small><b>⚠ ${r.code === "R4" ? "Pare por hoje" : "Disparado"}</b><span>${esc(r.txt)}</span></div>`; // prettier-ignore
+  if (r) return `<div class="pd-tile ${r.urgent ? "dn" : "wait"}" title="${esc(`${r.txt}. ${r.act}.`)}"><small>Risco</small><b>⚠ ${r.code === "R4" ? "Pare por hoje" : r.code === "R2" ? "Stop do dia" : "Disparado"}</b><span>${esc(r.txt)}</span></div>`; // prettier-ignore
   return `<div class="pd-tile flat" title="${esc(d.dayStop ? `Stop do dia = máxima da sessão − ${d.dayStop.k} ATR de 5 min (${d.dayStop.why}). Lido no fechamento da vela de 5 min.` : "Sem ATR/máxima ainda")}"><small>Risco</small><b>✓ Sob controle</b><span>${st ? `stop do dia ${esc(pxS(st))}` : "stop do dia –"}</span></div>`; // prettier-ignore
 }
 
@@ -408,7 +408,7 @@ function boardHtml(list) {
 }
 
 const DEC_HELP =
-  "Uma decisão por posição juntando o IFR e as velas. TENDÊNCIA (horas) = 3 votos: faixa do IFR 15 min, velas de 60 e 30 min e tendência curta de 3 h; vale com 2 a favor e nenhum contra. AGORA (minutos) = vela de 5 min fechada, IFR 5 min virando (recuo na alta / repique na baixa) e preço caindo. RISCO vem primeiro: limite de perda do principal → Vender; vela de 5 min fechada abaixo do stop do dia ou queda forte → Reduzir; limite de perda do dia → não comprar. Matriz: alta + a favor = Comprar mais (com nota ≥ 55 e sem esticar); alta + contra = Manter (recuo); sem tendência + contra = Reduzir; baixa = Reduzir; baixa + contra = Vender. A decisão só troca com 2 velas de 5 min fechadas seguidas (risco troca na hora). Regras registradas em 14/12/2026, sem backtest: os estudos do app não acharam vantagem nos sinais do IFR nem nos padrões de vela; a decisão organiza disciplina, não promete acerto. Material educativo, não é recomendação. O app não envia ordens.";
+  "Uma decisão por posição juntando o IFR e as velas. TENDÊNCIA (horas) = 3 votos: faixa do IFR 15 min, velas de 60 e 30 min e tendência curta de 3 h; vale com 2 a favor e nenhum contra. AGORA (minutos) = vela de 5 min fechada, IFR 5 min virando (recuo na alta / repique na baixa) e preço caindo. RISCO vem primeiro: limite de perda do principal → Vender; queda forte → Reduzir; vela de 5 min fechada abaixo do stop do dia ou limite de perda do dia → não comprar mais. Matriz: alta + a favor = Comprar mais (com nota ≥ 55 e sem esticar); alta + contra = Manter (recuo); sem tendência + contra = Reduzir; baixa = Reduzir; baixa + contra = Vender. A decisão só troca com 2 velas de 5 min fechadas seguidas (risco troca na hora). Regras registradas em 14/12/2026, sem backtest: os estudos do app não acharam vantagem nos sinais do IFR nem nos padrões de vela; a decisão organiza disciplina, não promete acerto. Material educativo, não é recomendação. O app não envia ordens.";
 
 /** Leva ao cartão do ativo; reaplica depois do redesenho (a tela é refeita a cada pacote de preço). */
 function jumpTo(sym) {
