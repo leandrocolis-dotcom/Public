@@ -3,10 +3,10 @@ import { gridLayout, validLay } from "../assets/data-grid.js";
 import { IFR_COLS, IFR_LAY_V, toneSum } from "../assets/rsi-view.js";
 
 describe("layout padrão da tabela IFR (v2)", () => {
-  it("mostra só as 8 colunas principais, na ordem pedida", () => {
+  it("mostra as 9 colunas principais (8 + Escadinha, 15/12/2026), na ordem pedida", () => {
     const lay = gridLayout(IFR_COLS, validLay({}, IFR_LAY_V));
     const shown = ["sym", ...lay.order.filter((id) => !lay.hide.has(id))];
-    expect(shown).toEqual(["sym", "todo", "rank", "tr", "entry", "div", "px", "m5"]);
+    expect(shown).toEqual(["sym", "todo", "rank", "tr", "esc", "entry", "div", "px", "m5"]);
     expect(lay.order).toContain("swing");
   });
   it("layout salvo antigo (sem versão) volta ao padrão uma vez; o da versão nova vale", () => {

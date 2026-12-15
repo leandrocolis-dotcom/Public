@@ -21,6 +21,8 @@ import { quietNow } from "../assets/weekend.js";
 import { btgLoginAlerts } from "../assets/btg-login.js";
 import { allocAlerts } from "../assets/alloc-alerts.js";
 import { rsiPushAlerts, rsiPushSyms } from "../assets/rsi-push.js";
+import { escPushAlerts, escSyms } from "../assets/escadinha.js";
+import { watchLists } from "../assets/watchlist.js";
 
 /** Login do conector BTG (caiu / expira em 20 min): `u.broker` = linha de pendulo_broker que a Edge Function manda. */
 const btgFor = (u) => btgLoginAlerts(u.broker, u.prefs ?? {}, new Set(u.sent ?? []));
@@ -114,7 +116,9 @@ export async function rsiAlertsAll(users, get, nowS = Date.now() / 1000) {
   const held = (u) =>
     (u.holdings ?? []).map((h) => String(h.sym).toUpperCase()).filter((s) => !s.includes("."));
   const want = new Map(users.map((u) => [u.id, u.cp ? rsiPushSyms(u.cp, held(u)).filter((s) => !s.includes(".")) : []])); // prettier-ignore
-  const syms = [...new Set([...want.values()].flat())].slice(0, 120);
+  // escadinha (15/12/2026): carteira + todos os ativos das listas da Watchlist
+  const wantEsc = new Map(users.map((u) => [u.id, u.cp ? escSyms(u.cp, held(u), watchLists(u.cp)) : []])); // prettier-ignore
+  const syms = [...new Set([...want.values(), ...wantEsc.values()].flat())].slice(0, 120);
   if (!syms.length) return {};
   // o cron roda no segundo :00 e a barra de 5 min fecha no mesmo instante: espera ~20 s para o Yahoo publicar
   // a barra recém-fechada (senão o aviso só sairia no minuto seguinte). Só espera parada, sem CPU.
@@ -136,11 +140,18 @@ export async function rsiAlertsAll(users, get, nowS = Date.now() / 1000) {
   const series = Object.assign({}, ...bars.map((b) => b?.series ?? {}));
   const out = {};
   for (const u of users) {
-    if (!want.get(u.id)?.length || quietNow(u.prefs ?? {}, nowS)) continue;
+    if ((!want.get(u.id)?.length && !wantEsc.get(u.id)?.length) || quietNow(u.prefs ?? {}, nowS)) continue; // prettier-ignore
+    const base = { prefs: u.cp, held: held(u), series, quotes: q?.quotes ?? {}, nowS, regular: ses === "open", sent: new Set(u.sent ?? []) }; // prettier-ignore
+    out[u.id] = [];
     try {
-      out[u.id] = rsiPushAlerts({ prefs: u.cp, held: held(u), series, quotes: q?.quotes ?? {}, nowS, regular: ses === "open", sent: new Set(u.sent ?? []) }); // prettier-ignore
+      out[u.id].push(...rsiPushAlerts(base));
     } catch {
-      out[u.id] = [];
+      /* IFR falhou: segue com a escadinha */
+    }
+    try {
+      out[u.id].push(...escPushAlerts({ ...base, lists: watchLists(u.cp) }));
+    } catch {
+      /* sem escadinha */
     }
   }
   return out;
