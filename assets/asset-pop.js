@@ -24,9 +24,12 @@ import { aggregate, barsToCandles, candlePlugin, candleTip, candleTone, dailyCan
 
 // 1min: o dia em barras de 1 min (day trade); 1D (janela padrão ao abrir, pedido do usuário em 09/12/2026) e 5D: barras de 5 min (intraday), com o
 // último preço ao vivo; o resto: fechamentos diários
-export const INTRA = { "1min": 1, "1D": 1, "5D": 5 };
+export const INTRA = { "1min": 1, "1h": 1, "5h": 1, "1D": 1, "5D": 5 };
+// 1h e 5h (15/12/2026, pedido do usuário: ver só os últimos momentos): barras de 1 min das últimas N horas
+export const HOURS = { "1h": 1, "5h": 5 };
+const ONE_MIN = (w) => w === "1min" || !!HOURS[w];
 export const DEFAULT_WIN = "1D";
-export const WINDOWS = [["1min", 1], ["1D", 1], ["5D", 5], ["1M", 21], ["3M", 63], ["6M", 126], ["1A", 252], ["2A", 504], ["5A", 1260]]; // prettier-ignore
+export const WINDOWS = [["1min", 1], ["1h", 0], ["5h", 0], ["1D", 1], ["5D", 5], ["1M", 21], ["3M", 63], ["6M", 126], ["1A", 252], ["2A", 504], ["5A", 1260]]; // prettier-ignore
 let current = null; // painel aberto agora (ignora respostas de um painel já fechado)
 let bound = false;
 let tick = null; // atualização automática do 1D/5D enquanto o painel está aberto
@@ -100,7 +103,10 @@ export function windowReturns(close, live = null) {
   const last = Number.isFinite(live?.p) && live.p > 0 ? live.p : c.at(-1);
   const out = {};
   for (const [l, n] of WINDOWS) {
-    if ((l === "1D" || l === "1min") && live?.p > 0 && live?.pc > 0) out[l] = live.p / live.pc - 1;
+    if (HOURS[l])
+      out[l] = null; // medida no gráfico (barras de 1 min), não nos fechamentos diários
+    else if ((l === "1D" || l === "1min") && live?.p > 0 && live?.pc > 0)
+      out[l] = live.p / live.pc - 1;
     else {
       // "5 anos" da fonte costuma vir com alguns pregões a menos: aceita até 3% de falta (usa o 1º preço)
       const base = c.length > n ? c.at(-1 - n) : c.length >= n * 0.97 ? c[0] : null;
@@ -187,11 +193,17 @@ export function assetPanelHtml(sym, local, fb = null, head = "") {
   return `<div class="card ap" data-ap="${esc(sym)}">
     <div class="ap-top"><div class="ap-price" id="apPrice" data-sym="${esc(sym)}">${priceHtml(price, q.pc ?? (c.length > 1 ? c.at(-2) : null))}</div><span id="apLive">${liveHtml(st)}</span></div>
     ${head ? `<div class="ap-head">${head}</div>` : ""}
+    <div class="ap-bar"><div class="ap-ctl">
+      <button type="button" class="ap-ctl-btn" data-ap-candle-tg aria-pressed="${candleOn()}" title="Linha ou velas (candles)">${CANDLE_SVG}<span>${candleOn() ? "Velas" : "Linha"}</span></button>
+      <div class="ap-ta"><button type="button" class="ap-ctl-btn" data-ap-tamenu aria-expanded="false" aria-haspopup="true">${GLYPH.t}<span>Análise técnica</span> ▾</button>
+        <div class="ap-ta-menu" hidden>
+          <div class="ap-ta-h">Indicadores</div><div class="ap-inds" role="group" aria-label="Indicadores">${inds}</div>
+          <div class="ap-ta-h">Ferramentas</div><div class="ap-tools" role="toolbar" aria-label="Ferramentas de análise técnica">${tools}<button class="ap-tool" data-ap-clear title="Apagar os desenhos deste ativo" aria-label="Apagar desenhos">${GLYPH.x}</button></div>
+        </div></div>
+    </div><span class="ap-legend" id="apLegend"></span></div>
     <div class="ap-wins" role="group" aria-label="Janela e rentabilidade">${wins}</div>
     <div class="ap-sess" id="apSess" role="group" aria-label="Sessão e zoom" hidden></div>
-    <div class="ap-bar"><div class="ap-inds" role="group" aria-label="Indicadores">${inds}</div><span class="ap-legend" id="apLegend"></span></div>
     <div class="ap-plot">
-      <div class="ap-tools" role="toolbar" aria-label="Ferramentas de análise técnica">${tools}<button class="ap-tool" data-ap-clear title="Apagar os desenhos deste ativo" aria-label="Apagar desenhos">${GLYPH.x}</button></div>
       <div class="ap-charts">
         <div class="chart-box ap-main"><canvas id="apChart"></canvas></div>
         <div class="chart-box ap-rsi" id="apRsiBox"${on.rsi ? "" : " hidden"}><canvas id="apRsi"></canvas></div>
@@ -545,7 +557,7 @@ function rsiZones(p) {
 }
 
 /** Tempo gráfico das barras da janela aberta (o IFR 14 é calculado nelas). */
-const tfOf = (win) => (win === "1min" ? "1 min" : INTRA[win] ? "5 min" : "diário");
+const tfOf = (win) => (ONE_MIN(win) ? "1 min" : INTRA[win] ? "5 min" : "diário");
 
 /** Linha única do último IFR embaixo do painel (índice, tempo gráfico, valor e contexto do IFR inteligente). */
 function paintRsiRead(r, on) {
@@ -612,7 +624,7 @@ function touchTip(ch) {
 // completa o IFR do motor nas barras estimadas do gráfico aberto (definido a cada desenho em drawIntra)
 let rsiFill = (e) => e;
 function engineRsi(sym, win, s) {
-  if (win === "1min" || !s?.t) return null;
+  if (ONE_MIN(win) || !s?.t) return null;
   const key = barsKey({ symbols: [sym], win: "rsix" });
   const now = Date.now();
   const own = peekBars(key);
@@ -850,6 +862,15 @@ function plotWidth() {
   return Math.max(120, (box?.clientWidth || 600) - axisW() - 16);
 }
 
+function toggleCandle() {
+  state.prefs.apCandle = !candleOn();
+  savePrefs();
+  zoom = null; // o número de barras muda: abre a janela inteira
+  ta.ruler = null;
+  ta.plugin?.reset();
+  current?.go?.(current.win);
+}
+
 /** Botão de velas fixo no canto do gráfico (ao lado do ⤢; vale também em tela cheia). */
 function bindCandle(canvas) {
   const main = canvas?.closest(".ap-main");
@@ -862,12 +883,7 @@ function bindCandle(canvas) {
     b.innerHTML = CANDLE_SVG;
     b.addEventListener("click", (ev) => {
       ev.stopPropagation();
-      state.prefs.apCandle = !candleOn();
-      savePrefs();
-      zoom = null; // o número de barras muda: abre a janela inteira
-      ta.ruler = null;
-      ta.plugin?.reset();
-      current?.go?.(current.win);
+      toggleCandle();
     });
     main.append(b);
   }
@@ -876,6 +892,13 @@ function bindCandle(canvas) {
   b.setAttribute("aria-pressed", String(on));
   b.title = on ? "Voltar ao gráfico de linha" : "Ver em velas (candles)";
   b.setAttribute("aria-label", b.title);
+  // botão da barra acima do gráfico (fora da tela cheia o do canto fica escondido)
+  const tg = document.querySelector("#drawerBody [data-ap-candle-tg]");
+  if (tg) {
+    tg.setAttribute("aria-pressed", String(on));
+    const sp = tg.querySelector("span");
+    if (sp) sp.textContent = on ? "Velas" : "Linha";
+  }
 }
 
 /**
@@ -908,7 +931,7 @@ const candleColors = () => {
 function intraCandles(j, s, win, all = false, sel = null) {
   if (!j?.bars?.o?.length || !s.idx?.length) return null;
   const gmt = j.gmtoffset ?? 0;
-  const step = win === "1min" ? 60 : 300;
+  const step = ONE_MIN(win) ? 60 : 300;
   const now = Date.now() / 1000;
   // ações/ETFs (com pré/pós): velas do pregão a partir das 9h30; futuros, moedas e cripto: hora cheia
   const anchor = j.bars.s?.some((x) => x && x !== "reg") ? 570 * 60 : 0;
@@ -1002,8 +1025,34 @@ function candleTipOpt(k, d, tf = null) {
   };
 }
 
+/** Só as barras das últimas h horas (até a última barra). Pura. */
+export function lastHours(j, h) {
+  const b = j?.bars;
+  if (!b?.t?.length) return j;
+  const cut = b.t.at(-1) - h * 3600;
+  const i0 = b.t.findIndex((t) => t > cut);
+  if (i0 <= 0) return j;
+  const bars = {};
+  for (const [k, v] of Object.entries(b)) bars[k] = Array.isArray(v) && v.length === b.t.length ? v.slice(i0) : v; // prettier-ignore
+  // referência anterior = último fechamento antes do recorte (a linha tracejada vira "Início da janela")
+  return { ...j, bars, prev_close: b.c[i0 - 1] };
+}
+
+const refLabel = (win) =>
+  INTRA[win] === 1 && !HOURS[win] ? "Fechamento anterior" : "Início da janela";
+
 function drawIntra(sym, j, win) {
+  if (HOURS[win]) j = lastHours(j, HOURS[win]);
   const s = intradaySeries(j, INTRA[win], chartQuote(sym));
+  if (s && HOURS[win]) {
+    s.ref = s.close[0]; // rentabilidade da janela = desde o início das N horas
+    const r = s.close.at(-1) / s.ref - 1;
+    const el = document.querySelector(`#drawerBody [data-ap-ret="${win}"]`);
+    if (el && Number.isFinite(r)) {
+      el.textContent = retHtml(r);
+      el.className = retCls(r);
+    }
+  }
   const note = document.getElementById("apNote");
   if (!s) {
     if (note) note.textContent = `Sem barras intraday de ${sym} agora. Tente de novo em instantes.`;
@@ -1056,7 +1105,7 @@ function drawIntra(sym, j, win) {
       cs ? cs.main : { label: sym, data: s.close, borderColor: up ? pal().buy : pal().sell, borderWidth: 1.6, pointRadius: 0,
         // pré-mercado em azul, pós-mercado em violeta (tracejados); pregão regular na cor da variação
         segment: s.sess ? { borderColor: (x) => (pick() && !pick().includes(nightToPost(s.sess[x.p1DataIndex])) ? fade(base(x.p1DataIndex)) : EXT_COLOR(s.sess[x.p1DataIndex])), borderDash: (x) => (s.sess[x.p1DataIndex] !== "reg" ? [3, 2] : undefined) } : undefined },
-      { label: INTRA[win] === 1 ? "Fechamento anterior" : "Início da janela", data: v.close.map(() => s.ref), borderColor: pal().text, borderWidth: 1, borderDash: [4, 4], pointRadius: 0 },
+      { label: refLabel(win), data: v.close.map(() => s.ref), borderColor: pal().text, borderWidth: 1, borderDash: [4, 4], pointRadius: 0 },
       ...bandSets(s.close, 0, sampled),
       ...(cs ? cs.extra : []),
     ] }, // prettier-ignore
@@ -1087,16 +1136,14 @@ function drawIntra(sym, j, win) {
   if (z) applyZoom({ min: z.min, max: z.max });
   paintSess(list, rets);
   pinch();
-  paintLegend([
-    [INTRA[win] === 1 ? "Fechamento anterior" : "Início da janela", pal().text, null, null, true],
-  ]);
+  paintLegend([[refLabel(win), pal().text, null, null, true]]);
   paintLive(sym, s.labels.at(-1));
   if (INTRA[win] === 1 && s.close?.length) paintPrice(sym, s.close.at(-1), s.ref);
   if (note) {
     const open = state.live?.market_state === "REGULAR";
-    const bars = k ? `Velas de ${k.span / 60} min${k.span !== k.step ? ` (barras de ${k.step / 60} min agrupadas para caber na tela; IFR e Bollinger no fechamento de cada vela)` : ""}` : `Barras de ${win === "1min" ? "1 min" : "5 min"}`; // prettier-ignore
+    const bars = k ? `Velas de ${k.span / 60} min${k.span !== k.step ? ` (barras de ${k.step / 60} min agrupadas para caber na tela; IFR e Bollinger no fechamento de cada vela)` : ""}` : `Barras de ${ONE_MIN(win) ? "1 min" : "5 min"}${HOURS[win] ? ` · últimas ${HOURS[win]} h` : ""}`; // prettier-ignore
     const ext = s.sess?.some((x) => x !== "reg") ? (k ? " · pré e pós-mercado mais claros" : ` · pré-mercado em azul, pós em violeta (tracejado)`) + (INTRA[win] === 1 ? ", desde o pós da véspera" : "") + (j.est ? ` · fora do pregão o índice é estimado pelo futuro (${j.est})` : "") + (j.nightEst ? ` · noite (20h–4h) pelos negócios noturnos vistos pelo app${j.nightFut ? `, caminho entre eles estimado pelo futuro (${j.nightFut})` : ""}` : "") : ""; // prettier-ignore
-    note.textContent = `${bars}${ext}${win === "5D" ? ` (${s.days} pregões)` : ""}${s.live ? " + preço ao vivo" : ""}${k?.prov?.at(-1) ? " · última vela em formação (vazada)" : ""}${open ? (win === "1min" ? " · atualiza a cada 15 s" : " · atualiza a cada minuto") : ""}. Horário da bolsa.`; // prettier-ignore
+    note.textContent = `${bars}${ext}${win === "5D" ? ` (${s.days} pregões)` : ""}${s.live ? " + preço ao vivo" : ""}${k?.prov?.at(-1) ? " · última vela em formação (vazada)" : ""}${open ? (ONE_MIN(win) ? " · atualiza a cada 15 s" : " · atualiza a cada minuto") : ""}. Horário da bolsa.`; // prettier-ignore
   }
 }
 
@@ -1290,7 +1337,7 @@ export function mountAssetPanel(sym, local, extra = {}) {
     clearInterval(tick);
     tick = null;
     if (INTRA[win]) {
-      const iv = win === "1min" ? "1m" : null;
+      const iv = ONE_MIN(win) ? "1m" : null;
       const j = await loadChartBars(sym, iv);
       if (current !== token || token.win !== win || !document.getElementById("apChart")) return;
       drawIntra(sym, j, win);
@@ -1338,6 +1385,25 @@ export function mountAssetPanel(sym, local, extra = {}) {
   if (!bound) {
     bound = true;
     document.addEventListener("click", (e) => {
+      const menuBtn = e.target.closest("[data-ap-tamenu]");
+      const menu = document.querySelector("#drawerBody .ap-ta-menu");
+      if (menuBtn && menu) {
+        menu.hidden = !menu.hidden;
+        menuBtn.setAttribute("aria-expanded", String(!menu.hidden));
+        return;
+      }
+      // fora do menu (ou escolheu uma ferramenta de desenho): fecha
+      if (
+        menu &&
+        !menu.hidden &&
+        (!e.target.closest(".ap-ta") || e.target.closest("[data-ap-tool]"))
+      ) {
+        menu.hidden = true;
+        document
+          .querySelector("#drawerBody [data-ap-tamenu]")
+          ?.setAttribute("aria-expanded", "false");
+      }
+      if (e.target.closest("[data-ap-candle-tg]")) return toggleCandle();
       const b = e.target.closest("[data-ap-win]");
       if (b) {
         ta.ruler = null; // a régua mede pontos da janela em que foi feita
@@ -1398,6 +1464,14 @@ export function mountAssetPanel(sym, local, extra = {}) {
     document.addEventListener(
       "keydown",
       (e) => {
+        const menu = document.querySelector("#drawerBody .ap-ta-menu");
+        if (e.key === "Escape" && menu && !menu.hidden) {
+          // Esc com o menu aberto fecha só o menu (não a janela do ativo)
+          menu.hidden = true;
+          document.querySelector("#drawerBody [data-ap-tamenu]")?.setAttribute("aria-expanded", "false");
+          e.stopImmediatePropagation();
+          return;
+        }
         if (e.key !== "Escape" || !ta.plugin || ta.tool === "cross") return;
         // Esc com ferramenta ativa: cancela o desenho e volta à mira (não fecha a janela)
         ta.plugin.reset();
