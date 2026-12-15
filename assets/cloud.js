@@ -506,7 +506,8 @@ export async function deletePortfolio() {
  * local/remote: { updatedAt? , importedAt? } | null. Devolve "pull" | "push" | "none".
  */
 export function reconcile(local, remote) {
-  const empty = (x) => !x || !x.holdings?.length;
+  // carteira do BTG sem posições (exterior todo em caixa) não é vazia: traz o caixa e o Brasil
+  const empty = (x) => !x || (!x.holdings?.length && x.source !== "BTG");
   if (empty(local) && empty(remote)) return "none";
   if (!local) return "pull";
   if (!remote) return "push";
