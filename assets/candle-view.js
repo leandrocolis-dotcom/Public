@@ -31,7 +31,8 @@ import {
 } from "./mtfa.js";
 import { esc, num, pctS as pctF } from "./format.js";
 import { it, nameTip } from "./info-tips.js";
-import { RX_MAX, RX_TF, rsiMap, rsiMapLines, rxChartHtml } from "./raiox.js";
+import { TERM_TIP, patternTip, tipPatterns } from "./candle-glossary.js";
+import { RX_MAX, RX_N, RX_TF, rsiMap, rsiMapLines, rxChartHtml, rxSpan } from "./raiox.js";
 import { quotePx } from "./rsi-live.js";
 import { parseWatchlist } from "./watchlist.js";
 import { fetchQuotes, hubQuote, liveQuote } from "./quote-hub.js";
@@ -91,7 +92,10 @@ const SIGTXT = (v) => (v == null ? "–" : v >= 1 ? "Forte compra" : v > 0 ? "Le
 const toneV = (v) => (v == null ? "na" : v > 0 ? "up" : v < 0 ? "dn" : "flat");
 const ICON = { up: "▲", dn: "▼", flat: "◆", na: "·", warn: "⚠", info: "ⓘ" };
 const chip = (lbl, val, tone, tip = "") =>
-  `<span class="mt-chip ${tone}"${tip ? ` title="${esc(tip)}"` : ""}><small>${esc(lbl)}</small><b>${ICON[tone] ?? ""} ${val}</b></span>`; // prettier-ignore
+  `<span class="mt-chip ${tone}"${tip ? ` title="${esc(tip)}"` : ""}><small>${term(lbl.replace(/ \d+$| estend\.$/, ""), esc(lbl))}</small><b>${ICON[tone] ?? ""} ${val}</b></span>`; // prettier-ignore
+// termo com balão (toque ou mouse), texto do glossário
+const tt = (label, tip) => (tip ? `<span class="tipc cv-tt" role="button" tabindex="0" data-tip="${esc(tip)}">${label}</span>` : label); // prettier-ignore
+const term = (k, label = k) => tt(label, TERM_TIP[k]);
 const STRUCT = { up: "topos e fundos subindo", down: "topos e fundos caindo", side: "lateral" };
 
 /** Pesos do score (prefs.mtfa.w, editáveis); soma qualquer, limites fixos. */
@@ -184,7 +188,7 @@ function summaryLine(a) {
     a.sig.m1 == null ? "–" : a.sig.m1 > 0 ? "comprador" : a.sig.m1 < 0 ? "vendedor" : "aguardando";
   const q = Math.max(a.qB.total, a.qS.total);
   const next = [a.scen.buy.confirm != null ? `> ${pxS(a.scen.buy.confirm)}` : null, a.scen.sell.confirm != null ? `< ${pxS(a.scen.sell.confirm)}` : null].filter(Boolean).join(" ou "); // prettier-ignore
-  return `<p class="mt-ultra" data-keep><b>Estrutura</b> ${esc(st)} · <b>Direção</b> ${esc(BAND_TXT[a.band].toLowerCase())} · <b>Setup</b> ${esc(setup)} · <b>Gatilho</b> ${trig} · <b>Score</b> ${a.score > 0 ? "+" : ""}${num(a.score, 0)}/100 · <b>Qualidade</b> ${q}/100${next ? ` · <b>Próximo</b> ${next}` : ""}</p>`; // prettier-ignore
+  return `<p class="mt-ultra" data-keep><b>${term("Estrutura")}</b> ${esc(st)} · <b>${term("Direção")}</b> ${esc(BAND_TXT[a.band].toLowerCase())} · <b>${term("Setup")}</b> ${esc(setup)} · <b>${term("Gatilho")}</b> ${trig} · <b>${term("Score")}</b> ${a.score > 0 ? "+" : ""}${num(a.score, 0)}/100 · <b>${term("Qualidade")}</b> ${q}/100${next ? ` · <b>Próximo</b> ${next}` : ""}</p>`; // prettier-ignore
 }
 
 function gauge(score) {
@@ -228,9 +232,9 @@ function frameCell(f, cd, r, px, a) {
   const now = r.now ? `<p class="cv-now mt-prov ${r.now.chg > 0 ? "up" : r.now.chg < 0 ? "dn" : ""}">Provisória: ${r.now.chg > 0 ? `alta ${pctS(r.now.chg)}` : r.now.chg < 0 ? `baixa ${pctS(r.now.chg)}` : "sem variação"}</p>` : ""; // prettier-ignore
   if (!r.ok) return `<div class="${cls}">${head}${miniSvg(cd)}<p class="muted">${esc(r.reason)}</p>${now}</div>`; // prettier-ignore
   const lv = levels(cd, px);
-  const vr = r.volRel != null ? ` · RVOL vela ${num(r.volRel, 1)}x` : "";
+  const vr = r.volRel != null ? ` · ${term("RVOL")} vela ${num(r.volRel, 1)}x` : "";
   const lvTxt = lv ? `<p class="mt-lv"><span class="up">compra &gt; ${pxS(lv.r)}</span> · <span class="dn">venda &lt; ${pxS(lv.s)}</span></p>` : ""; // prettier-ignore
-  return `<div class="${cls}">${head}${miniSvg(cd)}<p class="cv-ctl ${toneOf(r.ctl)}">${SIGTXT(a.sig[f.id])} · ${CONTROL[r.ctl]}</p><p class="cv-txt">${esc(r.text)} · ${STRUCT[r.struct]}${vr}</p>${cdlLine(r)}${rsiLine(a.rsis[f.id])}${lvTxt}${now}</div>`; // prettier-ignore
+  return `<div class="${cls}">${head}${miniSvg(cd)}<p class="cv-ctl ${toneOf(r.ctl)}">${SIGTXT(a.sig[f.id])} · ${CONTROL[r.ctl]}</p><p class="cv-txt">${tipPatterns(esc(r.text), tt)} · ${STRUCT[r.struct]}${vr}</p>${cdlLine(r)}${rsiLine(a.rsis[f.id])}${lvTxt}${now}</div>`; // prettier-ignore
 }
 
 /** Padrões TA-Lib da última vela fechada (ex. "Martelo ▲ após queda · Harami cruz ▲"). */
@@ -240,7 +244,8 @@ function cdlLine(r) {
     const arrow = p.dir > 0 ? "▲" : p.dir < 0 ? "▼" : "◆";
     const tone = p.dir > 0 ? "up" : p.dir < 0 ? "dn" : "";
     const tip = `${p.ta}${p.strict === 80 ? " (versão menos estrita: uma ponta igual)" : ""} · ${p.ctx}`;
-    return `<span class="${tone}" title="${esc(tip)}">${esc(p.name)} ${arrow}</span>`;
+    const ex = patternTip(p.name);
+    return `<span class="${tone}">${tt(esc(p.name), ex ? `${ex}\n${tip}` : tip)} ${arrow}</span>`;
   };
   return `<p class="cv-cdl small">Padrão: ${r.cdl.slice(0, 3).map(one).join(" · ")} <span class="muted">${esc(r.cdl[0].ctx)}</span></p>`; // prettier-ignore
 }
@@ -350,6 +355,65 @@ function bindOnce() {
     savePrefs();
     rerender();
   });
+  // Raio X: zoom (botões, roda do mouse, pinça) e arrasto para o passado, só no gráfico do ativo
+  const keyOf = (t) => t.closest?.(".rx-ch[data-rxk]")?.dataset.rxk;
+  const cur = (k) => {
+    const a = rxLast.get(k);
+    const v = rxView.get(k) ?? {};
+    return a ? rxSpan(a.cd.t.length, v.n, v.off) : null;
+  };
+  document.addEventListener("click", (e) => {
+    if (e.target.closest?.("[data-rxfull]")) {
+      state.prefs.apCandle = true; // abre em velas; o data-sym abre a janela do ativo
+      savePrefs();
+    }
+    const b = e.target.closest?.("[data-rxz]");
+    const k = b && keyOf(b);
+    const c = k && cur(k);
+    if (!c) return;
+    const z = b.dataset.rxz;
+    if (z === "reset") rxSet(k, RX_N, 0);
+    else rxSet(k, z === "in" ? c.n / 1.5 : c.n * 1.5, c.off);
+  });
+  document.addEventListener(
+    "wheel",
+    (e) => {
+      const k = keyOf(e.target);
+      const c = k && cur(k);
+      if (!c) return;
+      e.preventDefault();
+      if (Math.abs(e.deltaX) > Math.abs(e.deltaY))
+        rxSet(k, c.n, c.off + Math.sign(e.deltaX) * Math.max(1, c.n / 20));
+      else rxSet(k, c.n * (e.deltaY > 0 ? 1.15 : 1 / 1.15), c.off);
+    },
+    { passive: false },
+  );
+  const pts = new Map();
+  let drag = null;
+  document.addEventListener("pointerdown", (e) => {
+    const el = e.target.closest?.(".rx-ch[data-rxk] svg")?.closest(".rx-ch");
+    if (!el || e.button > 0) return;
+    const k = el.dataset.rxk;
+    const c = cur(k);
+    if (!c) return;
+    pts.set(e.pointerId, e.clientX);
+    const xs = [...pts.values()];
+    drag = { k, w: el.getBoundingClientRect().width || 1, x0: xs[0], n0: c.n, off0: c.off, d0: xs.length > 1 ? Math.abs(xs[1] - xs[0]) : 0 }; // prettier-ignore
+  });
+  document.addEventListener("pointermove", (e) => {
+    if (!drag || !pts.has(e.pointerId)) return;
+    pts.set(e.pointerId, e.clientX);
+    const xs = [...pts.values()];
+    if (xs.length > 1 && drag.d0)
+      rxSet(drag.k, (drag.n0 * drag.d0) / Math.max(10, Math.abs(xs[1] - xs[0])), drag.off0);
+    else rxSet(drag.k, drag.n0, drag.off0 + ((xs[0] - drag.x0) / drag.w) * drag.n0);
+  });
+  const up = (e) => {
+    pts.delete(e.pointerId);
+    if (!pts.size) drag = null;
+  };
+  document.addEventListener("pointerup", up);
+  document.addEventListener("pointercancel", up);
   // Raio X: tempo do gráfico, tirar ativo, adicionar ativos
   document.addEventListener("click", (e) => {
     const tf = e.target.closest?.("[data-rxtf]");
@@ -467,7 +531,7 @@ function board(rows, now, rx = null) {
     const cells = [DAY_FRAME, ...ORD_FR].map((f) => frameCell(f, fr[f.id], reads[f.id], a.px, a)).join(""); // prettier-ignore
     const upd = lp?.at ? hhmm(lp.at) : "–";
     const diagA = `<div class="mt-diag"><span><small>Tendência estrutural</small><b class="${toneV(a.sig.m60)}">${SIGTXT(a.sig.m60)}</b></span><span><small>Viés operacional</small><b class="${toneV(a.score)}">${esc(BAND_TXT[a.band])}</b></span><span><small>Momentum imediato</small><b class="${toneV(a.sig.m1)}">${SIGTXT(a.sig.m1)}</b></span><span><small>Alinhamento</small><b>${esc(a.align.label)}</b></span><span><small>Condição</small><b>${esc(a.sc.text)}</b></span></div><p class="mt-txt">${esc(diagnosis(a))}</p>`; // prettier-ignore
-    return `<section class="card cv-card${rx ? " rx-card" : ""}"><div class="cv-head"><button type="button" class="cv-sym" data-sym="${esc(sym)}">${esc(sym)}</button>${nameTip(row.name)}<span class="cv-px">US$ ${pxS(a.px)}${lp?.ses && lp.ses !== "reg" ? ` <small>${SES[lp.ses] ?? ""}</small>` : ""}</span><span class="cv-day ${day > 0 ? "up" : day < 0 ? "dn" : ""}">${pctS(day)}</span><small class="muted">atualizado ${upd} NY</small></div>${rx ? rxBlock(fr, reads, rx.tf) : ""}${summaryLine(a)}${diagA}${stripHtml(a)}<div class="cv-grid">${cells}</div>
+    return `<section class="card cv-card${rx ? " rx-card" : ""}"><div class="cv-head"><button type="button" class="cv-sym" data-sym="${esc(sym)}">${esc(sym)}</button>${nameTip(row.name)}<span class="cv-px">US$ ${pxS(a.px)}${lp?.ses && lp.ses !== "reg" ? ` <small>${SES[lp.ses] ?? ""}</small>` : ""}</span><span class="cv-day ${day > 0 ? "up" : day < 0 ? "dn" : ""}">${pctS(day)}</span><small class="muted">atualizado ${upd} NY</small></div>${rx ? rxBlock(fr, reads, rx.tf, sym) : ""}${summaryLine(a)}${diagA}${stripHtml(a)}<div class="cv-grid">${cells}</div>
 <details class="mt-more" data-k="${a.sym}|map"${openSet.has(`${a.sym}|map`) ? " open" : ""}><summary>Mapa de preços</summary>${mapHtml(a)}</details>
 <details class="mt-more" data-k="${a.sym}|scen"${openSet.has(`${a.sym}|scen`) ? " open" : ""}><summary>Cenários e qualidade do setup</summary>${scenHtml(a)}</details>
 <details class="mt-more" data-k="${a.sym}|risk"${openSet.has(`${a.sym}|risk`) ? " open" : ""}><summary>Alertas, riscos e subjacente</summary>${riskHtml(a)}</details>
@@ -483,7 +547,7 @@ function board(rows, now, rx = null) {
     }),
   );
   const patHtml = pat.length
-    ? `<ul class="cv-pats">${pat.map((x) => `<li><b>${esc(x.sym)}</b> <small>${esc(x.f)}</small> <span class="${x.p.dir > 0 ? "up" : x.p.dir < 0 ? "dn" : ""}" title="${esc(x.p.ta)} · ${esc(x.p.ctx)}">${esc(x.p.name)} ${x.p.dir > 0 ? "▲" : x.p.dir < 0 ? "▼" : "◆"}</span>${x.more ? ` <small class="muted">+${x.more}</small>` : ""}</li>`).join("")}</ul>` // prettier-ignore
+    ? `<ul class="cv-pats">${pat.map((x) => `<li><b>${esc(x.sym)}</b> <small>${esc(x.f)}</small> <span class="${x.p.dir > 0 ? "up" : x.p.dir < 0 ? "dn" : ""}">${tt(esc(x.p.name), `${patternTip(x.p.name) ?? ""}\n${x.p.ta} · ${x.p.ctx}`)} ${x.p.dir > 0 ? "▲" : x.p.dir < 0 ? "▼" : "◆"}</span>${x.more ? ` <small class="muted">+${x.more}</small>` : ""}</li>`).join("")}</ul>` // prettier-ignore
     : `<p class="muted small">Nenhum padrão da TA-Lib nas últimas velas fechadas.</p>`;
   const sesTxt = ses === "open" ? "pregão" : ses === "pre" ? "pré-mercado (menor liquidez)" : ses === "post" ? "pós-mercado" : "mercado fechado (última leitura)"; // prettier-ignore
   const loading =
@@ -510,14 +574,37 @@ export function addSyms(list, text) {
   return [...new Set([...list, ...add])].slice(0, RX_MAX);
 }
 
-function rxBlock(fr, reads, tf) {
+// zoom/arrasto do gráfico do Raio X por ativo+tempo (só na memória do aparelho); último desenho para refazer só o gráfico
+const rxView = new Map();
+const rxLast = new Map();
+function rxRedraw(key) {
+  const a = rxLast.get(key);
+  const el = [...document.querySelectorAll(".rx-ch[data-rxk]")].find((x) => x.dataset.rxk === key);
+  if (!a || !el) return;
+  const v = rxView.get(key) ?? {};
+  el.outerHTML = rxChartHtml(a.cd, a.m, { ...a.o, n: v.n, off: v.off });
+}
+function rxSet(key, n, off) {
+  const a = rxLast.get(key);
+  if (!a) return;
+  const sp = rxSpan(a.cd.t.length, n, off);
+  rxView.set(key, { n: sp.n, off: sp.off });
+  rxRedraw(key);
+}
+
+function rxBlock(fr, reads, tf, sym) {
   const cd = fr[tf];
   const m = rsiMap(cd, reads[tf]?.unit ?? null);
   const fmtT = tf === "d1" ? ddmm : hhmm;
   const tabs = RX_TF.map((x) => `<button type="button" class="chip${x.id === tf ? " on" : ""}" data-rxtf="${x.id}" aria-pressed="${x.id === tf}">${x.label}</button>`).join(""); // prettier-ignore
   const lines = rsiMapLines(m, cd, fmtT);
   const list = lines.length ? `<ul class="rx-map">${lines.map((l) => `<li class="${l.tone}">${esc(l.text)}</li>`).join("")}</ul>` : ""; // prettier-ignore
-  return `<div class="rx-box"><div class="rx-tfs" role="group" aria-label="Tempo do gráfico">${tabs}</div>${rxChartHtml(cd, m, { fmt: pxS, hhmm: fmtT })}${list}<p class="rx-leg muted small" data-keep>▲ saiu da sobrevenda · ▼ saiu da sobrecompra · ↑↓ cruzou 50 · ★ recuo na faixa de alta virou para cima · FS failure swing · linha = divergência · tracejado = vela aberta</p></div>`; // prettier-ignore
+  const key = `${sym}|${tf}`;
+  const v = rxView.get(key) ?? {};
+  const o = { key, fmt: pxS, hhmm: fmtT };
+  if (cd?.t?.length) rxLast.set(key, { cd, m, o });
+  const full = `<button type="button" class="chip rx-full" data-sym="${esc(sym)}" data-rxfull title="Abre o gráfico completo do ativo em velas (zoom, janelas 1D a 5A, MMs, Bollinger, IFR e ferramentas de desenho)">⤢ Gráfico completo</button>`; // prettier-ignore
+  return `<div class="rx-box"><div class="rx-tfs" role="group" aria-label="Tempo do gráfico">${tabs}${full}</div>${rxChartHtml(cd, m, { ...o, n: v.n, off: v.off })}${list}<p class="rx-leg muted small" data-keep>${term("IFR", "IFR 14")} · ${term("Divergência", "divergência")} · ${term("Failure swing", "FS")} · ${term("Cardwell", "faixas")} · ▲ saiu da sobrevenda · ▼ saiu da sobrecompra · ↑↓ cruzou 50 · ★ recuo na faixa de alta virou para cima · FS failure swing · linha = divergência · tracejado = vela aberta</p></div>`; // prettier-ignore
 }
 
 const RX_HELP =

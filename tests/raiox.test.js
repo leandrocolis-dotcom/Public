@@ -94,3 +94,27 @@ describe("Raio X: lista de ativos", () => {
     expect(addSyms([], many.join(" ")).length).toBe(RX_MAX);
   });
 });
+
+describe("rxSpan / zoom do Raio X", () => {
+  it("limita zoom e arrasto à série", async () => {
+    const { rxSpan } = await import("../assets/raiox.js");
+    expect(rxSpan(200)).toEqual({ s: 140, e: 200, n: 60, off: 0 });
+    expect(rxSpan(200, 5).n).toBe(15);
+    expect(rxSpan(200, 999)).toEqual({ s: 0, e: 200, n: 200, off: 0 });
+    expect(rxSpan(200, 60, 500)).toEqual({ s: 0, e: 60, n: 60, off: 140 });
+    expect(rxSpan(10, 60, 3)).toEqual({ s: 0, e: 10, n: 10, off: 0 });
+  });
+});
+
+describe("glossário das velas", () => {
+  it("explica padrões e marca nomes no texto", async () => {
+    const g = await import("../assets/candle-glossary.js");
+    expect(g.patternTip("Doji")).toMatch(/indecisão/);
+    expect(g.patternTip("Cinturão (belt hold)")).toBeTruthy();
+    const out = g.tipPatterns(
+      "Estrela doji da manhã · martelo",
+      (m, t) => `[${m}|${t.slice(0, 5)}]`,
+    );
+    expect(out).toBe("[Estrela doji da manhã|Estre] · [martelo|Marte]");
+  });
+});

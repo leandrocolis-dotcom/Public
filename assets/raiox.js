@@ -13,8 +13,16 @@ export const RX_TF = [
   { id: "m5", label: "5 min" },
   { id: "m30", label: "30 min" },
   { id: "m60", label: "1 hora" },
+  { id: "d1", label: "Diário" },
 ];
-export const RX_N = 60; // velas no gráfico
+export const RX_N = 60; // velas no gráfico (padrão)
+export const RX_NMIN = 15; // zoom máximo
+/** Janela visível [s, e) com n velas e off velas escondidas à direita (arrastar para o passado). */
+export function rxSpan(len, n = RX_N, off = 0) {
+  const nn = Math.max(Math.min(RX_NMIN, len), Math.min(len, Math.round(n) || RX_N));
+  const o = Math.max(0, Math.min(len - nn, Math.round(off) || 0));
+  return { s: len - o - nn, e: len - o, n: nn, off: o };
+}
 export const RX_MAX = 20; // ativos na lista
 const fin = (x) => Number.isFinite(x);
 
@@ -151,47 +159,53 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&l
  * n velas. SVG esticado (preserveAspectRatio none, traço que não escala) e rótulos/marcas em HTML por %, para
  * ficar legível em qualquer largura. fmt(preço), hhmm(t).
  */
-export function rxChartHtml(cd, m, { n = RX_N, fmt = String, hhmm = String } = {}) {
+export function rxChartHtml(
+  cd,
+  m,
+  { n = RX_N, off = 0, key = "", fmt = String, hhmm = String } = {},
+) {
   if (!cd?.t?.length)
     return `<div class="rx-ch rx-empty"><p class="muted">carregando velas…</p></div>`;
-  const s = Math.max(0, cd.t.length - n);
-  const len = cd.t.length - s;
+  const sp = rxSpan(cd.t.length, n, off);
+  const { s, e } = sp;
+  const len = e - s;
   const W = len * 10;
-  const H = Math.max(...cd.h.slice(s));
-  const L = Math.min(...cd.l.slice(s));
+  const H = Math.max(...cd.h.slice(s, e));
+  const L = Math.min(...cd.l.slice(s, e));
   const span = H - L || 1;
   const yP = (v) => 4 + (92 * (H - v)) / span; // 0–100 do painel de preço
   const yR = (v) => 100 - v; // IFR 0–100
   const xc = (i) => (i - s) * 10 + 5;
   const xp = (i) => ((i - s + 0.5) / len) * 100;
   let g = "";
-  for (let i = s; i < cd.t.length; i++) {
+  for (let i = s; i < e; i++) {
     const cls = cd.c[i] > cd.o[i] ? "u" : cd.c[i] < cd.o[i] ? "d" : "f";
     const top = yP(Math.max(cd.o[i], cd.c[i]));
     const bh = Math.max(0.6, yP(Math.min(cd.o[i], cd.c[i])) - top);
     g += `<g class="${cls}${cd.prov?.[i] ? " p" : ""}${cd.s?.[i] && cd.s[i] !== "reg" ? " x" : ""}"><line x1="${xc(i)}" x2="${xc(i)}" y1="${yP(cd.h[i]).toFixed(2)}" y2="${yP(cd.l[i]).toFixed(2)}"/><rect x="${xc(i) - 3}" y="${top.toFixed(2)}" width="6" height="${bh.toFixed(2)}"/></g>`; // prettier-ignore
   }
-  const inWin = (i) => i != null && i >= s;
-  const dP = (m?.divs ?? []).filter((d) => inWin(d.i1)).map((d) => `<line class="rx-div ${d.tone}" x1="${xc(d.i1)}" x2="${xc(d.i2)}" y1="${yP(d.px1).toFixed(2)}" y2="${yP(d.px2).toFixed(2)}"/>`).join(""); // prettier-ignore
-  const last = cd.c.at(-1);
+  const inWin = (i) => i != null && i >= s && i < e;
+  const dP = (m?.divs ?? []).filter((d) => inWin(d.i1) && inWin(d.i2)).map((d) => `<line class="rx-div ${d.tone}" x1="${xc(d.i1)}" x2="${xc(d.i2)}" y1="${yP(d.px1).toFixed(2)}" y2="${yP(d.px2).toFixed(2)}"/>`).join(""); // prettier-ignore
+  const last = cd.c[e - 1];
   const pLab = `<span class="rx-lab" style="top:${pct(yP(H))}">${esc(fmt(H))}</span><span class="rx-lab" style="top:${pct(yP(L))}">${esc(fmt(L))}</span><span class="rx-lab rx-last" style="top:${pct(yP(last))}">${esc(fmt(last))}</span>`; // prettier-ignore
   // curva do IFR: fechadas em linha cheia, vela aberta tracejada
   const pts = [];
-  for (let i = s; i < cd.t.length; i++) if (fin(m?.r?.[i])) pts.push(`${xc(i)},${yR(m.r[i]).toFixed(2)}`); // prettier-ignore
+  for (let i = s; i < e; i++) if (fin(m?.r?.[i])) pts.push(`${xc(i)},${yR(m.r[i]).toFixed(2)}`); // prettier-ignore
   const lastC = [...(m?.r ?? [])]
     .map((x, i) => (fin(x) ? i : -1))
     .filter((i) => i >= 0)
     .at(-1);
-  const provSeg = fin(m?.prov) && lastC != null && inWin(lastC) ? `<polyline class="rx-rsi p" points="${xc(lastC)},${yR(m.r[lastC]).toFixed(2)} ${xc(cd.t.length - 1)},${yR(m.prov).toFixed(2)}"/>` : ""; // prettier-ignore
-  const dR = (m?.divs ?? []).filter((d) => inWin(d.i1)).map((d) => `<line class="rx-div ${d.tone}" x1="${xc(d.i1)}" x2="${xc(d.i2)}" y1="${yR(m.r[d.i1]).toFixed(2)}" y2="${yR(m.r[d.i2]).toFixed(2)}"/>`).join(""); // prettier-ignore
+  const provSeg = sp.off === 0 && fin(m?.prov) && lastC != null && inWin(lastC) ? `<polyline class="rx-rsi p" points="${xc(lastC)},${yR(m.r[lastC]).toFixed(2)} ${xc(cd.t.length - 1)},${yR(m.prov).toFixed(2)}"/>` : ""; // prettier-ignore
+  const dR = (m?.divs ?? []).filter((d) => inWin(d.i1) && inWin(d.i2)).map((d) => `<line class="rx-div ${d.tone}" x1="${xc(d.i1)}" x2="${xc(d.i2)}" y1="${yR(m.r[d.i1]).toFixed(2)}" y2="${yR(m.r[d.i2]).toFixed(2)}"/>`).join(""); // prettier-ignore
   const zones = `<rect class="rx-zob" x="0" y="0" width="${W}" height="30"/><rect class="rx-zos" x="0" y="70" width="${W}" height="30"/><line class="rx-g" x1="0" x2="${W}" y1="30" y2="30"/><line class="rx-g m" x1="0" x2="${W}" y1="50" y2="50"/><line class="rx-g" x1="0" x2="${W}" y1="70" y2="70"/>`; // prettier-ignore
   const marks = (m?.events ?? []).filter((e) => inWin(e.i)).map((e) => `<span class="rx-mk ${e.tone}" style="left:${pct(xp(e.i))};top:${pct(yR(m.r[e.i]))}" title="${esc(`${e.text} · ${hhmm(cd.t[e.i])}`)}">${MARK[e.kind]}</span>`); // prettier-ignore
   for (const x of m?.fs ?? [])
     if (inWin(x.conf ?? x.C)) { const i = x.conf ?? x.C; marks.push(`<span class="rx-mk fs ${x.tone}" style="left:${pct(xp(i))};top:${pct(yR(m.r[i]))}" title="${esc(x.text)}">FS</span>`); } // prettier-ignore
-  const rNow = fin(m?.prov) ? m.prov : m?.v;
+  const rNow = sp.off ? m?.r?.[e - 1] : fin(m?.prov) ? m.prov : m?.v;
   const fixed = [70, 50, 30].filter((z) => !fin(rNow) || Math.abs(rNow - z) >= 7); // valor atual tapa o fixo perto dele
   const rLab = `${fixed.map((z) => `<span class="rx-lab" style="top:${100 - z}%">${z}</span>`).join("")}${fin(rNow) ? `<span class="rx-lab rx-last" style="top:${pct(yR(rNow))}">${Math.round(rNow)}</span>` : ""}`; // prettier-ignore
   const mid = s + Math.floor(len / 2);
-  const xLab = `<span>${esc(hhmm(cd.t[s]))}</span><span>${esc(hhmm(cd.t[mid]))}</span><span>${esc(hhmm(cd.t.at(-1)))}</span>`; // prettier-ignore
-  return `<div class="rx-ch"><div class="rx-p"><svg viewBox="0 0 ${W} 100" preserveAspectRatio="none" aria-hidden="true">${g}${dP}</svg>${pLab}</div><div class="rx-r"><svg viewBox="0 0 ${W} 100" preserveAspectRatio="none" aria-hidden="true">${zones}${dR}<polyline class="rx-rsi" points="${pts.join(" ")}"/>${provSeg}</svg>${rLab}${marks.join("")}<span class="rx-tag">IFR 14</span></div><div class="rx-x">${xLab}</div></div>`; // prettier-ignore
+  const xLab = `<span>${esc(hhmm(cd.t[s]))}</span><span>${esc(hhmm(cd.t[mid]))}</span><span>${esc(hhmm(cd.t[e - 1]))}</span>`; // prettier-ignore
+  const tools = `<div class="rx-tools" data-no-swipe><button type="button" data-rxz="out" aria-label="Afastar (mais velas)" title="Afastar">−</button><button type="button" data-rxz="in" aria-label="Aproximar (menos velas)" title="Aproximar">+</button><button type="button" data-rxz="reset" aria-label="Voltar ao padrão" title="Voltar ao padrão (últimas ${RX_N})"${sp.n === Math.min(RX_N, cd.t.length) && !sp.off ? " disabled" : ""}>↺</button><span class="rx-cnt">${len} de ${cd.t.length}${sp.off ? ` · ${sp.off} atrás` : ""}</span></div>`; // prettier-ignore
+  return `<div class="rx-ch" data-rxk="${esc(key)}" data-no-swipe>${tools}<div class="rx-p"><svg viewBox="0 0 ${W} 100" preserveAspectRatio="none" aria-hidden="true">${g}${dP}</svg>${pLab}</div><div class="rx-r"><svg viewBox="0 0 ${W} 100" preserveAspectRatio="none" aria-hidden="true">${zones}${dR}<polyline class="rx-rsi" points="${pts.join(" ")}"/>${provSeg}</svg>${rLab}${marks.join("")}<span class="rx-tag">IFR 14</span></div><div class="rx-x">${xLab}</div></div>`; // prettier-ignore
 }
