@@ -110,3 +110,23 @@ const cov = (list) => {
 };
 console.log("antigo", cov(o));
 console.log("novo", cov(n));
+
+// comparação justa: nas MESMAS trocas que a regra antiga avisou, o aviso novo (mesmo instante ou antes) segura?
+{
+  const hold = (i) => {
+    const zk = zoneOf(S[i]).key;
+    for (let k = i + 1; k < T.length && T[k] - T[i] <= 1800; k++)
+      if (zoneOf(S[k]).key !== zk) return false;
+    return true;
+  };
+  const oi = o.map((x) => x.i);
+  const m = oi.map((i) =>
+    n
+      .map((x) => x.i)
+      .filter((x) => x <= i && T[i] - T[x] <= 6 * 3600 && zoneOf(S[x]).key === zoneOf(S[i]).key)
+      .pop(),
+  );
+  console.log(
+    `mesmas trocas do antigo: antigo segura ${oi.filter(hold).length}/${oi.length}, novo segura ${m.filter((i) => i != null && hold(i)).length}/${oi.length} (avisando no mesmo instante ou antes em ${m.filter((i) => i != null).length})`,
+  );
+}
