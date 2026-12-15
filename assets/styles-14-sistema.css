@@ -931,3 +931,110 @@ body {
 .rx-tfs .rx-full {
   margin-left: auto;
 }
+
+/* Janela do ativo (15/12/2026, pedido do usuário): linha/velas + menu "Análise técnica" acima do gráfico,
+   janelas de tempo coladas no gráfico, 1h e 5h (assets/asset-pop.js) */
+.ap .ap-bar {
+  justify-content: flex-start;
+  margin-top: 10px;
+}
+.ap .ap-bar .ap-legend {
+  margin-left: auto;
+}
+.ap-ctl {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.ap-ctl-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: none;
+  color: var(--text-2);
+  font: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.ap-ctl-btn svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+.ap-ctl-btn[aria-pressed="true"],
+.ap-ctl-btn[aria-expanded="true"] {
+  color: var(--text);
+  border-color: #8c9bff;
+  background: rgb(140 155 255 / 0.16);
+}
+.ap-ta {
+  position: relative;
+}
+.ap-ta-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 30;
+  width: min(340px, calc(100vw - 48px));
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface, #12161d);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.35);
+}
+.ap-ta-menu[hidden] {
+  display: none;
+}
+.ap-ta-h {
+  margin: 2px 0 6px;
+  font-size: 12px;
+  color: var(--text-3);
+}
+.ap-ta-menu .ap-inds {
+  margin-bottom: 10px;
+}
+.ap-ta-menu .ap-tools {
+  flex-direction: row;
+  flex-wrap: wrap;
+}
+.ap-ta-menu .ap-tool[data-ap-clear] {
+  margin: 0 0 0 auto;
+}
+.ap .ap-wins {
+  grid-template-columns: repeat(11, minmax(0, 1fr));
+  margin-top: 8px;
+}
+.ap .ap-sess:not([hidden]) {
+  margin-top: 4px;
+}
+.ap .ap-plot {
+  margin-top: 4px;
+}
+/* o botão de velas do canto só aparece em tela cheia (fora dela está na barra acima) */
+.ap-charts:not(.ap-full) .ap-candle {
+  display: none;
+}
+@media (max-width: 640px) {
+  .ap .ap-wins {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+@media (max-width: 640px) {
+  .ap .ap-bar {
+    position: relative;
+  }
+  .ap .ap-ta {
+    position: static;
+  }
+  .ap .ap-ta-menu {
+    right: 0;
+    width: auto;
+  }
+}
