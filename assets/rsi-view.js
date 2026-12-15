@@ -37,6 +37,7 @@ import { SWING_RANK, SWING_TIP, swingCell, swingFor } from "./ifr-swing-view.js"
 import { pendScore } from "./pend-float.js";
 import { ixLive } from "./ix-view.js";
 import { IX_OPTS, IX_RANK } from "./ix-summary.js";
+import { escAlerts, escRead, escSyms } from "./escadinha.js";
 import { DIV_OPTS, RNG_VAL, RSI_WINS, SIDE_OPTS, ZONE_OPTS, divKey, ifrPass, matchQ, normIfrF, setRng, sideKey, toggleIn, zoneKey } from "./ifr-filter.js"; // prettier-ignore
 
 const STATE_KEY = "pendulo.rsiState"; // estado dos avisos (só no aparelho: evita gravação a cada cotação na nuvem)
@@ -65,7 +66,8 @@ export function rsiSymbols() {
   const tracked = rsiActiveSyms(portSyms(), state.prefs?.rsiWatch).filter(offshore);
   const shown = upSyms(selList()); // lista aberta na tabela do IFR
   const fromLists = [...listMap().keys()].filter(offshore); // listas da Watchlist com avisos do IFR ligados
-  return [...new Set([...tracked, ...shown, ...fromLists])].slice(0, MAX_SYMS);
+  const esc = escSyms(state.prefs ?? {}, portSyms(), watchLists(state.prefs)).filter(offshore); // escadinha: carteira + listas
+  return [...new Set([...tracked, ...shown, ...fromLists, ...esc])].slice(0, MAX_SYMS);
 }
 const listMap = () => listSymMap(watchLists(state.prefs), state.prefs?.rsiLists);
 
@@ -183,6 +185,8 @@ function readOne(sym, s5, s1, { now, nowS, ses, ext, loading = false }) {
     hi,
     tail: ext ? tailInfo(s5) : null,
     tr: s5 ? shortTrend(s5) : null,
+    esc: s5 ? escRead(s5, nowS, live) : null,
+    escA: s5 && ses !== "closed" ? escAlerts(sym, s5, nowS, live?.px ?? null) : [],
     band: frames ? rsiBand(frames) : null,
     warm60: !!frames?.m60?.warming,
   };
@@ -332,6 +336,7 @@ function divCell(r) {
 
 /** Balões dos cabeçalhos: o que é, como ler e como combina com as outras colunas. */
 const TIP = {
+  esc: "Escadinha (Escada de alta acompanhada barra a barra): 🪜 = subindo em degraus, ligada quando ≥ 7 de 9 janelas (1 min a 5 h, tempo de negócio com pré e pós) sobem e 5 min, 15 min, 30 min e 1 h estão para cima, lido no fechamento de cada barra de 5 min; desliga com ≤ 4. Avisa 1 vez por ativo por sessão (app aberto e push). Só DESCREVE o movimento: como sinal de compra a escada foi reprovada no estudo (docs/ESTUDO-ESCADA.md). Número = janelas subindo agora.",
   tr: "SINAL PRINCIPAL. Tendência das últimas 3 h de pregão de hoje (36 barras de 5 min): ▲ Alta / ▼ Baixa = tendência estatística (t ≥ 2 e razão de variância ≥ 1,1); ↔ vai e volta; – sem tendência. Única leitura que bateu a entrada sorteada no teste de 55 pregões (+0,2% por operação, melhor deixando correr até ~2% sem stop curto), mas ainda sem pagar o custo com folga: use como filtro, não como garantia. Lê só a partir de ~12h30 de NY.",
   todo: "JANELA: AGORA, minutos a algumas horas (day trade). A decisão do motor, já juntando TODAS as colunas: fase do movimento, tendência curta, faixa do IFR, nota de entrada, preço ao vivo (não compra caindo nem esticado) e, como dado secundário, o pêndulo do mercado. Compra só aparece com nota ≥ 55; em faixa de baixa só com nota ≥ 70. Verde = comprar, rosado = proteger (só para quem tem o ativo: subir stop, realizar ou reduzir), âmbar = aguardar, cinza = manter. Troca só após 2 barras de 5 min confirmando (⋯ = mudando). Passe o mouse na pílula para ver o porquê. Para operações de 2 a 5 dias, use a coluna Swing.",
   rank: "0 a 100: quão boa é a COMPRA agora (50 = neutro; janela de minutos a horas). Junta tudo: tendência curta 12, tendência 5/15/60 min 16, momento 12, faixa do IFR 9, exaustão baixa 10, movimento comprador 8, correção baixa 8, IFR 5 min com espaço 6, fase 6, divergência 4, pêndulo do mercado 4 (secundário), ✅ 3, preço agora 2. ≥ 70 = forte (linha realçada), 55–69 = compra possível, < 55 = o O que fazer não compra. A tabela vem ordenada por tendência curta e depois por ela. Passe o mouse no número: mostra o que ajuda e o que trava. Pesos pela teoria, sem estudo que os aprove.",
@@ -389,6 +394,7 @@ export const IFR_COLS = [
   { id: "ix", th: "Motor intraday", tip: TIP.ix, val: (r) => IX_RANK[r.ix?.key] ?? 9, td: ixCell }, // prettier-ignore
   { id: "rank", th: "Nota de entrada", num: true, tip: TIP.rank, val: (r) => r.rank?.score ?? null, td: rankCell }, // prettier-ignore
   { id: "tr", th: "Tendência curta", tip: TIP.tr, val: (r) => TR_RANK[r.tr?.key] ?? 4, td: trCell }, // prettier-ignore
+  { id: "esc", th: "Escadinha", tip: TIP.esc, val: (r) => (r.esc?.on ? 100 : 0) + (r.esc?.stars ?? -1), td: escCell }, // prettier-ignore
   { id: "entry", th: "Entrada", tip: TIP.entry, val: (r) => (r.entry ? 1 : 0), td: (r) => (r.entry ? "✅" : '<span class="dim">–</span>') }, // prettier-ignore
   { id: "div", th: "Divergência", tip: TIP.div, val: (r) => r.div?.score ?? null, td: divCell }, // prettier-ignore
   { id: "px", th: "Preço", num: true, val: (r) => r.live?.px ?? r.read.price ?? null, td: pxCell }, // prettier-ignore
@@ -447,7 +453,17 @@ function trCell(r) {
   if (x.key === "down") return `<b class="dg-todo down">▼ Baixa</b>${t}`;
   return `<span class="dim">${x.key === "rev" ? "↔ Vai e volta" : "– Sem tendência"}</span>`;
 }
-const FLT_COLS = { ix: "ix", tr: "tr", todo: "tone", entry: "entry", div: "div", st: "st", side: "side", m1: "m1", m5: "m5", m15: "m15", m60: "m60" }; // prettier-ignore
+/** Escadinha: 🪜 quando a regra ligou (barras de 5 min fechadas); estrelas = janelas subindo agora (1 min a 5 h). */
+function escCell(r) {
+  const x = r.esc;
+  if (!x || x.stars == null) return '<span class="dim">–</span>';
+  const when = x.onAt ? ` desde ${new Date(x.onAt * 1000).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" })}` : ""; // prettier-ignore
+  const nowTxt = x.live != null && x.live !== x.stars ? ` Agora: ${x.live} de 9 (confirma no fechamento da barra de 5 min).` : ""; // prettier-ignore
+  if (x.on) return `<b class="dg-todo up" title="${esc(`Subindo em degraus${when} (Brasília): ${x.stars} de 9 janelas para cima na última barra de 5 min fechada.${nowTxt} Só descreve; não é sinal de compra.`)}">🪜 ${x.stars}★${x.live != null && x.live < x.stars ? ` <small>agora ${x.live}</small>` : ""}</b>`; // prettier-ignore
+  return `<span class="dim" title="${esc(`${x.stars} de 9 janelas subindo agora (escadinha liga com 7 e 5 min a 1 h para cima)`)}">${x.stars}★</span>`; // prettier-ignore
+}
+const ESC_OPTS = [["on", "🪜 Subindo em escadinha"], ["off", "Sem escadinha"]]; // prettier-ignore
+const FLT_COLS = { ix: "ix", esc: "esc", tr: "tr", todo: "tone", entry: "entry", div: "div", st: "st", side: "side", m1: "m1", m5: "m5", m15: "m15", m60: "m60" }; // prettier-ignore
 const WIN_TITLE = { m1: "IFR 1m", m5: "IFR 5m", m15: "IFR 15m", m60: "IFR 60m" };
 const ZONE_CLS = { lo: "up", ob: "down", na: "dim" };
 const RNG_TITLE = { rank: "Nota de entrada", px: "Preço", mom: "Momento", reg: "Tendência", exh: "Exaustão", corr: "Correção", comp: "Composto" }; // prettier-ignore
@@ -489,6 +505,9 @@ function fltMenu(f, all) {
   } else if (id === "tr") {
     title = "Tendência curta";
     opts = TR_OPTS.map(([k, l]) => box(`data-ifr-chk="tr" value="${k}"`, f.tr.includes(k), l, cnt("tr", (r) => (r.tr?.key ?? "wait") === k), k === "up" ? "up" : k === "down" ? "down" : "dim")).join(""); // prettier-ignore
+  } else if (id === "esc") {
+    title = "Escadinha";
+    opts = ESC_OPTS.map(([k, l]) => box(`data-ifr-chk="esc" value="${k}"`, f.esc.includes(k), l, cnt("esc", (r) => (r.esc?.on ? "on" : "off") === k), k === "on" ? "up" : "dim")).join(""); // prettier-ignore
   } else if (id === "entry") {
     title = "Entrada";
     opts = box('data-ifr-chk="entry" value="1"', f.entry, "✅ Só bom ponto de entrada", cnt("entry", (r) => r.entry), "up"); // prettier-ignore
@@ -534,6 +553,7 @@ function filtersHtml(f, all = []) {
     ]),
     ...f.st.map((k) => [`st:${k}`, `Estado: ${STATES[k]?.label ?? k}`]),
     ...f.ix.map((k) => [`ix:${k}`, `Motor: ${IX_OPTS.find(([x]) => x === k)?.[1] ?? k}`]),
+    ...f.esc.map((k) => [`esc:${k}`, `Escadinha: ${ESC_OPTS.find(([x]) => x === k)?.[1] ?? k}`]),
     ...f.tr.map((k) => [`tr:${k}`, `Tendência: ${TR_OPTS.find(([x]) => x === k)?.[1] ?? k}`]),
     ...f.side.map((k) => [`side:${k}`, `Movimento: ${SIDE_OPTS.find(([x]) => x === k)?.[1] ?? k}`]),
     ...RSI_WINS.flatMap((w) =>
@@ -565,7 +585,7 @@ export function rsiTableHtml(now = Date.now()) {
   const inList = L ? new Set(upSyms(L)) : null;
   const nTrack = o.rows.filter((r) => r.tracked).length;
   const mkt = pendScore(state.flow, state.live?.quotes, o.ses); // pêndulo: dado secundário da decisão
-  const all = o.rows.filter((r) => (inList ? inList.has(r.sym) : r.tracked)).map(({ sym, read, tail, live, tr, band, warm60 }) => ({ ...ifrRow(sym, read, tail, live, { tr, band, warm60, mkt }), tr })); // prettier-ignore
+  const all = o.rows.filter((r) => (inList ? inList.has(r.sym) : r.tracked)).map(({ sym, read, tail, live, tr, band, warm60, esc }) => ({ ...ifrRow(sym, read, tail, live, { tr, band, warm60, mkt }), tr, esc })); // prettier-ignore
   // motor intraday (1 min) só nos ativos da lista mostrada (mesmo motor do push; docs/MOTOR-INTRADAY.md)
   const ix = ixLive(
     all.map((r) => r.sym),
@@ -576,7 +596,8 @@ export function rsiTableHtml(now = Date.now()) {
   all.sort((a, b) => b.alarm - a.alarm || (TR_RANK[a.tr?.key] ?? 4) - (TR_RANK[b.tr?.key] ?? 4) || (b.rank.score ?? -1) - (a.rank.score ?? -1) || (SEV[a.sm?.st] ?? 9) - (SEV[b.sm?.st] ?? 9)); // prettier-ignore
   const rows = all.filter((r) => ifrPass(r, f));
   const cut = inList && inList.size > all.length ? ` · ${all.length} de ${inList.size} (limite de ${MAX_SYMS} ativos calculados)` : ""; // prettier-ignore
-  const tools = `<input type="search" class="dg-q" data-ifr-q placeholder="Buscar ticker" value="${esc(f.q)}" aria-label="Buscar ticker" autocapitalize="characters">`; // prettier-ignore
+  const escOn = state.prefs?.escAlert !== false;
+  const tools = `<input type="search" class="dg-q" data-ifr-q placeholder="Buscar ticker" value="${esc(f.q)}" aria-label="Buscar ticker" autocapitalize="characters"><button type="button" class="btn small ghost${escOn ? " on" : ""}" data-ifr-escal aria-pressed="${escOn}" title="Avisar quando um ativo da carteira ou das listas começa a subir em escadinha (1 vez por sessão, app aberto e fechado)">🪜 Avisos ${escOn ? "ligados" : "desligados"}</button>`; // prettier-ignore
   const when = o.at ? new Date(o.at).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" }) : "–"; // prettier-ignore
   const empty = all.length ? "Nenhum ativo com esse filtro." : o.loading ? "Carregando as barras…" : L ? "Lista sem ativos dos EUA." : "Nenhum ativo ligado: use Escolher ativos."; // prettier-ignore
   return `<section class="card ifr-sec" data-keep><header class="ifr-h"><h3>IFR inteligente</h3><span class="dim">${HDR_SES[o.ses] ?? "pregão fechado: última leitura com o pós"} · barras de ${when}${cut}</span><span class="ifr-wins" title="${esc(TIP.todo)}"><b>O que fazer e Nota</b> = agora (minutos a horas) · <b>Swing</b> = decide no fechamento, fica 2–5 pregões</span></header>
@@ -590,8 +611,13 @@ export function rsiTableHtml(now = Date.now()) {
 if (typeof document !== "undefined") {
   initGrid({ ifr: IFR_COLS }, { ifr: IFR_LAY_V });
   document.addEventListener("click", (e) => {
-    const b = e.target.closest?.("[data-ifr-list],[data-ifr-menu],[data-ifr-clear],[data-ifr-unset],[data-ifr-colclear]"); // prettier-ignore
+    const b = e.target.closest?.("[data-ifr-list],[data-ifr-menu],[data-ifr-clear],[data-ifr-unset],[data-ifr-colclear],[data-ifr-escal]"); // prettier-ignore
     if (!b) return;
+    if ("ifrEscal" in b.dataset) {
+      state.prefs.escAlert = state.prefs.escAlert === false;
+      savePrefs();
+      return hooks.render();
+    }
     const f = ifrF();
     const d = b.dataset;
     if (d.ifrMenu) {
@@ -623,7 +649,7 @@ if (typeof document !== "undefined") {
         k === "entry" ? { ...g, entry: false } : { ...g, [k === "tone" ? "tones" : k]: [] },
       );
     }
-    if ("ifrClear" in d) return setF({ ...f, tones: [], entry: false, div: [], st: [], ix: [], tr: [], side: [], m1: [], m5: [], m15: [], m60: [], rng: {} }); // prettier-ignore
+    if ("ifrClear" in d) return setF({ ...f, tones: [], entry: false, div: [], st: [], ix: [], tr: [], esc: [], side: [], m1: [], m5: [], m15: [], m60: [], rng: {} }); // prettier-ignore
   });
   document.addEventListener("change", (e) => {
     const ixp = e.target.closest?.("input[data-ix-push]");
@@ -727,4 +753,24 @@ export function trackRsi(now = Date.now()) {
   }
   if (changed) localStorage.setItem(STATE_KEY, JSON.stringify(st));
   if (log.length) localStorage.setItem(LOG_KEY, JSON.stringify(log.slice(-RSI_ALERT_CFG.maxLog)));
+  trackEsc(o.rows);
+}
+
+const ESC_KEY = "pendulo.escSent"; // chaves já avisadas (1 por ativo por sessão), só no aparelho
+/** Escadinha com o app aberto: mesmo aviso do push (mesma tag: o sistema troca em vez de duplicar). */
+function trackEsc(rows) {
+  const want = new Set(escSyms(state.prefs ?? {}, portSyms(), watchLists(state.prefs)));
+  if (!want.size) return;
+  const sent = loadJ(ESC_KEY, []);
+  const have = new Set(sent);
+  let add = 0;
+  for (const r of rows)
+    for (const a of r.escA ?? []) {
+      if (!want.has(r.sym) || have.has(a.key)) continue;
+      have.add(a.key);
+      sent.push(a.key);
+      add++;
+      osNotify(a.title, a.body, "./?tab=alloc", { tag: `esc-${r.sym}` });
+    }
+  if (add) localStorage.setItem(ESC_KEY, JSON.stringify(sent.slice(-400)));
 }

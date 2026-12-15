@@ -9,12 +9,25 @@ import { hooks, savePrefs, state } from "./state.js";
 const open = new Set(); // chaves com o menu "Colunas" aberto
 
 /**
- * Layout efetivo: ordem das colunas móveis (salva + novas no fim), escondidas e ordenação.
+ * Layout efetivo: ordem das colunas móveis (salva + novas logo após a vizinha da ordem padrão), escondidas e ordenação.
  * cols[0] fica fixa (ativo + alça). Coluna com `hide: true` nasce escondida até o usuário mexer.
  */
+/** Coluna nova (fora da ordem salva) vai logo depois da que vem antes dela no padrão, não no fim (15/12/2026). */
+export function placeNew(movable, order, saved) {
+  if (!saved.length) return order;
+  const known = new Set(saved);
+  const out = order.filter((id) => known.has(id));
+  movable.forEach((id, i) => {
+    if (known.has(id)) return;
+    const prev = movable.slice(0, i).findLast((x) => out.includes(x));
+    out.splice(prev ? out.indexOf(prev) + 1 : 0, 0, id);
+  });
+  return out;
+}
+
 export function gridLayout(cols, lay = {}) {
   const movable = cols.slice(1).map((c) => c.id);
-  const order = orderCols(movable, lay.order ?? []);
+  const order = placeNew(movable, orderCols(movable, lay.order ?? []), lay.order ?? []);
   const hide = new Set(lay.hide ?? cols.filter((c) => c.hide).map((c) => c.id));
   const sort = lay.sort?.key ? lay.sort : { key: "manual", dir: "asc" };
   return { order, hide, sort, rows: lay.rows ?? [] };
