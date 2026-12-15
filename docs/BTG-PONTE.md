@@ -251,3 +251,11 @@ conector. Agora:
 - **`btg-build` v6** = leitura tolerante (`robust.mjs`, conserta JSON e completa com leituras recentes) + chama o vigia.
 - **App** (`assets/btg-sync.js`): acompanha `fire_state` até 6 min; aviso de reconectar só com `desconectado`; leitura
   que não fechou diz que o conector respondeu e pede outro toque. Sem 2ª conta (`tests/btg-button.test.js`).
+
+## Exterior todo em caixa (15/12/2026)
+
+Venda da única posição do exterior (SNDQ): o `get_offshore_position` passou a trazer só "Saldo em Conta" (sem
+"Renda Variável"), o `checkSnapshot` recusava "leitura sem posições" e a `btg-build` caía na foto parcial, que
+MANTINHA a carteira antiga. Agora lista vazia com investido ≤ US$ 1 é foto completa (carteira do exterior zerada) em
+`scripts/btg-snapshot.mjs` (cópia em `supabase/functions/btg-build/snapshot.mjs`, função v10) e em
+`pendulo_btg_apply` (migração `btg_apply_all_cash`). Teste `tests/btg-all-cash.test.js`.

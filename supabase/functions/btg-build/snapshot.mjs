@@ -65,7 +65,10 @@ export function checkSnapshot(raw, now = Date.now()) {
       },
     };
   }
-  if (!Array.isArray(off.positions) || !off.positions.length) return bad("leitura sem posições");
+  // conta do exterior toda em caixa (15/12/2026: o usuário zerou o SNDQ e a leitura sem "Renda Variável" virava foto
+  // parcial que mantinha a carteira antiga): lista vazia vale quando o investido é zero
+  if (!Array.isArray(off.positions)) return bad("leitura sem posições");
+  if (!off.positions.length && investedUsd > 1) return bad("leitura sem posições");
 
   const positions = [];
   for (const p of off.positions) {
