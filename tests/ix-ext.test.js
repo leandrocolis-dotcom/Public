@@ -94,6 +94,13 @@ describe("feed: barras do dia separadas por trecho", () => {
   });
 });
 
+describe("vela em formação (início fora do minuto)", () => {
+  it("no meio do trecho fica de fora mesmo com resposta velha; só a última vela do trecho entra", () => {
+    const s = { t: [nyEpoch(DATE, 9, 5), nyEpoch(DATE, 9, 6) + 22], o: [1, 1], h: [1, 1], l: [1, 1], c: [1, 1], v: [1, 1] }; // prettier-ignore
+    expect(closedBars(s, nyEpoch(DATE, 9, 30)).map((b) => b.t)).toEqual([nyEpoch(DATE, 9, 6)]);
+  });
+});
+
 describe("push e coluna no pré/pós", () => {
   const pre = shift(T45_BARS(), PRE);
   const conf = createEngine({ sym: "XYZ", ses: PRE });
@@ -109,14 +116,15 @@ describe("push e coluna no pré/pós", () => {
   it("coluna: rótulo com o trecho", () => {
     expect(ixSummary(conf.log, conf.snapshot()).label).toMatch(/^Pré · /);
   });
-  it("janela do push: 4:00 até 16 min depois das 20:00; madrugada e fim de semana fora", () => {
+  it("janela do push: 4:00 até 6 min depois das 20:00; madrugada e fim de semana fora", () => {
     const at = (d, h, m) => nyEpoch(d, h, m) * 1000;
     expect(ixWindow(at(DATE, 3, 59))).toBe(false);
     expect(ixWindow(at(DATE, 4, 0))).toBe(true);
     expect(ixWindow(at(DATE, 12, 0))).toBe(true);
     expect(ixWindow(at(DATE, 19, 59))).toBe(true);
-    expect(ixWindow(at(DATE, 20, 15))).toBe(true);
-    expect(ixWindow(at(DATE, 20, 16))).toBe(false);
+    expect(ixWindow(at(DATE, 20, 0))).toBe(true);
+    expect(ixWindow(at(DATE, 20, 5))).toBe(true);
+    expect(ixWindow(at(DATE, 20, 6))).toBe(false);
     expect(ixWindow(at("2026-12-13", 10, 0))).toBe(false);
   });
 });

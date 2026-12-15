@@ -22,7 +22,7 @@ instância própria, sem nada passar de um para outro.
   SOXL/TQQQ/NVDA 99–100%). Minuto faltante segue a regra da spec: janela incompleta, sem sinal (nunca fabricado). Ativo
   ilíquido avisa menos, não errado.
 - Tela: a coluna mostra o trecho de agora com o selo "Pré ·" ou "Pós ·"; o balão diz que a leitura é só do trecho.
-- Push: igual ao do pregão, com " · pré" / " · pós" no fim do título; janela da função das 4:00 até 16 min depois do
+- Push: igual ao do pregão, com " · pré" / " · pós" no fim do título; janela da função das 4:00 até 6 min depois do
   fim do pós (`ixWindow` em `api/push-alerts.js`). Eventos do pré/pós vão ao registro com `seg`; `pendulo_ix_cov` (uma
   linha por dia) segue gravando só a cobertura do pregão regular.
 - Dados: `api/intraday?win=ix` passou a vir com pré/pós (`includePrePost`) e a marca `s`; o motor separa os trechos

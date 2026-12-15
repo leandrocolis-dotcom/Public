@@ -6,7 +6,7 @@
 // - Minuto que o Yahoo não traz não é preenchido. O Yahoo não distingue "sem negócio" de "dado ausente": o motivo fica
 //   "desconhecido" no CoverageLog [NE].
 // - Limite do M3 = limite de perda do principal já usado na Alocação (`pstop`, assets/alloc-alerts.js), quando houver.
-import { segOfClose, sessionOf } from "./ix-clock.js";
+import { sessionOf } from "./ix-clock.js";
 
 export const SETTLE_S = 20; // mesma espera do push do IFR para o Yahoo publicar a barra recém-fechada
 
@@ -14,17 +14,32 @@ export const SETTLE_S = 20; // mesma espera do push do IFR para o Yahoo publicar
 export const nyDateOf = (t) =>
   new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date(t * 1000));
 
+/** As três sessões (pré, pregão, pós) de uma data, calculadas uma vez por data (Intl é caro: ~950 barras/dia). */
+const segMemo = new Map();
+export function daySegs(date) {
+  let v = segMemo.get(date);
+  if (!v) {
+    v = ["pre", "regular", "post"].map((seg) => sessionOf(date, { seg }));
+    if (segMemo.size > 8) segMemo.clear();
+    segMemo.set(date, v);
+  }
+  return v;
+}
+
 /**
- * Candles de 1 min FECHADOS (t = fechamento) da série { t, o, h, l, c, v } até nowS − settleS. A última barra do
- * Yahoo às vezes vem com início fora do minuto (ex. 19:59:58): vai para o início do minuto; se repetir a anterior, sai.
+ * Candles de 1 min FECHADOS (t = fechamento) da série { t, o, h, l, c, v } até nowS − settleS. Barra com início fora
+ * do minuto é a vela EM FORMAÇÃO do Yahoo (hora do último negócio) e fica de fora; exceção: a última vela de um trecho
+ * (ex. 19:59:58 no fim do pós), que só entra depois do fim do trecho e vai para o início do minuto.
  */
 export function closedBars(s, nowS, settleS = SETTLE_S) {
   const out = [];
   if (!s?.t?.length) return out;
   for (let i = 0; i < s.t.length; i++) {
-    const start = s.t[i] - (s.t[i] % 60);
+    const off = s.t[i] % 60;
+    const start = s.t[i] - off;
     const close = start + 60;
     if (close > nowS - settleS) break;
+    if (off && !daySegs(nyDateOf(start)).some((x) => x.closeT === close)) continue;
     if (out.length && close <= out.at(-1).t) continue;
     out.push({ t: close, o: s.o[i], h: s.h[i], l: s.l[i], c: s.c[i], v: s.v?.[i] ?? 0 });
   }
@@ -45,15 +60,13 @@ export function sessionFor(s, nowS) {
 export function segmentsFor(s, nowS, settleS = SETTLE_S) {
   const bars = closedBars(s, nowS, settleS);
   if (!bars.length) return [];
-  const date = nyDateOf(bars.at(-1).t - 60);
-  const by = { pre: [], regular: [], post: [] };
+  const sess = daySegs(nyDateOf(bars.at(-1).t - 60));
+  const by = sess.map(() => []);
   for (const b of bars) {
-    const seg = segOfClose(b.t, date);
-    if (seg) by[seg].push(b);
+    const k = sess.findIndex((x) => b.t > x.openT && b.t <= x.closeT);
+    if (k >= 0) by[k].push(b);
   }
-  return ["pre", "regular", "post"]
-    .filter((seg) => by[seg].length)
-    .map((seg) => ({ ses: sessionOf(date, { seg }), bars: by[seg] }));
+  return sess.map((ses, k) => ({ ses, bars: by[k] })).filter((x) => x.bars.length);
 }
 
 /** Posição para o M3: { qty, avg, limit }. limit = pstop da Alocação ou null; o inverso vem do ativo (UNDERLYING). */

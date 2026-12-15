@@ -151,14 +151,17 @@ export async function rsiAlertsAll(users, get, nowS = Date.now() / 1000) {
 /**
  * Motor Intraday V1 com o app fechado (14/12/2026): barras de 1 min do pregão de hoje (win=ix) dos ativos do universo
  * do IFR (acompanhados + listas com 🔔); replay pelo motor a cada minuto. No pré, no pregão e no pós (15/12/2026; cada
- * trecho é uma instância própria) e até 16 min depois do pós (encerramento no registro). Devolve avisos e
+ * trecho é uma instância própria) e até 6 min depois do pós (encerramento no registro). Devolve avisos e
  * o registro (pendulo_ix_log / pendulo_ix_cov) por usuário.
  */
-/** Janela do motor intraday: dia de pregão, das 4:00 até 16 min depois do fim do pós (horário de NY). */
+/**
+ * Janela do motor intraday: dia de pregão, das 4:00 até 6 min depois do fim do pós (horário de NY). Depois das 20h a
+ * função roda a cada 10 min: a rodada das 20:00 (que espera até o segundo 20) pega a última vela do pós e o encerramento.
+ */
 export function ixWindow(ms = Date.now()) {
   const { date, min } = nyClock(ms);
   const info = sessionInfo(date);
-  return info.open && min >= PRE && min < info.postEnd + 16;
+  return info.open && min >= PRE && min < info.postEnd + 6;
 }
 
 export async function ixAlertsAll(users, get, nowS = Date.now() / 1000) {

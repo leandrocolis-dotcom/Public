@@ -19,6 +19,7 @@ import { positionOf, segmentsFor } from "./ix-feed.js";
 
 export const FRESH_MIN = 3; // o cron pode pular 1–2 minutos
 export const LOG_MIN = 15; // janela de gravação do registro a cada rodada (cobre falhas curtas do cron)
+export const TAIL_MIN = 5; // trecho já encerrado é refeito só por TAIL_MIN min (encerramento no registro; CPU do push)
 
 /** Chave estável do evento no registro: ativo|data|módulo|variante|tipo|horário (+ id do alerta/simulação). */
 export const evKey = (e) =>
@@ -52,13 +53,13 @@ export function ixRunSeg(sym, ses, bars, quote, { nowS, held = null, allocSt = n
 }
 
 /**
- * Replay de UM ativo até agora: os trechos do dia que ainda importam = o de agora + os que terminaram há menos de
- * LOG_MIN (para o registro pegar o encerramento). → [{ engine, pushes, events, ses }] (vazio sem barras).
+ * Replay de UM ativo até agora: os trechos do dia que ainda importam = o de agora + os que terminaram há até
+ * TAIL_MIN (para o registro pegar o encerramento). → [{ engine, pushes, events, ses }] (vazio sem barras).
  */
 export function ixRun(sym, series, quote, { nowS, held = null, allocSt = null }) {
   const segs = segmentsFor(series, nowS);
   return segs
-    .filter((x, i) => i === segs.length - 1 || nowS - x.ses.closeT <= LOG_MIN * 60)
+    .filter((x, i) => i === segs.length - 1 || nowS - x.ses.closeT <= TAIL_MIN * 60)
     .map((x) => ixRunSeg(sym, x.ses, x.bars, quote, { nowS, held, allocSt }))
     .filter(Boolean);
 }

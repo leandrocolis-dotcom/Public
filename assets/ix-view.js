@@ -10,7 +10,7 @@ import { barsKey, useBars } from "./bars-hub.js";
 import { hubQuote } from "./quote-hub.js";
 import { hooks, state } from "./state.js";
 import { createEngine } from "./ix-engine.js";
-import { positionOf, segmentsFor } from "./ix-feed.js";
+import { nyDateOf, positionOf, segmentsFor } from "./ix-feed.js";
 import { ixSummary } from "./ix-summary.js";
 
 const CHUNK = 40;
@@ -63,11 +63,19 @@ function engineFor(sym, series, nowS) {
   return m.eng;
 }
 
+/** Leitura de outro dia (madrugada, fim de semana): rótulo com a data "dd/mm" para não parecer de hoje. */
+function dated(sum, date, today) {
+  if (!date || date === today) return sum;
+  const dm = `${date.slice(8, 10)}/${date.slice(5, 7)}`;
+  return { ...sum, label: `${dm} · ${sum.label}`, lines: [`Leitura de ${dm} (último trecho com velas).`, ...sum.lines] }; // prettier-ignore
+}
+
 /** Resumo por ativo { sym: ixSummary } para os ativos mostrados; { loading } enquanto as barras chegam. */
 export function ixLive(syms, now = Date.now()) {
   const out = {};
   if (!syms.length) return out;
   const nowS = Math.floor(now / 1000);
+  const today = nyDateOf(nowS);
   const series = {};
   let loading = false;
   const list = [...new Set(syms)].sort();
@@ -80,7 +88,7 @@ export function ixLive(syms, now = Date.now()) {
     const s = series[sym];
     const eng = s ? engineFor(sym, s, nowS) : null;
     out[sym] = eng
-      ? ixSummary(eng.log, eng.snapshot())
+      ? dated(ixSummary(eng.log, eng.snapshot()), eng.snapshot().date, today)
       : { key: "na", label: loading ? "…" : "–", tone: "dim", lines: [loading ? "Carregando as barras de 1 min…" : "Sem pregão hoje ou sem barras de 1 min (o motor roda no pré, no pregão e no pós)."], t: null }; // prettier-ignore
   }
   return out;
