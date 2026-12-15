@@ -63,7 +63,7 @@ export function mktRegimeAlerts(now, past, { nowSec = Date.now() / 1000, trail =
   // movimento: contra o extremo da hora anterior à travessia (a nota "andou de verdade", não um pulo na linha)
   const hour = pts.filter((p) => p.t >= (crossAt ?? now.t) - 3600);
   const ext = hour.length
-    ? (now.score >= from.score ? Math.min : Math.max)(past.score, ...hour.map((p) => p.score))
+    ? (now.score >= from.score ? Math.min : Math.max)(...hour.map((p) => p.score)) // trilha: mesma referência de agora (sem o `past`, que muda às 16h)
     : past.score;
   const move = now.score - (zPast.key !== zNow.key ? ext : past.score);
   const d = Math.sign(move);

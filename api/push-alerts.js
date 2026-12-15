@@ -255,7 +255,10 @@ export async function computeAlerts(body, get) {
   const want = new Set(syms);
   const scan = Object.fromEntries((scanJ?.rows ?? []).filter((x) => want.has(x.s)).map((x) => [x.s, x])); // prettier-ignore
   const leaders = (await leadersP)?.candidates ?? [];
-  const { alerts: mkt, pair } = await marketRegimeAlerts(get, flow).catch(() => ({ alerts: [], pair: null })); // prettier-ignore
+  // noMkt: o regime já saiu na rodada leve que a função push faz antes desta (sem esperar o resto)
+  const { alerts: mkt, pair } = body.noMkt
+    ? { alerts: [], pair: null }
+    : await marketRegimeAlerts(get, flow).catch(() => ({ alerts: [], pair: null }));
   const [rsi, ix] = await Promise.all([
     rsiAlertsAll(users, get).catch(() => ({})),
     ixAlertsAll(users, get).catch((e) => ({ error: String(e?.message ?? e) })),
