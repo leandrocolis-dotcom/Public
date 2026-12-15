@@ -1,0 +1,96 @@
+import { describe, expect, it } from "vitest";
+import { RX_MAX, rsiMap, rsiMapLines, rxChartHtml, rxZone } from "../assets/raiox.js";
+import { rsi } from "../assets/chart-ta.js";
+import { addSyms } from "../assets/candle-view.js";
+
+/** Velas sintéticas a partir de fechamentos (abertura = fechamento anterior). */
+function candles(cs, { provLast = false } = {}) {
+  const t = cs.map((_, i) => 1_765_800_000 + i * 300);
+  const o = cs.map((c, i) => (i ? cs[i - 1] : c));
+  return {
+    t,
+    o,
+    c: cs,
+    h: cs.map((c, i) => Math.max(c, o[i]) + 0.05),
+    l: cs.map((c, i) => Math.min(c, o[i]) - 0.05),
+    s: cs.map(() => "reg"),
+    prov: cs.map((_, i) => provLast && i === cs.length - 1),
+  };
+}
+
+const hhmm = (t) => String(t);
+
+describe("Raio X: mapa da curva do IFR", () => {
+  it("zonas fixas 30/50/70", () => {
+    expect(rxZone(75).id).toBe("ob");
+    expect(rxZone(55).id).toBe("hi");
+    expect(rxZone(40).id).toBe("lo");
+    expect(rxZone(25).id).toBe("os");
+    expect(rxZone(null).id).toBe("na");
+  });
+
+  it("IFR igual ao Wilder do app nas fechadas; vela aberta fica fora e vira provisório", () => {
+    const cs = Array.from({ length: 40 }, (_, i) => 100 + Math.sin(i / 3) * 2 + i * 0.05);
+    const m = rsiMap(candles(cs, { provLast: true }));
+    const ref = rsi(cs.slice(0, -1), 14);
+    expect(m.r.slice(0, -1)).toEqual(ref);
+    expect(m.r.at(-1)).toBeNull();
+    expect(m.prov).toBeCloseTo(rsi(cs, 14).at(-1), 10);
+    expect(m.v).toBeCloseTo(ref.at(-1), 10);
+  });
+
+  it("queda forte e volta: entra e sai da sobrevenda, cruza 50 para cima", () => {
+    const cs = [
+      ...Array.from({ length: 16 }, (_, i) => 100 + i * 0.1),
+      ...Array.from({ length: 12 }, (_, i) => 101.5 - (i + 1) * 0.8),
+      ...Array.from({ length: 14 }, (_, i) => 91.9 + (i + 1) * 0.9),
+    ];
+    const m = rsiMap(candles(cs));
+    const kinds = m.events.map((e) => e.kind);
+    expect(kinds).toContain("os-in");
+    expect(kinds).toContain("os-out");
+    expect(kinds).toContain("x50up");
+    // ordem do tempo: entrou antes de sair
+    expect(kinds.indexOf("os-in")).toBeLessThan(kinds.indexOf("os-out"));
+    const lines = rsiMapLines(m, candles(cs), hhmm).map((l) => l.text);
+    expect(lines[0]).toMatch(/^IFR \d+/);
+    expect(
+      lines.some(
+        (l) => /^(saiu|entrou) d?[ae]m? ?sobre/.test(l) || /sobre(venda|compra) às/.test(l),
+      ),
+    ).toBe(true);
+  });
+
+  it("menos de 15 velas fechadas: sem leitura, nada inventado", () => {
+    const m = rsiMap(candles([1, 2, 3, 4, 5, 6]));
+    expect(m.v).toBeNull();
+    expect(m.events).toEqual([]);
+    expect(rsiMapLines(m, null, hhmm)[0].text).toMatch(/15 velas/);
+  });
+
+  it("sem velas: null e gráfico 'carregando'", () => {
+    expect(rsiMap(null)).toBeNull();
+    expect(rxChartHtml(null, null)).toMatch(/carregando/);
+  });
+
+  it("gráfico: uma vela por período (até 60), curva do IFR, zonas e vela aberta tracejada", () => {
+    const cs = Array.from({ length: 80 }, (_, i) => 50 + Math.sin(i / 4) * 3);
+    const cd = candles(cs, { provLast: true });
+    const html = rxChartHtml(cd, rsiMap(cd), { fmt: (x) => x.toFixed(2), hhmm });
+    expect((html.match(/<rect x=/g) ?? []).length).toBe(60);
+    expect(html).toMatch(/class="rx-rsi"/);
+    expect(html).toMatch(/class="rx-rsi p"/);
+    expect(html).toMatch(/class="rx-zob"/);
+    expect(html).toMatch(/class="rx-zos"/);
+    expect(html).not.toMatch(/NaN/);
+  });
+});
+
+describe("Raio X: lista de ativos", () => {
+  it("soma vários tickers, sem repetir, só EUA, até o limite", () => {
+    expect(addSyms(["NVDA"], "nvda, soxl tqqq")).toEqual(["NVDA", "SOXL", "TQQQ"]);
+    expect(addSyms([], "PETR4 ^VIX AAPL")).toEqual(["AAPL"]);
+    const many = Array.from({ length: 30 }, (_, i) => `A${String.fromCharCode(65 + (i % 26))}${i}`);
+    expect(addSyms([], many.join(" ")).length).toBe(RX_MAX);
+  });
+});

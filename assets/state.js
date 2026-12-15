@@ -21,7 +21,8 @@ export const TABS = [
   ["pfperf", "Performance"],
   ["alloc", "IFR"],
   ["pnl", "P&L"],
-  ["candles", "Decisão"],
+  ["candles", "Velas"],
+  ["raiox", "Raio X"],
   ["rfix", "Renda fixa BR"],
   ["trig", "Agora"],
   ["screener", "Scanner"],
@@ -55,7 +56,7 @@ export const BASE_GROUPS = [
   { id: "home", label: "Início", q: "O que olhar hoje?", tabs: ["home"] },
   { id: "ifr", label: "IFR", q: "Onde entrar, onde sair e onde estão os meus stops? IFR inteligente e escada de stops, em tabelas.", tabs: ["alloc"] },
   { id: "market", label: "Mercados", q: "Como estão os mercados agora? Offshore (EUA e mundo) e Onshore (Brasil), com as mesmas seis telas.", tabs: MARKETS.flatMap((m) => m.tabs), segs: MARKETS },
-  { id: "wallet", label: "Carteira", q: "Como estão os meus investimentos?", tabs: ["portfolio", "candles", "watch", "pnl", "pfperf", "phist", "rfix"] },
+  { id: "wallet", label: "Carteira", q: "Como estão os meus investimentos?", tabs: ["portfolio", "candles", "raiox", "watch", "pnl", "pfperf", "phist", "rfix"] },
   { id: "opps", label: "Gatilhos", q: "Tem gatilho com evidência agora? Só o que passou no teste fora da amostra.", tabs: ["trig", "screener", "sim", "notes", "archive"] },
 ]; // prettier-ignore
 
@@ -128,7 +129,9 @@ export const TAB_INFO = {
   alloc:
     "IFR inteligente em tabela (o que fazer em cada ativo) e a escada de stops de cada posição, pronta para digitar no BTG. O app não envia ordens.",
   candles:
-    "Uma decisão por posição em tempo real (Vender, Reduzir, Manter, Comprar mais) juntando o IFR e as velas de 1, 5, 30 e 60 min: tendência × momento, risco primeiro. Regras sem backtest; o app não envia ordens.",
+    "Leitura das velas de 1 min, 5 min, 30 min e 1 hora de cada posição, em tempo real: padrão da última vela, topos e fundos, tamanho e volume. Descrição, não sinal.",
+  raiox:
+    "Raio X: ativos que você escolhe para acompanhar no dia, com as velas e a curva do IFR mapeada (zonas 30/50/70, cruzamentos, divergências e failure swings) para ver o momento de entrada. Descrição, não sinal.",
   pnl: "Meta de lucro do dia em % de toda a conta do exterior (posições + caixa), aviso de PARE ao bater a meta ou o limite de perda e o placar de longo prazo do capital.",
   pfperf:
     "Rentabilidade do exterior por janela (dia, semana, mês, ano, início): curva, queda máxima, volatilidade, Sharpe e mês a mês. BTG oficial + carteira de cada dia.",

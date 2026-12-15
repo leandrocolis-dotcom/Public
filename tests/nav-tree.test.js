@@ -18,7 +18,7 @@ describe("hierarquia das telas pelo arrasto", () => {
     const w = ids(gs).indexOf("wallet");
     expect(gs[w + 1]).toMatchObject({
       id: soloId("candles"),
-      label: "Decisão",
+      label: "Velas",
       tabs: ["candles"],
       base: "wallet",
       solo: true,
