@@ -16,6 +16,8 @@ import { mkt } from "./market.js";
 import { fetchQuotes, hubQuote, overlayNight } from "./quote-hub.js";
 import { meanOrNull as mean } from "./num-util.js";
 import { chartM5 } from "./rsi-calc.js";
+import { PROXY } from "./offmarket.js";
+import { withFutureNight } from "./index-night.js";
 import { nyClock, overnightOpen, usSession } from "./sessions.js";
 import { aggregate, barsToCandles, candlePlugin, candleTip, candleTone, dailyCandles, markForming, monthOf, nyDate, periodCandles, pickFrame, sampleAt, weekOf, withLiveBar, withLiveDay } from "./candles.js"; // prettier-ignore
 
@@ -382,7 +384,8 @@ export function intradaySeries(j, days, live = null, nowSec = Date.now() / 1000)
     const h = ((((lt + gmt) % 86400) + 86400) % 86400) / 3600;
     t.push(Math.floor(lt));
     c.push(live.p);
-    sess?.push(!fut && (h >= 20 || h < 4) ? "night" : sess.at(-1)); // futuro não tem "noite": é o pregão da CME
+    // futuro não tem "noite": é o pregão da CME; índice com a noite estimada pelo futuro segue a sessão da última barra
+    sess?.push(!fut && !j.est && (h >= 20 || h < 4) ? "night" : sess.at(-1));
   }
   // referência: fechamento regular anterior ao 1º pregão mostrado (no 1D = fechamento de ontem)
   const first = b.t.findIndex((x) => day(x) === keep[0]);
@@ -426,6 +429,19 @@ export function intradaySeries(j, days, live = null, nowSec = Date.now() / 1000)
 function loadIntra(sym, force = false, iv = null) {
   const key = barsKey({ symbol: sym, prepost: true, iv });
   return getBars(key, { force }).catch(() => peekBars(key)?.data ?? null);
+}
+
+/** Futuro exato de um índice dos EUA (^NDX → NQ=F), para preencher a noite do gráfico; senão null. */
+const nightFut = (sym) =>
+  /^\^/.test(sym) && PROXY[sym]?.[2] && /=F$/.test(PROXY[sym][0]) ? PROXY[sym][0] : null;
+
+/** Barras do gráfico intradiário: as do ativo e, em índice com futuro, os vãos fora do pregão pelo futuro. */
+async function loadChartBars(sym, iv) {
+  const j = await loadIntra(sym, false, iv);
+  const fs = nightFut(sym);
+  if (!j || !fs) return j;
+  const fj = await loadIntra(fs, false, iv);
+  return withFutureNight(j, fj, chartQuote(sym), fs);
 }
 
 const EXT_COLOR = (k) =>
@@ -1050,7 +1066,7 @@ function drawIntra(sym, j, win) {
   if (note) {
     const open = state.live?.market_state === "REGULAR";
     const bars = k ? `Velas de ${k.span / 60} min${k.span !== k.step ? ` (barras de ${k.step / 60} min agrupadas para caber na tela; IFR e Bollinger no fechamento de cada vela)` : ""}` : `Barras de ${win === "1min" ? "1 min" : "5 min"}`; // prettier-ignore
-    const ext = s.sess?.some((x) => x !== "reg") ? (k ? " · pré e pós-mercado mais claros" : ` · pré-mercado em azul, pós em violeta (tracejado)`) + (INTRA[win] === 1 ? ", desde o pós da véspera" : "") : ""; // prettier-ignore
+    const ext = s.sess?.some((x) => x !== "reg") ? (k ? " · pré e pós-mercado mais claros" : ` · pré-mercado em azul, pós em violeta (tracejado)`) + (INTRA[win] === 1 ? ", desde o pós da véspera" : "") + (j.est ? ` · fora do pregão o índice é estimado pelo futuro (${j.est})` : "") : ""; // prettier-ignore
     note.textContent = `${bars}${ext}${win === "5D" ? ` (${s.days} pregões)` : ""}${s.live ? " + preço ao vivo" : ""}${k?.prov?.at(-1) ? " · última vela em formação (vazada)" : ""}${open ? (win === "1min" ? " · atualiza a cada 15 s" : " · atualiza a cada minuto") : ""}. Horário da bolsa.`; // prettier-ignore
   }
 }
@@ -1246,7 +1262,7 @@ export function mountAssetPanel(sym, local, extra = {}) {
     tick = null;
     if (INTRA[win]) {
       const iv = win === "1min" ? "1m" : null;
-      const j = await loadIntra(sym, false, iv);
+      const j = await loadChartBars(sym, iv);
       if (current !== token || token.win !== win || !document.getElementById("apChart")) return;
       drawIntra(sym, j, win);
       loadNight(sym).then((n) => n && current === token && token.win === win && document.getElementById("apChart") && drawIntra(sym, j, win)); // prettier-ignore
@@ -1257,7 +1273,7 @@ export function mountAssetPanel(sym, local, extra = {}) {
             return clearInterval(tick);
           if (document.hidden) return;
           await loadNight(sym);
-          drawIntra(sym, await loadIntra(sym, false, iv), win);
+          drawIntra(sym, await loadChartBars(sym, iv), win);
         },
         15_000, // preço ao vivo a cada 15 s (barras vêm da central, sem pedido novo fora da virada)
       );
