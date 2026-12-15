@@ -424,7 +424,8 @@ function escCell(r) {
   const x = r.esc;
   if (!x || x.stars == null) return '<span class="dim">–</span>';
   const when = x.onAt ? ` desde ${new Date(x.onAt * 1000).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" })}` : ""; // prettier-ignore
-  if (x.on) return `<b class="dg-todo up" title="${esc(`Subindo em degraus${when} (Brasília): ${x.stars} de 9 janelas para cima agora. Só descreve; não é sinal de compra.`)}">🪜 ${x.stars}★</b>`; // prettier-ignore
+  const nowTxt = x.live != null && x.live !== x.stars ? ` Agora: ${x.live} de 9 (confirma no fechamento da barra de 5 min).` : ""; // prettier-ignore
+  if (x.on) return `<b class="dg-todo up" title="${esc(`Subindo em degraus${when} (Brasília): ${x.stars} de 9 janelas para cima na última barra de 5 min fechada.${nowTxt} Só descreve; não é sinal de compra.`)}">🪜 ${x.stars}★${x.live != null && x.live < x.stars ? ` <small>agora ${x.live}</small>` : ""}</b>`; // prettier-ignore
   return `<span class="dim" title="${esc(`${x.stars} de 9 janelas subindo agora (escadinha liga com 7 e 5 min a 1 h para cima)`)}">${x.stars}★</span>`; // prettier-ignore
 }
 const ESC_OPTS = [["on", "🪜 Subindo em escadinha"], ["off", "Sem escadinha"]]; // prettier-ignore

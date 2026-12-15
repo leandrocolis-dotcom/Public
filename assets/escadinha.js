@@ -61,7 +61,9 @@ export function escRead(s5, nowS, live = null) {
   const lt = live?.at > 1e11 ? live.at / 1000 : (live?.at ?? nowS); // hora da cotação em segundos
   const now = s5?.t?.length ? streakOf(cutTo(s5, Infinity), live?.px > 0 ? [{ price: live.px, t: lt }] : []) : null; // prettier-ignore
   const onAt = last?.on ? (tr.findLast((x) => x.born)?.end ?? null) : null;
-  return { on: !!(fresh && last?.on), stars: now?.stars ?? last?.st?.stars ?? null, res: now?.res ?? null, ch: now?.ch ?? null, onAt }; // prettier-ignore
+  const on = !!(fresh && last?.on);
+  // ligada: estrelas da barra fechada que confirmou (coerente com o selo); `live` = janelas subindo agora
+  return { on, stars: on ? last.st.stars : (now?.stars ?? last?.st?.stars ?? null), live: now?.stars ?? null, res: now?.res ?? null, ch: now?.ch ?? null, onAt }; // prettier-ignore
 }
 
 /** Chave da sessão (1 aviso por ativo por sessão): "AAAA-MM-DD|pre|open|post". */
@@ -70,7 +72,7 @@ export function escSesKey(endS) {
   return `${nyClock(ms).date}|${usSession(ms)}`;
 }
 
-const pctTxt = (x) => `${x >= 0 ? "+" : "−"}${Math.abs(x * 100).toFixed(2).replace(".", ",")}%`; // prettier-ignore
+const pctTxt = (x) => `${x >= 0 ? "+" : "−"}${Math.abs(x * 100).toFixed(2)}%`; // prettier-ignore
 
 /** Texto do aviso (ação descritiva, sem "comprar"). */
 export function escAlertText(sym, st, px = null) {

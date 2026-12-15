@@ -62,7 +62,7 @@ describe("escadinha", () => {
     expect(escRead(s, T0 + 80 * 300 + 10).on).toBe(true);
     expect(escRead(s, T0 + 80 * 300 + 3600).on).toBe(false);
     const r = escRead(s, T0 + 80 * 300 + 10, { px: 50, at: (T0 + 80 * 300 + 5) * 1000 });
-    expect(r.stars).toBe(0);
+    expect(r.live).toBe(0);
   });
 
   it("ativos: carteira + listas, sem B3/índice; desligado = nada", () => {
@@ -93,5 +93,15 @@ describe("tabela do IFR", () => {
     const mov = ["todo", "rank", "tr", "esc", "entry", "px"];
     expect(placeNew(mov, ["px", "tr", "todo", "rank", "entry", "esc"], ["px", "tr", "todo", "rank", "entry"])).toEqual(["px", "tr", "esc", "todo", "rank", "entry"]); // prettier-ignore
     expect(placeNew(mov, mov, [])).toEqual(mov);
+  });
+});
+
+describe("selo coerente (QA 15/12)", () => {
+  it("ligada: estrelas da barra fechada; preço de agora caindo vai para `live`", () => {
+    const s = ser(80, (i) => 90 + i * 0.3);
+    const r = escRead(s, T0 + 80 * 300 + 10, { px: 50, at: T0 + 80 * 300 + 5 });
+    expect(r.on).toBe(true);
+    expect(r.stars).toBeGreaterThanOrEqual(7);
+    expect(r.live).toBe(0);
   });
 });
