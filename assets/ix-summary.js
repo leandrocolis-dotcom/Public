@@ -58,7 +58,18 @@ export function ixSummary(log = [], snap = null) {
       : detNow.length
         ? `Risco: deterioração (${detNow.map((e) => e.regra).join(" e ")}) no fechamento das ${hm(lastT)}`
         : "Risco: posição sem deterioração agora";
-  const lines = [lOpen, lTrend, lRisk];
+  // pré/pós (15/12/2026): instância própria do trecho; a abertura (M1) só existe no pregão regular
+  const ext = snap.seg === "pre" || snap.seg === "post";
+  const segTxt = snap.seg === "pre" ? "Pré" : "Pós";
+  const lines = ext
+    ? [`${segTxt}-mercado: leitura só deste trecho (minuto 1 = início do ${snap.seg === "pre" ? "pré, 4h" : "pós, no fechamento"})`, lTrend, lRisk] // prettier-ignore
+    : [lOpen, lTrend, lRisk];
+  const out = pickSummary({ lim, detNow, st, dir, press, m2, m1On, lines, lastT });
+  if (ext) out.label = `${segTxt} · ${out.label}`;
+  return out;
+}
+
+function pickSummary({ lim, detNow, st, dir, press, m2, m1On, lines, lastT }) {
   if (lim || detNow.length) return { key: "risk", label: lim ? "⛔ Limite" : "⚠ Deterioração", tone: "down", lines, t: lim?.t ?? lastT }; // prettier-ignore
   if (st === "CONFIRMADA" && dir === "alta") return { key: "up_conf", label: `▲ Alta confirmada${press ? " ⋯" : ""}`, tone: "up", lines, t: m2.tConf }; // prettier-ignore
   if (st === "EMERGENTE" && dir === "alta") return { key: "up_emerg", label: "↗ Alta emergente", tone: "up", lines, t: m2.tEmerg }; // prettier-ignore

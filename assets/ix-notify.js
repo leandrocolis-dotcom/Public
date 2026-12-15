@@ -64,7 +64,8 @@ function bodyOf(group) {
  * push = { key, sym, t, title, body, seqs }. key é estável (ativo + data + horário + tipos): o servidor pula chaves
  * já enviadas, então refazer a sessão inteira não duplica aviso.
  */
-export function createNotifier({ sym, date, cfg = IX_CFG }) {
+export function createNotifier({ sym, date, cfg = IX_CFG, seg = "regular" }) {
+  const tag = SEG_TAG[seg] ?? "";
   const activeM1 = new Map(); // id do alerta → t
   let lastM1PushT = null;
   return {
@@ -76,7 +77,7 @@ export function createNotifier({ sym, date, cfg = IX_CFG }) {
       if (m1.length) {
         const t = m1[0].t;
         if (activeM1.size === 0) {
-          pushes.push(mk(sym, date, t, m1));
+          pushes.push(mk(sym, date, t, m1, tag));
           lastM1PushT = t;
         } else cardOnly.push(...m1.map((e) => ({ ...ref(e), why: "alerta_de_abertura_ativo" })));
         for (const e of m1) activeM1.set(e.id ?? e.seq, t);
@@ -91,7 +92,7 @@ export function createNotifier({ sym, date, cfg = IX_CFG }) {
           lastM1PushT != null &&
           e.t - lastM1PushT <= cfg.dedupMin * 60;
         if (dedup) cardOnly.push({ ...ref(e), why: "dedup_abertura" });
-        else pushes.push(mk(sym, date, e.t, [e]));
+        else pushes.push(mk(sym, date, e.t, [e], tag));
       }
       return { pushes, cardOnly };
     },
@@ -100,13 +101,16 @@ export function createNotifier({ sym, date, cfg = IX_CFG }) {
 
 const ref = (e) => ({ seq: e.seq, mod: e.mod, kind: e.kind, var: e.var, t: e.t });
 
-function mk(sym, date, t, group) {
+/** Selo do trecho no título do aviso (pré/pós, 15/12/2026); o regular segue sem selo e com a mesma chave. */
+export const SEG_TAG = { pre: " · pré", regular: "", post: " · pós" };
+
+function mk(sym, date, t, group, tag = "") {
   const kinds = group.map((e) => `${e.mod}.${e.kind}.${e.var}`).join("+");
   return {
     key: `ix|${sym}|${date}|${t}|${kinds}`,
     sym,
     t,
-    title: titleOf(sym, group),
+    title: titleOf(sym, group) + tag,
     body: bodyOf(group),
     seqs: group.map((e) => e.seq),
   };

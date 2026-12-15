@@ -90,9 +90,10 @@ export function createM3({ cfg = IX_CFG, position, ses = null }) {
   /** Segmento e minuto da sessão da cotação em t: candle [T−60, T) que fecha no minuto m. */
   function placeQuote(t, s) {
     if (knownSes) {
-      if (t < knownSes.openT) return { seg: "pre", min: null };
-      if (t >= knownSes.closeT) return { seg: "post", min: null };
-      return { seg: "regular", min: Math.floor((t - knownSes.openT) / 60) + 1 };
+      const k = knownSes.seg ?? "regular";
+      if (t < knownSes.openT) return { seg: k === "post" ? "regular" : "pre", min: null };
+      if (t >= knownSes.closeT) return { seg: k === "pre" ? "regular" : "post", min: null };
+      return { seg: k, min: Math.floor((t - knownSes.openT) / 60) + 1 };
     }
     return { seg: SEGS.has(s) ? s : null, min: null };
   }
@@ -147,7 +148,7 @@ export function createM3({ cfg = IX_CFG, position, ses = null }) {
       return [];
     }
     const flags = [];
-    const f = { preco: null, minima: ctx.bar.l, horarioIntrabar: null, candle: ctx.t, segmento: "regular" }; // prettier-ignore
+    const f = { preco: null, minima: ctx.bar.l, horarioIntrabar: null, candle: ctx.t, segmento: ctx.ses.seg ?? "regular" }; // prettier-ignore
     if (ctx.bar.l === limit) {
       flags.push(FLAG.NE);
       f.ne = noteNe("toque_exato");

@@ -13,6 +13,7 @@ import { analyzeTicker } from "../assets/integrated.js";
 import { fetchEco, lastDays } from "./_eco.js";
 import { dedupeBR, normalizeNasdaqEco, normalizeNasdaqEcoBR } from "../assets/macro-alerts.js";
 import { usSession } from "../assets/refresh.js";
+import { PRE, nyClock, sessionInfo } from "../assets/sessions.js";
 import { REGIME_SYMS, regimePair } from "../assets/regime-history.js";
 import { mktRegimeAlerts } from "../assets/mkt-regime-alerts.js";
 import { regimeReversal, reversalAlerts } from "../assets/regime-reversal.js";
@@ -149,11 +150,19 @@ export async function rsiAlertsAll(users, get, nowS = Date.now() / 1000) {
 
 /**
  * Motor Intraday V1 com o app fechado (14/12/2026): barras de 1 min do pregão de hoje (win=ix) dos ativos do universo
- * do IFR (acompanhados + listas com 🔔); replay pelo motor a cada minuto. Só no pregão regular. Devolve avisos e
+ * do IFR (acompanhados + listas com 🔔); replay pelo motor a cada minuto. No pré, no pregão e no pós (15/12/2026; cada
+ * trecho é uma instância própria) e até 16 min depois do pós (encerramento no registro). Devolve avisos e
  * o registro (pendulo_ix_log / pendulo_ix_cov) por usuário.
  */
+/** Janela do motor intraday: dia de pregão, das 4:00 até 16 min depois do fim do pós (horário de NY). */
+export function ixWindow(ms = Date.now()) {
+  const { date, min } = nyClock(ms);
+  const info = sessionInfo(date);
+  return info.open && min >= PRE && min < info.postEnd + 16;
+}
+
 export async function ixAlertsAll(users, get, nowS = Date.now() / 1000) {
-  if (usSession() !== "open") return {};
+  if (!ixWindow(nowS * 1000)) return {};
   const held = (u) =>
     (u.holdings ?? []).map((h) => String(h.sym).toUpperCase()).filter((s) => !s.includes("."));
   const want = new Map(users.map((u) => [u.id, (u.cp ? rsiPushSyms(u.cp, held(u)) : held(u)).filter((s) => !s.includes("."))])); // prettier-ignore

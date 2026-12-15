@@ -4,13 +4,14 @@
 // - candle identificado pelo horário de FECHAMENTO (t, epoch em s); minuto da sessão = minutos entre a abertura
 //   regular e o fechamento (09:30–09:31 ET = minuto 1);
 // - janelas em tempo de relógio; regra com "N candles anteriores" exige os N minutos consecutivos presentes, senão
-//   não emite (o chamador registra janela_incompleta com a regra avaliada); nada do pré-mercado entra;
+//   não emite (o chamador registra janela_incompleta com a regra avaliada); nada de outro trecho entra
+//   (pré, pregão e pós são instâncias separadas, ver sessionOf);
 // - nunca fabricar candle; candle provisório nunca entra (addBar recusa);
 // - 5 min = agregado do MESMO fluxo de 1 min, blocos alinhados a 09:30; completo só com os 5 de 1 min;
 // - paralisação (lista de faixas de minutos informada pelo feed) não estende janela: janela que a toca é incompleta.
 //   O Yahoo não informa paralisação: sem fonte, a lista fica vazia e o buraco vira só "dado faltante" [NE].
 import { atrOf } from "./candle-read.js";
-import { sessionInfo } from "./sessions.js";
+import { OPEN, PRE, sessionInfo } from "./sessions.js";
 import { IX_CFG } from "./ix-params.js";
 
 const NY = new Intl.DateTimeFormat("en-CA", {
@@ -47,14 +48,45 @@ export function nyHM(t) {
 }
 
 /**
- * Sessão regular de uma data: { date, openT, closeT, closeMin (minutos de pregão: 390 ou 210), tick, open }.
- * Pregão encurtado vem do calendário único (assets/sessions.js).
+ * Sessão de uma data: { date, seg, openT, closeT, closeMin (minutos do trecho), tick, open }.
+ * seg = "regular" (9:30 → fechamento; 390 ou 210 min), "pre" (4:00 → 9:30; 330 min) ou "post" (fechamento → fim do
+ * pós; 240 min). Pré e pós (pedido do usuário, 15/12/2026) são instâncias SEPARADAS do motor: minuto 1 = 1º minuto do
+ * trecho, fita, blocos de 5 min, ATR e estados próprios; nada passa de um trecho para outro (a spec V1 só falava do
+ * regular, que segue igual). Pregão encurtado vem do calendário único (assets/sessions.js).
  */
-export function sessionOf(date, { tick = IX_CFG.tick, closeMin = null } = {}) {
+export function sessionOf(date, { tick = IX_CFG.tick, closeMin = null, seg = "regular" } = {}) {
   const info = sessionInfo(date);
-  const len = closeMin ?? info.closeMin - 570;
+  const regLen = info.closeMin - OPEN;
+  if (seg === "pre") {
+    const openT = nyEpoch(date, PRE / 60, 0);
+    const len = closeMin ?? OPEN - PRE;
+    return { date, seg, openT, closeT: openT + len * 60, closeMin: len, tick, open: info.open };
+  }
+  if (seg === "post") {
+    const openT = nyEpoch(date, 9, 30) + regLen * 60;
+    const len = closeMin ?? info.postEnd - info.closeMin;
+    return { date, seg, openT, closeT: openT + len * 60, closeMin: len, tick, open: info.open };
+  }
+  const len = closeMin ?? regLen;
   const openT = nyEpoch(date, 9, 30);
-  return { date, openT, closeT: openT + len * 60, closeMin: len, tick, open: info.open };
+  return {
+    date,
+    seg: "regular",
+    openT,
+    closeT: openT + len * 60,
+    closeMin: len,
+    tick,
+    open: info.open,
+  };
+}
+
+/** Trecho ("pre" | "regular" | "post") do candle que FECHA em t numa data, ou null fora dos três. */
+export function segOfClose(t, date) {
+  for (const seg of ["pre", "regular", "post"]) {
+    const s = sessionOf(date, { seg });
+    if (t > s.openT && t <= s.closeT) return seg;
+  }
+  return null;
 }
 
 /** Minuto da sessão do candle que FECHA em t (1 = 09:30–09:31). Não inteiro = fora do relógio de 1 min. */

@@ -103,7 +103,7 @@ export const BATCH_WIN = {
   hour: ["1mo", "60m"],
   trend: ["1mo", "5m"],
   m1: ["2d", "1m"],
-  ix: ["1d", "1m"], // Motor Intraday V1 (assets/ix-*.js, 14/12/2026): 1 min do pregão regular INTEIRO de hoje, com OHLCV
+  ix: ["1d", "1m"], // Motor Intraday V1 (assets/ix-*.js, 14/12/2026): 1 min do dia INTEIRO de hoje, com OHLCV; com pré/pós e `s` desde 15/12/2026
   c1: ["2d", "1m"], // aba Velas (14/12/2026): 1 min com abertura/máxima/mínima/volume e sessão, só as últimas C1_KEEP
   rsi: ["5d", "5m"], // IFR inteligente (assets/rsi-*.js): 5 pregões de 5 min só do regular, com h/l/v
   rsix: ["5d", "5m"], // idem com pré/pós e a marca de sessão s (o motor usa o regular no pregão e a cauda fora dele)
@@ -169,7 +169,7 @@ export async function fetchBatch(symbols, win = "short") {
       try {
         const o = await fetchIntraday(
           sym,
-          !["hour", "trend", "rsi", "ix"].includes(win), // rsix e m1 com pré/pós
+          !["hour", "trend", "rsi"].includes(win), // rsix, m1, c1 e ix com pré/pós
           range,
           interval,
           {
@@ -196,6 +196,7 @@ export async function fetchBatch(symbols, win = "short") {
         if (win === "ix") {
           // t = INÍCIO da barra (Yahoo); o motor identifica pelo fechamento (t + 60) e descarta a barra em formação
           series[sym] = { t: b.t, o: b.o.map(r6), h: b.h.map(r6), l: b.l.map(r6), c: b.c.map(r6), v: b.v, g: o.gmtoffset ?? 0 }; // prettier-ignore
+          if (b.s) series[sym].s = b.s; // pré/pós: o motor separa os trechos pelo horário (segmentsFor)
           return;
         }
         if (win === "c1") {
