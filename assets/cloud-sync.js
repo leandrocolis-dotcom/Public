@@ -132,7 +132,9 @@ export async function syncCloud({ force = false } = {}) {
     const act = cloud.reconcile(state.portfolio, remote);
     if (act === "pull") {
       // carteira vazia na nuvem = apagada em outro aparelho
-      state.portfolio = remote.holdings?.length ? remote : null;
+      // leitura do BTG com o exterior todo em caixa (0 posições) segue sendo a carteira: o Brasil e o caixa
+      // aparecem (15/12/2026: tudo vendido no exterior e a aba sumia, Brasil junto)
+      state.portfolio = remote.holdings?.length || remote.source === "BTG" ? remote : null;
       if (!state.portfolio) state.valuation = null;
       store.set("pendulo.portfolio", state.portfolio);
       changed = true;
