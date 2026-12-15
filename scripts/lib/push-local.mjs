@@ -9,7 +9,7 @@ import analyze from "../../api/analyze.js";
 const HANDLERS = { quotes, intraday, history, analyze };
 
 /** Validade do resultado por rota, em ms (a Vercel tinha cache na borda; aqui fica na memória da instância). */
-export const TTL = { quotes: 30e3, intraday: 60e3, rsix: 15e3, leaders: 120e3, history: 30 * 60e3, analyze: 30 * 60e3, data: 60e3 }; // prettier-ignore
+export const TTL = { quotes: 30e3, intraday: 60e3, rsix: 15e3, m1: 15e3, leaders: 120e3, history: 30 * 60e3, analyze: 30 * 60e3, data: 60e3 }; // prettier-ignore
 
 /** Chama um handler (req, res) da Vercel na memória e devolve o JSON (null se status ≠ 200). */
 export function callHandler(fn, path) {
@@ -46,6 +46,8 @@ export function routeOf(path) {
   if (!m || !HANDLERS[m[1]]) return null;
   if (m[1] === "intraday" && /[?&]leaders=1/.test(path)) return "leaders";
   if (m[1] === "intraday" && /[?&]win=rsix\b/.test(path)) return "rsix";
+  // barras de 1 min (escadinha, motor intraday): 15 s, senão a busca do minuto seguinte podia vir do cache sem a barra nova
+  if (m[1] === "intraday" && /[?&]win=(m1|ix)\b/.test(path)) return "m1";
   return m[1];
 }
 
@@ -58,7 +60,12 @@ export function localGet({ getStatic, now = () => Date.now(), cache = new Map() 
     if (hit && now() - hit.at < ttl) return hit.p;
     const p = (
       route
-        ? callHandler(HANDLERS[route === "leaders" || route === "rsix" ? "intraday" : route], path)
+        ? callHandler(
+            HANDLERS[
+              route === "leaders" || route === "rsix" || route === "m1" ? "intraday" : route
+            ],
+            path,
+          )
         : path.startsWith("data/")
           ? Promise.resolve(getStatic(path))
           : Promise.resolve(null)

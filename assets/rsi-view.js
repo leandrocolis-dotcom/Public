@@ -158,7 +158,7 @@ function seriesFor(syms, win) {
 }
 
 /** Leitura do IFR de UM ativo (mesma conta da tabela): frames, read, preço ao vivo, máxima da sessão, faixa, tendência curta. */
-function readOne(sym, s5, s1, { now, nowS, ses, ext, loading = false }) {
+function readOne(sym, s5, s1, { now, nowS, ses, ext, loading = false, q1 = null }) {
   const frames = s5 ? rsiFramesOf(s5, s1, nowS, { regular: ses !== "closed", ext }) : null;
   const read = frames ? rsiRead(frames) : { ok: false, reason: loading ? "carregando" : "sem barras", values: {} }; // prettier-ignore
   if (frames) (state.rsiVals ??= {})[sym] = frameValues(frames);
@@ -185,8 +185,9 @@ function readOne(sym, s5, s1, { now, nowS, ses, ext, loading = false }) {
     hi,
     tail: ext ? tailInfo(s5) : null,
     tr: s5 ? shortTrend(s5) : null,
-    esc: s5 ? escRead(s5, nowS, live) : null,
-    escA: s5 && ses !== "closed" ? escAlerts(sym, s5, nowS, live?.px ?? null) : [],
+    // escadinha v2: regra nas barras de 1 min fechadas (s1) com o QQQ (q1); estrelas das 9 janelas só para mostrar
+    esc: s5 || s1 ? escRead(s5, nowS, live, s1, q1) : null,
+    escA: s1 && ses !== "closed" ? escAlerts(sym, s1, q1, nowS, live?.px ?? null) : [],
     band: frames ? rsiBand(frames) : null,
     warm60: !!frames?.m60?.warming,
   };
@@ -216,6 +217,8 @@ export function rsiReads(now = Date.now()) {
   const trackedSet = new Set(rsiActiveSyms(portSyms(), state.prefs?.rsiWatch));
   const b5 = seriesFor(syms, "rsix");
   const b1 = seriesFor(syms, "m1");
+  // QQQ em 1 min para a escadinha (mercado a favor); só busca à parte se não está na lista
+  const q1 = b1.series.QQQ ?? (escSyms(state.prefs ?? {}, portSyms(), watchLists(state.prefs)).length ? seriesFor(["QQQ"], "m1").series.QQQ : null); // prettier-ignore
   const ses = usSession(now);
   const regular = ses === "open";
   const ext = !regular; // fora do pregão: regular + pré/pós depois do último fechamento
@@ -223,7 +226,7 @@ export function rsiReads(now = Date.now()) {
   // preço AO VIVO (pregão, pré e pós): canal do app ou central de cotações; o motor segue nas barras fechadas
   if (syms.length && typeof window !== "undefined")
     fetchQuotes(syms, { id: "ifr", ttl: 30_000 }).then((r) => r?.fetched && rerender()).catch(() => {}); // prettier-ignore
-  const rows = syms.map((sym) => ({ ...readOne(sym, b5.series[sym], b1.series[sym], { now, nowS, ses, ext, loading: b5.loading }), tracked: trackedSet.has(sym) })); // prettier-ignore
+  const rows = syms.map((sym) => ({ ...readOne(sym, b5.series[sym], b1.series[sym], { now, nowS, ses, ext, loading: b5.loading, q1 }), tracked: trackedSet.has(sym) })); // prettier-ignore
   // resumo para a janela do ativo (painel do IFR): sem importar esta tela de lá
   state.rsiBrief = Object.fromEntries(rows.filter((x) => x.read.ok).map(({ sym, read }) => { const sm = shownState(sym, read); return [sym, { label: sm ? stateLabel(sm.st, read.side) : null, prov: !!sm?.prov, m60: read.mtf?.v?.m60 ?? null, mtf: read.mtf?.kind, pr: read.pr?.label }]; })); // prettier-ignore
   return { rows, regular, ses, loading: b5.loading, at: b5.at, src: "Yahoo (api/intraday)" };
@@ -336,7 +339,7 @@ function divCell(r) {
 
 /** Balões dos cabeçalhos: o que é, como ler e como combina com as outras colunas. */
 const TIP = {
-  esc: "Escadinha (Escada de alta acompanhada barra a barra): 🪜 = subindo em degraus, ligada quando ≥ 7 de 9 janelas (1 min a 5 h, tempo de negócio com pré e pós) sobem e 5 min, 15 min, 30 min e 1 h estão para cima, lido no fechamento de cada barra de 5 min; desliga com ≤ 4. Avisa 1 vez por ativo por sessão (app aberto e push). Só DESCREVE o movimento: como sinal de compra a escada foi reprovada no estudo (docs/ESTUDO-ESCADA.md). Número = janelas subindo agora.",
+  esc: "Escadinha (início de subida em degraus): 🪜 = liga quando 1, 5, 15 e 30 min sobem, lido a cada minuto nas barras de 1 min fechadas (pré, pregão e pós); desliga quando 15 e 30 min caem. Avisa (app aberto e push) quando liga com o Nasdaq (QQQ) subindo em 30 min; reaviso só depois de desligar, ≥ 30 min depois, até 3 por sessão. Estudo de 15/12/2026 (docs/ESTUDO-ESCADINHA-LATENCIA.md): avisa ~15 min mais cedo que a regra antiga, com ~1/3 da alta pela frente e falso positivo um pouco menor, mas ~6 em 10 avisos voltam 1 ATR antes de andar 2: só DESCREVE, não é sinal de compra aprovado. Estrelas = quantas de 9 janelas (1 min a 5 h) sobem agora.",
   tr: "SINAL PRINCIPAL. Tendência das últimas 3 h de pregão de hoje (36 barras de 5 min): ▲ Alta / ▼ Baixa = tendência estatística (t ≥ 2 e razão de variância ≥ 1,1); ↔ vai e volta; – sem tendência. Única leitura que bateu a entrada sorteada no teste de 55 pregões (+0,2% por operação, melhor deixando correr até ~2% sem stop curto), mas ainda sem pagar o custo com folga: use como filtro, não como garantia. Lê só a partir de ~12h30 de NY.",
   todo: "JANELA: AGORA, minutos a algumas horas (day trade). A decisão do motor, já juntando TODAS as colunas: fase do movimento, tendência curta, faixa do IFR, nota de entrada, preço ao vivo (não compra caindo nem esticado) e, como dado secundário, o pêndulo do mercado. Compra só aparece com nota ≥ 55; em faixa de baixa só com nota ≥ 70. Verde = comprar, rosado = proteger (só para quem tem o ativo: subir stop, realizar ou reduzir), âmbar = aguardar, cinza = manter. Troca só após 2 barras de 5 min confirmando (⋯ = mudando). Passe o mouse na pílula para ver o porquê. Para operações de 2 a 5 dias, use a coluna Swing.",
   rank: "0 a 100: quão boa é a COMPRA agora (50 = neutro; janela de minutos a horas). Junta tudo: tendência curta 12, tendência 5/15/60 min 16, momento 12, faixa do IFR 9, exaustão baixa 10, movimento comprador 8, correção baixa 8, IFR 5 min com espaço 6, fase 6, divergência 4, pêndulo do mercado 4 (secundário), ✅ 3, preço agora 2. ≥ 70 = forte (linha realçada), 55–69 = compra possível, < 55 = o O que fazer não compra. A tabela vem ordenada por tendência curta e depois por ela. Passe o mouse no número: mostra o que ajuda e o que trava. Pesos pela teoria, sem estudo que os aprove.",
@@ -453,14 +456,15 @@ function trCell(r) {
   if (x.key === "down") return `<b class="dg-todo down">▼ Baixa</b>${t}`;
   return `<span class="dim">${x.key === "rev" ? "↔ Vai e volta" : "– Sem tendência"}</span>`;
 }
-/** Escadinha: 🪜 quando a regra ligou (barras de 5 min fechadas); estrelas = janelas subindo agora (1 min a 5 h). */
+/** Escadinha v2: 🪜 quando a regra ligou (1, 5, 15 e 30 min subindo, barras de 1 min fechadas); estrelas = 9 janelas agora. */
 function escCell(r) {
   const x = r.esc;
-  if (!x || x.stars == null) return '<span class="dim">–</span>';
-  const when = x.onAt ? ` desde ${new Date(x.onAt * 1000).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" })}` : ""; // prettier-ignore
-  const nowTxt = x.live != null && x.live !== x.stars ? ` Agora: ${x.live} de 9 (confirma no fechamento da barra de 5 min).` : ""; // prettier-ignore
-  if (x.on) return `<b class="dg-todo up" title="${esc(`Subindo em degraus${when} (Brasília): ${x.stars} de 9 janelas para cima na última barra de 5 min fechada.${nowTxt} Só descreve; não é sinal de compra.`)}">🪜 ${x.stars}★${x.live != null && x.live < x.stars ? ` <small>agora ${x.live}</small>` : ""}</b>`; // prettier-ignore
-  return `<span class="dim" title="${esc(`${x.stars} de 9 janelas subindo agora (escadinha liga com 7 e 5 min a 1 h para cima)`)}">${x.stars}★</span>`; // prettier-ignore
+  if (!x || (x.stars == null && !x.on)) return '<span class="dim">–</span>';
+  const st = x.stars != null ? ` ${x.stars}★` : "";
+  const when = x.onAt ? ` desde ${new Date(x.onAt * 1000).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" })} (Brasília)` : ""; // prettier-ignore
+  const mkt = x.sent ? " Ligou com o QQQ a favor (avisou)." : x.mkt === false ? " Ligou com o QQQ contra: sem aviso." : x.mkt ? " Sem aviso: menos de 30 min do anterior ou já houve 3 nesta sessão." : ""; // prettier-ignore
+  if (x.on) return `<b class="dg-todo up" title="${esc(`Subindo em 1, 5, 15 e 30 min${when}.${mkt} Estrelas = ${x.stars ?? "–"} de 9 janelas (1 min a 5 h) subindo agora. Só descreve; não é sinal de compra.`)}">🪜${st}</b>`; // prettier-ignore
+  return `<span class="dim" title="${esc(`${x.stars} de 9 janelas subindo agora. A escadinha liga quando 1, 5, 15 e 30 min sobem (barra de 1 min fechada).`)}">${x.stars}★</span>`; // prettier-ignore
 }
 const ESC_OPTS = [["on", "🪜 Subindo em escadinha"], ["off", "Sem escadinha"]]; // prettier-ignore
 const FLT_COLS = { ix: "ix", esc: "esc", tr: "tr", todo: "tone", entry: "entry", div: "div", st: "st", side: "side", m1: "m1", m5: "m5", m15: "m15", m60: "m60" }; // prettier-ignore

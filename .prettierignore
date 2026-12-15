@@ -21,3 +21,4 @@ tests/fixtures/ohlc-resample.json
 tests/fixtures/cdl-talib.json
 docs/ESTUDO-DECISAO-POSICAO.md
 docs/ESTUDO-DECISAO-POSICAO-NOVOS.md
+docs/ESTUDO-ESCADINHA-LATENCIA.md
