@@ -4,14 +4,17 @@
 // otimizando ao máximo os falsos positivos"). Estudo scripts/escadinha-study.mjs → docs/ESTUDO-ESCADINHA-LATENCIA.md:
 // a regra v1 (≥ 7 de 9 janelas de 1 min a 5 h + 5 min a 1 h, lida no fechamento da barra de 5 min) avisava ~50 min
 // depois do fundo, com ~20% da perna de alta restando (56% dos avisos com ≤ 25%). A regra E1+Fm (abaixo) avisou com
-// ~1/3 da perna restando, menos avisos tardios e acerto/falso positivo iguais ou melhores no desenvolvimento E na
-// validação. Ler cada MINUTO (em vez de esperar a barra de 5 min) quase não muda a sobra: o atraso era a regra.
+// ~1/3 da perna restando, menos avisos tardios e acerto/falso positivo (taxa) iguais ou melhores no desenvolvimento E
+// na validação. Ler cada MINUTO (em vez de esperar a barra de 5 min) quase não muda a sobra: o atraso era a regra.
+// Com até 3 avisos por sessão o NÚMERO de falsos positivos quase dobrava (QA de 15/12/2026): publicada com 1 aviso
+// por ativo por sessão (E1F1 no estudo): mesmo volume de avisos e de falsos positivos da regra antiga (+2% na
+// validação, +9% no desenvolvimento), o aviso ~21 min mais perto do fundo.
 // REGRA REGISTRADA v2 (não reajustar pelo resultado):
 //   barras de 1 min FECHADAS (pré, pregão e pós; relógio de negócio igual ao streak.js: vão > 30 min vale 1 barra)
 //   liga    = 1, 5, 15 e 30 min subindo
 //   desliga = 15 e 30 min caindo (entre os dois mantém o estado)
 //   aviso   = quando liga E o QQQ sobe em 30 min no mesmo minuto (mercado a favor; nasceu sem o QQQ = sem aviso);
-//             reaviso só depois de desligar, ≥ 30 min do anterior, até 3 por ativo por sessão (pré, pregão, pós).
+//             1 aviso por ativo por sessão (pré, pregão, pós); nascimento sem o QQQ a favor não gasta o aviso.
 // É DESCRIÇÃO, não sinal de compra: nenhuma variante passou do custo no estudo (acerto ~26–28% com alvo 2 ATR × stop
 // 1 ATR; empate ≈ 33% + custo). Não entra na Nota nem no "O que fazer" (ifr-decide.js).
 import { streakOf } from "./streak.js";
@@ -24,8 +27,7 @@ export const ESC_CFG = Object.freeze({
   off: [15, 30], // os dois caindo = desliga
   mkt: "QQQ",
   mktMin: 30,
-  gapS: 1800, // reaviso ≥ 30 min depois
-  maxSes: 3, // até 3 avisos por ativo por sessão
+  maxSes: 1, // 1 aviso por ativo por sessão (contando só nascimentos com o QQQ a favor)
   fresh: 900, // leitura vale até 15 min depois da última barra (pré/pós têm minutos sem negócio)
   born: 150, // aviso só nasce nos 2 últimos minutos fechados (o cron pode pular 1 minuto)
 });
@@ -101,8 +103,8 @@ export function escSesKey(endS) {
 
 /**
  * Estado minuto a minuto nas barras de 1 min fechadas (histerese desde a 1ª). q1 = barras de 1 min do QQQ.
- * Devolve { rows: [{ end, on, born, mkt, ok, ch }], births } — ok = passou o reaviso (≥ 30 min, até 3 por sessão);
- * aviso = born && mkt && ok (igual ao estudo: o nascimento sem o QQQ também conta para o reaviso).
+ * Devolve { rows: [{ end, on, born, mkt, ok, ch }], births } — mkt = QQQ subindo em 30 min (null = sem barra do QQQ
+ * naquele minuto); ok = ainda há aviso na sessão. Aviso = born && mkt && ok (igual a E1F1 no estudo).
  */
 export function escTrack(s1, q1, nowS, asOf = null) {
   const s = closed1m(s1, nowS, asOf);
@@ -115,7 +117,6 @@ export function escTrack(s1, q1, nowS, asOf = null) {
   const qtau = bizClock(q.t);
   const rows = [];
   const births = [];
-  const last = {};
   const nSes = {};
   let on = false;
   for (let i = 0; i < s.t.length; i++) {
@@ -127,19 +128,16 @@ export function escTrack(s1, q1, nowS, asOf = null) {
     on = was ? !isOff : isOn;
     const end = s.t[i] + BAR;
     let born = on && !was;
-    let mkt = false;
+    let mkt = null;
     let ok = false;
     if (born) {
       const j = lastAtOrBefore(q.t, s.t[i]);
       const qc = j >= 0 && q.t[j] === s.t[i] ? chAt(q.c, qtau, j, ESC_CFG.mktMin) : null;
-      mkt = qc != null && qc > 0;
+      mkt = qc == null ? null : qc > 0;
       const ses = escSesKey(end);
       const n = nSes[ses] ?? 0;
-      ok = !ses.endsWith("|closed") && n < ESC_CFG.maxSes && !(last[ses] && end - last[ses] < ESC_CFG.gapS); // prettier-ignore
-      if (ok) {
-        nSes[ses] = n + 1;
-        last[ses] = end;
-      }
+      ok = !ses.endsWith("|closed") && n < ESC_CFG.maxSes;
+      if (ok && mkt) nSes[ses] = n + 1;
       births.push({ end, mkt, ok, ses, ch, px: s.c[i] });
     } else born = false;
     rows.push({ end, on, born, mkt, ok, ch });
@@ -183,8 +181,8 @@ export function escAlertText(sym, b, px = null) {
   const m30 = b?.ch?.[30];
   const up = Number.isFinite(m30) ? ` Em 30 min: ${pctTxt(m30)}.` : "";
   return {
-    title: `🪜 ${sym} começando a subir em escadinha`,
-    body: `Sobe em 1, 5, 15 e 30 min, com o Nasdaq (QQQ) a favor.${up} Aviso de início de alta: só descreve, não é sinal de compra aprovado (no estudo, ~6 em 10 voltam 1 ATR antes de andar 2).${pTxt}`, // prettier-ignore
+    title: `🪜 ${sym} subindo em escadinha`,
+    body: `Sobe em 1, 5, 15 e 30 min, com o Nasdaq (QQQ) a favor.${up} Aviso cedo da subida (1 por sessão): só descreve, não é sinal de compra aprovado (no estudo, ~6 em 10 voltam 1 ATR antes de andar 2).${pTxt}`, // prettier-ignore
   };
 }
 
@@ -197,7 +195,7 @@ export function escSyms(prefs = {}, held = [], lists = []) {
   return [...new Set(all)].filter((s) => s && !/[.=^]/.test(s));
 }
 
-/** Avisos que nasceram nos 2 últimos minutos fechados. Chave com o minuto (até 3 por sessão). */
+/** Aviso que nasceu nos 2 últimos minutos fechados. Chave com o minuto do nascimento (1 por sessão). */
 export function escAlerts(sym, s1, q1, nowS, px = null, asOf = null) {
   const tr = escTrack(s1, q1, nowS, asOf ?? s1?.at ?? null);
   const out = [];

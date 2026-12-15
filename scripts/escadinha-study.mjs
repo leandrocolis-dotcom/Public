@@ -28,6 +28,10 @@
 //   APROVA trocar R0 por uma regra X só se, na VALIDAÇÃO: sobra mediana(X) > sobra mediana(R0) E acerto(X) ≥ acerto(R0)
 //   E excesso líquido médio(X) ≥ excesso(R0) E p (excesso > 0, Bonferroni 12) < 0,05 não é exigido para "não piorar",
 //   só para chamar de "vantagem". Sem aprovação, nada muda no aviso.
+// ADENDO 15/12/2026 (depois do QA, antes de publicar): E1+Fm com até 3 avisos por sessão quase dobra o NÚMERO de
+//   falsos positivos (a taxa fica igual). Política nova medida: E1F1 = mesma regra E1+Fm, 1 aviso por ativo por sessão
+//   contando só nascimentos com o QQQ a favor (como a produção antiga). Critério igual (dev E validação) + falsos
+//   positivos em número ≤ os da produção.
 // Uso: node scripts/escadinha-study.mjs [--cache pasta]  → data/escadinha-study.json + docs/ESTUDO-ESCADINHA-LATENCIA.md
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { nyClock } from "../assets/sessions.js";
@@ -242,7 +246,7 @@ export function bracket(b, i, a, segEnd) {
   return { hit: "to", ret: b.c[j] / p - 1 - COST, min: (b.t[j] - b.t[i]) / 60 };
 }
 
-const RULES = ["R0", "R0m", "E1", "E4", "E2", "E3"];
+const RULES = ["R0", "R0m", "E1", "E4", "E2", "E3", "E1F1"];
 
 /** Avisos de um ativo: { rule, i (minuto 1 min), seg, date } com a política de reaviso. */
 export function alertsOf(b, qqq) {
@@ -319,6 +323,27 @@ export function alertsOf(b, qqq) {
     };
     step("R0m", ESC_ON(s), ESC_OFF(s));
     step("E1", E1_ON(s), E1_OFF(s));
+    // adendo (15/12/2026, após o QA: volume de avisos): E1+Fm com 1 aviso por ativo por sessão, contando só os
+    // nascimentos com o QQQ a favor — política, não parâmetro da regra
+    {
+      const S = st.E1F1;
+      const was = S.on;
+      S.on = was ? !E1_OFF(s) : E1_ON(s);
+      const fm = qMap.get(b.t[i]) ?? null;
+      const key = `${segs[i].date}|${segs[i].seg}`;
+      if (S.on && !was && fm && !S.n[key]) {
+        S.n[key] = 1;
+        out.push({
+          rule: "E1F1",
+          i,
+          date: segs[i].date,
+          seg: segs[i].seg,
+          first: true,
+          fm,
+          atr: atr[j5[i]],
+        });
+      }
+    }
     step("E4", E1_ON(s) && s.up.h1, E1_OFF(s) || !s.up.h1);
     const j = j5[i];
     const top =
@@ -396,7 +421,7 @@ function summarize(rows, baseOf, legs, days) {
     if (!inDays(r.date)) continue;
     const k = r.rule;
     (groups[k] ??= []).push(r);
-    if (r.fm) (groups[`${k}+Fm`] ??= []).push(r);
+    if (r.fm && k !== "E1F1") (groups[`${k}+Fm`] ??= []).push(r);
     if (r.rule === "R0" && r.first) (groups["R0 (produção: 1 por sessão)"] ??= []).push(r);
   }
   const out = {};
@@ -412,6 +437,7 @@ function summarize(rows, baseOf, legs, days) {
       perDay: n / days.size / (SYMS.length - 0),
       hit: xs.filter((r) => r.br.hit === "tp").length / n,
       fp: xs.filter((r) => r.br.hit === "sl").length / n,
+      fpN: xs.filter((r) => r.br.hit === "sl").length,
       net: mean(xs.map((r) => r.br.ret)),
       excess: m,
       t: sd > 0 ? m / (sd / Math.sqrt(n)) : 0,
@@ -480,18 +506,24 @@ async function main() {
   const beats = (S, k) => ["R0", P].every((r) => S[k].sobra > S[r].sobra && S[k].hit >= S[r].hit && S[k].excess >= S[r].excess); // prettier-ignore
   const verdict = Object.keys(sum.val.rules)
     .filter((k) => k !== "R0" && k !== P)
-    .map((k) => ({ k, ok: beats(sum.val.rules, k) && !!sum.dev.rules[k] && beats(sum.dev.rules, k) }));
-  const chosen = verdict.filter((v) => v.ok).sort((a, b) => sum.val.rules[b.k].sobra - sum.val.rules[a.k].sobra)[0]?.k ?? null; // prettier-ignore
-  const json = { generatedAt: new Date().toISOString(), cost: COST, syms: SYMS.length, days: { all: days.length, dev: [...dev][0] + "…" + [...dev].at(-1), val: [...val][0] + "…" + [...val].at(-1) }, sum, verdict: verdict.map(({ k, ok }) => ({ k, ok })), chosen }; // prettier-ignore
+    .map((k) => ({
+      k,
+      ok: beats(sum.val.rules, k) && !!sum.dev.rules[k] && beats(sum.dev.rules, k),
+    }));
+  // adendo: a política escolhida também não pode aumentar o NÚMERO de falsos positivos (dev e validação)
+  const fewer = (S, k) => S[k] && S[k].fpN <= S[P].fpN;
+  for (const v of verdict) v.fewer = fewer(sum.val.rules, v.k) && fewer(sum.dev.rules, v.k);
+  const chosen = verdict.filter((v) => v.ok && v.fewer).sort((a, b) => sum.val.rules[b.k].sobra - sum.val.rules[a.k].sobra)[0]?.k ?? null; // prettier-ignore
+  const json = { generatedAt: new Date().toISOString(), cost: COST, syms: SYMS.length, days: { all: days.length, dev: [...dev][0] + "…" + [...dev].at(-1), val: [...val][0] + "…" + [...val].at(-1) }, sum, verdict: verdict.map(({ k, ok, fewer: f }) => ({ k, ok, fewer: f })), chosen }; // prettier-ignore
   await writeFile("data/escadinha-study.json", JSON.stringify(json, null, 1));
   const pc = (x, d = 1) => (x == null ? "–" : `${(x * 100).toFixed(d)}%`);
   const tbl = (S) =>
     [
-      "| Regra | avisos | acerto (alvo 2 ATR antes do stop 1 ATR) | falso positivo (stop antes) | líquido médio | excesso s/ sorteio | t | sobra mediana da perna | avisos cedo (sobra ≥ 50%) | tarde (≤ 25%) | min desde o fundo | pernas ≥ 4 ATR pegas antes da metade |",
-      "|---|---|---|---|---|---|---|---|---|---|---|---|",
+      "| Regra | avisos | acerto (alvo 2 ATR antes do stop 1 ATR) | falso positivo (stop antes) | falsos positivos (nº) | líquido médio | excesso s/ sorteio | t | sobra mediana da perna | avisos cedo (sobra ≥ 50%) | tarde (≤ 25%) | min desde o fundo | pernas ≥ 4 ATR pegas antes da metade |",
+      "|---|---|---|---|---|---|---|---|---|---|---|---|---|",
       ...Object.entries(S.rules)
         .sort((a, b) => a[0].localeCompare(b[0]))
-        .map(([k, x]) => `| ${k} | ${x.n} | ${pc(x.hit)} | ${pc(x.fp)} | ${pc(x.net, 2)} | ${pc(x.excess, 2)} | ${x.t.toFixed(1)} | ${pc(x.sobra, 0)} | ${pc(x.early, 0)} | ${pc(x.late, 0)} | ${x.minLo?.toFixed(0) ?? "–"} | ${pc(x.cover, 0)} |`), // prettier-ignore
+        .map(([k, x]) => `| ${k} | ${x.n} | ${pc(x.hit)} | ${pc(x.fp)} | ${x.fpN} | ${pc(x.net, 2)} | ${pc(x.excess, 2)} | ${x.t.toFixed(1)} | ${pc(x.sobra, 0)} | ${pc(x.early, 0)} | ${pc(x.late, 0)} | ${x.minLo?.toFixed(0) ?? "–"} | ${pc(x.cover, 0)} |`), // prettier-ignore
     ].join("\n");
   const md = `# Estudo: latência da escadinha (aviso cedo × falso positivo)
 
@@ -505,10 +537,10 @@ Gerado por \`scripts/escadinha-study.mjs\` em ${json.generatedAt.slice(0, 10)}. 
 |---|---|---|
 | Regra | ≥ 7 de 9 janelas (1 min a 5 h) + 5 min a 1 h: liga ~50 min depois do fundo, ~20% da perna restando | 1, 5, 15 e 30 min + QQQ a favor: ~1/3 da perna restando |
 | Leitura | só no fechamento da barra de 5 min (espera média 2,5 min, até 5 min) | a cada minuto, barra de 1 min fechada |
-| Publicação do Yahoo | barra de 5 min, push esperava até o segundo 20 | barra de 1 min aparece ~1 s depois da virada (medido em 15/12/2026); push busca no segundo 4 |
+| Publicação do Yahoo | barra de 5 min, push esperava até o segundo 20 | barra de 1 min: ~88% dos ativos no segundo 4 e todos no 30 (QA de 15/12/2026, fechamento sem revisão); push busca no segundo 18 |
 | Cache da função push | 60 s nas barras de 1 min (podia atrasar 1 minuto) | 15 s |
 | App aberto | a cada 15 s (barras de 5 min) | a cada 15 s (barras de 1 min, vencem a cada minuto) |
-| Total depois que a condição aparece | ~2,5–5,5 min (+ o atraso da regra) | ~5–15 s no push (+ entrega do sistema) |
+| Total depois que a condição aparece | ~2,5–5,5 min (+ o atraso da regra) | ~20–25 s no push (a função envia todos os avisos juntos, depois do motor intraday no segundo ~21) + entrega do sistema; app aberto ~20–50 s |
 
 ## Validação (decide)
 
@@ -524,9 +556,9 @@ ${tbl(sum.all)}
 
 ## Veredito (sobra maior, acerto ≥ e excesso ≥ os de R0 e da produção, no desenvolvimento E na validação)
 
-${verdict.map(({ k, ok }) => `- ${k}: ${ok ? "**passa**" : "não passa"}`).join("\n")}
+${verdict.map(({ k, ok, fewer: f }) => `- ${k}: ${ok ? "**passa**" : "não passa"}; falsos positivos em número ≤ produção: ${f ? "sim" : "não"}`).join("\n")}
 
-**Escolhida: ${chosen ?? "nenhuma"}** (maior sobra entre as que passam). Nenhuma regra passa do custo: acerto abaixo do empate (~33% + custo) e excesso sobre o sorteio ≈ 0. A troca reduz o atraso sem piorar o falso positivo; não cria vantagem para operar.
+**Regra que passa: ${chosen ?? "nenhuma"} sem aumentar o número de falsos positivos.** E1+Fm passa em taxa (menos tardios, acerto ≥, excesso ≥) mas, com até 3 avisos por sessão, dá ${sum.val.rules["E1+Fm"].n} avisos e ${sum.val.rules["E1+Fm"].fpN} falsos positivos na validação contra ${sum.val.rules[P].n} e ${sum.val.rules[P].fpN} da produção. **Publicada: E1F1** (a mesma regra com 1 aviso por ativo por sessão, como antes): ${sum.val.rules.E1F1.n} avisos e ${sum.val.rules.E1F1.fpN} falsos positivos na validação (${sum.dev.rules.E1F1.n} e ${sum.dev.rules.E1F1.fpN} no desenvolvimento, contra ${sum.dev.rules[P].n} e ${sum.dev.rules[P].fpN}), ou seja, praticamente o mesmo volume, com o aviso ${(sum.val.rules[P].minLo - sum.val.rules.E1F1.minLo).toFixed(0)} min mais perto do fundo e ${pc(sum.val.rules.E1F1.sobra, 0)} da perna pela frente (antes ${pc(sum.val.rules[P].sobra, 0)}). Não passa no critério estrito de número (+${pc(sum.val.rules.E1F1.fpN / sum.val.rules[P].fpN - 1, 0)} na validação, +${pc(sum.dev.rules.E1F1.fpN / sum.dev.rules[P].fpN - 1, 0)} no desenvolvimento): troca atraso por quase o mesmo ruído. Nenhuma regra passa do custo: acerto abaixo do empate (~33% + custo) e excesso sobre o sorteio ≈ 0; só descreve, não cria vantagem para operar.
 `;
   await writeFile("docs/ESTUDO-ESCADINHA-LATENCIA.md", md);
   console.log(tbl(sum.val));

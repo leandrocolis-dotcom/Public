@@ -339,7 +339,7 @@ function divCell(r) {
 
 /** Balões dos cabeçalhos: o que é, como ler e como combina com as outras colunas. */
 const TIP = {
-  esc: "Escadinha (início de subida em degraus): 🪜 = liga quando 1, 5, 15 e 30 min sobem, lido a cada minuto nas barras de 1 min fechadas (pré, pregão e pós); desliga quando 15 e 30 min caem. Avisa (app aberto e push) quando liga com o Nasdaq (QQQ) subindo em 30 min; reaviso só depois de desligar, ≥ 30 min depois, até 3 por sessão. Estudo de 15/12/2026 (docs/ESTUDO-ESCADINHA-LATENCIA.md): avisa ~15 min mais cedo que a regra antiga, com ~1/3 da alta pela frente e falso positivo um pouco menor, mas ~6 em 10 avisos voltam 1 ATR antes de andar 2: só DESCREVE, não é sinal de compra aprovado. Estrelas = quantas de 9 janelas (1 min a 5 h) sobem agora.",
+  esc: "Escadinha (início de subida em degraus): 🪜 = liga quando 1, 5, 15 e 30 min sobem, lido a cada minuto nas barras de 1 min fechadas (pré, pregão e pós); desliga quando 15 e 30 min caem. Avisa (app aberto e push) 1 vez por ativo por sessão, quando liga com o Nasdaq (QQQ) subindo em 30 min. Estudo de 15/12/2026 (docs/ESTUDO-ESCADINHA-LATENCIA.md): avisa ~20 min mais perto do fundo que a regra antiga, com ~1/3 da alta pela frente e o mesmo volume de avisos e de falsos positivos, mas ~6 em 10 avisos voltam 1 ATR antes de andar 2: só DESCREVE, não é sinal de compra aprovado. Ligada mostra 🪜 e a hora (Brasília); desligada, quantas de 9 janelas (1 min a 5 h) sobem agora.",
   tr: "SINAL PRINCIPAL. Tendência das últimas 3 h de pregão de hoje (36 barras de 5 min): ▲ Alta / ▼ Baixa = tendência estatística (t ≥ 2 e razão de variância ≥ 1,1); ↔ vai e volta; – sem tendência. Única leitura que bateu a entrada sorteada no teste de 55 pregões (+0,2% por operação, melhor deixando correr até ~2% sem stop curto), mas ainda sem pagar o custo com folga: use como filtro, não como garantia. Lê só a partir de ~12h30 de NY.",
   todo: "JANELA: AGORA, minutos a algumas horas (day trade). A decisão do motor, já juntando TODAS as colunas: fase do movimento, tendência curta, faixa do IFR, nota de entrada, preço ao vivo (não compra caindo nem esticado) e, como dado secundário, o pêndulo do mercado. Compra só aparece com nota ≥ 55; em faixa de baixa só com nota ≥ 70. Verde = comprar, rosado = proteger (só para quem tem o ativo: subir stop, realizar ou reduzir), âmbar = aguardar, cinza = manter. Troca só após 2 barras de 5 min confirmando (⋯ = mudando). Passe o mouse na pílula para ver o porquê. Para operações de 2 a 5 dias, use a coluna Swing.",
   rank: "0 a 100: quão boa é a COMPRA agora (50 = neutro; janela de minutos a horas). Junta tudo: tendência curta 12, tendência 5/15/60 min 16, momento 12, faixa do IFR 9, exaustão baixa 10, movimento comprador 8, correção baixa 8, IFR 5 min com espaço 6, fase 6, divergência 4, pêndulo do mercado 4 (secundário), ✅ 3, preço agora 2. ≥ 70 = forte (linha realçada), 55–69 = compra possível, < 55 = o O que fazer não compra. A tabela vem ordenada por tendência curta e depois por ela. Passe o mouse no número: mostra o que ajuda e o que trava. Pesos pela teoria, sem estudo que os aprove.",
@@ -456,15 +456,19 @@ function trCell(r) {
   if (x.key === "down") return `<b class="dg-todo down">▼ Baixa</b>${t}`;
   return `<span class="dim">${x.key === "rev" ? "↔ Vai e volta" : "– Sem tendência"}</span>`;
 }
-/** Escadinha v2: 🪜 quando a regra ligou (1, 5, 15 e 30 min subindo, barras de 1 min fechadas); estrelas = 9 janelas agora. */
+/** Escadinha v2: 🪜 + hora em que ligou (1, 5, 15 e 30 min subindo, barras de 1 min fechadas); fora dela, as estrelas. */
 function escCell(r) {
   const x = r.esc;
   if (!x || (x.stars == null && !x.on)) return '<span class="dim">–</span>';
-  const st = x.stars != null ? ` ${x.stars}★` : "";
-  const when = x.onAt ? ` desde ${new Date(x.onAt * 1000).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" })} (Brasília)` : ""; // prettier-ignore
-  const mkt = x.sent ? " Ligou com o QQQ a favor (avisou)." : x.mkt === false ? " Ligou com o QQQ contra: sem aviso." : x.mkt ? " Sem aviso: menos de 30 min do anterior ou já houve 3 nesta sessão." : ""; // prettier-ignore
-  if (x.on) return `<b class="dg-todo up" title="${esc(`Subindo em 1, 5, 15 e 30 min${when}.${mkt} Estrelas = ${x.stars ?? "–"} de 9 janelas (1 min a 5 h) subindo agora. Só descreve; não é sinal de compra.`)}">🪜${st}</b>`; // prettier-ignore
-  return `<span class="dim" title="${esc(`${x.stars} de 9 janelas subindo agora. A escadinha liga quando 1, 5, 15 e 30 min sobem (barra de 1 min fechada).`)}">${x.stars}★</span>`; // prettier-ignore
+  const hm = (t) => new Date(t * 1000).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" }); // prettier-ignore
+  const stars = x.stars != null ? ` ${x.stars} de 9 janelas (1 min a 5 h) sobem agora.` : "";
+  if (x.on) {
+    const why = x.sent ? "Avisou (QQQ a favor)." : x.mkt === false ? "Sem aviso: o QQQ não subia em 30 min." : x.mkt == null ? "Sem aviso: sem barra do QQQ naquele minuto." : "Sem aviso: já avisou este ativo nesta sessão."; // prettier-ignore
+    const tip = `Subindo em 1, 5, 15 e 30 min${x.onAt ? ` desde ${hm(x.onAt)} (Brasília)` : ""}. ${why}${stars} Só descreve; não é sinal de compra.`; // prettier-ignore
+    return `<b class="dg-todo up tt" role="button" tabindex="0" title="${esc(tip)}" aria-label="${esc(tip)}">🪜${x.onAt ? ` <small>${hm(x.onAt)}</small>` : ""}</b>`; // prettier-ignore
+  }
+  const tip = `${x.stars} de 9 janelas subindo agora. A escadinha liga quando 1, 5, 15 e 30 min sobem (barra de 1 min fechada).`; // prettier-ignore
+  return `<span class="dim tt" role="button" tabindex="0" title="${esc(tip)}" aria-label="${esc(tip)}">${x.stars}★</span>`; // prettier-ignore
 }
 const ESC_OPTS = [["on", "🪜 Subindo em escadinha"], ["off", "Sem escadinha"]]; // prettier-ignore
 const FLT_COLS = { ix: "ix", esc: "esc", tr: "tr", todo: "tone", entry: "entry", div: "div", st: "st", side: "side", m1: "m1", m5: "m5", m15: "m15", m60: "m60" }; // prettier-ignore

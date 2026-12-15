@@ -118,9 +118,8 @@ export async function rsiAlertsAll(users, get, nowS = Date.now() / 1000) {
   const held = (u) =>
     (u.holdings ?? []).map((h) => String(h.sym).toUpperCase()).filter((s) => !s.includes("."));
   const want = new Map(users.map((u) => [u.id, u.cp ? rsiPushSyms(u.cp, held(u)).filter((s) => !s.includes(".")) : []])); // prettier-ignore
-  // escadinha (15/12/2026): carteira + todos os ativos das listas da Watchlist; v2 lê barras de 1 min de hoje (win=ix,
-  // metade da CPU do win=m1 de 2 dias: medido 67 × 115 ms por 40 ativos) + QQQ. Sem o pós de ontem: nada nos 30 min
-  // iniciais do pré (o app, com win=m1, pode avisar ali)
+  // escadinha (15/12/2026): carteira + todos os ativos das listas da Watchlist; v2 lê barras de 1 min (win=m1, as
+  // MESMAS do app: 2 dias, com o pós de ontem para o começo do pré) + QQQ
   const wantEsc = new Map(users.map((u) => [u.id, u.cp ? escSyms(u.cp, held(u), watchLists(u.cp)) : []])); // prettier-ignore
   const syms = [...new Set([...want.values()].flat())].slice(0, 120);
   const esyms = [...new Set([...wantEsc.values()].flat())].slice(0, 119);
@@ -132,13 +131,14 @@ export async function rsiAlertsAll(users, get, nowS = Date.now() / 1000) {
     for (let i = 0; i < a.length; i += 40) out.push(a.slice(i, i + 40));
     return out;
   };
-  // escadinha: o Yahoo publica a barra de 1 min fechada ~1 s depois da virada (medido em 15/12/2026). O cron roda no
-  // segundo :00: espera até o segundo 4 e busca já, sem esperar a barra de 5 min (antes: até 5 min + 20 s).
+  // escadinha: a barra de 1 min recém-fechada está no Yahoo para ~88% dos ativos no segundo 4 e para todos antes do 30
+  // (QA de 15/12/2026). A função envia todos os avisos juntos depois do motor intraday (segundo ~21), então buscar
+  // mais cedo não adianta a entrega: busca no segundo 18, com a barra de todos.
   const sec1 = Math.floor(nowS) % 60;
   const m1P = esyms.length
     ? (async () => {
-        if (sec1 < 4) await new Promise((r) => setTimeout(r, (4 - sec1) * 1000));
-        return Promise.all(lotsOf(esyms).map((l) => get(`api/intraday?symbols=${enc(l)}&win=ix`)));
+        if (sec1 < 18) await new Promise((r) => setTimeout(r, (18 - sec1) * 1000));
+        return Promise.all(lotsOf(esyms).map((l) => get(`api/intraday?symbols=${enc(l)}&win=m1`)));
       })()
     : Promise.resolve([]);
   // o cron roda no segundo :00 e a barra de 5 min fecha no mesmo instante: espera ~20 s para o Yahoo publicar
@@ -162,7 +162,7 @@ export async function rsiAlertsAll(users, get, nowS = Date.now() / 1000) {
   }
   const [q, m1] = await Promise.all([qP, m1P]);
   const nowE = Date.now() / 1000;
-  if (sec < 20 || sec1 < 4) nowS = Math.max(nowS, nowE);
+  if (sec < 20 || sec1 < 18) nowS = Math.max(nowS, nowE);
   const series = Object.assign({}, ...bars.map((b) => b?.series ?? {}));
   const series1 = Object.assign({}, ...m1.map((b) => b?.series ?? {}));
   const asOf = Math.min(...m1.map((b) => Date.parse(b?.fetched_at ?? "") / 1000).filter(Number.isFinite), nowE); // prettier-ignore

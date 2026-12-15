@@ -37,7 +37,8 @@ describe("escadinha v2 (1 min)", () => {
     expect(a.length).toBe(1);
     expect(a[0].key).toBe(`esc|SOXL|${escSesKey(b[0].end)}|${b[0].end}`);
     expect(a[0].key).toMatch(/2026-12-15\|open\|/);
-    expect(a[0].title).toMatch(/começando a subir/);
+    expect(a[0].title).toBe("🪜 SOXL subindo em escadinha");
+    expect(a[0].body).toMatch(/1 por sessão/);
     expect(a[0].body).toMatch(/QQQ/);
     expect(a[0].body).toMatch(/US\$ 25\.10/);
     // mesmo nascimento com o QQQ caindo: sem aviso
@@ -68,14 +69,22 @@ describe("escadinha v2 (1 min)", () => {
     expect(escTrack(s2, qUp, T0 + (top + 40) * 60).rows.at(-1).on).toBe(false);
   });
 
-  it("reaviso: só depois de desligar, ≥ 30 min, até 3 por sessão", () => {
-    // ondas de 40 min: sobe 25, cai 15 → liga/desliga várias vezes
+  it("1 aviso por sessão; nascimento com o QQQ contra não gasta o aviso; sem QQQ = desconhecido", () => {
+    // ondas de 40 min: sobe 25, cai 15 → liga/desliga várias vezes no mesmo pregão
     const px = (i) => 100 + Math.floor(i / 40) * 0.2 + ((i % 40) < 25 ? (i % 40) * 0.05 : 1.25 - ((i % 40) - 25) * 0.12); // prettier-ignore
     const s = ser(330, px);
     const tr = escTrack(s, qUp, T0 + 330 * 60);
-    const ok = tr.births.filter((b) => b.ok);
-    expect(ok.length).toBeLessThanOrEqual(ESC_CFG.maxSes);
-    for (let k = 1; k < ok.length; k++) expect(ok[k].end - ok[k - 1].end).toBeGreaterThanOrEqual(ESC_CFG.gapS); // prettier-ignore
+    expect(tr.births.length).toBeGreaterThan(1);
+    expect(tr.births.filter((b) => b.mkt && b.ok).length).toBe(ESC_CFG.maxSes);
+    // QQQ caindo no 1º nascimento e subindo depois: o aviso vai para o 2º
+    const first = tr.births[0].end;
+    const qMix = ser(330, (i) => (T0 + i * 60 + 60 <= first ? 600 - i * 0.05 : 600 - (first - T0) / 60 * 0.05 + (i - (first - T0) / 60) * 0.5)); // prettier-ignore
+    const tr2 = escTrack(ser(330, px), qMix, T0 + 330 * 60);
+    expect(tr2.births[0].mkt).toBe(false);
+    expect(tr2.births.find((b) => b.mkt && b.ok)?.end).toBeGreaterThan(first);
+    // sem barras do QQQ: mkt desconhecido (null), sem aviso
+    const tr3 = escTrack(ser(330, px), null, T0 + 330 * 60);
+    expect(tr3.births.every((b) => b.mkt === null)).toBe(true);
   });
 
   it("leitura da tabela: desatualizada (> 15 min) não liga; estrelas vêm das 5 min + preço de agora", () => {
@@ -107,7 +116,7 @@ describe("escadinha v2 (1 min)", () => {
     expect(escPushAlerts({ ...args, series1: { SOXL: s } })).toEqual([]); // sem o QQQ: sem aviso
   });
 
-  it("paridade com o estudo (E1+Fm de scripts/escadinha-study.mjs)", () => {
+  it("paridade com o estudo (E1F1 de scripts/escadinha-study.mjs)", () => {
     // passeio com tendência por trechos, pregão inteiro, mesma série no app e no estudo
     let x = 100;
     let q = 600;
@@ -127,7 +136,7 @@ describe("escadinha v2 (1 min)", () => {
       Q.t.push(T0 + i * 60);
       Q.c.push(q);
     }
-    const study = alertsOf(b, { ...Q, o: Q.c, h: Q.c, l: Q.c, v: Q.c.map(() => 1) }).out.filter((r) => r.rule === "E1" && r.fm).map((r) => b.t[r.i] + 60); // prettier-ignore
+    const study = alertsOf(b, { ...Q, o: Q.c, h: Q.c, l: Q.c, v: Q.c.map(() => 1) }).out.filter((r) => r.rule === "E1F1").map((r) => b.t[r.i] + 60); // prettier-ignore
     const app = escTrack({ t: b.t, c: b.c }, Q, T0 + n * 60).births.filter((r) => r.mkt && r.ok).map((r) => r.end); // prettier-ignore
     expect(study.length).toBeGreaterThan(0);
     expect(app).toEqual(study);
