@@ -19,8 +19,13 @@
 //   pelo nº de células (grupo × horizonte) com n ≥ 30. Desenvolvimento = 2/3 iniciais dos pregões, validação = 1/3.
 //   APROVADO = em algum horizonte, no desenvolvimento E na validação: excesso > custo, p Bonferroni < 0,05, n ≥ 30.
 //   Também: % de barras em cada decisão e trocas por ativo por pregão.
-// Uso: node scripts/pos-decide-study.mjs [--cache pasta] [--range 60d]
-import { mkdir, writeFile } from "node:fs/promises";
+// DIÁRIO de pregões novos (15/12/2026, mesmas regras, fora da amostra do estudo): `--journal` (no fechamento.yml)
+//   grava só pregões completos DEPOIS de 2026-12-14 em data/pos-decide-journal.json (registros com troca + médias de
+//   referência por ativo e data, sem duplicar) e julga o diário com summarizePos → docs/ESTUDO-DECISAO-POSICAO-NOVOS.md.
+//   Veredito só com ≥ 20 pregões (antes disso "em observação"). Não reajustar regras pelo diário sem ordem do usuário.
+// Uso: node scripts/pos-decide-study.mjs [--cache pasta] [--range 60d] [--journal]
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { nyClock, sessionInfo } from "../assets/sessions.js";
 import { rsiFramesOf } from "../assets/rsi-calc.js";
 import { rsiRead } from "../assets/rsi-scores.js";
 import { candidateState, stepState } from "../assets/rsi-state.js";
@@ -168,8 +173,87 @@ export function summarizePos(rows, refs, dates) {
   return { cells, cut, out };
 }
 
+export const JOURNAL_FROM = "2026-12-14"; // último pregão do estudo: o diário só aceita datas depois dele
+export const JOURNAL_MIN = 20;
+
+/** Acrescenta ao diário os pregões novos (só registros com troca + referências); não duplica. Puro. */
+export function addToJournal(j, rows, refs, from = JOURNAL_FROM) {
+  const out = { days: { ...(j?.days ?? {}) } };
+  let added = 0;
+  for (const [sym, byDate] of Object.entries(refs)) {
+    for (const [date, ref] of Object.entries(byDate)) {
+      if (date <= from) continue;
+      const D = (out.days[date] ??= { syms: [], refs: {}, rows: [] });
+      if (D.syms.includes(sym)) continue;
+      D.syms = [...D.syms, sym];
+      D.refs = { ...D.refs, [sym]: ref };
+      const add = rows.filter((x) => x.sym === sym && x.date === date && x.chg);
+      D.rows = [...D.rows, ...add];
+      added += add.length;
+    }
+  }
+  return { journal: out, added };
+}
+
+/** Julga o diário: mesmas regras do estudo; "em observação" com menos de JOURNAL_MIN pregões. Puro. */
+export function judgeJournal(j, min = JOURNAL_MIN) {
+  const dates = Object.keys(j.days).sort();
+  const rows = dates.flatMap((d) => j.days[d].rows);
+  const refs = {};
+  for (const d of dates)
+    for (const [s, r] of Object.entries(j.days[d].refs)) (refs[s] ??= {})[d] = r;
+  const sum = summarizePos(rows, refs, dates);
+  return { nDates: dates.length, dates: [dates[0] ?? null, dates.at(-1) ?? null], status: dates.length < min ? "em observação" : Object.values(sum.out).some((c) => c.ok) ? "aprovado" : "reprovado", ...sum }; // prettier-ignore
+}
+
+async function journalMain() {
+  const f = new URL("data/pos-decide-journal.json", ROOT);
+  let j = { days: {} };
+  try {
+    j = JSON.parse(await readFile(f, "utf8"));
+  } catch {
+    /* primeiro dia */
+  }
+  const now = nyClock(Date.now());
+  const done = (date) => date < now.date || (date === now.date && now.min >= sessionInfo(date).closeMin + 5); // prettier-ignore
+  const rows = [];
+  const refs = {};
+  for (const s of SYMS) {
+    let days;
+    try {
+      days = extSessions(await fetchBars(s, arg("--range") ?? "10d")).filter((d) => d.s.filter((x) => x === "reg").length >= 60); // prettier-ignore
+    } catch {
+      continue;
+    }
+    if (days.length < WIN) continue;
+    const r = walkPos(s, days);
+    rows.push(...r.rows);
+    refs[s] = Object.fromEntries(Object.entries(r.refs).filter(([d]) => done(d)));
+  }
+  const { journal, added } = addToJournal(j, rows, refs);
+  journal.updated = new Date().toISOString();
+  await writeFile(f, JSON.stringify(journal));
+  const v = judgeJournal(journal);
+  await writeFile(new URL("docs/ESTUDO-DECISAO-POSICAO-NOVOS.md", ROOT), journalDoc(v));
+  console.log(`diário: +${added} registros, ${v.nDates} pregões, ${v.status}`);
+}
+
+function journalDoc(v) {
+  const L = ["# Decisão por posição: validação com pregões novos", ""];
+  L.push(`Diário de \`scripts/pos-decide-study.mjs --journal\` (fechamento diário), só pregões depois de ${JOURNAL_FROM}, mesmas regras registradas do estudo (\`docs/ESTUDO-DECISAO-POSICAO.md\`). Veredito com ≥ ${JOURNAL_MIN} pregões.`, ""); // prettier-ignore
+  L.push(`- Pregões: ${v.nDates}${v.nDates ? ` (${v.dates[0]} a ${v.dates[1]})` : ""}. Status: **${v.status}**.`, ""); // prettier-ignore
+  if (!v.nDates) return L.join("\n");
+  L.push("| Decisão | Horizonte | Desenv. n | Desenv. excesso | Valid. n | Valid. excesso | Aprovado |", "|---|---|---|---|---|---|---|"); // prettier-ignore
+  for (const [k, c] of Object.entries(v.out)) {
+    const [g, h] = k.split("|");
+    L.push(`| ${NAMES[g]} | ${h === "eod" ? "fim do dia" : `${h} min`} | ${c.dev.n} | ${pc(c.dev.mean)} | ${c.val.n} | ${pc(c.val.mean)} | ${c.ok ? "✅" : "–"} |`); // prettier-ignore
+  }
+  return L.join("\n") + "\n";
+}
+
 async function main() {
   if (CACHE) await mkdir(CACHE, { recursive: true });
+  if (process.argv.includes("--journal")) return journalMain();
   const range = arg("--range") ?? "60d";
   const rows = [];
   const refs = {};

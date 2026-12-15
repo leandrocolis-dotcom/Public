@@ -40,3 +40,25 @@ describe("estudo da decisão por posição (resumo puro)", () => {
     expect(s.out["sell|30"].ok).toBe(true);
   });
 });
+
+import { addToJournal, judgeJournal } from "../scripts/pos-decide-study.mjs";
+
+describe("diário de pregões novos", () => {
+  const rows = [
+    { sym: "A", date: "2026-12-14", t: 1, key: "trim", chg: true, r: { 30: -0.01 } },
+    { sym: "A", date: "2026-12-15", t: 2, key: "trim", chg: true, r: { 30: -0.01 } },
+    { sym: "A", date: "2026-12-15", t: 3, key: "hold", chg: false, r: { 30: 0 } },
+  ];
+  const refs = { A: { "2026-12-14": { 30: [0, 1] }, "2026-12-15": { 30: [0, 1] } } };
+  it("só aceita datas depois do estudo, só trocas, sem duplicar", () => {
+    const a = addToJournal({ days: {} }, rows, refs);
+    expect(Object.keys(a.journal.days)).toEqual(["2026-12-15"]);
+    expect(a.added).toBe(1);
+    const b = addToJournal(a.journal, rows, refs);
+    expect(b.added).toBe(0);
+  });
+  it("veredito só com 20 pregões", () => {
+    const a = addToJournal({ days: {} }, rows, refs);
+    expect(judgeJournal(a.journal).status).toBe("em observação");
+  });
+});

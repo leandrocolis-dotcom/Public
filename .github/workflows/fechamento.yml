@@ -129,6 +129,10 @@ jobs:
         if: steps.gate.outputs.run == 'true'
         continue-on-error: true
         run: node scripts/rsi-silent-study.mjs
+      - name: Diário da Decisão por posição (pregões novos)
+        if: steps.gate.outputs.run == 'true'
+        continue-on-error: true
+        run: node scripts/pos-decide-study.mjs --journal
       - name: Estudo do swing de 2 a 5 pregões (IFR 2 diário)
         if: steps.gate.outputs.run == 'true'
         continue-on-error: true
@@ -173,7 +177,7 @@ jobs:
       - name: Publicar (um commit, com nova tentativa se o push colidir)
         if: always() && steps.gate.outputs.run == 'true'
         run: |
-          git add data docs/ESTUDO-SESSOES.md docs/ESTUDO-ASSERTIVIDADE-PENDULO.md docs/ESTUDO-PESOS-PENDULO.md docs/ESTUDO-VIRADA-RAPIDA.md docs/ESTUDO-IFR-SILENCIOSO.md
+          git add data docs/ESTUDO-SESSOES.md docs/ESTUDO-ASSERTIVIDADE-PENDULO.md docs/ESTUDO-PESOS-PENDULO.md docs/ESTUDO-VIRADA-RAPIDA.md docs/ESTUDO-IFR-SILENCIOSO.md docs/ESTUDO-DECISAO-POSICAO-NOVOS.md
           if git diff --cached --quiet; then echo "Nada novo."; exit 0; fi
           git config user.name "pendulo-bot"
           git config user.email "pendulo-bot@users.noreply.github.com"
