@@ -410,9 +410,9 @@ function globexOpen(now = new Date()) {
 }
 
 /**
- * Rodada própria da escadinha: passadas nos segundos 5, 20 e 35 do minuto. A barra de 1 min que acabou de fechar está
- * no Yahoo para ~88% dos ativos no segundo 4 e para todos antes do 30; a 1ª passada busca todos e avisa na hora, as
- * seguintes só buscam quem ainda não tinha a barra (barras guardadas em `st`). Para quando ninguém falta.
+ * Rodada própria da escadinha (15/12/2026): passadas nos segundos 5, 20, 35 e 50 do minuto. A 1ª busca as barras de
+ * 1 min de todos e avisa na hora; as seguintes só rebuscam quem ainda não tem a barra que acabou de fechar e negociou
+ * dela em diante (no pós a barra sai no Yahoo do segundo 4 ao 50). Barras guardadas em `st`; para quando ninguém falta.
  */
 async function escRounds(dry: boolean) {
   const st: Record<string, any> = {};
