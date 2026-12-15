@@ -138,8 +138,10 @@ export function riskPillar({ px, lossStop, alarm, pnlStop }) {
 
 /** Fechamento da última vela de 5 min abaixo do stop do dia (ifr-stop.js): só trava compra (regra 1, R2). */
 export function belowDayStop({ px, close, dayStop }) {
-  const cx = fin(close) ? close : px; // lido no FECHAMENTO da vela de 5 min (evita o ruído do tique)
-  return fin(cx) && fin(dayStop?.stop) && cx <= dayStop.stop;
+  // Vela de 5 min fechada abaixo do stop OU preço de agora no/abaixo dele (QA 15/12: a tela mostrava
+  // "stop do dia X" com o preço já abaixo de X). Só trava compra; nunca manda vender.
+  if (!fin(dayStop?.stop)) return false;
+  return (fin(close) && close <= dayStop.stop) || (fin(px) && px <= dayStop.stop);
 }
 
 const MATRIX = {
@@ -240,11 +242,13 @@ export function posDecide(x, cfg = POS_CFG) {
  * semana). `mem` = { shown, cand, n, bar, at, cs } por ativo.
  */
 export function steadyPos(mem, d, bar, now = Date.now(), cfg = POS_CFG) {
-  const fresh = { shown: d.key, cand: null, n: 0, bar, at: now, cs: null };
-  if (!mem?.shown || d.urgent || d.key === "none" || mem.shown === "none" || bar == null) return { show: d, pending: null, mem: fresh }; // prettier-ignore
-  if (d.key === mem.shown) return { show: d, pending: null, mem: { ...fresh, at: mem.at ?? now } };
-  if (bar === mem.bar && now - (mem.at ?? now) <= cfg.settleMs)
-    return { show: d, pending: null, mem: fresh };
+  // `at` = 1ª leitura (abertura do app / dado parcial): fixa, nunca renovada por uma troca (QA 15/12:
+  // renovar a cada troca deixava add↔hold piscar sem limite dentro da mesma vela).
+  const at = mem?.at ?? now;
+  const fresh = { shown: d.key, cand: null, n: 0, bar, at, cs: null };
+  if (!mem?.shown || mem.shown === "none" || bar == null) return { show: d, pending: null, mem: { ...fresh, at: now } }; // prettier-ignore
+  if (d.urgent || d.key === "none" || d.key === mem.shown) return { show: d, pending: null, mem: fresh }; // prettier-ignore
+  if (bar === mem.bar && now - at <= cfg.settleMs) return { show: d, pending: null, mem: fresh };
   const same = mem.cand === d.key;
   const n = same ? mem.n + (bar !== mem.bar ? 1 : 0) : 1;
   const cs = same && mem.cs != null ? mem.cs : now;

@@ -63,7 +63,10 @@ describe("pilar Risco (precedência)", () => {
     );
   });
   it("stop do dia lê o fechamento da vela, não o tique", () => {
-    expect(belowDayStop({ px: 96, close: 98, dayStop: { stop: 97 } })).toBe(false);
+    expect(belowDayStop({ px: 98, close: 98, dayStop: { stop: 97 } })).toBe(false);
+    // QA 2ª rodada: preço de agora no/abaixo do stop também conta (a tela mostrava o stop acima do preço)
+    expect(belowDayStop({ px: 96, close: 98, dayStop: { stop: 97 } })).toBe(true);
+    expect(belowDayStop({ px: 97, close: 98, dayStop: { stop: 97 } })).toBe(true);
     expect(belowDayStop({ px: 98, close: 96.5, dayStop: { stop: 97 } })).toBe(true);
   });
   it("abaixo do stop do dia só trava compra, sem alerta de risco", () => {
@@ -196,6 +199,15 @@ describe("histerese", () => {
     const r0 = steadyPos(null, add, 1000, T);
     const sell = posDecide(base({ px: 80, lossStop: 85 }));
     expect(steadyPos(r0.mem, sell, 1000, T + 1000).show.key).toBe("sell");
+  });
+  it("QA 2ª rodada: troca confirmada não reabre a janela de 90 s (add↔hold não pisca)", () => {
+    let r = steadyPos(null, hold, 1000, T);
+    r = steadyPos(r.mem, add, 1300, T + 300_000);
+    r = steadyPos(r.mem, add, 1600, T + 600_000);
+    expect(r.show.key).toBe("add");
+    r = steadyPos(r.mem, hold, 1600, T + 630_000);
+    expect(r.show.key).toBe("add");
+    expect(r.pending).toBe("Manter");
   });
   it("QA falha 5: dados chegando ao abrir a tela (mesma vela, < 90 s) trocam na hora", () => {
     const r0 = steadyPos(null, hold, 1000, T);
