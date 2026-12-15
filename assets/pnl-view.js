@@ -52,6 +52,12 @@ function equityNow(store) {
   return { eq: equityOf(state.valuation, cash), cashFrom: fin(cashBtg) ? "BTG" : fin(store.cfg?.cash) ? "informado" : "sem caixa" }; // prettier-ignore
 }
 
+/** Base do dia: carteira do fim do dia anterior ao fechamento oficial + caixa (prevPhoto com cotações). */
+function basePhoto(store, date) {
+  const { eq } = equityNow(store);
+  return prevPhoto(state.brokerDaily, date, { quotes: state.live?.quotes ?? {}, holdings: state.portfolio?.holdings, cash: eq?.cash }); // prettier-ignore
+}
+
 let lastSave = 0;
 /** Chamado a cada nova avaliação da carteira: grava o dia (no máx. a cada 30 s) e avisa uma vez ao bater. */
 export function trackPnl(now = Date.now()) {
@@ -63,7 +69,7 @@ export function trackPnl(now = Date.now()) {
   const { eq } = equityNow(store);
   if (!eq || !(eq.now > 0)) return;
   const before = store[date];
-  const rec = updateDay(before, eq, store.cfg, now, prevPhoto(state.brokerDaily, date));
+  const rec = updateDay(before, eq, store.cfg, now, basePhoto(store, date));
   const fresh = (rec.hitAt && !before?.hitAt) || (rec.lossAt && !before?.lossAt);
   if (!fresh && now - lastSave < 30_000 && before) return;
   lastSave = now;
@@ -87,7 +93,7 @@ export function pnlHead(now = Date.now()) {
   const { date } = nyClock(now);
   const { eq } = equityNow(store);
   const open = sessionInfo(date).open;
-  const live = open && eq ? updateDay(store[date], eq, pnlCfg(store.cfg), now, prevPhoto(state.brokerDaily, date)) : store[date]; // prettier-ignore
+  const live = open && eq ? updateDay(store[date], eq, pnlCfg(store.cfg), now, basePhoto(store, date)) : store[date]; // prettier-ignore
   const st = dayStatus(live);
   return st && fin(st.pnl)
     ? { pnl: st.pnl, pct: st.pct, eq: live.last, stop: st.state === "perda" }
@@ -129,9 +135,7 @@ export function viewPnl() {
   const open = sessionInfo(date).open;
   const { eq, cashFrom } = equityNow(store);
   const live =
-    open && eq
-      ? updateDay(store[date], eq, cfg, now, prevPhoto(state.brokerDaily, date))
-      : store[date];
+    open && eq ? updateDay(store[date], eq, cfg, now, basePhoto(store, date)) : store[date];
   const st = dayStatus(live);
   const days = dayList({ ...store, ...(live && open ? { [date]: live } : {}) });
   const L = longRun(days);
@@ -144,7 +148,7 @@ export function viewPnl() {
           <div class="pnl-big ${tone(st.pnl)}">${sUsd(st.pnl)} <small>${sPct(st.pct)}</small></div></div>
           <div class="pnl-goal"><span class="dim">Meta ${sPct(live.targetPct)} = ${usd(st.target, 0)}</span><b>${st.state === "operando" ? (st.left > 0 ? `faltam ${usd(st.left, 0)}` : "") : ""}</b></div></div>
         ${bar(st)}
-        <div class="pnl-kpis pnl-split"><div title="Posição atual a preço ao vivo (pré/pós incluídos) + caixa da conta."><span class="dim">Patrimônio agora</span><b>${usd(live.last)}</b></div><div title="Base do dia: patrimônio do exterior na foto diária do BTG do pregão anterior (gravada às 23h59 de Brasília). Sem foto, a 1ª leitura do dia; ou a base digitada."><span class="dim">− base (${st.baseFrom === "foto" ? `foto de ${brDate(live.photoDay)}` : esc(st.baseFrom)})</span><b>${usd(live.start)}</b></div>${live.flow ? `<div><span class="dim">− aportes do dia</span><b>${sUsd(live.flow)}</b></div>` : ""}<div><span class="dim">= P&L do dia</span><b class="${tone(st.pnl)}">${sUsd(st.pnl)}</b></div></div>
+        <div class="pnl-kpis pnl-split"><div title="Posição atual a preço ao vivo (pré/pós incluídos) + caixa da conta."><span class="dim">Patrimônio agora</span><b>${usd(live.last)}</b></div><div title="Base do dia: carteira da última foto diária do BTG antes de hoje, reavaliada pelo FECHAMENTO OFICIAL do pregão anterior, + caixa da foto. Sem foto, a carteira atual ao fechamento anterior; ou a base digitada."><span class="dim">− base (${st.baseFrom === "foto" ? `fechamento anterior${live.photoDay ? ` · carteira de ${brDate(live.photoDay)}` : ""}` : esc(st.baseFrom)})</span><b>${usd(live.start)}</b></div>${live.flow ? `<div><span class="dim">− aportes do dia</span><b>${sUsd(live.flow)}</b></div>` : ""}<div><span class="dim">= P&L do dia</span><b class="${tone(st.pnl)}">${sUsd(st.pnl)}</b></div></div>
         ${
           st.state === "meta"
             ? `<div class="pnl-stop ok">🎯 <b>Meta batida às ${clock(live.hitAt)}. PARE de operar hoje</b> e proteja o lucro: zere ou trave (stop no lucro) o que foi day trade.${st.giveBack > 0 ? ` <span class="warn-txt">Já devolveu ${usd(st.giveBack, 0)} depois de bater.</span>` : ""}</div>` // prettier-ignore
@@ -175,7 +179,7 @@ export function viewPnl() {
   const posCard = `<div class="card"><h3>Conta agora</h3>
     <div class="pnl-kpis"><div><span class="dim">Patrimônio</span><b>${usd(eq?.now, 0)}</b></div><div><span class="dim">Investido</span><b>${usd(eq?.invested, 0)}</b></div><div><span class="dim">Caixa (${esc(cashFrom)})</span><b>${usd(eq?.cash, 0)}</b></div><div><span class="dim">Posições no dia</span><b class="${tone(eq?.posDayPL)}">${sUsd(eq?.posDayPL, 0)}</b></div></div>
     ${rows ? `<div class="tw"><table class="nostk pnl-pos"><thead><tr><th>Ativo</th><th class="num">Qtd</th><th class="num">Preço</th><th class="num">Valor</th><th class="num">Dia US$</th><th class="num">Dia %</th></tr></thead><tbody>${rows}</tbody></table></div>` : ""}
-    <p class="note">P&L do dia = patrimônio agora (posição atual a preço ao vivo + caixa) − patrimônio da foto do BTG do dia anterior − aportes. Meta e limite de perda usam esse mesmo número: sobe e desce com a valorização e a desvalorização dos ativos, o que você comprou ou vendeu no dia já está dentro. Atualize a carteira (BTG Trader, ✎ ou foto do BTG) depois de operar para a posição e o caixa ficarem certos. "Dia US$" por ativo é só referência (preço × fechamento anterior).</p></div>`; // prettier-ignore
+    <p class="note">P&L do dia = patrimônio agora (posição atual a preço ao vivo + caixa) − patrimônio no fechamento do dia anterior (carteira da última foto do BTG ao preço de fechamento oficial + caixa) − aportes. Meta e limite de perda usam esse mesmo número: sobe e desce com a valorização e a desvalorização dos ativos, o que você comprou ou vendeu no dia já está dentro. Atualize a carteira (BTG Trader, ✎ ou foto do BTG) depois de operar para a posição e o caixa ficarem certos. "Dia US$" por ativo é só referência (preço × fechamento anterior).</p></div>`; // prettier-ignore
 
   const longCard = !L
     ? `<div class="card"><h3>Longo prazo</h3><p class="dim">O placar começa no 1º pregão gravado. Deixe o app aberto em algum momento de cada pregão (ele grava sozinho).</p></div>` // prettier-ignore

@@ -56,8 +56,33 @@ export function mergeQuote(cur, q, mode = "strict") {
   const pick = (keep) =>
     Object.fromEntries(Object.entries(q).filter(([k]) => PRICE_KEYS.has(k) === keep));
   if (olderQuote(q, cur)) return mode === "rest" ? { ...cur, ...pick(false) } : cur;
+  if (mode !== "price" && cur && streamFresher(cur, q)) {
+    // pacote do robô com hora igual/pouco à frente do negócio do streamer, mas preço de antes: a hora do
+    // Yahoo REST pode andar sem negócio novo. Mantém o preço do streamer e leva o resto (QA 14/12/2026).
+    const keep = { p: cur.p, t: cur.t, st: cur.st };
+    if (Number.isFinite(cur.sx)) Object.assign(keep, { xp: cur.xp, xt: cur.xt, xk: cur.xk, xc: cur.xc, sx: cur.sx }); // prettier-ignore
+    return { ...cur, ...q, ...keep };
+  }
   // recarga: a busca nova (cur) tem fechamento anterior/volume certos; de q (base antiga) só o preço mais novo
-  return mode === "price" ? { ...cur, ...pick(true) } : { ...cur, ...q };
+  if (mode !== "price") return { ...cur, ...q };
+  // recarga: só o que de fato é mais novo (pregão por `t`, pré/pós por `xt`); nunca um pré já vencido
+  const out = { ...cur };
+  if (q.t > cur.t) Object.assign(out, { p: q.p, t: q.t });
+  if (Number.isFinite(q.xt) && !(q.xt <= cur.xt) && q.xt > out.t)
+    Object.assign(out, { xp: q.xp, xt: q.xt, xk: q.xk, xc: q.xc });
+  return out;
+}
+
+/** Janela (s) em que o negócio do streamer vale mais que o pacote do robô (robô chega ~5 s depois). */
+export const STREAM_GRACE_S = 10;
+
+/** `cur` traz negócio do streamer (st/sx) e `q` (robô) não é claramente posterior a ele? */
+export function streamFresher(cur, q) {
+  const near = (s, t) => Number.isFinite(s) && Number.isFinite(t) && t <= s + STREAM_GRACE_S;
+  // q do próprio streamer (traz st/sx) nunca é barrado: só o pacote do robô
+  const reg = !Number.isFinite(q.st) && near(cur.st, q.t) && q.t >= cur.t && q.p !== cur.p;
+  const ext = !Number.isFinite(q.sx) && near(cur.sx, q.xt) && q.xt >= cur.xt && q.xp !== cur.xp;
+  return reg || ext;
 }
 
 /** A cotação `q` é mais velha que `cur` (hora do pregão; empate = hora do pré/pós)? */
@@ -80,6 +105,7 @@ export function olderQuote(q, cur) {
 export function mergeLive(prev, msg, mode = "strict") {
   if (!msg?.quotes || !(msg.count > 0)) return null;
   if (
+    mode !== "price" && // recarga: a base antiga pode ter preço do streamer mais novo que o pacote dela
     prev?.fetched_at &&
     msg.fetched_at &&
     Date.parse(msg.fetched_at) <= Date.parse(prev.fetched_at)
@@ -91,9 +117,19 @@ export function mergeLive(prev, msg, mode = "strict") {
   const quotes = { ...(prev?.quotes ?? {}) };
   for (const [s, q] of Object.entries(msg.quotes))
     quotes[s] = quotes[s] ? mergeQuote(quotes[s], q, mode) : q;
-  const missing = (msg.missing ?? []).filter((s) => !quotes[s]);
+  const missing = ((mode === "price" && prev ? prev.missing : msg.missing) ?? []).filter((s) => !quotes[s]); // prettier-ignore
+  // recarga: carimbo, erros e faltantes são os da busca fresca (prev), não os da base antiga (QA 5, 14/12/2026)
+  const meta =
+    mode === "price" && prev
+      ? {
+          ...msg,
+          ...prev,
+          errors: prev.errors,
+          fetched_at: [prev.fetched_at, msg.fetched_at].filter(Boolean).sort().at(-1),
+        }
+      : msg;
   return {
-    ...msg,
+    ...meta,
     quotes,
     missing,
     count: Object.keys(quotes).length,

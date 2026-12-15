@@ -111,6 +111,7 @@ import {
 import { fetchSnapshot, touchDemand } from "./cloud.js";
 import { liveChanged, mergeQuotes, snapshotUsable } from "./live-feed.js";
 import { STREAM_CFG, startYahooStream } from "./yahoo-stream.js";
+import { WB_CFG, startWebullPoll } from "./webull-poll.js";
 import { demandSyms, setTouch } from "./quote-hub.js";
 import { makeLiveRefresh } from "./live-refresh.js";
 import { sealLabel } from "./status-issues.js";
@@ -137,7 +138,7 @@ function headCaps(sess) {
   const pend = pendHeadHtml(state.flow, state.live?.quotes, sess);
   const p = state.valuation ? pnlHead() : null;
   const pnl = p
-    ? `<button type="button" class="hd-cap pnl-cap ${p.pnl > 0 ? "up" : p.pnl < 0 ? "dn" : ""}" data-tab="pnl" title="P&L de hoje da carteira do exterior (patrimônio agora − foto do BTG do dia anterior). Toque para abrir o P&L."><small>Exterior</small> <b>${usdS(p.pnl, 0)}</b> <small>${pctS(p.pct, 2)}</small></button>` // prettier-ignore
+    ? `<button type="button" class="hd-cap pnl-cap ${p.pnl > 0 ? "up" : p.pnl < 0 ? "dn" : ""}" data-tab="pnl" title="P&L de hoje do exterior: ${usdS(p.pnl, 0)} (${pctS(p.pct, 2)}) = saldo agora − saldo no fechamento anterior. Toque para abrir o P&L."><b>${usdS(p.pnl, 0)}</b> <small>${pctS(p.pct, 2)}</small></button>` // prettier-ignore
     : "";
   return pend + pnl;
 }
@@ -156,12 +157,11 @@ function renderFreshness() {
   const src = state.live
     ? `${state.feedDeferred ? "tempo real" : "ao vivo"} · ${state.live.count}${state.live.total ? `/${state.live.total}` : ""} cotações`
     : `arquivo publicado${state.liveError ? " (ao vivo indisponível)" : ""}`;
+  const tip = `${at ? `Cotação de ${fmtDT(at)} (Brasília) · ${ago(at)}. ` : ""}Fonte: ${src}.`;
   document.getElementById("freshness").innerHTML =
-    `<span class="pill ${f.level}${f.level === "ok" && sess === "closed" ? " closed" : ""}">${esc(sealLabel(f, sess, { mode: state.mode, live: !!state.live }))}</span>${
-      at
-        ? `<span class="fresh-at"><span class="fresh-lb">Cotação de </span><b>${fmtDT(at)}</b><span class="fresh-tz"> (Brasília)</span> · ${ago(at)}</span>`
-        : ""
-    }<span class="fresh-caps">${lagHtml()}${headCaps(sess)}</span><span class="muted fresh-src">${esc(src)}</span>${state.mode === "off" && sess === "open" ? `<span class="pill warn" title="Preços de pré/pós-mercado e futuros como proxy">Off market</span>` : ""}<span id="countdown" class="muted"></span>`;
+    `<span class="pill ${f.level}${f.level === "ok" && sess === "closed" ? " closed" : ""}" title="${esc(tip)}">${esc(sealLabel(f, sess, { mode: state.mode, live: !!state.live }))}</span>${
+      at ? `<span class="fresh-at" title="${esc(tip)}"><b>${fmtDT(at)}</b> · ${ago(at)}</span>` : ""
+    }<span class="fresh-caps">${lagHtml()}${headCaps(sess)}</span>${state.mode === "off" && sess === "open" ? `<span class="pill warn" title="Preços de pré/pós-mercado e futuros como proxy">Off</span>` : ""}<span id="countdown" class="muted" hidden></span>`;
 
   // Avisos sempre visíveis enquanto houver problema (o intradiário é sensível a atraso).
   const msgs = [];
@@ -226,6 +226,18 @@ const RENDER_GAP = 350;
 let rPending = false;
 let lastRender = 0;
 const USER_EVENTS = new Set(["click", "input", "change", "keydown", "submit", "pointerup", "touchend"]); // prettier-ignore
+// custo médio (ms) de contas + tela a cada preço novo: o streamer do PC espaça as aplicações para gastar
+// no máximo ~1/STREAM_LOAD do processador (máquina rápida = preço mais cedo; lenta = mais espaçado)
+let paintCost = 120;
+let feedMs = 0; // contas do último preço ainda sem tela
+const noteCost = (ms) => {
+  const all = ms + feedMs;
+  feedMs = 0;
+  if (Number.isFinite(all) && all >= 0) paintCost = paintCost * 0.8 + all * 0.2;
+};
+const STREAM_LOAD = 10;
+const streamGap = () => Math.min(1_500, Math.max(400, STREAM_LOAD * paintCost));
+
 function scheduleRender() {
   // pedido de dentro de um toque/digitação do usuário: desenha na hora (sem atraso perceptível)
   const ev = globalThis.event;
@@ -237,7 +249,10 @@ function scheduleRender() {
   setTimeout(() => {
     if (!rPending) return; // um render() direto já desenhou
     rPending = false;
-    if (!document.hidden) render({ bg: true });
+    if (document.hidden) return;
+    const t0 = performance.now();
+    render({ bg: true });
+    noteCost(performance.now() - t0);
   }, wait);
 }
 
@@ -856,11 +871,13 @@ function applyStream(patch) {
   const moved = Object.keys(patch).some((s) => full[s].p !== prev[s]?.p || full[s].xp !== prev[s]?.xp); // prettier-ignore
   state.liveRaw = next;
   if (!moved) return; // só a hora andou (mesmo preço): não refaz contas nem tela (CPU do celular, QA 14/12/2026)
+  const t0 = performance.now();
   try {
     rebuild({ fromFeed: true });
   } catch {
     return;
   }
+  feedMs += performance.now() - t0;
   const typing = document.activeElement?.closest?.("#view input, #view textarea, #view select");
   if (!document.hidden && !typing) scheduleRender();
 }
@@ -1109,12 +1126,20 @@ startFeed({
 // celular (toque): aplica a cada 3 s em vez de 1,5 s; cada aplicação refaz contas e tela (QA 14/12/2026)
 const coarseTouch = globalThis.matchMedia?.("(pointer: coarse)")?.matches;
 hooks.ystream = startYahooStream({
-  cfg: coarseTouch ? { ...STREAM_CFG, flushMs: 3_000 } : STREAM_CFG,
+  cfg: coarseTouch ? { ...STREAM_CFG, flushMs: 3_000 } : { ...STREAM_CFG, gapMs: streamGap },
   syms: () => demandSyms(Date.now(), heldSyms()),
   quotes: () => state.liveRaw?.quotes ?? {},
   wanted: () =>
     feedWanted() && feedSession(Date.now(), usSession) !== "night" && state.prefs.ystream !== 0,
   onPatch: applyStream,
+});
+// Webull no aparelho (negócio → aparelho ~0,8 s × ~1,2–2,5 s do Yahoo, 14/12/2026): mesma fila do streamer
+hooks.wbpoll = startWebullPoll({
+  cfg: WB_CFG, // 1 s também no celular: consulta é leve; o redesenho segue limitado pelo streamer (3 s)
+  syms: () => demandSyms(Date.now(), heldSyms()),
+  wanted: () =>
+    feedWanted() && feedSession(Date.now(), usSession) !== "night" && state.prefs.wbpoll !== 0,
+  inject: (ticks) => hooks.ystream?.inject?.(ticks),
 });
 // telas que pedem cotação à central avisam presença com os ativos visíveis (viram camada quente no servidor)
 setTouch((syms) => touchDemand({ syms, tab: state.prefs.tab }));

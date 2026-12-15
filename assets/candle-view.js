@@ -3,7 +3,8 @@
 // ifrPosition, mesma conta da aba IFR) e as velas de 1, 5, 30 e 60 min (candle-read.js + mtfa.js), recolhidas abaixo.
 // Descrição do que está acontecendo, não sinal (padrões reprovados como previsão: docs/ESTUDO-CANDLES-REVERSAO.md).
 import { barsKey, seriesAnywhere, useBars } from "./bars-hub.js";
-import { CONTROL, FRAMES, buildFrames, levels, readFrame, toneOf } from "./candle-read.js";
+import { CONTROL, DAY_FRAME, FRAMES, buildFrames, dayFrame, levels, openOf, readFrame, toneOf } from "./candle-read.js"; // prettier-ignore
+import { fetchJSON } from "./net.js";
 import {
   BAND_TXT,
   MTFA_CFG,
@@ -64,6 +65,7 @@ function seriesFor(syms, win) {
 
 const pctS = (x, d = 2) => (x == null ? "–" : pctF(x, d));
 const pxS = (x) => (x == null ? "–" : num(x, x >= 1000 ? 0 : x >= 10 ? 2 : 3));
+const ddmm = (t) => new Date(t * 1000).toLocaleDateString("pt-BR", { timeZone: "America/New_York", day: "2-digit", month: "2-digit" }); // prettier-ignore
 const hhmm = (t) => new Date(t * 1000).toLocaleTimeString("pt-BR", { timeZone: "America/New_York", hour: "2-digit", minute: "2-digit" }); // prettier-ignore
 const SES = { pre: "pré", post: "pós", reg: "", night: "noite" };
 
@@ -223,15 +225,29 @@ function rsiLine(r) {
 
 function frameCell(f, cd, r, px, a) {
   const main = f.id === "m5";
-  const head = `<div class="cv-fh"><b>${f.label}</b> <small class="mt-role">${ROLE[f.id]}</small>${r?.ok ? `<small>fechada ${hhmm(r.t)}${SES[r.last.s] ? ` · ${SES[r.last.s]}` : ""}</small>` : ""}</div>`; // prettier-ignore
-  const cls = `cv-f${main ? " mt-main" : ""}`;
-  if (!r) return `<div class="${cls}">${head}${miniSvg(cd)}<p class="muted">carregando…</p></div>`;
+  const day = f.id === "d1";
+  const when = !r?.ok ? "" : day ? `fechada ${ddmm(r.t)}` : `fechada ${hhmm(r.t)}${SES[r.last.s] ? ` · ${SES[r.last.s]}` : ""}`; // prettier-ignore
+  const head = `<div class="cv-fh"><b>${f.label}</b> <small class="mt-role">${ROLE[f.id] ?? "Contexto de vários dias (fora do score)"}</small>${when ? `<small>${when}</small>` : ""}</div>`; // prettier-ignore
+  const cls = `cv-f${main ? " mt-main" : ""}${day ? " cv-day1" : ""}`;
+  if (!r) return `<div class="${cls}">${head}${miniSvg(cd)}<p class="muted">${day && a.d1done ? "sem velas diárias na fonte" : "carregando…"}</p></div>`; // prettier-ignore
   const now = r.now ? `<p class="cv-now mt-prov ${r.now.chg > 0 ? "up" : r.now.chg < 0 ? "dn" : ""}">Provisória: ${r.now.chg > 0 ? `alta ${pctS(r.now.chg)}` : r.now.chg < 0 ? `baixa ${pctS(r.now.chg)}` : "sem variação"}</p>` : ""; // prettier-ignore
   if (!r.ok) return `<div class="${cls}">${head}${miniSvg(cd)}<p class="muted">${esc(r.reason)}</p>${now}</div>`; // prettier-ignore
   const lv = levels(cd, px);
   const vr = r.volRel != null ? ` · RVOL vela ${num(r.volRel, 1)}x` : "";
   const lvTxt = lv ? `<p class="mt-lv"><span class="up">compra &gt; ${pxS(lv.r)}</span> · <span class="dn">venda &lt; ${pxS(lv.s)}</span></p>` : ""; // prettier-ignore
-  return `<div class="${cls}">${head}${miniSvg(cd)}<p class="cv-ctl ${toneOf(r.ctl)}">${SIGTXT(a.sig[f.id])} · ${CONTROL[r.ctl]}</p><p class="cv-txt">${esc(r.text)} · ${STRUCT[r.struct]}${vr}</p>${rsiLine(a.rsis[f.id])}${lvTxt}${now}</div>`; // prettier-ignore
+  return `<div class="${cls}">${head}${miniSvg(cd)}<p class="cv-ctl ${toneOf(r.ctl)}">${SIGTXT(a.sig[f.id])} · ${CONTROL[r.ctl]}</p><p class="cv-txt">${esc(r.text)} · ${STRUCT[r.struct]}${vr}</p>${cdlLine(r)}${rsiLine(a.rsis[f.id])}${lvTxt}${now}</div>`; // prettier-ignore
+}
+
+/** Padrões TA-Lib da última vela fechada (ex. "Martelo ▲ após queda · Harami cruz ▲"). */
+function cdlLine(r) {
+  if (!r?.cdl?.length) return `<p class="cv-cdl muted small" title="Nenhum dos 32 padrões da TA-Lib termina nesta vela fechada">Padrão: nenhum</p>`; // prettier-ignore
+  const one = (p) => {
+    const arrow = p.dir > 0 ? "▲" : p.dir < 0 ? "▼" : "◆";
+    const tone = p.dir > 0 ? "up" : p.dir < 0 ? "dn" : "";
+    const tip = `${p.ta}${p.strict === 80 ? " (versão menos estrita: uma ponta igual)" : ""} · ${p.ctx}`;
+    return `<span class="${tone}" title="${esc(tip)}">${esc(p.name)} ${arrow}</span>`;
+  };
+  return `<p class="cv-cdl small">Padrão: ${r.cdl.slice(0, 3).map(one).join(" · ")} <span class="muted">${esc(r.cdl[0].ctx)}</span></p>`; // prettier-ignore
 }
 
 function mapHtml(a) {
@@ -415,6 +431,7 @@ function bindOnce() {
     (e) => {
       const d = e.target;
       if (!d.matches?.("details.mt-more[data-k]")) return;
+      // todos fechados por padrão (14/12/2026: a decisão vem primeiro; padrões de vela recolhidos)
       if (d.open) openSet.add(d.dataset.k);
       else openSet.delete(d.dataset.k);
     },
@@ -459,7 +476,41 @@ function bindOnce() {
 }
 
 const HELP =
-  "Análise em múltiplos tempos (60 → 30 → 5 → 1 min). Cada tempo é classificado pela leitura das velas FECHADAS (forte/leve compra, neutro, leve/forte venda). Score = 60 min × 25 + 30 min × 30 + 5 min × 35 + 1 min × 10 (−100 a +100): mede direção, não chance de acerto. Alinhamento = |score| ÷ soma das contribuições. Cenários são condicionais (se… então…), qualidade do setup 0–100 por lado. Regras registradas em 14/12/2026, sem backtest ainda: modo sombra. Material educativo, não é recomendação.";
+  "Análise em múltiplos tempos (60 → 30 → 5 → 1 min). Cada tempo é classificado pela leitura das velas FECHADAS (forte/leve compra, neutro, leve/forte venda). Score = 60 min × 25 + 30 min × 30 + 5 min × 35 + 1 min × 10 (−100 a +100): mede direção, não chance de acerto. Alinhamento = |score| ÷ soma das contribuições. Cenários são condicionais (se… então…), qualidade do setup 0–100 por lado. Padrões: os 32 principais da TA-Lib (mesmas regras e parâmetros, conferidos barra a barra contra o pacote oficial), só na vela FECHADA; ▲ altista, ▼ baixista, ◆ indecisão; contexto = movimento das 5 velas anteriores. Padrões de vela foram reprovados como previsão no estudo do app: é descrição, não sinal. Regras registradas em 14/12/2026, sem backtest ainda: modo sombra. Material educativo, não é recomendação.";
+
+/** Velas diárias (1 ano com abertura/máxima/mínima) da carteira, uma busca por dia em lotes de 40. */
+const dayData = { key: "", series: {}, loading: false, failAt: 0 };
+function dailyFor(syms, now) {
+  const key = `${new Date(now).toISOString().slice(0, 10)}|${[...syms].sort().join(",")}`;
+  // falha de rede: tenta de novo em 60 s (antes marcava o dia como buscado e o Diário ficava "carregando…")
+  const due = dayData.key !== key && !dayData.loading && now - dayData.failAt > 60_000;
+  if (due && typeof window !== "undefined") {
+    dayData.loading = true;
+    const lots = [];
+    for (let i = 0; i < syms.length; i += 40) lots.push(syms.slice(i, i + 40));
+    Promise.all(
+      lots.map((l) =>
+        fetchJSON(`api/history?symbols=${encodeURIComponent(l.join(","))}&range=1y&ohlc=1`, {
+          bg: true,
+        }).catch(() => null),
+      ),
+    ) // prettier-ignore
+      .then((js) => {
+        if (!js.some((j) => j?.series)) {
+          dayData.failAt = Date.now();
+          return;
+        }
+        dayData.series = Object.assign({}, ...js.map((j) => j?.series ?? {}));
+        dayData.key = key;
+        dayData.failAt = 0;
+      })
+      .finally(() => {
+        dayData.loading = false;
+        rerender();
+      });
+  }
+  return { ...dayData, done: dayData.key === key };
+}
 
 /** Tela da aba Velas. */
 export function viewCandles(now = Date.now()) {
@@ -471,6 +522,7 @@ export function viewCandles(now = Date.now()) {
   const refs = [...new Set(syms.flatMap((s) => UNDERLYING[s]?.refs ?? []))];
   const c1 = seriesFor(syms, "c1");
   const m5 = seriesFor(syms, "rsix");
+  const day1 = dailyFor(syms, now);
   if (typeof window !== "undefined")
     fetchQuotes([...syms, ...refs], { id: "candles", ttl: 30_000 }).then((x) => x?.fetched && rerender()).catch(() => {}); // prettier-ignore
   const quoteChg = (s) => {
@@ -488,6 +540,13 @@ export function viewCandles(now = Date.now()) {
     const reads = Object.fromEntries(FRAMES.map((f) => [f.id, fr[f.id] ? readFrame(fr[f.id]) : null])); // prettier-ignore
     const px = lp?.px ?? row.price;
     const a = analyze({ sym, fr, reads, px, chg: row.dayPLPct, now, quoteChg });
+    // diário: mesma leitura das velas, só descrição (fora do score, dos cenários e dos alertas)
+    const q = hubQuote(sym);
+    fr.d1 = dayFrame(day1.series[sym], q, q?.t ? openOf(fr.m5 ?? m5.series[sym], new Date(q.t * 1000).toLocaleDateString("en-CA", { timeZone: "America/New_York" })) : null, ses === "open", now); // prettier-ignore
+    reads.d1 = fr.d1 ? readFrame(fr.d1) : null;
+    a.sig.d1 = signalOf(reads.d1);
+    a.rsis.d1 = fr.d1 ? rsiRead(fr.d1, reads.d1?.unit) : null;
+    a.d1done = day1.done;
     const ifr = ifrPosition(sym, m5.series[sym] ?? seriesAnywhere(sym, "rsix"), seriesAnywhere(sym, "m1") ?? c1.series[sym], now); // prettier-ignore
     const d = decideRow(row, a, ifr, pnlStop);
     return { row, lp, fr, reads, a, d };
@@ -498,22 +557,34 @@ export function viewCandles(now = Date.now()) {
   const cards = list.map(({ row, lp, fr, reads, a, d }) => {
     const sym = row.sym;
     const day = row.dayPLPct;
-    const cells = ORD_FR.map((f) => frameCell(f, fr[f.id], reads[f.id], a.px, a)).join("");
+    const cells = [DAY_FRAME, ...ORD_FR].map((f) => frameCell(f, fr[f.id], reads[f.id], a.px, a)).join(""); // prettier-ignore
     const upd = lp?.at ? hhmm(lp.at) : "–";
     const diagA = `<div class="mt-diag"><span><small>Tendência estrutural</small><b class="${toneV(a.sig.m60)}">${SIGTXT(a.sig.m60)}</b></span><span><small>Viés operacional</small><b class="${toneV(a.score)}">${esc(BAND_TXT[a.band])}</b></span><span><small>Momentum imediato</small><b class="${toneV(a.sig.m1)}">${SIGTXT(a.sig.m1)}</b></span><span><small>Alinhamento</small><b>${esc(a.align.label)}</b></span><span><small>Condição</small><b>${esc(a.sc.text)}</b></span></div><p class="mt-txt">${esc(diagnosis(a))}</p>`; // prettier-ignore
     const ifrTxt = d.ifr?.todo?.label ? `<p class="pd-ifr muted small" data-keep>${TAG("IFR")} ${esc(d.ifr.todo.label)}${Number.isFinite(d.ifr.rank?.score) ? ` · nota ${Math.round(d.ifr.rank.score)}` : ""}${d.ifr.band?.label ? ` · ${esc(d.ifr.band.label)}` : ""} ${TAG("Velas")} ${esc(BAND_TXT[a.band])} · score ${a.score > 0 ? "+" : ""}${num(a.score, 0)}</p>` : ""; // prettier-ignore
     return `<section class="card cv-card pd-card" id="cv-${esc(sym)}"><div class="cv-head"><button type="button" class="cv-sym" data-sym="${esc(sym)}">${esc(sym)}</button>${nameTip(row.name)}<span class="cv-px">US$ ${pxS(a.px)}${lp?.ses && lp.ses !== "reg" ? ` <small>${SES[lp.ses] ?? ""}</small>` : ""}</span><span class="cv-day ${day > 0 ? "up" : day < 0 ? "dn" : ""}">${pctS(day)}</span><small class="muted">atualizado ${upd} NY</small></div>${verdictHtml(d)}${ifrTxt}
 <details class="mt-more" data-k="${a.sym}|why"${openSet.has(`${a.sym}|why`) ? " open" : ""}><summary>Por que (IFR + velas)</summary>${whyHtml(d)}</details>
-<details class="mt-more" data-k="${a.sym}|mtfa"${openSet.has(`${a.sym}|mtfa`) ? " open" : ""}><summary>Velas em 4 tempos (60 · 30 · 5 · 1 min)</summary>${summaryLine(a)}${diagA}${stripHtml(a)}<div class="cv-grid">${cells}</div></details>
+<details class="mt-more" data-k="${a.sym}|mtfa"${openSet.has(`${a.sym}|mtfa`) ? " open" : ""}><summary>Velas em 5 tempos (diário · 60 · 30 · 5 · 1 min)</summary>${summaryLine(a)}${diagA}${stripHtml(a)}<div class="cv-grid">${cells}</div></details>
 <details class="mt-more" data-k="${a.sym}|map"${openSet.has(`${a.sym}|map`) ? " open" : ""}><summary>Mapa de preços</summary>${mapHtml(a)}</details>
 <details class="mt-more" data-k="${a.sym}|scen"${openSet.has(`${a.sym}|scen`) ? " open" : ""}><summary>Cenários e qualidade do setup</summary>${scenHtml(a)}</details>
 <details class="mt-more" data-k="${a.sym}|risk"${openSet.has(`${a.sym}|risk`) ? " open" : ""}><summary>Alertas, riscos e subjacente</summary>${riskHtml(a)}</details>
 <details class="mt-more" data-k="${a.sym}|sim"${openSet.has(`${a.sym}|sim`) ? " open" : ""}><summary>Simulador de risco e retorno</summary>${simHtml(a)}</details></section>`; // prettier-ignore
   });
+  // resumo dos padrões TA-Lib da carteira: ativo × tempo, só onde há padrão na última vela fechada
+  const pat = list.flatMap(({ row, reads }) =>
+    [DAY_FRAME, ...ORD_FR].flatMap((f) => {
+      const r = reads[f.id];
+      return r?.ok && r.cdl?.length
+        ? [{ sym: row.sym, f: f.label, p: r.cdl[0], more: r.cdl.length - 1 }]
+        : [];
+    }),
+  );
+  const patHtml = pat.length
+    ? `<ul class="cv-pats">${pat.map((x) => `<li><b>${esc(x.sym)}</b> <small>${esc(x.f)}</small> <span class="${x.p.dir > 0 ? "up" : x.p.dir < 0 ? "dn" : ""}" title="${esc(x.p.ta)} · ${esc(x.p.ctx)}">${esc(x.p.name)} ${x.p.dir > 0 ? "▲" : x.p.dir < 0 ? "▼" : "◆"}</span>${x.more ? ` <small class="muted">+${x.more}</small>` : ""}</li>`).join("")}</ul>` // prettier-ignore
+    : `<p class="muted small">Nenhum padrão da TA-Lib nas últimas velas fechadas.</p>`;
   const sesTxt = ses === "open" ? "pregão" : ses === "pre" ? "pré-mercado (menor liquidez)" : ses === "post" ? "pós-mercado" : "mercado fechado (última leitura)"; // prettier-ignore
-  const loading = c1.loading || m5.loading ? ` · <span class="muted">carregando velas…</span>` : "";
+  const loading = c1.loading || m5.loading || day1.loading ? ` · <span class="muted">carregando velas…</span>` : ""; // prettier-ignore
   const sortSel = `<label class="mt-sort">Ordenar <select data-cvsort><option value="decision"${sort === "decision" ? " selected" : ""}>urgência da decisão</option><option value="value"${sort === "value" ? " selected" : ""}>tamanho da posição</option><option value="score"${sort === "score" ? " selected" : ""}>|score|</option><option value="align"${sort === "align" ? " selected" : ""}>alinhamento</option><option value="quality"${sort === "quality" ? " selected" : ""}>qualidade</option></select></label>`; // prettier-ignore
   const counts = Object.keys(POS_KEYS).map((k) => [k, list.filter((x) => x.d.key === k).length]).filter(([, n]) => n); // prettier-ignore
   const sumTxt = counts.map(([k, n]) => `<span class="pd-pill ${POS_KEYS[k].tone}">${n} ${esc(POS_KEYS[k].label)}</span>`).join(" "); // prettier-ignore
-  return `<section class="card cv-top pd-top"><h2>Decisão por posição · IFR + velas ${it(DEC_HELP)}</h2><p class="muted" data-keep>${rows.length} posições · ${sesTxt}${loading} · ${sumTxt}</p>${boardHtml(list)}<div class="pd-tools">${sortSel}<details class="mt-more" data-k="top|w"${openSet.has("top|w") ? " open" : ""}><summary>Pesos do score das velas ${it(HELP)}</summary>${weightsHtml()}</details></div><p class="cv-seal" data-keep>Regras registradas em 14/12/2026, sem backtest: modo sombra. Organiza a disciplina (risco primeiro), não promete acerto. O app não envia ordens. Material educativo, não é recomendação.</p></section>${cards.join("")}`; // prettier-ignore
+  return `<section class="card cv-top pd-top"><h2>Decisão por posição · IFR + velas ${it(DEC_HELP)}</h2><p class="muted" data-keep>${rows.length} posições · ${sesTxt}${loading} · ${sumTxt}</p>${boardHtml(list)}<div class="pd-tools">${sortSel}<details class="mt-more" data-k="top|pat"${openSet.has("top|pat") ? " open" : ""}><summary>Padrões de vela agora (${pat.length})</summary>${patHtml}</details><details class="mt-more" data-k="top|w"${openSet.has("top|w") ? " open" : ""}><summary>Pesos do score das velas ${it(HELP)}</summary>${weightsHtml()}</details></div><p class="cv-seal" data-keep>Regras registradas em 14/12/2026, sem backtest: modo sombra. Organiza a disciplina (risco primeiro), não promete acerto. O app não envia ordens. Material educativo, não é recomendação.</p></section>${cards.join("")}`; // prettier-ignore
 }
