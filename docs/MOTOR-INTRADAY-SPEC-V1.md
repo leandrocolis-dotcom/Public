@@ -25,7 +25,7 @@ registrar no log com flag `caso_nao_especificado` e reportar ao usuário, nunca 
 - Candle de 5 min: agregado a partir do mesmo fluxo de candles de 1 min fechados, em blocos alinhados a 09:30. É "completo" só com os 5 candles de 1 min presentes. Candle de 5 min incompleto NÃO cria pivô, NÃO monta escada e NÃO sobe protegido.
 - Invalidação no 5 min: candle de 5 min COMPLETO fechando abaixo de um protegido já registrado invalida, sem precisar reconstruir pivôs. Candle de 5 min incompleto fechando abaixo do protegido → evento invalidacao_pendente (log + card), sem transição de estado. Resolução no próximo 5 min completo: fecha abaixo do protegido → INVALIDADA; fecha acima → evento pendente_descartada (log + card). M3 continua ativo durante a pendência.
 - Paralisação: não estende janelas; não fabricar candles; nenhuma escada ou pivô atravessa paralisação. Retomar quando houver histórico consecutivo suficiente. Eventos cuja janela tocou paralisação recebem flag pos_paralisacao.
-- Início da sessão: nada do pré-mercado entra em nenhuma janela.
+- Início da sessão: nada do pré-mercado entra em nenhuma janela. [Adendo 15/12/2026, pedido do usuário: o pré (4:00–9:30) e o pós (16:00–20:00) rodam como sessões PRÓPRIAS, só M2 e M3, com as mesmas regras; ver `docs/MOTOR-INTRADAY.md`.]
 - A falta de candles NUNCA desativa o limite de risco do usuário.
 - Sem novos EMERGENTE nos últimos 15 min da sessão. Todos os estados encerram no fechamento regular e não passam para o dia seguinte.
 - Publicação: uma transição de 5 min só é publicada quando o candle de 1 min correspondente ao fechamento foi processado.

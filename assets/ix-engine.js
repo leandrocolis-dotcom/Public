@@ -63,6 +63,8 @@ export function createEngine({
   ctxSnap = null,
   m2Variants = M2_VARIANTS,
 }) {
+  // pré/pós (15/12/2026): só M2 e M3. M1 é o repique da ABERTURA do pregão regular e não existe fora dele.
+  const ext = !!ses.seg && ses.seg !== "regular";
   const cycle = createCycle(ses, { halts, cfg });
   const m1 = createM1({ cfg });
   const m2 = m2Variants.map((v) => ({ v, m: createM2({ cfg, ...v }) }));
@@ -81,6 +83,7 @@ export function createEngine({
       e.seq = ++seq;
       e.sym = sym;
       e.date = ses.date;
+      if (ext) e.seg = ses.seg;
       if (ctxSnap && ctx) e.ctx = ctxSnap(ctx, e);
       if (e.kind === FLAG.WIN) {
         blocked.total++;
@@ -112,15 +115,15 @@ export function createEngine({
     }
     const ctx = r.ctx;
     lastCtx = ctx;
-    if (!openRef && ctx.min === 1) {
+    if (!ext && !openRef && ctx.min === 1) {
       openRef = { px: ctx.bar.o, origem: "proxy_primeiro_candle", disponivelT: ctx.t };
       ctx.openRef = openRef;
-    } else if (!openRef && ctx.min > 1 && !refused.some((x) => x.why === "sem_open")) {
+    } else if (!ext && !openRef && ctx.min > 1 && !refused.some((x) => x.why === "sem_open")) {
       refused.push({ t: ctx.t, why: "sem_open" }); // 1º candle faltou: sem proxy [NE]
     }
     const out = [];
     if (m3) out.push(...m3.onBar(ctx)); // 0
-    out.push(...m1.invalidate(ctx)); // 1
+    if (!ext) out.push(...m1.invalidate(ctx)); // 1
     const inv = new Map();
     for (const { v, m } of m2) {
       const r5 = m.step5(ctx); // 2
@@ -128,7 +131,7 @@ export function createEngine({
       out.push(...r5.events);
     }
     for (const { v, m } of m2) out.push(...m.step1(ctx, { invalidatedNow: inv.get(v.id) })); // 3
-    out.push(...m1.evaluate(ctx)); // 4
+    if (!ext) out.push(...m1.evaluate(ctx)); // 4
     if (m3) out.push(...m3.deteriorate(ctx)); // 5
     return stamp(ctx, out); // 6
   }
@@ -138,7 +141,7 @@ export function createEngine({
     return stamp(null, m3.onQuote(q));
   }
 
-  /** Fechamento regular: todos os estados encerram (não passam para o dia seguinte). */
+  /** Fim do trecho (pré, pregão ou pós): todos os estados encerram (não passam para o trecho seguinte). */
   function finish() {
     if (finished) return [];
     finished = true;
@@ -156,7 +159,7 @@ export function createEngine({
       openRef,
       prevClose,
     };
-    const out = [...m1.finish(ctx), ...m2.flatMap(({ m }) => m.finish(ctx))];
+    const out = [...(ext ? [] : m1.finish(ctx)), ...m2.flatMap(({ m }) => m.finish(ctx))];
     return stamp(null, out);
   }
 
@@ -180,6 +183,7 @@ export function createEngine({
     coverage: () => ({
       sym,
       date: ses.date,
+      seg: ses.seg ?? "regular",
       ...coverage(cycle.tape, cycle.tape.last),
       blocked: { ...blocked, byRule: { ...blocked.byRule } },
       refused: [...refused],
@@ -187,6 +191,7 @@ export function createEngine({
     snapshot: () => ({
       sym,
       date: ses.date,
+      seg: ses.seg ?? "regular",
       openRef,
       m1: m1.snapshot(),
       m2: Object.fromEntries(m2.map(({ v, m }) => [v.id, m.snapshot()])),
