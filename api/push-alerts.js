@@ -112,75 +112,103 @@ function allocFor(u, quotes) {
 export const hasBarAt = (bars, t0) =>
   bars.some((b) => Object.values(b?.series ?? {}).some((s) => s?.t?.includes(t0)));
 
-export async function rsiAlertsAll(users, get, nowS = Date.now() / 1000) {
+const lotsOf = (a) => {
+  const out = [];
+  for (let i = 0; i < a.length; i += 40) out.push(a.slice(i, i + 40));
+  return out;
+};
+const encL = (l) => encodeURIComponent(l.join(","));
+const heldOf = (u) =>
+  (u.holdings ?? []).map((h) => String(h.sym).toUpperCase()).filter((s) => !s.includes("."));
+
+/**
+ * Escadinha com o app fechado (v2, 15/12/2026): carteira + listas da Watchlist, barras de 1 min (win=m1, as MESMAS do
+ * app) + QQQ. Rodada PRÓPRIA da função push (sem esperar o resto dos avisos): `st` guarda as barras entre as passadas
+ * do mesmo minuto; a 1ª busca todos, as seguintes só quem ainda não tem a barra que acabou de fechar (e negociou no
+ * minuto anterior), furando o cache. Devolve { idDoUsuário: avisos } e grava em st.missing quantos ainda faltam.
+ */
+export async function escAlertsAll(users, get, nowS = Date.now() / 1000, st = {}) {
+  if (usSession() === "closed") return {};
+  const wantEsc = new Map(users.map((u) => [u.id, u.cp ? escSyms(u.cp, heldOf(u), watchLists(u.cp)) : []])); // prettier-ignore
+  const esyms = [...new Set([...wantEsc.values()].flat())].slice(0, 119);
+  if (!esyms.length) return {};
+  if (!esyms.includes(ESC_CFG.mkt)) esyms.push(ESC_CFG.mkt);
+  const t0 = Math.floor(nowS / 60) * 60 - 60; // início da barra de 1 min que acabou de fechar
+  if (st.t0 !== t0) Object.assign(st, { t0, series: {}, n: 0 });
+  const has = (s, t) => !!st.series[s]?.t?.includes(t);
+  const ask = st.n === 0 ? esyms : esyms.filter((s) => !has(s, t0) && has(s, t0 - 60));
+  if (ask.length) {
+    const tag = st.n ? `&r=${st.n}` : "";
+    const got = await Promise.all(
+      lotsOf(ask).map((l) => get(`api/intraday?symbols=${encL(l)}&win=m1${tag}`)),
+    );
+    for (const b of got) {
+      const at = Date.parse(b?.fetched_at ?? "") / 1000;
+      for (const [s, x] of Object.entries(b?.series ?? {}))
+        if (x?.t?.length) {
+          if (Number.isFinite(at)) x.at = at; // corte das barras fechadas pela hora da busca (escTrack)
+          st.series[s] = x;
+        }
+    }
+  }
+  st.n++;
+  st.missing = esyms.filter((s) => !has(s, t0) && has(s, t0 - 60)).length;
+  const q = await get(`api/quotes?only=1&extra=${encL(esyms)}`);
+  const nowE = Math.max(nowS, Date.now() / 1000);
+  const regular = usSession() === "open";
+  const out = {};
+  for (const u of users) {
+    if (!wantEsc.get(u.id)?.length || quietNow(u.prefs ?? {}, nowE)) continue;
+    try {
+      out[u.id] = escPushAlerts({ prefs: u.cp, held: heldOf(u), lists: watchLists(u.cp), series1: st.series, quotes: q?.quotes ?? {}, nowS: nowE, regular, sent: new Set(u.sent ?? []) }); // prettier-ignore
+    } catch {
+      /* sem escadinha para este usuário */
+    }
+  }
+  return out;
+}
+
+/** opts.noEsc: a escadinha saiu na rodada própria (escAlertsAll) da função push. */
+export async function rsiAlertsAll(users, get, nowS = Date.now() / 1000, opts = {}) {
   const ses = usSession();
   if (ses === "closed") return {};
-  const held = (u) =>
-    (u.holdings ?? []).map((h) => String(h.sym).toUpperCase()).filter((s) => !s.includes("."));
-  const want = new Map(users.map((u) => [u.id, u.cp ? rsiPushSyms(u.cp, held(u)).filter((s) => !s.includes(".")) : []])); // prettier-ignore
-  // escadinha (15/12/2026): carteira + todos os ativos das listas da Watchlist; v2 lê barras de 1 min (win=m1, as
-  // MESMAS do app: 2 dias, com o pós de ontem para o começo do pré) + QQQ
-  const wantEsc = new Map(users.map((u) => [u.id, u.cp ? escSyms(u.cp, held(u), watchLists(u.cp)) : []])); // prettier-ignore
+  const want = new Map(users.map((u) => [u.id, u.cp ? rsiPushSyms(u.cp, heldOf(u)).filter((s) => !s.includes(".")) : []])); // prettier-ignore
   const syms = [...new Set([...want.values()].flat())].slice(0, 120);
-  const esyms = [...new Set([...wantEsc.values()].flat())].slice(0, 119);
-  if (esyms.length && !esyms.includes(ESC_CFG.mkt)) esyms.push(ESC_CFG.mkt);
-  if (!syms.length && !esyms.length) return {};
-  const enc = (l) => encodeURIComponent(l.join(","));
-  const lotsOf = (a) => {
-    const out = [];
-    for (let i = 0; i < a.length; i += 40) out.push(a.slice(i, i + 40));
-    return out;
-  };
-  // escadinha: a barra de 1 min recém-fechada está no Yahoo para ~88% dos ativos no segundo 4 e para todos antes do 30
-  // (QA de 15/12/2026). A função envia todos os avisos juntos depois do motor intraday (segundo ~21), então buscar
-  // mais cedo não adianta a entrega: busca no segundo 18, com a barra de todos.
+  // escadinha junto (rota da Vercel / chamada sem rodada própria): busca no segundo 18, com a barra de 1 min de todos
   const sec1 = Math.floor(nowS) % 60;
-  const m1P = esyms.length
-    ? (async () => {
+  const escP = opts.noEsc
+    ? Promise.resolve({})
+    : (async () => {
         if (sec1 < 18) await new Promise((r) => setTimeout(r, (18 - sec1) * 1000));
-        return Promise.all(lotsOf(esyms).map((l) => get(`api/intraday?symbols=${enc(l)}&win=m1`)));
-      })()
-    : Promise.resolve([]);
+        return escAlertsAll(users, get, Math.max(nowS, Date.now() / 1000));
+      })().catch(() => ({}));
+  if (!syms.length) return escP;
   // o cron roda no segundo :00 e a barra de 5 min fecha no mesmo instante: espera ~20 s para o Yahoo publicar
   // a barra recém-fechada (senão o aviso só sairia no minuto seguinte). Só espera parada, sem CPU.
   const sec = Math.floor(nowS) % 300;
-  const all = [...new Set([...syms, ...esyms])];
-  const qP = get(`api/quotes?only=1&extra=${enc(all.slice(0, 120))}`);
-  let bars = [];
-  if (syms.length) {
-    if (sec < 20) await new Promise((r) => setTimeout(r, (20 - sec) * 1000));
-    const lots = lotsOf(syms);
-    const fetchBars = (tag = "") =>
-      Promise.all(lots.map((l) => get(`api/intraday?symbols=${enc(l)}&win=rsix${tag}`)));
-    bars = await fetchBars();
-    // barra recém-fechada ainda não publicada (nenhum ativo tem a barra que fechou na virada): busca de novo
-    // 15 s depois, furando o cache, em vez de deixar o aviso para o minuto seguinte
-    if (sec < 20 && !hasBarAt(bars, Math.floor(nowS / 300) * 300 - 300)) {
-      await new Promise((r) => setTimeout(r, 15e3));
-      bars = await fetchBars("&r=1");
-    }
+  const qP = get(`api/quotes?only=1&extra=${encL(syms)}`);
+  if (sec < 20) await new Promise((r) => setTimeout(r, (20 - sec) * 1000));
+  const lots = lotsOf(syms);
+  const fetchBars = (tag = "") =>
+    Promise.all(lots.map((l) => get(`api/intraday?symbols=${encL(l)}&win=rsix${tag}`)));
+  let bars = await fetchBars();
+  // barra recém-fechada ainda não publicada (nenhum ativo tem a barra que fechou na virada): busca de novo
+  // 15 s depois, furando o cache, em vez de deixar o aviso para o minuto seguinte
+  if (sec < 20 && !hasBarAt(bars, Math.floor(nowS / 300) * 300 - 300)) {
+    await new Promise((r) => setTimeout(r, 15e3));
+    bars = await fetchBars("&r=1");
   }
-  const [q, m1] = await Promise.all([qP, m1P]);
-  const nowE = Date.now() / 1000;
-  if (sec < 20 || sec1 < 18) nowS = Math.max(nowS, nowE);
+  const [q, esc] = await Promise.all([qP, escP]);
+  if (sec < 20) nowS = Math.max(nowS, Date.now() / 1000);
   const series = Object.assign({}, ...bars.map((b) => b?.series ?? {}));
-  const series1 = Object.assign({}, ...m1.map((b) => b?.series ?? {}));
-  const asOf = Math.min(...m1.map((b) => Date.parse(b?.fetched_at ?? "") / 1000).filter(Number.isFinite), nowE); // prettier-ignore
   const out = {};
   for (const u of users) {
-    if ((!want.get(u.id)?.length && !wantEsc.get(u.id)?.length) || quietNow(u.prefs ?? {}, nowS)) continue; // prettier-ignore
-    const base = { prefs: u.cp, held: held(u), series, quotes: q?.quotes ?? {}, nowS, regular: ses === "open", sent: new Set(u.sent ?? []) }; // prettier-ignore
-    out[u.id] = [];
-    if (want.get(u.id)?.length)
-      try {
-        out[u.id].push(...rsiPushAlerts(base));
-      } catch {
-        /* IFR falhou: segue com a escadinha */
-      }
+    out[u.id] = [...(esc[u.id] ?? [])];
+    if (!want.get(u.id)?.length || quietNow(u.prefs ?? {}, nowS)) continue;
     try {
-      out[u.id].push(...escPushAlerts({ ...base, series1, asOf, lists: watchLists(u.cp) }));
+      out[u.id].push(...rsiPushAlerts({ prefs: u.cp, held: heldOf(u), series, quotes: q?.quotes ?? {}, nowS, regular: ses === "open", sent: new Set(u.sent ?? []) })); // prettier-ignore
     } catch {
-      /* sem escadinha */
+      /* IFR falhou: segue com a escadinha */
     }
   }
   return out;
@@ -234,6 +262,13 @@ export async function ixAlertsAll(users, get, nowS = Date.now() / 1000) {
 
 export async function computeAlerts(body, get) {
   const users = (body.users ?? []).slice(0, 50);
+  // only = "esc": rodada própria da escadinha (função push, segundos 5/20/35 de cada minuto); escState = barras
+  // guardadas entre as passadas do mesmo minuto
+  if (body.only === "esc") {
+    const st = body.escState ?? {};
+    const alerts = await escAlertsAll(users, get, Date.now() / 1000, st);
+    return { alerts, escMissing: st.missing ?? null };
+  }
   // only = "mkt" (chamada leve da madrugada, a cada minuto): só o regime do mercado
   if (body.only === "mkt") {
     const flow = await get("data/flow.json");
@@ -287,7 +322,7 @@ export async function computeAlerts(body, get) {
     ? { alerts: [], pair: null }
     : await marketRegimeAlerts(get, flow).catch(() => ({ alerts: [], pair: null }));
   const [rsi, ix] = await Promise.all([
-    rsiAlertsAll(users, get).catch(() => ({})),
+    rsiAlertsAll(users, get, Date.now() / 1000, { noEsc: !!body.noEsc }).catch(() => ({})),
     ixAlertsAll(users, get).catch((e) => ({ error: String(e?.message ?? e) })),
   ]);
   const alerts = {};

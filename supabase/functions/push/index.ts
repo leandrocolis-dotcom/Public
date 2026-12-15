@@ -167,7 +167,9 @@ async function send(dry: boolean, only: string | null = null, extra: Record<stri
     users.push({ id, holdings, prefs: last?.prefs ?? {}, sent: sent.map((r: any) => r.key), broker: brokerBy.get(id) ?? null, alloc: allocBy.get(id) ?? null, cp: cpBy.get(id) ?? null }); // prettier-ignore
   }
   if (!users.length) return { users: byUser.size, sent: 0, log: [] };
-  const { alerts, ixlog, via } = await alertsOf(only ? { users, only } : { users, ...extra });
+  const { alerts, ixlog, via } = await alertsOf(
+    only ? { users, only, ...extra } : { users, ...extra },
+  );
   let sentN = 0;
   const log: string[] = [];
   // Motor intraday (docs/MOTOR-INTRADAY.md): log de eventos e cobertura por ativo/dia. Falha no log não
@@ -406,6 +408,25 @@ function globexOpen(now = new Date()) {
   return h !== 17;
 }
 
+/**
+ * Rodada própria da escadinha: passadas nos segundos 5, 20 e 35 do minuto. A barra de 1 min que acabou de fechar está
+ * no Yahoo para ~88% dos ativos no segundo 4 e para todos antes do 30; a 1ª passada busca todos e avisa na hora, as
+ * seguintes só buscam quem ainda não tinha a barra (barras guardadas em `st`). Para quando ninguém falta.
+ */
+async function escRounds(dry: boolean) {
+  const st: Record<string, any> = {};
+  const out: any[] = [];
+  for (const at of [5, 20, 35]) {
+    const sec = new Date().getUTCSeconds();
+    if (sec > at + 10) continue; // atrasou (instância nova): segue para a próxima passada
+    if (sec < at) await new Promise((r) => setTimeout(r, (at - sec) * 1000));
+    const r: any = await send(dry, "esc", { escState: st });
+    out.push({ at, sent: r?.sent ?? 0, missing: st.missing ?? null });
+    if (!st.missing) break;
+  }
+  return out;
+}
+
 /** Pré, pregão ou pós de NY (seg–sex, 4h–20h): o cron chama a cada minuto; fora disso só roda de 10 em 10 min. */
 function fastWindow(now = new Date()) {
   const p = Object.fromEntries(
@@ -449,12 +470,19 @@ Deno.serve(async (req) => {
     // regime do mercado PRIMEIRO, numa rodada leve própria (15/12/2026): na rodada completa ele esperava notícias,
     // agenda, análises e a espera do IFR (até ~35 s) antes de sair; a completa então pula o regime (noMkt)
     const fast = !only && q.has("tick");
+    // escadinha numa rodada PRÓPRIA (15/12/2026), em paralelo: antes saía junto com tudo (segundo ~21 a ~50)
+    const escP = fast && !q.has("noesc") ? escRounds(q.has("dry")).catch((e) => ({ error: String(e) })) : null; // prettier-ignore
     const mkt = fast ? await send(q.has("dry"), "mkt").catch((e) => ({ error: String(e) })) : null;
+    const rest_ = await send(q.has("dry"), only, {
+      ...(fast && !(mkt as any)?.error ? { noMkt: true } : {}),
+      ...(escP ? { noEsc: true } : {}),
+    });
     return json({
       ok: true,
       only,
       mkt,
-      ...(await send(q.has("dry"), only, fast && !(mkt as any)?.error ? { noMkt: true } : {})),
+      ...rest_,
+      esc: await escP,
       ibkr: await ibkr,
       at: new Date().toISOString(),
     });
