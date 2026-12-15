@@ -186,10 +186,6 @@ function strongFor(syms) {
   }
   return out;
 }
-/**
- * IFR 14 de 5 min pelo motor ÚNICO do IFR inteligente (rsiFramesOf, o mesmo da Alocação e do gráfico do ativo):
- * barras de 5 min de win=rsix, só fechadas; no pregão só o regular, fora dele com o pré/pós. Sem barras de 1 min.
- */
 const ESC_TIP =
   "Escadinha: o preço sobe em pelo menos 7 das 9 janelas (1 min a 5 h), com 5 min, 15 min, 30 min e 1 h para cima, lida no fechamento de cada barra de 5 min (pré, pregão e pós). Desliga com 4 ou menos. Mesma regra da aba IFR. Só descreve o movimento: a escada não foi aprovada como sinal de compra.";
 /** Célula da escadinha: 🪜 N★ ligada (N = janelas da barra que confirmou; "agora M" se caiu), N★ apagada, – sem barras. */
@@ -202,6 +198,7 @@ function escCell(e, sym) {
   }
   return `<td class="dim wl-esc">${e.stars}★</td>`;
 }
+/** Barras de 5 min (win=rsix) dos ativos dos EUA; reaproveita o que outra tela já baixou. */
 function rsixFor(syms) {
   const own = syms.filter((s) => !/\.SA$|^\^/.test(s));
   // ativo que a aba IFR (ou outro lote) já baixou não é pedido de novo
@@ -214,6 +211,10 @@ function rsixFor(syms) {
     Object.assign(got, bars(need.slice(k, k + 40), "rsix")?.data?.series ?? {});
   return got;
 }
+/**
+ * IFR 14 de 5 min pelo motor ÚNICO do IFR inteligente (rsiFramesOf, o mesmo da Alocação e do gráfico do ativo):
+ * barras de 5 min de win=rsix, só fechadas; no pregão só o regular, fora dele com o pré/pós. Sem barras de 1 min.
+ */
 function rsi5For(got) {
   const nowS = Math.floor(Date.now() / 1000);
   const ses = usSession(Date.now());
