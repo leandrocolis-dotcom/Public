@@ -103,6 +103,7 @@ export const BATCH_WIN = {
   hour: ["1mo", "60m"],
   trend: ["1mo", "5m"],
   m1: ["2d", "1m"],
+  ix: ["1d", "1m"], // Motor Intraday V1 (assets/ix-*.js, 14/12/2026): 1 min do pregão regular INTEIRO de hoje, com OHLCV
   c1: ["2d", "1m"], // aba Velas (14/12/2026): 1 min com abertura/máxima/mínima/volume e sessão, só as últimas C1_KEEP
   rsi: ["5d", "5m"], // IFR inteligente (assets/rsi-*.js): 5 pregões de 5 min só do regular, com h/l/v
   rsix: ["5d", "5m"], // idem com pré/pós e a marca de sessão s (o motor usa o regular no pregão e a cauda fora dele)
@@ -168,7 +169,7 @@ export async function fetchBatch(symbols, win = "short") {
       try {
         const o = await fetchIntraday(
           sym,
-          !["hour", "trend", "rsi"].includes(win), // rsix e m1 com pré/pós
+          !["hour", "trend", "rsi", "ix"].includes(win), // rsix e m1 com pré/pós
           range,
           interval,
           {
@@ -190,6 +191,11 @@ export async function fetchBatch(symbols, win = "short") {
             const h60 = await olderHours(sym, b, deadline);
             if (h60) series[sym].h60 = h60;
           }
+          return;
+        }
+        if (win === "ix") {
+          // t = INÍCIO da barra (Yahoo); o motor identifica pelo fechamento (t + 60) e descarta a barra em formação
+          series[sym] = { t: b.t, o: b.o.map(r6), h: b.h.map(r6), l: b.l.map(r6), c: b.c.map(r6), v: b.v, g: o.gmtoffset ?? 0 }; // prettier-ignore
           return;
         }
         if (win === "c1") {
@@ -229,7 +235,7 @@ export default async function handler(req, res) {
     if (all.length > syms.length) out.missing.push(...all.slice(MAX_BATCH)); // excedente aparece como faltando
     const ok = Object.keys(out.series).length > 0;
     // win=rsix/m1 alimentam os avisos do IFR: borda curta (15 s) para a barra recém-fechada chegar logo
-    const edge = w === "rsix" || w === "m1" || w === "c1" ? "s-maxage=15, stale-while-revalidate=30" : "s-maxage=60, stale-while-revalidate=120"; // prettier-ignore
+    const edge = w === "rsix" || w === "m1" || w === "c1" || w === "ix" ? "s-maxage=15, stale-while-revalidate=30" : "s-maxage=60, stale-while-revalidate=120"; // prettier-ignore
     res.setHeader("Cache-Control", ok ? `public, ${edge}` : "no-store");
     return res.status(ok ? 200 : 502).json(out);
   }

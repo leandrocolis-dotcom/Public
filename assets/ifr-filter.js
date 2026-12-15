@@ -21,6 +21,7 @@ export function normIfrF(f) {
     div: arr(x.div),
     st: arr(x.st),
     tr: arr(x.tr), // tendência curta (11/12/2026)
+    ix: arr(x.ix), // motor intraday (15/12/2026): chaves de IX_OPTS (assets/ix-summary.js)
     side: arr(x.side), // Movimento: up / down / none (11/12/2026)
     m1: arr(x.m1), // faixas do IFR por janela: lo (< 30), mid (30–50), hi (50–70), ob (> 70), na
     m5: arr(x.m5),
@@ -113,6 +114,7 @@ export function ifrPass(r, f, skip = null) {
   if (skip !== "entry" && f.entry && !r.entry) return false;
   if (skip !== "div" && f.div.length && !f.div.includes(divKey(r.div))) return false;
   if (skip !== "st" && f.st.length && !f.st.includes(r.sm?.st)) return false;
+  if (skip !== "ix" && f.ix?.length && !f.ix.includes(r.ix?.key ?? "na")) return false;
   if (skip !== "tr" && f.tr?.length && !f.tr.includes(r.tr?.key ?? "wait")) return false;
   if (skip !== "side" && f.side?.length && !f.side.includes(sideKey(r))) return false;
   for (const k of RSI_WINS)
@@ -137,6 +139,7 @@ export const ifrActive = (f) =>
   f.div.length +
   f.st.length +
   (f.tr?.length ?? 0) +
+  (f.ix?.length ?? 0) +
   (f.side?.length ?? 0) +
   RSI_WINS.reduce((s, k) => s + (f[k]?.length ?? 0), 0) +
   Object.keys(f.rng ?? {}).length;
