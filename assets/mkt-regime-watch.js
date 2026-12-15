@@ -31,7 +31,7 @@ export async function checkMarketRegime(now = Date.now()) {
     all.push(...reversalAlerts(r, { nowSec }).map((a) => ({ ...a, topic: "rev" })));
   }
   const pair = onMkt ? regimePair({ daily, series: bars.series, quotes, nowSec }) : null;
-  if (pair) all.push(...mktRegimeAlerts(pair.now, pair.past, { nowSec }));
+  if (pair) all.push(...mktRegimeAlerts(pair.now, pair.past, { nowSec, trail: pair.trail }));
   const sent = new Set(store.get(KEY, []));
   const fresh = all.filter((a) => !sent.has(a.key));
   for (const a of fresh) {

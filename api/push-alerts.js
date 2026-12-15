@@ -58,7 +58,7 @@ export async function marketRegimeAlerts(get, flow, nowSec = Date.now() / 1000) 
   } catch {
     rev = [];
   }
-  return { alerts: [...rev, ...(pair ? mktRegimeAlerts(pair.now, pair.past, { nowSec }) : [])], pair }; // prettier-ignore
+  return { alerts: [...rev, ...(pair ? mktRegimeAlerts(pair.now, pair.past, { nowSec, trail: pair.trail }) : [])], pair }; // prettier-ignore
 }
 
 /** Agenda da Nasdaq de um dia: indicadores de fora + Brasil (só os de impacto alto/médio, sem o dia repetido). */
