@@ -63,3 +63,19 @@ describe("painel do ativo", () => {
     expect(priceStatus(null, "2026-10-09", now).text).toBe("Último preço: 09/10/2026");
   });
 });
+
+import { lastHours, HOURS } from "../assets/asset-pop.js";
+describe("lastHours (janelas 1h/5h)", () => {
+  const t = Array.from({ length: 400 }, (_, i) => 1_700_000_000 + i * 60);
+  const j = { bars: { t, c: t.map((_, i) => 100 + i), o: t.map(() => 1), s: t.map(() => "reg") } };
+  it("recorta as últimas N horas e guarda o fechamento anterior", () => {
+    const r = lastHours(j, HOURS["1h"]);
+    expect(r.bars.t.length).toBe(60);
+    expect(r.bars.c[0]).toBe(100 + 340);
+    expect(r.prev_close).toBe(100 + 339);
+    expect(lastHours(j, HOURS["5h"]).bars.t.length).toBe(300);
+  });
+  it("com menos barras que a janela devolve tudo", () => {
+    expect(lastHours(j, 10)).toBe(j);
+  });
+});

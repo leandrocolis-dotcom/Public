@@ -17,6 +17,7 @@ import { strongTrend } from "./strong-trend.js";
 import { slopeOf } from "./slope.js";
 import { rsiDaily } from "./watch-rsi.js";
 import { rsiFramesOf } from "./rsi-calc.js";
+import { escRead } from "./escadinha.js";
 import { RSI_GROUPS, listGroups, rsiListApply } from "./rsi-watch.js";
 import { usSession } from "./sessions.js";
 import { nyClock } from "./sessions.js";
@@ -185,23 +186,43 @@ function strongFor(syms) {
   }
   return out;
 }
+const ESC_TIP =
+  "Escadinha: sobe em 1, 5, 15 e 30 min nas barras de 1 min fechadas (pré, pregão e pós); desliga com 15 e 30 min caindo. 🪜 + hora (Brasília) em que ligou; N★ = janelas da escada (1 min a 5 h) subindo agora. Mesma regra da aba IFR (que avisa 1 vez por sessão, com o QQQ a favor). Só descreve o movimento: não é sinal de compra aprovado.";
+/** Célula da escadinha: 🪜 HH:MM (Brasília) ligada, N★ apagada, – sem barras. */
+function escCell(e, sym) {
+  if (/\.SA$|^\^/.test(sym)) return `<td class="dim" title="Escadinha: só ativos dos EUA">–</td>`;
+  if (!e || (e.stars == null && !e.on)) return `<td class="dim">–</td>`;
+  if (e.on) {
+    const hm = e.onAt ? new Date(e.onAt * 1000).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" }) : ""; // prettier-ignore
+    const why =
+      e.mkt === true
+        ? "com o QQQ a favor"
+        : e.mkt === false
+          ? "com o QQQ contra (a aba IFR não avisa)"
+          : "sem barra do QQQ naquele minuto";
+    return `<td class="wl-esc on"><span class="tt" role="button" tabindex="0" title="Subindo em escadinha desde ${hm}, ${why}.">🪜 <small>${hm}</small></span></td>`;
+  }
+  return `<td class="dim wl-esc">${e.stars ?? "–"}★</td>`;
+}
+/** Barras (win=rsix de 5 min ou m1 de 1 min) dos ativos dos EUA; reaproveita o que outra tela já baixou. */
+function rsixFor(syms, win = "rsix") {
+  const own = syms.filter((s) => !/\.SA$|^\^/.test(s));
+  // ativo que a aba IFR (ou outro lote) já baixou não é pedido de novo
+  const have = Object.fromEntries(own.map((s) => [s, seriesAnywhere(s, win)]).filter((x) => x[1]));
+  const need = own.filter((s) => !have[s]);
+  const got = { ...have };
+  for (let k = 0; k < need.length; k += 40)
+    Object.assign(got, bars(need.slice(k, k + 40), win)?.data?.series ?? {});
+  return got;
+}
 /**
  * IFR 14 de 5 min pelo motor ÚNICO do IFR inteligente (rsiFramesOf, o mesmo da Alocação e do gráfico do ativo):
  * barras de 5 min de win=rsix, só fechadas; no pregão só o regular, fora dele com o pré/pós. Sem barras de 1 min.
  */
-function rsi5For(syms) {
-  const own = syms.filter((s) => !/\.SA$|^\^/.test(s));
+function rsi5For(got) {
   const nowS = Math.floor(Date.now() / 1000);
   const ses = usSession(Date.now());
   const out = {};
-  // ativo que a aba IFR (ou outro lote) já baixou não é pedido de novo
-  const have = Object.fromEntries(
-    own.map((s) => [s, seriesAnywhere(s, "rsix")]).filter((x) => x[1]),
-  );
-  const need = own.filter((s) => !have[s]);
-  const got = { ...have };
-  for (let k = 0; k < need.length; k += 40)
-    Object.assign(got, bars(need.slice(k, k + 40), "rsix")?.data?.series ?? {});
   {
     for (const [s, s5] of Object.entries(got)) {
       const fr = rsiFramesOf(s5, null, nowS, { regular: ses !== "closed", ext: ses !== "open" });
@@ -356,9 +377,12 @@ export function viewWatch() {
   const corMax = Number(p.watchCorr) || 0; // 0 = qualquer; 2 = até Baixa; 3 = até Média
   const hideFlat = p.watchFlat === "true";
   const onlyTop = p.watchNeedle === "true";
-  const nFilt = [sigs.length > 0, sOn, corMax > 0, hideFlat, onlyTop].filter(Boolean).length;
+  const escF = p.watchEsc === "on" || p.watchEsc === "off" ? p.watchEsc : "";
+  const nFilt = [sigs.length > 0, sOn, corMax > 0, hideFlat, onlyTop, !!escF].filter(
+    Boolean,
+  ).length;
   const lay = colsLayout(p.watchCols);
-  const need = colNeeds(lay.shown, { streak: sOn, needle: onlyTop, flat: hideFlat, acc: sigs.length > 0, corr: corMax > 0 }); // prettier-ignore
+  const need = colNeeds(lay.shown, { streak: sOn, needle: onlyTop, flat: hideFlat, acc: sigs.length > 0, corr: corMax > 0, esc: !!escF }); // prettier-ignore
   const show = new Set(lay.shown);
   if (items.length) {
     loadQuotes(syms);
@@ -368,7 +392,25 @@ export function viewWatch() {
   const acc = need.acc ? accelFor(usSyms) : {};
   const trd = need.trend && usSyms.length ? strongFor([...new Set([...usSyms, "SPY"])]) : {};
   const stk = need.streak && items.length ? streaksFor(items) : {};
-  const r5 = need.rsi ? rsi5For(usSyms) : {};
+  const rx = need.rsi || need.esc ? rsixFor(usSyms) : {};
+  const r5 = need.rsi ? rsi5For(rx) : {};
+  // escadinha: mesma regra da aba IFR (barras de 1 min fechadas + QQQ; estrelas nas de 5 min + preço de agora)
+  const nowS = Math.floor(Date.now() / 1000);
+  const m1 = need.esc && usSyms.length ? rsixFor([...new Set([...usSyms, "QQQ"])], "m1") : {};
+  const escR = !need.esc
+    ? {}
+    : Object.fromEntries(
+        usSyms.map((s) => {
+          const q = latestQuote(quoteFor(s));
+          const live = q?.p > 0 ? { px: q.p, at: q.t ?? null } : null;
+          return [
+            s,
+            rx[s] || m1[s]
+              ? escRead(rx[s] ?? null, nowS, live, m1[s] ?? null, m1.QQQ ?? null)
+              : null,
+          ];
+        }),
+      );
   const cur = currentSession(Date.now() / 1000, sessionInfo);
   const SESS_TIP = { pre: "pré-mercado (4h–9h30 de NY)", reg: "pregão regular (9h30–16h de NY)", post: "pós-mercado (16h–20h de NY)" }; // prettier-ignore
   const sessHead = `<th class="num" data-col="sess" title="Velocidade no ${SESS_TIP[cur.id]}${cur.live ? ", até agora" : ", última sessão encerrada"}, contra o benchmark">${cur.live ? "● " : ""}${SESS_LABEL[cur.id]} ${isoBR(ss.iso[cur.id])}</th>`; // prettier-ignore
@@ -420,6 +462,10 @@ export function viewWatch() {
     .filter((it) => !corMax || (corLvl(corr[it.sym]) != null && corLvl(corr[it.sym]) <= corMax))
     .filter((it) => !sigs.length || sigs.includes(acc[it.sym]?.sig))
     .filter((it) => !sOn || passStreak(stk[it.sym], sf))
+    .filter(
+      (it) =>
+        !escF || (escF === "on" ? !!escR[it.sym]?.on : escR[it.sym] != null && !escR[it.sym].on),
+    )
     .map((it, i) => ({ it, i }))
     .sort(
       (x, y) =>
@@ -443,6 +489,7 @@ export function viewWatch() {
       ["entrar", "segurar", "sair", "repique", "aguardar"].map(chip).join(""),
     ),
     fRow("Correl. carteira", "Correlação dos retornos diários (~120 pregões) com a sua carteira, em 5 níveis (1 = menos correlacionado). Só os que diversificam", [["2", "Até baixa (1–2)"], ["3", "Até média (1–3)"]].map(([v, l]) => `<button class="wl-chip" data-setpref="watchCorr" data-val="${corMax === Number(v) ? "" : v}" aria-pressed="${corMax === Number(v)}">${l}</button>`).join("")), // prettier-ignore
+    fRow("Escadinha", ESC_TIP, [["on", "🪜 Subindo em escadinha"], ["off", "Sem escadinha"]].map(([v, l]) => `<button class="wl-chip" data-setpref="watchEsc" data-val="${escF === v ? "" : v}" aria-pressed="${escF === v}">${l}</button>`).join("")), // prettier-ignore
     fRow("Nota 0–10", NEEDLE_TIP, `<button class="wl-chip" data-setpref="watchNeedle" data-val="${onlyTop ? "false" : "true"}" aria-pressed="${onlyTop}">Só agulhas 🎯</button>`), // prettier-ignore
     fRow("Lateral", SIDE_TIP, `<button class="wl-chip" data-setpref="watchFlat" data-val="${hideFlat ? "false" : "true"}" aria-pressed="${hideFlat}">Esconder laterais</button>`), // prettier-ignore
   ].join("");
@@ -470,6 +517,7 @@ export function viewWatch() {
     surf: [th("surf", "Surf", ` title="${esc(SURF_TIP)}"`), (c) => surfCell(surf[c.sym])],
     price: [th("price", "Preço", ` class="num"`), (c) => `<td class="num">${c.price > 0 ? num(c.price, c.price < 10 ? 4 : 2) : "–"}</td>`],
     day: [th("day", "Dia %", ` class="num"`), (c) => `<td class="num ${cls(c.day)}">${pctTxt(c.day)}</td>`],
+    esc: [th("esc", "Escadinha", ` title="${esc(ESC_TIP)}"`), (c) => escCell(escR[c.sym], c.sym)],
     needle: [th("needle", "Nota 0–10", ` class="num" title="${esc(NEEDLE_TIP)}"`), (c) => needleCell(needle[c.sym])],
     stars: [th("stars", "Estrelas", ` title="Em quantas das 9 janelas (1 min a 5 h) o ativo está subindo"`), (c) => `<td class="wl-stars s${c.st?.stars ?? 0}">${c.st ? starsTxt(c.st.stars) : "–"}</td>`],
     ...Object.fromEntries(STREAK_WINDOWS.map((w) => [w.id, [th(w.id, w.label, ` class="num" title="Variação do preço nos últimos ${w.label} (agora ÷ ${w.label} antes)"`), (c) => chCell(c.st?.ch?.[w.id])]])),
@@ -705,6 +753,7 @@ export function initWatch() {
           p.watchCorr = "";
           p.watchFlat = "false";
           p.watchNeedle = "false";
+          p.watchEsc = "";
         }
         savePrefs();
         return hooks.render();

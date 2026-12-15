@@ -429,5 +429,17 @@ export function regimePair({
   const ser = quotes ? withLiveBars(series, quotes) : series;
   const now = regimeAt(nowSec, daily, ser);
   const past = regimeAt(nowSec - lookback, daily, ser);
-  return now && past ? { now, past } : null;
+  if (!now || !past) return null;
+  // trilha de 3 h a cada 5 min com a referência FIXA de agora (como o radar de virada): acha o instante em que a nota
+  // cruzou a fronteira, para a troca de faixa não depender de um único ponto 60 min atrás (15/12/2026)
+  const ref = lastLE(daily.dates, usRefDate(nowSec));
+  const trail = [];
+  for (let k = TRAIL_STEPS; k >= 1; k--) {
+    const p = regimeAt(nowSec - k * 300, daily, ser, ref);
+    if (p) trail.push({ t: nowSec - k * 300, score: p.score });
+  }
+  const nowF = regimeAt(nowSec, daily, ser, ref);
+  if (nowF) trail.push({ t: nowSec, score: nowF.score });
+  return { now, past, trail };
 }
+const TRAIL_STEPS = 36;

@@ -46,8 +46,11 @@ begin
       elsif invested is null or invested < 0 then
         why := 'total investido do exterior inválido';
       end if;
-    elsif jsonb_typeof(pos) <> 'array' or jsonb_array_length(pos) = 0 then
+    elsif jsonb_typeof(pos) <> 'array' then
       why := 'leitura sem posições';
+    elsif jsonb_array_length(pos) = 0 then
+      -- conta do exterior toda em caixa (15/12/2026): vale só com investido zero
+      if invested is null or invested > 1 then why := 'leitura sem posições'; end if;
     elsif exists (
       select 1 from jsonb_array_elements(pos) e
       where coalesce(e->>'sym', '') !~ '^[A-Z0-9][A-Z0-9.-]{0,14}$'
@@ -89,7 +92,7 @@ begin
   select holdings into cur from public.pendulo_portfolio where user_id = p_user for update;
   cur := coalesce(cur, '[]'::jsonb);
   today := to_char(as_of at time zone 'America/New_York', 'YYYY-MM-DD');
-  select array_agg(e->>'sym') into new_syms from jsonb_array_elements(pos) e;
+  select coalesce(array_agg(e->>'sym'), '{}') into new_syms from jsonb_array_elements(pos) e;
 
   select jsonb_agg(jsonb_strip_nulls(jsonb_build_object(
     'sym', e->>'sym', 'qty', (e->>'qty')::numeric, 'avg', (e->>'avg')::numeric,
@@ -101,6 +104,7 @@ begin
 
   -- leitura do BTG SUBSTITUI a carteira inteira (pedido do usuário, 11/12/2026): ajuste à mão/BTG Trader vale só até a próxima leitura
   manual := '[]'::jsonb;
+  fresh := coalesce(fresh, '[]'::jsonb);
 
   insert into public.pendulo_portfolio (user_id, holdings, source, imported_at, updated_at)
   values (p_user, fresh || manual, 'BTG', now(), now())

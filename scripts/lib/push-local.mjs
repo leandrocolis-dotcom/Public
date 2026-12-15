@@ -9,7 +9,7 @@ import analyze from "../../api/analyze.js";
 const HANDLERS = { quotes, intraday, history, analyze };
 
 /** Validade do resultado por rota, em ms (a Vercel tinha cache na borda; aqui fica na memória da instância). */
-export const TTL = { quotes: 30e3, intraday: 60e3, rsix: 15e3, m1: 15e3, leaders: 120e3, history: 30 * 60e3, analyze: 30 * 60e3, data: 60e3 }; // prettier-ignore
+export const TTL = { quotes: 15e3, intraday: 60e3, rsix: 15e3, m1: 15e3, leaders: 120e3, history: 30 * 60e3, analyze: 30 * 60e3, data: 60e3 }; // prettier-ignore
 
 /** Chama um handler (req, res) da Vercel na memória e devolve o JSON (null se status ≠ 200). */
 export function callHandler(fn, path) {

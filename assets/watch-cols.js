@@ -7,7 +7,7 @@ export const COLS_V = 3;
 
 /** Grupos do menu "Colunas": cada grupo é uma linha com as suas opções lado a lado. */
 export const COL_GROUPS = Object.freeze([
-  { id: "main", label: "Principal", cols: [["surf", "Surf"], ["price", "Preço"], ["day", "Dia %"], ["needle", "Nota 0–10"]] }, // prettier-ignore
+  { id: "main", label: "Principal", cols: [["surf", "Surf"], ["price", "Preço"], ["day", "Dia %"], ["esc", "Escadinha"], ["needle", "Nota 0–10"]] }, // prettier-ignore
   { id: "up", label: "Subindo", cols: [["stars", "Estrelas"], ...STREAK_WINDOWS.map((w) => [w.id, w.label]), ["res", "Resiliência"]] }, // prettier-ignore
   {
     id: "rsi",
@@ -25,7 +25,7 @@ export const COL_GROUPS = Object.freeze([
 export const COL_IDS = Object.freeze(COL_GROUPS.flatMap((g) => g.cols.map((c) => c[0])));
 
 /** Visíveis por padrão: o mínimo que responde "entro ou não" sem pesar a tela. */
-export const COL_DEFAULT = Object.freeze(["surf", "price", "day", "rsi"]);
+export const COL_DEFAULT = Object.freeze(["surf", "price", "day", "esc", "rsi"]);
 
 /**
  * Preferência gravada → { order, hide } atual. v3 = este formato. Mais antiga (v2 ou sem versão): mantém a
@@ -86,6 +86,7 @@ export function colNeeds(shown, f = {}) {
     acc: any("acc") || !!f.acc, // win=hour
     sess: any("sess"), // win=short
     rsi: any("rsi"), // win=rsix (motor do IFR inteligente, com pré/pós)
+    esc: any("esc") || !!f.esc, // win=rsix (escadinha, mesma regra da aba IFR)
     // análise por ativo (api/analyze): decisão, nota, setor, IFR diário, contexto do Surf, beta da nota 0–10
     analysis: any("surf", "needle", "rsid", "dec", "score", "conf", "sector", "corr") || !!f.corr,
   };
