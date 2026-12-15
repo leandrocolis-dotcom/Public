@@ -118,7 +118,7 @@ async function vapidKeys() {
   return { publicKey: k.public_key as string, privateKey: k.private_key as string };
 }
 
-async function send(dry: boolean, only: string | null = null) {
+async function send(dry: boolean, only: string | null = null, extra: Record<string, unknown> = {}) {
   const keys = await vapidKeys();
   webpush.setVapidDetails(
     "https://github.com/leandrocolis-dotcom/etf-portfolio",
@@ -167,7 +167,7 @@ async function send(dry: boolean, only: string | null = null) {
     users.push({ id, holdings, prefs: last?.prefs ?? {}, sent: sent.map((r: any) => r.key), broker: brokerBy.get(id) ?? null, alloc: allocBy.get(id) ?? null, cp: cpBy.get(id) ?? null }); // prettier-ignore
   }
   if (!users.length) return { users: byUser.size, sent: 0, log: [] };
-  const { alerts, ixlog, via } = await alertsOf(only ? { users, only } : { users });
+  const { alerts, ixlog, via } = await alertsOf(only ? { users, only } : { users, ...extra });
   let sentN = 0;
   const log: string[] = [];
   // Motor intraday (docs/MOTOR-INTRADAY.md): log de eventos e cobertura por ativo/dia. Falha no log não
@@ -446,10 +446,15 @@ Deno.serve(async (req) => {
       if (!globexOpen()) return json({ ok: true, skipped: "fora do horário" });
       only = "mkt";
     }
+    // regime do mercado PRIMEIRO, numa rodada leve própria (15/12/2026): na rodada completa ele esperava notícias,
+    // agenda, análises e a espera do IFR (até ~35 s) antes de sair; a completa então pula o regime (noMkt)
+    const fast = !only && q.has("tick");
+    const mkt = fast ? await send(q.has("dry"), "mkt").catch((e) => ({ error: String(e) })) : null;
     return json({
       ok: true,
       only,
-      ...(await send(q.has("dry"), only)),
+      mkt,
+      ...(await send(q.has("dry"), only, fast && !(mkt as any)?.error ? { noMkt: true } : {})),
       ibkr: await ibkr,
       at: new Date().toISOString(),
     });
