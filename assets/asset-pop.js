@@ -11,7 +11,8 @@ import { alpha, pal } from "./theme.js";
 import { savePrefs, state } from "./state.js";
 import { bindChartFull } from "./chart-full.js";
 import { INDICATORS, TOOLS, addDrawing, bollinger, drawingsFor, indOn, rsi, rsiLine, shortLab, smaOf, taPlugin } from "./chart-ta.js"; // prettier-ignore
-import { it } from "./info-tips.js";
+import { it, nameTip } from "./info-tips.js";
+import { CMP_COLORS, CMP_MAX, addCmp, buildCompare, cmpList, commonStart, rebaseAt, withCmp } from "./compare.js"; // prettier-ignore
 import { mkt } from "./market.js";
 import { fetchQuotes, hubQuote, overlayNight } from "./quote-hub.js";
 import { meanOrNull as mean } from "./num-util.js";
@@ -200,7 +201,10 @@ export function assetPanelHtml(sym, local, fb = null, head = "") {
           <div class="ap-ta-h">Indicadores</div><div class="ap-inds" role="group" aria-label="Indicadores">${inds}</div>
           <div class="ap-ta-h">Ferramentas</div><div class="ap-tools" role="toolbar" aria-label="Ferramentas de análise técnica">${tools}<button class="ap-tool" data-ap-clear title="Apagar os desenhos deste ativo" aria-label="Apagar desenhos">${GLYPH.x}</button></div>
         </div></div>
+      <button type="button" class="ap-ctl-btn" data-ap-cmp-tg aria-expanded="${cmpOpen}" title="Comparar com até ${CMP_MAX} ativos (todos partem do mesmo ponto da janela)">＋<span>Comparar</span></button>
     </div><span class="ap-legend" id="apLegend"></span></div>
+    <div class="ap-cmp" id="apCmpBox"${cmpOpen || cmpList(state.prefs, sym).length ? "" : " hidden"}><div class="ap-cmp-chips" id="apCmpChips">${cmpChipsHtml(sym)}</div>
+      <form class="ap-cmp-form" data-ap-cmp-form${cmpOpen ? "" : " hidden"}><input name="t" type="text" placeholder="Tickers: QQQ, SMH, NVDA" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Tickers para comparar"><button type="submit" class="btn">Adicionar</button><small class="muted" data-ap-cmp-msg>até ${CMP_MAX} · todos partem do 1º ponto da janela</small></form></div>
     <div class="ap-wins" role="group" aria-label="Janela e rentabilidade">${wins}</div>
     <div class="ap-sess" id="apSess" role="group" aria-label="Sessão e zoom" hidden></div>
     <div class="ap-plot">
@@ -779,7 +783,17 @@ function applyZoom(z) {
   const n = ch.data.labels.length;
   zoom = { ...zoom, win: current?.win, ...z, n };
   const full = zoom.min <= 0 && zoom.max >= n - 1;
-  const sc = zoomScales(full ? null : zoom, ch.$ySeries ?? [ch.data.datasets[0].data]);
+  if (ch.$cmp) {
+    // comparação: a base passa a ser o 1º ponto visível em que todos têm preço
+    const base = commonStart(ch.$cmp.rows, full ? 0 : Math.max(0, Math.ceil(zoom.min)));
+    const pv = rebaseAt(ch.$cmp.rows, base);
+    pv.forEach((r, i) => (ch.data.datasets[i].data = r));
+    ch.$ySeries = pv;
+    cmpLast = lastPct(ch.$cmp, pv, full ? n - 1 : Math.floor(zoom.max));
+    paintCmpBar(current?.sym, ch.$cmp.missing);
+    cmpNote(ch.data.labels, base, ch.$cmp.missing);
+  }
+  const sc = (ch.$cmp ? cmpScales : zoomScales)(full ? null : zoom, ch.$ySeries ?? [ch.data.datasets[0].data]); // prettier-ignore
   ch.options.scales.x = { ...ch.options.scales.x, ...sc.x, min: sc.x.min, max: sc.x.max };
   ch.options.scales.y = sc.y;
   ch.update("none");
@@ -1168,6 +1182,178 @@ export function withLatestDay(data, q) {
   return { ...data, dates: [...data.dates, day], close: [...data.close, q.p] };
 }
 
+// ---------- comparação (até 5 ativos sobre o gráfico aberto, mesma base da janela; compare.js) ----------
+let cmpOpen = false; // campo de tickers aberto
+let cmpLast = null; // { ATIVO: % no último ponto visível } para as etiquetas
+
+const cmpColor = (list, s) => CMP_COLORS[list.indexOf(s)] ?? CMP_COLORS[0];
+
+/** Etiquetas: ativo aberto + cada comparado (cor, ticker, nome no "i", % desde a base, ×). */
+function cmpChipsHtml(sym, info = cmpLast, missing = []) {
+  const list = cmpList(state.prefs, sym);
+  if (!list.length) return "";
+  const val = (s) => {
+    if (missing.includes(s)) return `<em class="muted">sem dados</em>`;
+    const v = info?.[s];
+    return Number.isFinite(v) ? `<em class="${v > 0 ? "pos" : v < 0 ? "neg" : ""}">${pct(v / 100, 2)}</em>` : `<em class="muted">–</em>`; // prettier-ignore
+  };
+  const chip = (s, color, del) =>
+    `<span class="ap-cmp-chip"><i style="background:${color}"></i><b>${esc(s)}</b>${nameTip(quoteOf(s)?.n)}${val(s)}${del ? `<button type="button" data-ap-cmp-del="${esc(s)}" aria-label="Tirar ${esc(s)} da comparação" title="Tirar da comparação">×</button>` : ""}</span>`; // prettier-ignore
+  return chip(sym, pal().text, false) + list.map((s) => chip(s, cmpColor(list, s), true)).join("");
+}
+
+function paintCmpBar(sym, missing = []) {
+  const box = document.getElementById("apCmpBox");
+  if (!box) return;
+  box.hidden = !cmpOpen && !cmpList(state.prefs, sym).length;
+  const ch = document.getElementById("apCmpChips");
+  if (ch) ch.innerHTML = cmpChipsHtml(sym, cmpLast, missing);
+  const f = box.querySelector("[data-ap-cmp-form]");
+  if (f) f.hidden = !cmpOpen;
+  document.querySelector("#drawerBody [data-ap-cmp-tg]")?.setAttribute("aria-expanded", String(cmpOpen)); // prettier-ignore
+}
+
+/** Série crua (t, c) das barras + preço ao vivo no fim, se mais novo que a última barra. */
+function rawSeries(j, q) {
+  const b = j?.bars;
+  if (!b?.t?.length) return { t: [], c: [] };
+  const t = [...b.t];
+  const c = [...b.c];
+  if (q?.p > 0 && q?.t > t.at(-1) + 60) {
+    t.push(Math.floor(q.t));
+    c.push(q.p);
+  }
+  return { t, c };
+}
+
+const d10 = (d) => String(d).slice(0, 10);
+
+/** % no eixo da direita com as casas que o passo pede (0,25% não vira 0,3%). */
+function cmpScales(z, ys) {
+  const sc = zoomScales(z, ys);
+  const fmt = (v) => {
+    const r = Math.round(v * 100) / 100;
+    return `${num(r, Number.isInteger(r) ? 0 : Number.isInteger(r * 10) ? 1 : 2)}%`;
+  };
+  sc.y = { ...sc.y, ticks: { ...sc.y.ticks, callback: fmt } };
+  return sc;
+}
+
+/** Nota embaixo do gráfico: de onde a comparação parte (refeita no zoom). */
+function cmpNote(labels, base, missing) {
+  const note = document.getElementById("apNote");
+  if (!note) return;
+  note.textContent =
+    base < 0
+      ? "Sem um ponto em comum entre os ativos nesta janela."
+      : `Comparação: variação % desde ${shortLab(labels[base])} (1º ponto visível em que todos têm preço); ativo sem negócio numa barra repete o último preço.${missing.length ? ` Sem dados nesta janela: ${missing.join(", ")}.` : ""}${candleOn() ? " Na comparação o gráfico fica em linha." : ""}`; // prettier-ignore
+}
+
+/** % de cada ativo no último ponto visível (até `hi`). */
+function lastPct(cmp, pctv, hi) {
+  const out = {};
+  cmp.syms.forEach((s, i) => {
+    const r = pctv[i];
+    for (let k = Math.min(hi, r.length - 1); k >= 0; k--)
+      if (Number.isFinite(r[k])) {
+        out[s] = r[k];
+        break;
+      }
+  });
+  return out;
+}
+
+/**
+ * Gráfico de comparação: variação % de cada ativo desde o 1º ponto da janela (ou do recorte) em que TODOS têm
+ * preço; main = { t, c } no eixo do gráfico aberto, others = [{ sym, t, c }]. Velas, IFR e desenhos ficam fora.
+ */
+function drawCompare(sym, win, labels, main, others) {
+  const cmp = buildCompare(sym, main, others);
+  const n = labels.length;
+  frameZoom(win, "cmp");
+  const z = zoomFor(win, n);
+  if (zoom?.win !== win) zoom = { win, min: 0, max: n - 1, n, sess: null, fk: "cmp" };
+  const base = commonStart(cmp.rows, z ? Math.max(0, Math.ceil(z.min)) : 0);
+  const pctv = rebaseAt(cmp.rows, base);
+  const p = pal();
+  const list = cmpList(state.prefs, sym);
+  xOff = false;
+  const ch = touchTip(
+    drawerChart("apChart", {
+      type: "line",
+      data: {
+        labels,
+        datasets: [
+          ...cmp.syms.map((s, i) => ({ label: s, data: pctv[i], borderColor: i ? cmpColor(list, s) : p.text, borderWidth: i ? 1.4 : 1.8, pointRadius: 0 })), // prettier-ignore
+          { label: "0%", data: labels.map(() => 0), borderColor: p.text3, borderWidth: 1, borderDash: [4, 4], pointRadius: 0 }, // prettier-ignore
+        ],
+      },
+      options: {
+        interaction: { mode: "index", intersect: false },
+        layout: { padding: { top: padTop() } },
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            enabled: true,
+            filter: (it) => it.datasetIndex < cmp.syms.length,
+            callbacks: {
+              label: (it) => {
+                const px = cmp.rows[it.datasetIndex]?.[it.dataIndex];
+                return `${it.dataset.label}: ${Number.isFinite(it.raw) ? pct(it.raw / 100, 2) : "–"}${px > 0 ? ` · ${num(px, px < 10 ? 4 : 2)}` : ""}`; // prettier-ignore
+              },
+            },
+          },
+        },
+        scales: cmpScales(z, pctv),
+      },
+    }),
+  );
+  if (ch) {
+    ch.$ySeries = pctv;
+    ch.$cmp = cmp;
+  }
+  const rb = document.getElementById("apRsiBox");
+  if (rb) rb.hidden = true;
+  paintRsiRead([], false);
+  paintSess([]);
+  paintLegend([]);
+  pinch();
+  cmpLast = lastPct(cmp, pctv, z ? Math.floor(z.max) : n - 1);
+  paintCmpBar(sym, cmp.missing);
+  paintLive(sym, labels.at(-1));
+  cmpNote(labels, base, cmp.missing);
+}
+
+/** Janela intradiária em comparação: barras reais de todos (sem noite estimada) + preço ao vivo. */
+async function drawCmpIntra(sym, win, list, alive) {
+  const iv = ONE_MIN(win) ? "1m" : null;
+  const all = await Promise.all([sym, ...list].map((s) => loadIntra(s, false, iv)));
+  if (!alive()) return;
+  const j = HOURS[win] ? lastHours(all[0], HOURS[win]) : all[0];
+  const s = intradaySeries(j, INTRA[win], chartQuote(sym));
+  if (!s) {
+    const note = document.getElementById("apNote");
+    if (note) note.textContent = `Sem barras intraday de ${sym} agora. Tente de novo em instantes.`;
+    return;
+  }
+  drawCompare(sym, win, s.labels, { t: s.t, c: s.close }, list.map((o, i) => ({ sym: o, ...rawSeries(all[i + 1], chartQuote(o)) }))); // prettier-ignore
+}
+
+/** Janela diária em comparação: fechamentos (5 anos) de cada ativo + o último preço como ponto de hoje. */
+async function drawCmpDaily(sym, win, data, list, alive) {
+  const n = WINDOWS.find(([l]) => l === win)[1];
+  const hs = await Promise.all(list.map((o) => longHistory(o)));
+  if (!alive()) return;
+  const m = withLatestDay(data, chartQuote(sym));
+  const from = Math.max(0, m.close.length - n);
+  const labels = m.dates.slice(from);
+  const others = list.map((o, i) => {
+    const h = hs[i]?.dates?.length ? withLatestDay(hs[i], chartQuote(o)) : null;
+    return { sym: o, t: h ? h.dates.map(d10) : [], c: h ? h.close : [] };
+  });
+  drawCompare(sym, win, labels, { t: labels.map(d10), c: m.close.slice(from) }, others);
+}
+
 function draw(sym, raw, win, extra) {
   const n = WINDOWS.find(([l]) => l === win)[1];
   if (candleOn()) {
@@ -1336,6 +1522,23 @@ export function mountAssetPanel(sym, local, extra = {}) {
       .forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.apWin === win)));
     clearInterval(tick);
     tick = null;
+    const alive = () => current === token && token.win === win && !!document.getElementById("apChart"); // prettier-ignore
+    const cl = cmpList(state.prefs, sym);
+    // cotações dos comparados: espera no máximo 1,5 s (ticker inválido devolve 502 só depois de ~5 s); quem
+    // chegar depois entra no redesenho seguinte
+    if (cl.length)
+      await Promise.race([fetchQuotes(cl, { id: "cmp", bg: false }).catch(() => null), new Promise((r) => setTimeout(r, 1500))]); // prettier-ignore
+    if (cl.length && INTRA[win]) {
+      if (!alive()) return;
+      await drawCmpIntra(sym, win, cl, alive);
+      tick = setInterval(async () => {
+        if (!alive()) return clearInterval(tick);
+        if (document.hidden) return;
+        const l2 = cmpList(state.prefs, sym);
+        if (l2.length) await drawCmpIntra(sym, win, l2, alive);
+      }, 15_000);
+      return;
+    }
     if (INTRA[win]) {
       const iv = ONE_MIN(win) ? "1m" : null;
       const j = await loadChartBars(sym, iv);
@@ -1370,8 +1573,9 @@ export function mountAssetPanel(sym, local, extra = {}) {
       if (lh?.close?.length > (data?.close.length ?? 0)) data = lh;
     }
     // velas: a série com abertura/máxima/mínima (5 anos); sem ela o gráfico segue em linha e a nota avisa
-    const oc = candleOn() ? await longOhlc(sym) : null;
+    const oc = candleOn() && !cl.length ? await longOhlc(sym) : null;
     if (current !== token || token.win !== win || !document.getElementById("apChart")) return;
+    if (cl.length && data?.close?.length > 1) return drawCmpDaily(sym, win, data, cl, alive);
     if (oc?.close?.length > 1) draw(sym, oc, win, extra);
     else if (data?.close?.length > 1) draw(sym, data, win, extra);
     else {
@@ -1404,6 +1608,21 @@ export function mountAssetPanel(sym, local, extra = {}) {
           ?.setAttribute("aria-expanded", "false");
       }
       if (e.target.closest("[data-ap-candle-tg]")) return toggleCandle();
+      if (e.target.closest("[data-ap-cmp-tg]")) {
+        cmpOpen = !cmpOpen;
+        paintCmpBar(current?.sym);
+        if (cmpOpen) document.querySelector("#drawerBody [data-ap-cmp-form] input")?.focus();
+        return;
+      }
+      const cdel = e.target.closest("[data-ap-cmp-del]");
+      if (cdel && current?.sym) {
+        const s = current.sym;
+        state.prefs.apCmp = withCmp(state.prefs, s, cmpList(state.prefs, s).filter((x) => x !== cdel.dataset.apCmpDel)); // prettier-ignore
+        savePrefs();
+        cmpLast = null;
+        paintCmpBar(s);
+        return current?.go?.(current.win);
+      }
       const b = e.target.closest("[data-ap-win]");
       if (b) {
         ta.ruler = null; // a régua mede pontos da janela em que foi feita
@@ -1460,6 +1679,26 @@ export function mountAssetPanel(sym, local, extra = {}) {
         savePrefs();
         current?.go?.(current.win);
       }
+    });
+    document.addEventListener("submit", (e) => {
+      const f = e.target.closest?.("[data-ap-cmp-form]");
+      if (!f || !current?.sym) return;
+      e.preventDefault();
+      const s = current.sym;
+      const inp = f.querySelector("input");
+      const r = addCmp(cmpList(state.prefs, s), inp?.value, s);
+      const msg = f.querySelector("[data-ap-cmp-msg]");
+      if (msg)
+        msg.textContent = r.skipped.length
+          ? `Fora: ${r.skipped.join(", ")} (repetido, o próprio ativo ou acima de ${CMP_MAX}).`
+          : `até ${CMP_MAX} · todos partem do 1º ponto da janela`;
+      if (!r.added.length) return;
+      state.prefs.apCmp = withCmp(state.prefs, s, r.list);
+      savePrefs();
+      if (inp) inp.value = "";
+      cmpLast = null;
+      paintCmpBar(s);
+      current?.go?.(current.win);
     });
     document.addEventListener(
       "keydown",
