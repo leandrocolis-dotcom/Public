@@ -67,6 +67,7 @@ export const pushPrefs = () => ({
   ...pushKinds(state.prefs),
   news: state.prefs.newsAlerts ?? "all",
   weekendQuiet: state.prefs.weekendQuiet === true,
+  nightQuiet: state.prefs.nightQuiet !== false,
   ...(state.prefs.newsTags ? { newsTags: state.prefs.newsTags } : {}),
 });
 

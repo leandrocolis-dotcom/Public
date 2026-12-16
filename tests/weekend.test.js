@@ -83,3 +83,26 @@ describe("preferências entre aparelhos", () => {
     expect(userPrefs([])).toEqual({});
   });
 });
+
+describe("silêncio noturno (20h–5h de Brasília)", () => {
+  it("liga por padrão e respeita a janela", async () => {
+    const { quietNow, isNightBRT } = await import("../assets/weekend.js");
+    const at = (iso) => Date.parse(iso) / 1000;
+    expect(isNightBRT(at("2026-12-16T22:59:00Z"))).toBe(false); // 19:59 BRT
+    expect(isNightBRT(at("2026-12-16T23:00:00Z"))).toBe(true); // 20:00 BRT
+    expect(isNightBRT(at("2026-12-17T07:59:00Z"))).toBe(true); // 04:59 BRT
+    expect(isNightBRT(at("2026-12-17T08:00:00Z"))).toBe(false); // 05:00 BRT
+    expect(quietNow({}, at("2026-12-17T02:00:00Z"))).toBe(true);
+    expect(quietNow({ nightQuiet: false }, at("2026-12-17T02:00:00Z"))).toBe(false);
+    expect(quietNow({}, at("2026-12-16T15:00:00Z"))).toBe(false);
+  });
+  it("chave na tela de Avisos", async () => {
+    const { viewSettings } = await import("../assets/settings-view.js");
+    expect(viewSettings({ sub: "avisos", notifPrefs: {} })).toContain(
+      'aria-label="Silenciar à noite"',
+    );
+    expect(viewSettings({ sub: "avisos", notifPrefs: { nightQuiet: false } })).toMatch(
+      /aria-checked="false" aria-label="Silenciar à noite"/,
+    );
+  });
+});

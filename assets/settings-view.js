@@ -102,6 +102,11 @@ function avisos(ctx) {
       "Sábado e domingo (horário de Nova York) a bolsa dos EUA está fechada: nenhuma notificação toca (do sistema ou push). Os avisos ficam no histórico do sino, e as notícias do período estão em Notícias › 🗓 Resumo do fds.",
       `<button class="switch" role="switch" aria-checked="${ctx.notifPrefs?.weekendQuiet === true}" aria-label="Silenciar no fim de semana" data-quiet="1"><span></span></button>`,
     )}
+    ${row(
+      "Silenciar à noite (20h–5h)",
+      "Das 20:00 às 5:00 de Brasília nenhuma notificação toca (do sistema ou push). Os avisos ficam no histórico do sino.",
+      `<button class="switch" role="switch" aria-checked="${ctx.notifPrefs?.nightQuiet !== false}" aria-label="Silenciar à noite" data-quiet="night"><span></span></button>`,
+    )}
     <h3 class="set-sub">O que notificar</h3>
     ${NOTIF_KINDS.map(([k, label, desc]) => {
       const on = notifOn(ctx.notifPrefs, k);

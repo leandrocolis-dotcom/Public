@@ -27,8 +27,13 @@ describe("sinais da carteira no push", () => {
   });
   it("o mesmo sinal não repete no mesmo dia", () => {
     const live = { NVDL: { dates, close: series } };
-    const first = alertsFor({ holdings: [{ sym: "NVDL" }], live, news: [] }).send;
-    const again = alertsFor({ holdings: [{ sym: "NVDL" }], live, news: [], sent: new Set(first.map((x) => x.key)) }).send; // prettier-ignore
+    const first = alertsFor({
+      holdings: [{ sym: "NVDL" }],
+      live,
+      news: [],
+      prefs: { nightQuiet: false },
+    }).send;
+    const again = alertsFor({ holdings: [{ sym: "NVDL" }], live, news: [], prefs: { nightQuiet: false }, sent: new Set(first.map((x) => x.key)) }).send; // prettier-ignore
     expect(first.length).toBeGreaterThan(0);
     expect(again).toEqual([]);
   });

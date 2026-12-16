@@ -29,9 +29,25 @@ export function nyToSec(y, m, d, h = 0, min = 0) {
 /** Sábado ou domingo em Nova York: bolsa fechada o dia todo. */
 export const isWeekendNY = (sec = Date.now() / 1000) => [0, 6].includes(nyParts(sec).dow);
 
-/** Silenciar avisos agora? Só com a escolha ligada (Configurações › Avisos) e no fim de semana. */
+const BRT = new Intl.DateTimeFormat("en-US", { timeZone: "America/Sao_Paulo", hour: "2-digit", hourCycle: "h23" }); // prettier-ignore
+export const NIGHT_QUIET = { from: 20, to: 5 }; // horário de Brasília: das 20:00 às 04:59
+
+/** Hora de Brasília (0–23). */
+export const brtHour = (sec = Date.now() / 1000) => +BRT.format(new Date(sec * 1000));
+
+/** Noite de Brasília (20h às 5h): sem notificação. */
+export const isNightBRT = (sec = Date.now() / 1000) => {
+  const h = brtHour(sec);
+  return h >= NIGHT_QUIET.from || h < NIGHT_QUIET.to;
+};
+
+/**
+ * Silenciar avisos agora? Fim de semana (só com a escolha ligada) ou noite de Brasília, 20h–5h
+ * (ligada por padrão desde 16/12/2026, pedido do usuário; `nightQuiet: false` desliga). Configurações › Avisos.
+ */
 export const quietNow = (prefs, sec = Date.now() / 1000) =>
-  prefs?.weekendQuiet === true && isWeekendNY(sec);
+  (prefs?.weekendQuiet === true && isWeekendNY(sec)) ||
+  (prefs?.nightQuiet !== false && isNightBRT(sec));
 
 const FRI_CLOSE = 5 * 1440 + 16 * 60; // sexta 16:00 (fechamento)
 const MON_OPEN = 1440 + 9 * 60 + 30; // segunda 09:30 (abertura)

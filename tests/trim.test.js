@@ -70,7 +70,7 @@ describe("tração das posições marcadas", () => {
     const live = { SQQQ: { close: flat }, QQQ: { close: flat } };
     const a = trimAlerts(h, { SQQQ: "reduce" }, { quotes, live, day: "2026-11-20" });
     expect(a.map((x) => x.key)).toEqual(["trim:SQQQ:up:2026-11-20"]);
-    const r = alertsFor({ holdings: h, quotes, live, prefs: { trimPicks: { SQQQ: "reduce" }, macro: false, leaders: false, sig: false, news: "off" } }); // prettier-ignore
+    const r = alertsFor({ holdings: h, quotes, live, prefs: { nightQuiet: false, trimPicks: { SQQQ: "reduce" }, macro: false, leaders: false, sig: false, news: "off" } }); // prettier-ignore
     expect(r.send[0].title).toMatch(/AJUSTE DA CARTEIRA · SQQQ: tração de alta/);
     expect(alertsFor({ holdings: h, quotes, live, prefs: { trim: false, trimPicks: { SQQQ: "reduce" }, macro: false, leaders: false, sig: false, news: "off" } }).send).toEqual([]); // prettier-ignore
   });

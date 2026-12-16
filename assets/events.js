@@ -310,7 +310,8 @@ export function initEvents(h) {
       render();
       refreshPush(); // o servidor vigia as marcadas com o app fechado
     } else if (d.quiet) {
-      state.prefs.weekendQuiet = !state.prefs.weekendQuiet;
+      if (d.quiet === "night") state.prefs.nightQuiet = state.prefs.nightQuiet === false;
+      else state.prefs.weekendQuiet = !state.prefs.weekendQuiet;
       savePrefs();
       render();
       refreshPush(); // o servidor também silencia o push
