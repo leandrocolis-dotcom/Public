@@ -54,10 +54,13 @@ export function mktRegimeAlerts(now, past, { nowSec = Date.now() / 1000, trail =
   let crossAt = null;
   if (pts.length) {
     const last = [...pts].reverse().find((p) => zoneOf(p.score).key !== zNow.key);
-    if (last) {
+    // o ponto mais antigo da trilha não marca travessia: de madrugada o ponto de 3 h atrás cai antes das barras do
+    // pré e repete a nota velha; a "travessia" andava com o relógio e o mesmo Defensivo → Neutro saiu a cada 30 min
+    // das 5h às 13h de 16/12/2026. Nesse caso vale a regra antiga (nota de 60 min atrás, 1 aviso por dia)
+    if (last && last !== pts[0]) {
       from = last;
       crossAt = last.t;
-    } else from = pts[pts.length - 1];
+    } else if (!last) from = pts[pts.length - 1];
   }
   const zPast = zoneOf(from.score);
   // movimento: contra o extremo da hora anterior à travessia (a nota "andou de verdade", não um pulo na linha)

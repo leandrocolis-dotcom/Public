@@ -51,3 +51,17 @@ describe("troca de faixa com a trilha (15/12/2026)", () => {
     expect(r[0]?.kind).toBe("near"); // 60 min: +7 (<10), 30 min: +9 (≥7), a 6 da fronteira +20
   });
 });
+
+describe("ponto velho da trilha não repete o aviso (16/12/2026)", () => {
+  it("só o ponto mais antigo fora da faixa: a chave não anda a cada 30 min", () => {
+    const keys = [0, 1800, 3600, 5400].map((dt) => {
+      const t0 = now + dt;
+      const trail = Array.from({ length: 36 }, (_, i) => ({
+        t: t0 - (36 - i) * 300,
+        score: i === 0 ? -40 : 0,
+      }));
+      return mktRegimeAlerts(at(0, t0), at(0, t0 - 3600), { nowSec: t0, trail }).map((a) => a.key);
+    });
+    expect(new Set(keys.flat()).size).toBeLessThanOrEqual(1);
+  });
+});
