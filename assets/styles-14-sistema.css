@@ -1341,3 +1341,14 @@ body {
   max-width: 560px;
   margin-inline: auto;
 }
+
+/* 🔔/🔕 chave geral de notificações no cabeçalho (16/12/2026) */
+.hd-cap.mute-cap {
+  min-width: 40px;
+  min-height: 32px;
+  justify-content: center;
+}
+.hd-cap.mute-cap.on {
+  border-color: var(--warn, #e0b050);
+  background: color-mix(in srgb, var(--warn, #e0b050) 18%, transparent);
+}

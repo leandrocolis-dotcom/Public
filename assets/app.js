@@ -132,7 +132,11 @@ function headCaps(sess) {
   const pnl = p
     ? `<button type="button" class="hd-cap pnl-cap ${p.pnl > 0 ? "up" : p.pnl < 0 ? "dn" : ""}" data-tab="pnl" title="P&L de hoje do exterior: ${usdS(p.pnl, 0)} (${pctS(p.pct, 2)}) = saldo agora − saldo no fechamento anterior. Toque para abrir o P&L."><b>${usdS(p.pnl, 0)}</b> <small>${pctS(p.pct, 2)}</small></button>` // prettier-ignore
     : "";
-  return pend + pnl;
+  // 🔔/🔕 chave geral de notificações (16/12/2026, pedido do usuário): silenciado = nenhuma (sistema e push);
+  // ligado = só as que estão ativadas nas configurações do app. O aviso segue no histórico do sino.
+  const mute = state.prefs?.muteAll === true;
+  const bell = `<button type="button" class="hd-cap mute-cap${mute ? " on" : ""}" data-quiet="all" aria-pressed="${mute}" title="${mute ? "Notificações PAUSADAS: nenhuma toca (app aberto e fechado). Toque para religar as que estão ativadas no app." : "Notificações ligadas (só as ativadas no app). Toque para pausar todas."}" aria-label="${mute ? "Religar notificações" : "Pausar todas as notificações"}">${mute ? "🔕" : "🔔"}</button>`; // prettier-ignore
+  return bell + pend + pnl;
 }
 
 /** ⏱ latência média dos preços (assets/latency.js); clique mostra o detalhe. */
