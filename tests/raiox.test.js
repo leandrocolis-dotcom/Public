@@ -118,3 +118,19 @@ describe("glossário das velas", () => {
     expect(out).toBe("[Estrela doji da manhã|Estre] · [martelo|Marte]");
   });
 });
+
+import { rxLadder, rxVerdict } from "../assets/raiox.js";
+describe("painel de decisão do Raio X", () => {
+  it("veredito pelo score e alinhamento", () => {
+    expect(rxVerdict(0, "conflict").word).toBe("Aguardar");
+    expect(rxVerdict(70, "strong").tone).toBe("up");
+    expect(rxVerdict(-30, "partial").word).toBe("Vendedores");
+    expect(rxVerdict(10, "partial").key).toBe("wait");
+    expect(rxVerdict(null).key).toBe("na");
+  });
+  it("régua ordena e põe dentro de 0–100", () => {
+    const l = rxLadder([{ v: 27.8, k: "buy" }, { v: 26.62, k: "sell" }, { v: 27.1, k: "px" }, { v: null, k: "vwap" }]); // prettier-ignore
+    expect(l.map((x) => x.k)).toEqual(["sell", "px", "buy"]);
+    expect(l.every((x) => x.x > 0 && x.x < 100)).toBe(true);
+  });
+});

@@ -209,3 +209,34 @@ export function rxChartHtml(
   const tools = `<div class="rx-tools" data-no-swipe><button type="button" data-rxz="out" aria-label="Afastar (mais velas)" title="Afastar">−</button><button type="button" data-rxz="in" aria-label="Aproximar (menos velas)" title="Aproximar">+</button><button type="button" data-rxz="reset" aria-label="Voltar ao padrão" title="Voltar ao padrão (últimas ${RX_N})"${sp.n === Math.min(RX_N, cd.t.length) && !sp.off ? " disabled" : ""}>↺</button><span class="rx-cnt">${len} de ${cd.t.length}${sp.off ? ` · ${sp.off} atrás` : ""}</span></div>`; // prettier-ignore
   return `<div class="rx-ch" data-rxk="${esc(key)}" data-no-swipe>${tools}<div class="rx-p"><svg viewBox="0 0 ${W} 100" preserveAspectRatio="none" aria-hidden="true">${g}${dP}</svg>${pLab}</div><div class="rx-r"><svg viewBox="0 0 ${W} 100" preserveAspectRatio="none" aria-hidden="true">${zones}${dR}<polyline class="rx-rsi" points="${pts.join(" ")}"/>${provSeg}</svg>${rLab}${marks.join("")}<span class="rx-tag">IFR 14</span></div><div class="rx-x">${xLab}</div></div>`; // prettier-ignore
 }
+
+// ---------- Painel de decisão do Raio X (16/12/2026, pedido do usuário: "muito texto, pouco visual") ----------
+// Só reorganiza o que o motor já mede (score, alinhamento, 4 tempos, IFR, níveis): nenhum sinal novo, nenhum peso novo.
+
+/** Veredito em uma palavra pelo score direcional e pelo alinhamento (as mesmas faixas ±20/±60 da aba Velas). */
+export function rxVerdict(score, alignLevel) {
+  if (!Number.isFinite(score)) return { key: "na", word: "Sem leitura", tone: "flat" };
+  if (alignLevel === "conflict") return { key: "wait", word: "Aguardar", sub: "tempos em conflito", tone: "warn" }; // prettier-ignore
+  if (score >= 60)
+    return { key: "buy2", word: "Compradores", sub: "no controle, forte", tone: "up" };
+  if (score >= 20)
+    return { key: "buy", word: "Compradores", sub: "levemente à frente", tone: "up" };
+  if (score <= -60)
+    return { key: "sell2", word: "Vendedores", sub: "no controle, forte", tone: "dn" };
+  if (score <= -20)
+    return { key: "sell", word: "Vendedores", sub: "levemente à frente", tone: "dn" };
+  return { key: "wait", word: "Aguardar", sub: "sem direção clara", tone: "warn" };
+}
+
+/** Posição (0–100 %) de cada nível numa régua de preço; null fora/ausente. */
+export function rxLadder(levels) {
+  const xs = levels.map((l) => l.v).filter(fin);
+  if (xs.length < 2) return [];
+  const lo = Math.min(...xs);
+  const hi = Math.max(...xs);
+  const pad = (hi - lo) * 0.08 || Math.abs(hi) * 0.002 || 1;
+  return levels
+    .filter((l) => fin(l.v))
+    .map((l) => ({ ...l, x: ((l.v - (lo - pad)) / (hi - lo + 2 * pad)) * 100 }))
+    .sort((a, b) => a.x - b.x);
+}

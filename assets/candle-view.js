@@ -32,7 +32,17 @@ import {
 import { esc, num, pctS as pctF } from "./format.js";
 import { it, nameTip } from "./info-tips.js";
 import { TERM_TIP, patternTip, tipPatterns } from "./candle-glossary.js";
-import { RX_MAX, RX_N, RX_TF, rsiMap, rsiMapLines, rxChartHtml, rxSpan } from "./raiox.js";
+import {
+  RX_MAX,
+  RX_N,
+  RX_TF,
+  rsiMap,
+  rsiMapLines,
+  rxChartHtml,
+  rxLadder,
+  rxSpan,
+  rxVerdict,
+} from "./raiox.js";
 import { quotePx } from "./rsi-live.js";
 import { parseWatchlist } from "./watchlist.js";
 import { fetchQuotes, hubQuote, liveQuote } from "./quote-hub.js";
@@ -531,7 +541,7 @@ function board(rows, now, rx = null) {
     const cells = [DAY_FRAME, ...ORD_FR].map((f) => frameCell(f, fr[f.id], reads[f.id], a.px, a)).join(""); // prettier-ignore
     const upd = lp?.at ? hhmm(lp.at) : "–";
     const diagA = `<div class="mt-diag"><span><small>Tendência estrutural</small><b class="${toneV(a.sig.m60)}">${SIGTXT(a.sig.m60)}</b></span><span><small>Viés operacional</small><b class="${toneV(a.score)}">${esc(BAND_TXT[a.band])}</b></span><span><small>Momentum imediato</small><b class="${toneV(a.sig.m1)}">${SIGTXT(a.sig.m1)}</b></span><span><small>Alinhamento</small><b>${esc(a.align.label)}</b></span><span><small>Condição</small><b>${esc(a.sc.text)}</b></span></div><p class="mt-txt">${esc(diagnosis(a))}</p>`; // prettier-ignore
-    return `<section class="card cv-card${rx ? " rx-card" : ""}"><div class="cv-head"><button type="button" class="cv-sym" data-sym="${esc(sym)}">${esc(sym)}</button>${nameTip(row.name)}<span class="cv-px">US$ ${pxS(a.px)}${lp?.ses && lp.ses !== "reg" ? ` <small>${SES[lp.ses] ?? ""}</small>` : ""}</span><span class="cv-day ${day > 0 ? "up" : day < 0 ? "dn" : ""}">${pctS(day)}</span><small class="muted">atualizado ${upd} NY</small></div>${rx ? rxBlock(fr, reads, rx.tf, sym) : ""}${summaryLine(a)}${diagA}${stripHtml(a)}<div class="cv-grid">${cells}</div>
+    return `<section class="card cv-card${rx ? " rx-card" : ""}"><div class="cv-head"><button type="button" class="cv-sym" data-sym="${esc(sym)}">${esc(sym)}</button>${nameTip(row.name)}<span class="cv-px">US$ ${pxS(a.px)}${lp?.ses && lp.ses !== "reg" ? ` <small>${SES[lp.ses] ?? ""}</small>` : ""}</span><span class="cv-day ${day > 0 ? "up" : day < 0 ? "dn" : ""}">${pctS(day)}</span><small class="muted">atualizado ${upd} NY</small></div>${rx ? `${rxPanel(a, rsiMap(fr[rx.tf], reads[rx.tf]?.unit ?? null), rx.tf)}${rxBlock(fr, reads, rx.tf, sym)}<details class="mt-more" data-k="${a.sym}|rxd"${openSet.has(`${a.sym}|rxd`) ? " open" : ""}><summary>Leitura completa (texto e métricas)</summary>${summaryLine(a)}${diagA}${stripHtml(a)}</details>` : `${summaryLine(a)}${diagA}${stripHtml(a)}`}<div class="cv-grid">${cells}</div>
 <details class="mt-more" data-k="${a.sym}|map"${openSet.has(`${a.sym}|map`) ? " open" : ""}><summary>Mapa de preços</summary>${mapHtml(a)}</details>
 <details class="mt-more" data-k="${a.sym}|scen"${openSet.has(`${a.sym}|scen`) ? " open" : ""}><summary>Cenários e qualidade do setup</summary>${scenHtml(a)}</details>
 <details class="mt-more" data-k="${a.sym}|risk"${openSet.has(`${a.sym}|risk`) ? " open" : ""}><summary>Alertas, riscos e subjacente</summary>${riskHtml(a)}</details>
@@ -604,7 +614,36 @@ function rxBlock(fr, reads, tf, sym) {
   const o = { key, fmt: pxS, hhmm: fmtT };
   if (cd?.t?.length) rxLast.set(key, { cd, m, o });
   const full = `<button type="button" class="chip rx-full" data-sym="${esc(sym)}" data-rxfull title="Abre o gráfico completo do ativo em velas (zoom, janelas 1D a 5A, MMs, Bollinger, IFR e ferramentas de desenho)">⤢ Gráfico completo</button>`; // prettier-ignore
-  return `<div class="rx-box"><div class="rx-tfs" role="group" aria-label="Tempo do gráfico">${tabs}${full}</div>${rxChartHtml(cd, m, { ...o, n: v.n, off: v.off })}${list}<p class="rx-leg muted small" data-keep>${term("IFR", "IFR 14")} · ${term("Divergência", "divergência")} · ${term("Failure swing", "FS")} · ${term("Cardwell", "faixas")} · ▲ saiu da sobrevenda · ▼ saiu da sobrecompra · ↑↓ cruzou 50 · ★ recuo na faixa de alta virou para cima · FS failure swing · linha = divergência · tracejado = vela aberta</p></div>`; // prettier-ignore
+  return `<div class="rx-box"><div class="rx-tfs" role="group" aria-label="Tempo do gráfico">${tabs}${full}</div>${rxChartHtml(cd, m, { ...o, n: v.n, off: v.off })}<details class="mt-more" data-k="${sym}|rxmap"${openSet.has(`${sym}|rxmap`) ? " open" : ""}><summary>Eventos do IFR e legenda</summary>${list}<p class="rx-leg muted small" data-keep>${term("IFR", "IFR 14")} · ${term("Divergência", "divergência")} · ${term("Failure swing", "FS")} · ${term("Cardwell", "faixas")} · ▲ saiu da sobrevenda · ▼ saiu da sobrecompra · ↑↓ cruzou 50 · ★ recuo na faixa de alta virou para cima · FS failure swing · linha = divergência · tracejado = vela aberta</p></details></div>`; // prettier-ignore
+}
+
+const TF_TXT = { m1: "1 min", m5: "5 min", m30: "30 min", m60: "60 min", d1: "diário" };
+const ARROW = (v) => (v == null ? "–" : v > 0 ? "▲" : v < 0 ? "▼" : "◆");
+
+/**
+ * Painel de decisão do Raio X (16/12/2026, pedido do usuário): veredito em 1 palavra, os 4 tempos em setas, régua do
+ * IFR e régua de preço com os gatilhos. Só reorganiza o que o motor já mede (descrição, não sinal).
+ */
+function rxPanel(a, m, tf) {
+  const v = rxVerdict(a.score, a.align.level);
+  const tfs = [["m60", "60m"], ["m30", "30m"], ["m5", "5m"], ["m1", "1m"]].map(([k, l]) => `<span class="rxp-tf ${toneV(a.sig[k])}" title="${esc(SIGTXT(a.sig[k]))}"><small>${l}</small><b>${ARROW(a.sig[k])}</b></span>`).join(""); // prettier-ignore
+  // régua do IFR 0–100 com zonas 30/50/70 e o valor de agora
+  const r = Number.isFinite(m?.v) ? Math.max(0, Math.min(100, m.v)) : null;
+  const rTone = r == null ? "flat" : r >= 70 ? "dn" : r <= 30 ? "up" : r >= 50 ? "up" : "dn";
+  const slope = m?.slope > 0 ? "subindo" : m?.slope < 0 ? "caindo" : "parado";
+  const rsiBar = `<div class="rxp-row"><span class="rxp-k">IFR ${esc(TF_TXT[tf] ?? "")}</span><div class="rxp-rsi" role="img" aria-label="IFR ${r == null ? "sem leitura" : Math.round(r)}"><i class="z1"></i><i class="z2"></i><i class="z3"></i>${r == null ? "" : `<b class="${rTone}" style="left:${r}%">${Math.round(r)}</b>`}</div><span class="rxp-v ${rTone}">${r == null ? "–" : `${slope}${m?.band?.id === "bull" ? " · faixa de alta" : m?.band?.id === "bear" ? " · faixa de baixa" : ""}`}</span></div>`; // prettier-ignore
+  // régua de preço: gatilho de venda, VWAP, preço, gatilho de compra
+  const lv = rxLadder([
+    { v: a.scen.sell.confirm, k: "sell", t: `Venda abaixo de ${pxS(a.scen.sell.confirm)}` },
+    { v: a.vwap?.w, k: "vwap", t: `VWAP ${pxS(a.vwap?.w)}` },
+    { v: a.px, k: "px", t: `Agora ${pxS(a.px)}` },
+    { v: a.scen.buy.confirm, k: "buy", t: `Compra acima de ${pxS(a.scen.buy.confirm)}` },
+  ]);
+  const lab = { sell: "▼ venda", vwap: "VWAP", px: "agora", buy: "▲ compra" };
+  const ladder = lv.length ? `<div class="rxp-row"><span class="rxp-k">Preço</span><div class="rxp-lad">${lv.map((l, i) => `<span class="rxp-m ${l.k}${i % 2 ? " lo" : ""}" style="left:${l.x}%" title="${esc(l.t)}"><i></i><small>${lab[l.k]}<br>${pxS(l.v)}</small></span>`).join("")}</div></div>` : ""; // prettier-ignore
+  const q = Math.max(a.qB.total, a.qS.total);
+  const pills = [a.rvol != null ? `Volume ${num(a.rvol, 1)}x` : null, a.volRegime ? `Volatilidade ${a.volRegime}` : null, `Qualidade ${q}/100`].filter(Boolean).map((x) => `<span class="rxp-pill">${esc(x)}</span>`).join(""); // prettier-ignore
+  return `<div class="rxp ${v.tone}" data-keep><div class="rxp-v1"><b>${esc(v.word)}</b>${v.sub ? `<small>${esc(v.sub)}</small>` : ""}<span class="rxp-sc">score ${a.score > 0 ? "+" : ""}${num(a.score, 0)}</span></div><div class="rxp-tfs">${tfs}</div>${rsiBar}${ladder}<div class="rxp-pills">${pills}</div></div>`; // prettier-ignore
 }
 
 const RX_HELP =
