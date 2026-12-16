@@ -1050,3 +1050,22 @@ body {
   flex: 1 1 140px;
   min-width: 0;
 }
+.trig-side,
+.trig-rm {
+  min-height: 32px;
+  margin-left: 4px;
+  padding: 2px 8px;
+  border: 1px solid var(--line, currentColor);
+  border-radius: 6px;
+  background: none;
+  font-size: 12px;
+}
+.trig-side.up {
+  color: var(--up);
+}
+.trig-side.down {
+  color: var(--down);
+}
+.rsi-w-x.trig-rm {
+  width: auto;
+}

@@ -111,11 +111,12 @@ function trigEditHtml(rows) {
       const on = r ? trigOn(side, trigTodo(r, side), r.live) : false;
       const st = !r ? '<small class="dim">carregando…</small>' : on ? `<small class="up">✅ momento de ${SIDE_LABEL[side].toLowerCase()}</small>` : '<small class="dim">aguardando</small>'; // prettier-ignore
       const b = (sd) => `<button type="button" class="rsi-sw${side === sd ? " on" : ""}" data-trig-side="${sd}" data-asym="${esc(sym)}" aria-pressed="${side === sd}">${SIDE_LABEL[sd]}</button>`; // prettier-ignore
-      return `<li class="rsi-w-it"><b>${esc(sym)}</b> ${b("buy")}${b("sell")} ${st}<button type="button" class="rsi-w-x" data-trig-rm="${esc(sym)}" aria-label="Tirar ${esc(sym)}">×</button></li>`; // prettier-ignore
+      return `<li class="rsi-w-it"><b>${esc(sym)}</b> ${b("buy")}${b("sell")} ${st}<button type="button" class="rsi-w-x trig-rm" data-trig-rm="${esc(sym)}" aria-label="Excluir ${esc(sym)}" title="Excluir ${esc(sym)} da lista">🗑 Excluir</button></li>`; // prettier-ignore
     })
     .join("");
   return `<div class="rsi-watch" data-keep><p><b>🎯 Gatilhos</b> <small class="dim">Escolha o lado; o app avisa (aberto ou fechado, pré/pregão/pós) quando IFR, momento, tendência curta e nota ficam a favor. Lembrete, não garantia.</small></p>
   <ul class="rsi-w-list">${items || '<li class="dim">Nenhum ativo: adicione abaixo.</li>'}</ul>
+  ${items ? '<p class="rsi-w-btns"><button type="button" data-trig-clear>Excluir todos</button></p>' : ""}
   <form class="rsi-w-add" data-trig-form><input name="sym" placeholder="Tickers (ex.: NVDA, TSLA)" autocapitalize="characters" aria-label="Adicionar tickers"><select name="side" aria-label="Lado"><option value="buy">Comprar</option><option value="sell">Vender</option></select><button type="submit">Adicionar</button></form></div>`; // prettier-ignore
 }
 
@@ -126,6 +127,12 @@ function trigTodo(r, side) {
   return decide({ read: r.read, sm, entry: r.entry, div: r.div, live: r.live, tr: r.tr, band: r.band, mkt: null, held: true, warm60: false }, screenTodo(r.read, sm?.st ?? null, r.entry, r.div, r.live)).todo; // prettier-ignore
 }
 
+/** Na aba 🎯 Gatilhos, a própria linha da tabela troca o lado e tira o ativo (16/12/2026, pedido do usuário). */
+function trigRowCtl(r) {
+  const sd = r.trigSide === "buy" ? "sell" : "buy";
+  return ` <button type="button" class="trig-side ${r.trigSide === "buy" ? "up" : "down"}" data-trig-side="${sd}" data-asym="${esc(r.sym)}" title="Trocar para ${SIDE_LABEL[sd]}">${SIDE_LABEL[r.trigSide]}</button><button type="button" class="trig-rm" data-trig-rm="${esc(r.sym)}" title="Excluir ${esc(r.sym)} da lista" aria-label="Excluir ${esc(r.sym)} da lista">🗑</button>`; // prettier-ignore
+}
+
 function setTrig(sym, side) {
   state.prefs.trig = trigSet(state.prefs.trig, sym, side);
   savePrefs();
@@ -134,8 +141,14 @@ function setTrig(sym, side) {
 
 if (typeof document !== "undefined") {
   document.addEventListener("click", (e) => {
-    const b = e.target.closest?.("[data-trig-side],[data-trig-rm]");
+    const b = e.target.closest?.("[data-trig-side],[data-trig-rm],[data-trig-clear]");
     if (!b) return;
+    if ("trigClear" in b.dataset) {
+      if (!confirm("Excluir todos os ativos da lista 🎯 Gatilhos?")) return;
+      state.prefs.trig = {};
+      savePrefs();
+      return hooks.render();
+    }
     if (b.dataset.trigRm) return setTrig(b.dataset.trigRm, null);
     setTrig(b.dataset.asym, b.dataset.trigSide);
   });
@@ -453,7 +466,7 @@ function ixCell(r) {
 // versão do layout padrão (12/12/2026): layouts salvos antes voltam UMA vez ao padrão novo (8 colunas à vista)
 export const IFR_LAY_V = 2;
 export const IFR_COLS = [
-  { id: "sym", th: "Ativo", val: (r) => r.sym, td: (r) => `<button class="dg-tk" data-sym="${esc(r.sym)}" title="Abrir o gráfico">${esc(r.sym)}</button>${nameTip(r.name)}` }, // prettier-ignore
+  { id: "sym", th: "Ativo", val: (r) => r.sym, td: (r) => `<button class="dg-tk" data-sym="${esc(r.sym)}" title="Abrir o gráfico">${esc(r.sym)}</button>${nameTip(r.name)}${r.trigSide ? trigRowCtl(r) : ""}` }, // prettier-ignore
   { id: "todo", th: "O que fazer (agora)", tip: TIP.todo, val: (r) => TONE_RANK[r.todo.tone] ?? 9, td: (r) => `<span class="dg-todo ${TONE_CLS[r.todo.tone] ?? "dim"}" title="${esc((r.todo.tip ?? "") + (r.todo.pending ? ` Mudando para "${r.todo.pending}": confirma no fechamento da próxima barra.` : ""))}">${esc(r.todo.label)}${r.todo.pending ? " ⋯" : ""}</span>` }, // prettier-ignore
   { id: "ix", th: "Motor intraday", tip: TIP.ix, val: (r) => IX_RANK[r.ix?.key] ?? 9, td: ixCell }, // prettier-ignore
   { id: "rank", th: "Nota de entrada", num: true, tip: TIP.rank, val: (r) => r.rank?.score ?? null, td: rankCell }, // prettier-ignore
@@ -663,6 +676,10 @@ export function rsiTableHtml(now = Date.now()) {
     now,
   );
   for (const r of all) r.ix = ix[r.sym];
+  if (f.list === "trig") {
+    const tg = trigCfg(state.prefs?.trig);
+    for (const r of all) r.trigSide = tg[r.sym] ?? null;
+  }
   // ordem padrão (antes de arrastar): carteira em queda forte no topo; depois a melhor nota de entrada
   all.sort((a, b) => b.alarm - a.alarm || (TR_RANK[a.tr?.key] ?? 4) - (TR_RANK[b.tr?.key] ?? 4) || (b.rank.score ?? -1) - (a.rank.score ?? -1) || (SEV[a.sm?.st] ?? 9) - (SEV[b.sm?.st] ?? 9)); // prettier-ignore
   const rows = all.filter((r) => ifrPass(r, f));
