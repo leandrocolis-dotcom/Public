@@ -46,6 +46,7 @@ export const isNightBRT = (sec = Date.now() / 1000) => {
  * (ligada por padrão desde 16/12/2026, pedido do usuário; `nightQuiet: false` desliga). Configurações › Avisos.
  */
 export const quietNow = (prefs, sec = Date.now() / 1000) =>
+  prefs?.muteAll === true || // 🔕 no cabeçalho (16/12/2026, pedido do usuário): nenhuma notificação
   (prefs?.weekendQuiet === true && isWeekendNY(sec)) ||
   (prefs?.nightQuiet !== false && isNightBRT(sec));
 

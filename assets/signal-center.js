@@ -134,7 +134,7 @@ export function osNotify(
   // prettier-ignore
   if (log) logNotif({ title, body, url });
   if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
-  if (!always && quietNow(state.prefs)) return; // fim de semana silenciado: fica só no histórico do sino
+  if (state.prefs?.muteAll === true || (!always && quietNow(state.prefs))) return; // fim de semana silenciado: fica só no histórico do sino
   const t = /^\p{Extended_Pictographic}/u.test(title) ? title : topicTitle("app", title);
   const opts = { body, tag: tag ?? title, icon: "icons/icon-192.png", badge: "icons/icon-192.png", data: { url } }; // prettier-ignore
   // aviso urgente (virada do regime confirmada): fica na tela até tocar e vibra forte
