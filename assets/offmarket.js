@@ -18,9 +18,9 @@ export const PROXY = {
   IWM: ["RTY=F", 1, true], "^RUT": ["RTY=F", 1, true],
   DIA: ["YM=F", 1, true], "^DJI": ["YM=F", 1, true],
   "^IRX": ["ZT=F", 1.9, false, "y"], "^FVX": ["ZF=F", 4.5, true, "y"], "^TNX": ["ZN=F", 6.5, true, "y"], "^TYX": ["ZB=F", 17, true, "y"],
-  LQD: ["ZN=F", 1.2, false], HYG: ["ES=F", 0.35, false], EMB: ["ZN=F", 0.8, false], TIP: ["ZN=F", 0.8, false],
+  LQD: ["ZN=F", 1, false], HYG: ["ES=F", 0.35, false], EMB: ["ZN=F", 0.85, false], TIP: ["ZN=F", 0.65, false],
   "^BVSP": ["EWZ", 1, false, "etf"], "^MXX": ["EWW", 1, false, "etf"], ILF: ["EEM", 1, false, "etf"],
-  XLRE: ["ES=F", 0.8, false], RSP: ["ES=F", 1, false], EFA: ["ES=F", 0.8, false], EEM: ["ES=F", 0.8, false],
+  RSP: ["ES=F", 0.65, false], EFA: ["ES=F", 0.9, false], EEM: ["ES=F", 1.5, false],
   EWJ: ["NKD=F", 1, false], "^N225": ["NKD=F", 1, true],
   // bolsas de fora sem futuro no Yahoo (só a CME tem): com a bolsa fechada, o ETF do país negociado em NY (4h–20h)
   "^STOXX50E": ["EZU", 1, false, "cty"], "^STOXX": ["VGK", 1, false, "cty"], "^GDAXI": ["EWG", 1, false, "cty"],
@@ -34,15 +34,15 @@ export const PROXY = {
   // fresco do VIXY (madrugada), o S&P: +1% no ES ≈ −3% no VIX (−2% no de 3 meses). Estimado, não exato.
   "^VIX": ["VIXY", 2, false, "vx", ["ES=F", -3]], "^VIX3M": ["VIXY", 1.2, false, "vx", ["ES=F", -2]],
   GLD: ["GC=F", 1, true], IAU: ["GC=F", 1, true], GDX: ["GC=F", 1.5, false],
-  SLV: ["SI=F", 1, true], COPX: ["HG=F", 1, false],
-  USO: ["CL=F", 1, true], DBC: ["CL=F", 0.5, false],
+  SLV: ["SI=F", 1, true], COPX: ["HG=F", 1.4, false],
+  USO: ["CL=F", 1, true], DBC: ["CL=F", 0.35, false],
   FXY: ["6J=F", 1, true], "JPY=X": ["6J=F", -1, true], "BRL=X": ["6L=F", -1, true],
   UUP: ["6E=F", -0.6, false], "DX-Y.NYB": ["6E=F", -0.6, false],
-  // setores e estilos dos EUA: acompanham o S&P (aproximado)
-  XLK: ["NQ=F", 1, false], SMH: ["NQ=F", 1.3, false], XLC: ["NQ=F", 1, false],
-  XLY: ["ES=F", 1, false], XLF: ["ES=F", 1, false], KRE: ["RTY=F", 1, false], XLI: ["ES=F", 1, false],
-  XLB: ["ES=F", 1, false], XLE: ["CL=F", 0.5, false], XLP: ["ES=F", 0.6, false], XLV: ["ES=F", 0.7, false],
-  XLU: ["ES=F", 0.5, false], VNQ: ["ES=F", 0.8, false],
+  // setores dos EUA (16/12/2026): fator = beta de 1 ano contra o futuro, e SÓ onde o futuro explica o setor
+  // (R² ≥ 0,5: XLK × Nasdaq 0,94, SMH 0,86, XLY 0,59, XLI 0,56 × S&P). Comunicação, Financeiro, Materiais, Energia,
+  // Saúde, Básico, Utilities e Imobiliário têm R² 0,00–0,39: sem estimativa, valem o negócio noturno do próprio ETF
+  // (api/quotes?night=) ou o último preço regular. Antes todos copiavam o mesmo futuro × fator chutado.
+  XLK: ["NQ=F", 1.3, false], SMH: ["NQ=F", 1.85, false], XLY: ["ES=F", 1, false], XLI: ["ES=F", 0.95, false],
   // alavancados/inversos de índice: o fator é o do próprio ETF (diário; aproximado ao longo da noite)
   SSO: ["ES=F", 2, false], UPRO: ["ES=F", 3, false], SH: ["ES=F", -1, false], SDS: ["ES=F", -2, false], SPXU: ["ES=F", -3, false], SPXS: ["ES=F", -3, false],
   QLD: ["NQ=F", 2, false], TQQQ: ["NQ=F", 3, false], PSQ: ["NQ=F", -1, false], QID: ["NQ=F", -2, false], SQQQ: ["NQ=F", -3, false],

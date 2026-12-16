@@ -63,13 +63,32 @@ describe("off market: escolha da fonte", () => {
     expect(q.offSrc).toBe("post");
     expect(q.p).toBe(336.55);
   });
-  it("setor sem pré/pós cai no proxy aproximado", () => {
-    const xlf = { p: 50, pc: 50, t: spy.t };
-    const q = offQuote("XLF", xlf, {
-      XLF: xlf,
+  it("setor que o futuro explica (XLY) cai no proxy aproximado com o beta medido", () => {
+    const xly = { p: 50, pc: 50, t: spy.t };
+    const q = offQuote("XLY", xly, {
+      XLY: xly,
       "ES=F": { p: 7880, pc: 7851, t: sec("2026-10-07T23:30:00Z") },
     });
     expect(q.offSrc).toBe("fut~");
+  });
+  it("setor que o futuro não explica (XLF, XLV, XLE…) não copia o futuro: fica no regular", () => {
+    for (const s of ["XLC", "XLF", "XLV", "XLE", "XLB", "XLP", "XLU", "XLRE"]) {
+      const x = { p: 50, pc: 49, t: spy.t };
+      const q = offQuote(s, x, { [s]: x, "ES=F": { p: 7880, pc: 7851, t: sec("2026-10-07T23:30:00Z") }, "NQ=F": { p: 1, pc: 1, t: 1 }, "CL=F": { p: 1, pc: 1, t: 1 } }); // prettier-ignore
+      expect(q.offSrc).toBe("reg");
+      expect(q.p).toBe(50);
+    }
+  });
+  it("negócio noturno do próprio ETF vence (fonte night)", async () => {
+    const { withNight } = await import("../assets/portfolio.js");
+    const x = { p: 50, pc: 49, t: spy.t };
+    const qs = withNight(
+      { XLV: x },
+      { at: Date.parse("2026-10-08T07:00:00Z"), q: { XLV: { xp: 50.4 } } },
+    );
+    const q = offQuote("XLV", qs.XLV, qs);
+    expect(q.offSrc).toBe("night");
+    expect(q.p).toBe(50.4);
   });
   it("sem nada: mantém o regular", () => {
     const x = { p: 10, pc: 9, t: spy.t };
@@ -148,7 +167,7 @@ describe("pré/pós velho × futuro da sessão nova (domingo à noite)", () => {
   it("usa o futuro, não o pós de sexta", () => {
     const q = offQuote("RSP", RSP, { "ES=F": ES }, now);
     expect(q.offSrc).toBe("fut~");
-    expect(q.p / q.regP - 1).toBeCloseTo(7878.5 / 7859.75 - 1, 6);
+    expect(q.p / q.regP - 1).toBeCloseTo(0.65 * (7878.5 / 7859.75 - 1), 6); // beta medido do RSP
   });
   it("pós da sessão corrente (recente) continua valendo", () => {
     const fresh = { ...RSP, xt: ES.t - 600 };

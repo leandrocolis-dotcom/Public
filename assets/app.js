@@ -112,7 +112,7 @@ import { fetchSnapshot, touchDemand } from "./cloud.js";
 import { liveChanged, mergeQuotes, snapshotUsable } from "./live-feed.js";
 import { STREAM_CFG, startYahooStream } from "./yahoo-stream.js";
 import { WB_CFG, startWebullPoll } from "./webull-poll.js";
-import { demandSyms, setTouch } from "./quote-hub.js";
+import { demandSyms, hub, setTouch } from "./quote-hub.js";
 import { makeLiveRefresh } from "./live-refresh.js";
 import { sealLabel } from "./status-issues.js";
 import { foldCards, initCardFold } from "./card-fold.js";
@@ -627,7 +627,12 @@ function rebuild({ fromFeed = false } = {}) {
     ? state.mode === "off"
       ? {
           ...state.liveRaw,
-          quotes: offQuotes(state.liveRaw.quotes, Date.now() / 1000, heldProxies()),
+          // negócio noturno real de cada ativo pedido (carteira + setores) vence a estimativa pelo futuro
+          quotes: offQuotes(
+            withNight(state.liveRaw.quotes, hub.night),
+            Date.now() / 1000,
+            heldProxies(),
+          ),
           mode: "off",
         }
       : { ...state.liveRaw, mode: "on" }

@@ -14,6 +14,8 @@ import { REGIME_SYMS } from "./regime-history.js";
 import { overnightOpen, symOpen } from "./sessions.js";
 import { state } from "./state.js";
 
+// setores dos EUA (Mercados › Visão geral): de madrugada valem os negócios noturnos de cada ETF, não o futuro
+const NIGHT_ALWAYS = ["XLK", "XLC", "XLY", "XLF", "XLI", "XLV", "XLE", "XLB", "XLP", "XLU", "XLRE"];
 const heldSyms = () => (state.portfolio?.holdings ?? []).map((h) => h.sym);
 
 /** Junta cotações na central e na base ao vivo. Devolve true se a base mudou (o chamador refaz a conta). */
@@ -71,7 +73,9 @@ export function makeLiveRefresh({ rebuild, render, scheduleRender, toast }) {
     // carteira + ativos das telas abertas (Watchlist, IFR...), até 50 em lotes de 25 (limite da API)
     const ok = (x) => /^[A-Z]{1,5}(-[A-Z])?$/.test(x);
     const held = heldSyms().filter(ok);
-    const syms = demandSyms(Date.now(), held).filter(ok).slice(0, 50);
+    const syms = [...new Set([...demandSyms(Date.now(), held), ...NIGHT_ALWAYS])]
+      .filter(ok)
+      .slice(0, 50);
     if (!overnightOpen() || !syms.length) {
       hub.night = null;
       if (state.night) {

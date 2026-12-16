@@ -76,7 +76,28 @@ let h1 = false; // outliers só no horizonte de 1 dia
 export let OUT = []; // ativos fora da curva no desenho atual (para o resumo do topo)
 export const BADGED = {}; // modo Off market: mesmas tabelas, com preço e variação fora do pregão
 
-const OFF_SRC = new Set(["fut", "fut~", "pre", "post", "gth"]);
+const OFF_SRC = new Set(["fut", "fut~", "pre", "post", "night", "gth"]);
+const REAL_SRC = new Set(["live", "gth", "pre", "post", "night", "reg"]);
+
+/**
+ * Só preço real na Visão geral (16/12/2026, pedido do usuário: "não quero que estime nada"): a cotação estimada
+ * pelo futuro/ETF (offSrc fut, fut~, etf, vx…) volta ao último negócio do PRÓPRIO ativo — pré/pós/noite se houver,
+ * senão o último fechamento regular ("fechado"). Futuros e ativos com mercado aberto seguem com o preço deles.
+ */
+export function realQuotes(quotes = {}) {
+  const out = {};
+  for (const [s, q] of Object.entries(quotes)) {
+    if (!q?.offSrc || REAL_SRC.has(q.offSrc) || !(q.regP > 0)) {
+      out[s] = q;
+      continue;
+    }
+    const ext = q.xp > 0 && q.xk && q.xt > (q.regT ?? 0);
+    out[s] = ext
+      ? { ...q, p: q.xp, t: q.xt, offSrc: q.xk, offFut: null }
+      : { ...q, p: q.regP, t: q.regT, offSrc: "reg", offFut: null };
+  }
+  return out;
+}
 const FUT_CASH = { "ES=F": "^GSPC", "NQ=F": "^NDX", "YM=F": "^DJI", "RTY=F": "^RUT" };
 /** Variação a mostrar. Off (1D): desde o último fechamento regular, com o preço de pré/pós ou da proxy.
  *  Ativos cujo próprio mercado está aberto (Europa, Ásia, moedas, cripto) e futuros: variação normal. */
@@ -92,6 +113,7 @@ function rowChange(sym, s, h, kind) {
     const cash = FUT_CASH[sym] && Q[FUT_CASH[sym]];
     if (cash && OFF_SRC.has(cash.offSrc) && cash.regP > 0) return cash.p / cash.regP - 1;
     const q = Q[sym];
+    if (q?.offSrc === "reg" && q.regP > 0 && q.pc > 0) return kind === "yld" ? (q.regP - q.pc) * 100 : q.regP / q.pc - 1; // prettier-ignore
     if (q && OFF_SRC.has(q.offSrc) && q.regP > 0)
       return kind === "yld" ? (q.p - q.regP) * 100 : q.p / q.regP - 1;
   }
@@ -127,6 +149,8 @@ function stamp(sym) {
       q.offSrc === "fut" ? `${esc(q.offFut)} ${hh}`
       : q.offSrc === "fut~" ? `~${esc(q.offFut)} ${hh}`
       : q.offSrc === "pre" || q.offSrc === "post" ? `${q.offSrc === "pre" ? "pré" : "pós"} ${hh}`
+      : q.offSrc === "night" ? `noite ${hh}`
+      : q.offSrc === "reg" && !/=F$|=X$|-USD$/.test(sym) ? `fechado · ${fmtStamp(q.regT ?? q.t)}`
       : q.offSrc === "live" || /=F$|=X$|-USD$/.test(sym) ? `aberto · ${hh}`
       : `fechado · ${fmtStamp(q.regT ?? q.t)}`; // prettier-ignore
     if (src.startsWith("fechado")) return `<small class="ts ts-closed">${src}</small>`;
@@ -766,7 +790,16 @@ export function viewDash(ctx) {
     }
     close = { ...close, ...add };
   }
-  Q = ctx.quotes ?? {};
+  Q = realQuotes(ctx.quotes ?? {});
+  // a série diária recebeu o preço estimado no último ponto: volta ao preço real
+  if (close && OFF)
+    for (const [sym, q] of Object.entries(ctx.quotes ?? {}))
+      if (q?.offSrc && !REAL_SRC.has(q.offSrc) && close[sym]?.length && Q[sym]?.p > 0) {
+        if (close === ctx.flow?.close) close = { ...close };
+        const a = close[sym].slice();
+        a[a.length - 1] = Q[sym].p;
+        close[sym] = a;
+      }
   LAST = ctx.flow?.last_real ?? {};
   DATES = ctx.flow?.dates ?? [];
   NEWS = ctx.assetNews ?? {};
@@ -777,7 +810,9 @@ export function viewDash(ctx) {
   const h = DASH_H[hk];
   // Fora do pregão, no 1D: prévia do regime com futuros e pré/pós-mercado (variação desde o último fechamento)
   const preview = OFF && h === 1 ? (SESSION_PT[ctx.session] ?? "fora do pregão") : null;
-  const rg = regime(close, h, preview ? Q : null, { world: h === 1 ? Q : null });
+  const rg = regime(ctx.flow.close, h, preview ? ctx.quotes : null, {
+    world: h === 1 ? ctx.quotes : null,
+  }); // nota do regime = mesma da Início (modelo, não lista de preços);
   const v = ctx.valuation;
   const pf = v
     ? `<button class="sb-item" data-tab="portfolio"><span class="l">Carteira</span><b>US$ ${nf(0).format(v.total)}</b><span class="${tone(v.dayPL ?? 0)}">${v.dayPLPct == null ? "" : `${sgn(v.dayPLPct)}${nf(2).format(Math.abs(v.dayPLPct) * 100)}% hoje`}</span></button>`
