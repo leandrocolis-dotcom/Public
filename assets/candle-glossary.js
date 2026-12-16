@@ -76,9 +76,19 @@ export const PATTERN_TIP = {
 };
 
 export const TERM_TIP = {
+  Veredito:
+    "Veredito: resumo do score e do alinhamento dos 4 tempos. COMPRADORES = os tempos puxam para cima (procure compra no recuo, não no topo); VENDEDORES = puxam para baixo (proteja posição, não compre); AGUARDAR = tempos brigando ou sem direção: o melhor trade é não operar. Descrição, não garantia.",
+  "IFR zonas":
+    "Cor do IFR de cada tempo = área do gráfico: verde (≤ 30) = caiu demais, região onde a queda costuma perder força (bom para quem quer comprar, ruim para vender); rosa (≥ 70) = subiu demais, região de realizar lucro (bom para vender, ruim para comprar); cinza (30–70) = meio do caminho, o que manda é a seta.",
+  "Gatilho venda":
+    "Gatilho de venda: se o preço fechar abaixo deste nível, a leitura de queda se confirma. Na prática: quem tem o ativo sobe ou aciona o stop; quem não tem não compra.",
+  "Gatilho compra":
+    "Gatilho de compra: se o preço fechar acima deste nível, a leitura de alta se confirma. Na prática: só entre depois do fechamento acima, com stop abaixo do último fundo.",
+  Volatilidade:
+    "Volatilidade: tamanho dos movimentos agora contra o normal do ativo. Alta = velas grandes: use posição menor e stop mais largo. Baixa = mercado parado: rompimentos costumam falhar.",
   ATR: "ATR (Average True Range): tamanho médio de uma vela (máxima − mínima, contando saltos) nas últimas 14. Mede quanto o preço costuma andar: stop e alvos são medidos em ATR.",
   RVOL: "RVOL (volume relativo): volume de agora ÷ volume normal no mesmo horário. 1x = normal; acima de 1,5x = muito movimento; abaixo de 0,7x = pouco interesse.",
-  VWAP: "VWAP: preço médio do dia ponderado pelo volume. Acima dele, quem comprou hoje está no lucro (força compradora); abaixo, no prejuízo.",
+  VWAP: "VWAP: preço médio do dia ponderado pelo volume. Acima dele, quem comprou hoje está no lucro (força compradora); abaixo, no prejuízo. Na prática: em alta, o recuo até a VWAP costuma ser a compra; preço abaixo da VWAP = evite comprar e use-a como resistência.",
   IFR: "IFR 14 (Índice de Força Relativa): de 0 a 100, mede a força das altas contra as baixas nas últimas 14 velas. ≥ 70 sobrecomprado (subiu demais), ≤ 30 sobrevendido (caiu demais), 50 = equilíbrio.",
   Estrutura:
     "Estrutura: desenho dos topos e fundos. Topos e fundos subindo = tendência de alta; caindo = tendência de baixa; misturados = lateral. Aqui lida no gráfico de 60 min.",
@@ -95,7 +105,6 @@ export const TERM_TIP = {
     "Qualidade (0–100): quantos itens do checklist da entrada estão a favor (tendência, alinhamento, VWAP, volume, risco/retorno). Não é probabilidade de ganho.",
   Alinhamento:
     "Alinhamento: quanto dos tempos gráficos apontam para o mesmo lado. Alto = todos concordam; conflito = tempos brigando.",
-  Volatilidade: "Volatilidade: quanto o preço está oscilando agora comparado ao normal dele.",
   Pullback:
     "Pullback (recuo): queda curta dentro de uma alta, que costuma ser o ponto de entrada mais barato.",
   "Failure swing":

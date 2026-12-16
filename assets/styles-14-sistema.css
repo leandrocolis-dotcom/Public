@@ -1280,3 +1280,23 @@ body {
 .rxp-m.lo small {
   order: 1;
 }
+.rxp-tf em {
+  font-style: normal;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.rxp-tf em.up {
+  color: var(--up);
+}
+.rxp-tf em.dn {
+  color: var(--down);
+}
+.rxp-tf em.flat {
+  color: var(--text-2);
+}
+.rxp-rsi b.flat {
+  color: var(--text-2);
+}
+.rxp .cv-tt {
+  cursor: help;
+}
