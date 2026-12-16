@@ -201,6 +201,8 @@ async function send(dry: boolean, only: string | null = null, extra: Record<stri
       }
     }
   for (const u of users) {
+    // 🔕 pausado (prefs do aparelho ou da nuvem): nenhum push, mesmo com pacote antigo na memória
+    if ((u as any).prefs?.muteAll === true || (u as any).cp?.muteAll === true) continue;
     const devices = byUser.get(u.id)!;
     const dead = new Set<string>();
     for (const a of alerts[u.id] ?? []) {
