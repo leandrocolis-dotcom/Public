@@ -33,6 +33,14 @@ const btgFor = (u) => btgLoginAlerts(u.broker, u.prefs ?? {}, new Set(u.sent ?? 
 export const mktOn = (a, prefs) => (a.topic === "rev" ? prefs.reversal !== false : prefs.mktregime !== false); // prettier-ignore
 
 /** Só os avisos do regime do mercado de um usuário (chamada leve), com as mesmas regras de alertsFor. */
+/** 🔕 pausado (16/12/2026): vale a escolha da inscrição do aparelho OU a das prefs na nuvem (qualquer aparelho). */
+export const mutedUser = (u) => u?.prefs?.muteAll === true || u?.cp?.muteAll === true;
+/** Corte final: usuário com 🔕 não recebe NENHUM push, venha de qualquer rodada. */
+export function dropMuted(users, alerts) {
+  for (const u of users ?? []) if (mutedUser(u) && alerts?.[u.id]) alerts[u.id] = [];
+  return alerts;
+}
+
 export function mktFor(mkt, prefs, sent, nowSec = Date.now() / 1000) {
   if (quietNow(prefs, nowSec)) return [];
   return mkt
@@ -276,6 +284,12 @@ export async function ixAlertsAll(users, get, nowS = Date.now() / 1000) {
 }
 
 export async function computeAlerts(body, get) {
+  const r = await computeAlerts0(body, get);
+  if (r?.alerts) dropMuted(body?.users ?? [], r.alerts);
+  return r;
+}
+
+async function computeAlerts0(body, get) {
   const users = (body.users ?? []).slice(0, 50);
   // only = "esc": rodada própria da escadinha (função push, segundos 5/20/35 de cada minuto); escState = barras
   // guardadas entre as passadas do mesmo minuto

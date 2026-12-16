@@ -11,3 +11,13 @@ describe("🔕 chave geral de notificações", () => {
     expect(quietNow({}, noon)).toBe(false);
   });
 });
+
+import { dropMuted, mutedUser } from "../api/push-alerts.js";
+describe("🔕 no servidor de push", () => {
+  it("corta todos os avisos de quem pausou (inscrição ou nuvem)", () => {
+    const users = [{ id: "a", prefs: { muteAll: true } }, { id: "b", prefs: {}, cp: { muteAll: true } }, { id: "c", prefs: {} }]; // prettier-ignore
+    const out = dropMuted(users, { a: [{ key: 1 }], b: [{ key: 2 }], c: [{ key: 3 }] });
+    expect(out).toEqual({ a: [], b: [], c: [{ key: 3 }] });
+    expect(mutedUser({ prefs: { muteAll: false } })).toBe(false);
+  });
+});
