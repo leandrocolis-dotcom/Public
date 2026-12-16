@@ -29,21 +29,21 @@ describe("como andou o regime: relógio de NY", () => {
 });
 
 describe("como andou o regime: melhor preço em cada instante", () => {
-  it("barra própria; parada, o futuro equivalente aplicado sobre ela", () => {
+  it("só preço real: a última barra do próprio ativo, nunca o futuro aplicado sobre ela", () => {
     const t = 1_000_000;
     const series = {
       SPY: { t: [t - 3 * 3600], c: [700] }, // última barra no pós, 3 h atrás
       "ES=F": { t: [t - 3 * 3600, t - 60], c: [7000, 7070] }, // futuro subiu 1%
     };
-    expect(priceAt("SPY", t, series).p).toBeCloseTo(707);
-    expect(priceAt("SPY", t, series).src).toBe("ES=F");
+    expect(priceAt("SPY", t, series).p).toBe(700);
+    expect(priceAt("SPY", t, series).src).toBe("own");
     expect(priceAt("SPY", t - 3 * 3600 + STALE - 1, series).src).toBe("own");
     expect(priceAt("XLK", t, series)).toBeNull();
   });
-  it("bolsa de fora sem futuro: o ETF do país", () => {
+  it("bolsa de fora fechada: o último fechamento dela, não o ETF do país", () => {
     const t = 2_000_000;
     const series = { "^KS11": { t: [t - 9 * 3600], c: [5000] }, EWY: { t: [t - 9 * 3600, t - 300], c: [60, 57] } }; // prettier-ignore
-    expect(priceAt("^KS11", t, series).p).toBeCloseTo(4750);
+    expect(priceAt("^KS11", t, series).p).toBe(5000);
     expect(REGIME_SYMS).toContain("EWY");
   });
 });
