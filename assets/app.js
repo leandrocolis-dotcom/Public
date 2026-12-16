@@ -27,7 +27,7 @@ import { FLOW_ASSETS } from "./flow-universe.js";
 import { STEPS, nextAuto, usSession } from "./refresh.js";
 import { pendHeadHtml } from "./pend-float.js";
 import { liveReversal, paintRevBanner } from "./reversal-view.js";
-import { betaProxies, effectiveMode, offQuotes, realQuotes } from "./offmarket.js";
+import { effectiveMode, offQuotes, realQuotes } from "./offmarket.js";
 import { flashTicks } from "./flash.js";
 import { initPwa } from "./pwa.js";
 import { REPLAY_DAYS, drawFlowDynamic, drawRotation, rotPlaying } from "./flow-view.js";
@@ -120,14 +120,6 @@ import { foldCards, initCardFold } from "./card-fold.js";
 // separador decimal escolhido em Configurações (padrão: ponto) antes do primeiro desenho
 setDecimalSep(state.prefs.numSep ?? ".");
 const heldSyms = () => (state.portfolio?.holdings ?? []).map((h) => h.sym);
-// carteira fora do PROXY: futuro do S&P × beta (preço estimado à noite, quando não há pré/pós)
-let proxyMemo = { key: "", val: {} };
-function heldProxies() {
-  const syms = heldSyms();
-  const key = `${syms.join()}|${Object.keys(state.history ?? {}).length}|${state.history?.SPY?.dates?.at(-1) ?? ""}`;
-  if (proxyMemo.key !== key) proxyMemo = { key, val: betaProxies(syms, state.history) };
-  return proxyMemo.val;
-}
 
 const ALL_SYMBOLS = [
   ...new Set([...Object.values(ASSETS).map((a) => a.yahoo), ...FLOW_ASSETS.map((a) => a.sym)]),
@@ -630,7 +622,7 @@ function rebuild({ fromFeed = false } = {}) {
           // negócio noturno real de cada ativo pedido (carteira + setores) vence a estimativa pelo futuro
           // só preço real em TODAS as telas (16/12/2026, pedido do usuário): estimativa por futuro/beta não entra
           quotes: realQuotes(
-            offQuotes(withNight(state.liveRaw.quotes, hub.night), Date.now() / 1000, heldProxies()),
+            offQuotes(withNight(state.liveRaw.quotes, hub.night), Date.now() / 1000),
           ),
           mode: "off",
         }

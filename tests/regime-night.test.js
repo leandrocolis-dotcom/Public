@@ -27,17 +27,16 @@ describe("VIX fora do pregão", () => {
     const vixy = { p: 26.53, pc: 22.88, t: now - 3 * 86400, xp: 25.2, xt: now - 120, xk: "pre" };
     const r = impliedByVixEtf(vix, vixy, 2, now);
     expect(r.p).toBeCloseTo(35.89 * (1 + 2 * (25.2 / 26.53 - 1)), 6);
-    const q = offQuote("^VIX", vix, { "^VIX": vix, VIXY: vixy }, now);
-    expect(q.offFut).toBe("VIXY");
-    expect(q.p).toBeCloseTo(r.p, 6);
+    // VIXY é ETF, não o futuro do VIX (o Yahoo não tem VX=F): o VIX não é estimado por ele
+    expect(offQuote("^VIX", vix, { "^VIX": vix, VIXY: vixy }, now).offSrc).toBe("reg");
   });
-  it("sem pré/pós fresco do VIXY, cai no S&P (ES=F)", () => {
+  it("nem pelo S&P (ES=F): o futuro do S&P não tem o VIX como subjacente", () => {
     const vixy = { p: 26.53, pc: 22.88, t: now - 3 * 86400, xp: 25.2, xt: now - 3 * 3600 };
     expect(impliedByVixEtf(vix, vixy, 2, now)).toBeNull();
     const es = { p: 7069.25, pc: 6935, t: now - 60 };
     const q = offQuote("^VIX", vix, { "^VIX": vix, VIXY: vixy, "ES=F": es }, now);
-    expect(q.offFut).toBe("ES=F");
-    expect(q.p).toBeLessThan(35.89);
+    expect(q.offSrc).toBe("reg");
+    expect(q.p).toBe(35.89);
   });
 });
 

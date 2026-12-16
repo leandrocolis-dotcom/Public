@@ -29,14 +29,14 @@ describe("como andou o regime: relógio de NY", () => {
 });
 
 describe("como andou o regime: melhor preço em cada instante", () => {
-  it("só preço real: a última barra do próprio ativo, nunca o futuro aplicado sobre ela", () => {
+  it("sem negócio recente do próprio ativo, o futuro do próprio subjacente (SPY ← ES)", () => {
     const t = 1_000_000;
     const series = {
       SPY: { t: [t - 3 * 3600], c: [700] }, // última barra no pós, 3 h atrás
       "ES=F": { t: [t - 3 * 3600, t - 60], c: [7000, 7070] }, // futuro subiu 1%
     };
-    expect(priceAt("SPY", t, series).p).toBe(700);
-    expect(priceAt("SPY", t, series).src).toBe("own");
+    expect(priceAt("SPY", t, series).p).toBeCloseTo(707, 6);
+    expect(priceAt("SPY", t, series).src).toBe("ES=F");
     expect(priceAt("SPY", t - 3 * 3600 + STALE - 1, series).src).toBe("own");
     expect(priceAt("XLK", t, series)).toBeNull();
   });
@@ -44,7 +44,7 @@ describe("como andou o regime: melhor preço em cada instante", () => {
     const t = 2_000_000;
     const series = { "^KS11": { t: [t - 9 * 3600], c: [5000] }, EWY: { t: [t - 9 * 3600, t - 300], c: [60, 57] } }; // prettier-ignore
     expect(priceAt("^KS11", t, series).p).toBe(5000);
-    expect(REGIME_SYMS).toContain("EWY");
+    expect(REGIME_SYMS).not.toContain("EWY");
   });
 });
 

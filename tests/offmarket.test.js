@@ -63,13 +63,13 @@ describe("off market: escolha da fonte", () => {
     expect(q.offSrc).toBe("post");
     expect(q.p).toBe(336.55);
   });
-  it("setor que o futuro explica (XLY) cai no proxy aproximado com o beta medido", () => {
+  it("setor sem futuro próprio (XLY) não usa o futuro do S&P: fica no regular", () => {
     const xly = { p: 50, pc: 50, t: spy.t };
     const q = offQuote("XLY", xly, {
       XLY: xly,
       "ES=F": { p: 7880, pc: 7851, t: sec("2026-10-07T23:30:00Z") },
     });
-    expect(q.offSrc).toBe("fut~");
+    expect(q.offSrc).toBe("reg");
   });
   it("setor que o futuro não explica (XLF, XLV, XLE…) não copia o futuro: fica no regular", () => {
     for (const s of ["XLC", "XLF", "XLV", "XLE", "XLB", "XLP", "XLU", "XLRE"]) {
@@ -121,12 +121,12 @@ describe("off market: juros, mercado aberto e proxy por ETF", () => {
     expect(q.offSrc).toBe("live");
     expect(q.p).toBe(25000);
   });
-  it("Ibovespa acompanha o pós do EWZ", () => {
+  it("Ibovespa não copia o pós do EWZ (não é futuro do próprio índice)", () => {
     const ewz = { p: 42, pc: 42.5, t: t0, xk: "post", xp: 42.42, xt: t0 + 1800, xc: 0.01 };
     const bvsp = { p: 200000, pc: 201000, t: t0 };
     const out = offQuotes({ EWZ: ewz, "^BVSP": bvsp }, t0 + 3600);
-    expect(out["^BVSP"].offSrc).toBe("fut~");
-    expect(out["^BVSP"].p).toBeCloseTo(200000 * 1.01, 0);
+    expect(out["^BVSP"].offSrc).toBe("reg");
+    expect(out["^BVSP"].p).toBe(200000);
   });
 });
 
@@ -165,13 +165,13 @@ describe("pré/pós velho × futuro da sessão nova (domingo à noite)", () => {
     xt: 1791590040,
   };
   it("usa o futuro, não o pós de sexta", () => {
-    const q = offQuote("RSP", RSP, { "ES=F": ES }, now);
+    const q = offQuote("SPXL", RSP, { "ES=F": ES }, now);
     expect(q.offSrc).toBe("fut~");
-    expect(q.p / q.regP - 1).toBeCloseTo(0.65 * (7878.5 / 7859.75 - 1), 6); // beta medido do RSP
+    expect(q.p / q.regP - 1).toBeCloseTo(3 * (7878.5 / 7859.75 - 1), 6); // 3x contratual do S&P
   });
   it("pós da sessão corrente (recente) continua valendo", () => {
     const fresh = { ...RSP, xt: ES.t - 600 };
-    expect(offQuote("RSP", fresh, { "ES=F": ES }, now).offSrc).toBe("post");
+    expect(offQuote("SPXL", fresh, { "ES=F": ES }, now).offSrc).toBe("post");
   });
 });
 
@@ -203,8 +203,7 @@ describe("bolsa de fora fechada: ETF do país em NY (sem futuro no Yahoo)", () =
     expect(imp.fchg).toBeCloseTo(60.6 / 63 - 1, 6);
     expect(imp.p / ks.pc - 1).toBeCloseTo(60.6 / 63 - 1, 6);
     const q = offQuote("^KS11", ks, { EWY: ewy }, t);
-    expect(q.offSrc).toBe("fut~");
-    expect(q.offFut).toBe("EWY");
+    expect(q.offSrc).toBe("reg"); // ETF do país não é futuro do índice: não estima
     // ETF sem negócio depois do fechamento local: fica o fechamento local
     expect(impliedByCountryEtf(ks, { p: 60, pc: 63, t: ks.t - 60 })).toBeNull();
     // bolsa aberta: vale o preço dela
@@ -219,8 +218,7 @@ describe("bolsa de fora fechada: ETF do país em NY (sem futuro no Yahoo)", () =
     const ewt = { p: 91.22, pc: 94.06, t: 1796245200, ms: "PRE", xp: 92.03, xt: 1796294111 };
     const imp = impliedByCountryEtf(tw, ewt);
     expect(imp.fchg).toBeCloseTo(92.03 / 91.22 - 1, 6); // +0,89%, antes −2,16% (92,03 ÷ 94,06)
-    const q = offQuote("^TWII", tw, { EWT: ewt }, t);
-    expect(q.p / tw.pc - 1).toBeCloseTo(92.03 / 91.22 - 1, 6);
+    expect(offQuote("^TWII", tw, { EWT: ewt }, t).offSrc).toBe("reg");
     // pós de NY sem negócio estendido: o pregão de hoje já está na referência, nada a somar
     const post = { p: 92, pc: 91.22, t: tw.t + 3600, ms: "POST" };
     expect(impliedByCountryEtf(tw, post).fchg).toBe(0);

@@ -94,9 +94,15 @@ function barAt(ser, t) {
  * aplicado sobre ela: p = próprio × (1 + k × variação do substituto desde a hora do próprio).
  */
 export function priceAt(sym, t, series) {
-  // só preço real (16/12/2026, pedido do usuário: "não quero que estime nada"): o último negócio do próprio ativo
-  // (pregão, pré, pós), nunca o substituto (futuro/ETF do país) aplicado sobre ele. Vale no app e no push.
+  // preço do próprio ativo; sem negócio recente, o futuro cujo SUBJACENTE é o próprio ativo (PROXY, 16/12/2026)
   const own = barAt(series[sym], t);
+  if (own && t - own.t <= STALE) return { p: own.p, src: "own" };
+  const px = TRADEABLE_PROXY(sym);
+  const f = px ? barAt(series[px[0]], t) : null;
+  if (own && f && t - f.t <= STALE) {
+    const f0 = barAt(series[px[0]], own.t);
+    if (f0?.p > 0) return { p: own.p * (1 + px[1] * (f.p / f0.p - 1)), src: px[0] };
+  }
   return own ? { p: own.p, src: "own" } : null;
 }
 

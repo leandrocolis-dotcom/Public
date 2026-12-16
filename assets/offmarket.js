@@ -13,37 +13,18 @@ import { alignReturns, cov } from "./risk.js";
  *  tipo "y": taxa de juros; fator = duration do futuro (taxa implícita = taxa − variação% do futuro / duration).
  *  tipo "etf": proxy é outro ativo com pré/pós (ex.: Ibovespa pelo EWZ). */
 export const PROXY = {
+  // SÓ futuro cujo subjacente é o próprio ativo (16/12/2026, pedido do usuário): índice/ETF do mesmo índice,
+  // metal/petróleo do próprio ETF físico/de futuros, moeda do próprio par. Fator = alavancagem contratual do ETF.
+  // Sem futuro do próprio subjacente (setores, crédito, títulos, países, VIX): só o negócio do próprio ativo.
   SPY: ["ES=F", 1, true], VOO: ["ES=F", 1, true], IVV: ["ES=F", 1, true], "^GSPC": ["ES=F", 1, true], SPXL: ["ES=F", 3, false],
-  QQQ: ["NQ=F", 1, true], "^NDX": ["NQ=F", 1, true], "^IXIC": ["NQ=F", 1, false],
+  QQQ: ["NQ=F", 1, true], "^NDX": ["NQ=F", 1, true],
   IWM: ["RTY=F", 1, true], "^RUT": ["RTY=F", 1, true],
   DIA: ["YM=F", 1, true], "^DJI": ["YM=F", 1, true],
-  "^IRX": ["ZT=F", 1.9, false, "y"], "^FVX": ["ZF=F", 4.5, true, "y"], "^TNX": ["ZN=F", 6.5, true, "y"], "^TYX": ["ZB=F", 17, true, "y"],
-  LQD: ["ZN=F", 1, false], HYG: ["ES=F", 0.35, false], EMB: ["ZN=F", 0.85, false], TIP: ["ZN=F", 0.65, false],
-  "^BVSP": ["EWZ", 1, false, "etf"], "^MXX": ["EWW", 1, false, "etf"], ILF: ["EEM", 1, false, "etf"],
-  RSP: ["ES=F", 0.65, false], EFA: ["ES=F", 0.9, false], EEM: ["ES=F", 1.5, false],
-  EWJ: ["NKD=F", 1, false], "^N225": ["NKD=F", 1, true],
-  // bolsas de fora sem futuro no Yahoo (só a CME tem): com a bolsa fechada, o ETF do país negociado em NY (4h–20h)
-  "^STOXX50E": ["EZU", 1, false, "cty"], "^STOXX": ["VGK", 1, false, "cty"], "^GDAXI": ["EWG", 1, false, "cty"],
-  "^FTSE": ["EWU", 1, false, "cty"], "^FCHI": ["EWQ", 1, false, "cty"], "^IBEX": ["EWP", 1, false, "cty"],
-  "FTSEMIB.MI": ["EWI", 1, false, "cty"], "^HSI": ["EWH", 1, false, "cty"], "000001.SS": ["ASHR", 1, false, "cty"],
-  "399001.SZ": ["ASHR", 1, false, "cty"], "^KS11": ["EWY", 1, false, "cty"], "^TWII": ["EWT", 1, false, "cty"],
-  "^NSEI": ["INDA", 1, false, "cty"], "^BSESN": ["INDA", 1, false, "cty"], "^AXJO": ["EWA", 1, false, "cty"],
-  TLT: ["ZB=F", 1, false], TBF: ["ZB=F", -1, false], IEF: ["ZN=F", 1, true], SHY: ["ZT=F", 1, true],
-  // VIX: o Yahoo não tem o futuro de VIX (VX=F). Fora do pregão vale o VIXY (ETF dos futuros de VIX de curto
-  // prazo, com pré 4h e pós até 20h de NY): o VIX à vista anda ~2x o VIXY (o de 3 meses ~1,2x). Sem pré/pós
-  // fresco do VIXY (madrugada), o S&P: +1% no ES ≈ −3% no VIX (−2% no de 3 meses). Estimado, não exato.
-  "^VIX": ["VIXY", 2, false, "vx", ["ES=F", -3]], "^VIX3M": ["VIXY", 1.2, false, "vx", ["ES=F", -2]],
-  GLD: ["GC=F", 1, true], IAU: ["GC=F", 1, true], GDX: ["GC=F", 1.5, false],
-  SLV: ["SI=F", 1, true], COPX: ["HG=F", 1.4, false],
-  USO: ["CL=F", 1, true], DBC: ["CL=F", 0.35, false],
+  "^N225": ["NKD=F", 1, true],
+  GLD: ["GC=F", 1, true], IAU: ["GC=F", 1, true],
+  SLV: ["SI=F", 1, true],
+  USO: ["CL=F", 1, true],
   FXY: ["6J=F", 1, true], "JPY=X": ["6J=F", -1, true], "BRL=X": ["6L=F", -1, true],
-  UUP: ["6E=F", -0.6, false], "DX-Y.NYB": ["6E=F", -0.6, false],
-  // setores dos EUA (16/12/2026): fator = beta de 1 ano contra o futuro, e SÓ onde o futuro explica o setor
-  // (R² ≥ 0,5: XLK × Nasdaq 0,94, SMH 0,86, XLY 0,59, XLI 0,56 × S&P). Comunicação, Financeiro, Materiais, Energia,
-  // Saúde, Básico, Utilities e Imobiliário têm R² 0,00–0,39: sem estimativa, valem o negócio noturno do próprio ETF
-  // (api/quotes?night=) ou o último preço regular. Antes todos copiavam o mesmo futuro × fator chutado.
-  XLK: ["NQ=F", 1.3, false], SMH: ["NQ=F", 1.85, false], XLY: ["ES=F", 1, false], XLI: ["ES=F", 0.95, false],
-  // alavancados/inversos de índice: o fator é o do próprio ETF (diário; aproximado ao longo da noite)
   SSO: ["ES=F", 2, false], UPRO: ["ES=F", 3, false], SH: ["ES=F", -1, false], SDS: ["ES=F", -2, false], SPXU: ["ES=F", -3, false], SPXS: ["ES=F", -3, false],
   QLD: ["NQ=F", 2, false], TQQQ: ["NQ=F", 3, false], PSQ: ["NQ=F", -1, false], QID: ["NQ=F", -2, false], SQQQ: ["NQ=F", -3, false],
   TNA: ["RTY=F", 3, false], TZA: ["RTY=F", -3, false], UDOW: ["YM=F", 3, false], SDOW: ["YM=F", -3, false],
@@ -218,7 +199,8 @@ export function offQuotes(quotes, nowSec = Date.now() / 1000, proxies = null) {
 export const effectiveMode = (pref, session) =>
   pref === "on" || pref === "off" ? pref : session === "open" ? "on" : "off";
 
-export const REAL_SRC = new Set(["live", "gth", "pre", "post", "night", "reg"]);
+// "fut"/"fut~" só existem para o PROXY (futuro do próprio subjacente): valem como preço de mercado
+export const REAL_SRC = new Set(["live", "gth", "pre", "post", "night", "reg", "fut", "fut~"]);
 
 /**
  * Só preço real na Visão geral (16/12/2026, pedido do usuário: "não quero que estime nada"): a cotação estimada
