@@ -502,9 +502,9 @@ function heroHtml(c, ses, rg, trend, pb, hk = "1d") {
       : `<span class="hm-pmove ${tone(read.move)}">${read.move > 0 ? "▲" : read.move < 0 ? "▼" : "="} ${Math.abs(Math.round(read.move))} pts na última hora</span>`; // prettier-ignore
   const m = useFearGreed();
   const vx = vixWindow(c.flow, c.quotes, hk, c.now, DASH_H, PEND_HOURS);
+  // variação da nota e velocidade do humor logo abaixo da régua (16/12/2026, pedido do usuário), fora da gaveta
+  const under = [moveLine, live && read?.speed ? speedHtml(read.speed) : ""].join("");
   const more = [
-    moveLine,
-    live && read?.speed ? speedHtml(read.speed) : "",
     day && live ? nextHourHtml({ score: read0?.score, move1h: regimeMove(c.flow, c.quotes, c.now), quotes: c.quotes, flow: c.flow, nowMs: c.now }) : "", // prettier-ignore
     fgHtml(m.d, { err: m.err }),
     vixHtml(vx?.v, {
@@ -523,8 +523,8 @@ function heroHtml(c, ses, rg, trend, pb, hk = "1d") {
       <p class="hm-sub">${sub}</p>
       <div class="hm-chips">${chips}</div>
     </div>
-    <div class="hm-hero-g ${read ? "" : "idle"}">${pendulumSvg(read?.angle ?? null, word?.[1] ?? "mid", read?.zone.key, read?.ghost ?? null, revOverlay(rev, read?.score))}${pendReadHtml(lean, hk)}${revStripHtml(rev)}</div>
-    ${more ? `<details class="hm-more" data-home-more${moreOpen() ? " open" : ""}><summary class="hm-dsum">Mais leituras <small>variação, VIX, medo &amp; ganância${live ? ", velocidade" : ""}</small></summary><div class="hm-more-b">${more}</div></details>` : ""}
+    <div class="hm-hero-g ${read ? "" : "idle"}">${pendulumSvg(read?.angle ?? null, word?.[1] ?? "mid", read?.zone.key, read?.ghost ?? null, revOverlay(rev, read?.score))}${pendReadHtml(lean, hk)}${under ? `<div class="hm-under">${under}</div>` : ""}${revStripHtml(rev)}</div>
+    ${more ? `<details class="hm-more" data-home-more${moreOpen() ? " open" : ""}><summary class="hm-dsum">Mais leituras <small>VIX, medo &amp; ganância, Nasdaq</small></summary><div class="hm-more-b">${more}</div></details>` : ""}
     ${foldParts(pendDetailHtml(read, rev))}
   </section>`;
 }
