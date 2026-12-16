@@ -1427,6 +1427,7 @@ function drawDayCandles(sym, k, win, n, extra) {
   const cs = candleSets(sym, k);
   const ys = [k.h, k.l];
   const plug = taFor(sym, k.tf, k.labels, k.c, k.c[0], d);
+  ta.ctx.veil = false;
   xOff = true;
   const ch = touchTip(
     drawerChart("apChart", {
@@ -1523,7 +1524,10 @@ export function mountAssetPanel(sym, local, extra = {}) {
     tick = null;
     const alive = () => current === token && token.win === win && !!document.getElementById("apChart"); // prettier-ignore
     const cl = cmpList(state.prefs, sym);
-    if (cl.length) await fetchQuotes(cl, { id: "cmp", bg: false }).catch(() => null);
+    // cotações dos comparados: espera no máximo 1,5 s (ticker inválido devolve 502 só depois de ~5 s); quem
+    // chegar depois entra no redesenho seguinte
+    if (cl.length)
+      await Promise.race([fetchQuotes(cl, { id: "cmp", bg: false }).catch(() => null), new Promise((r) => setTimeout(r, 1500))]); // prettier-ignore
     if (cl.length && INTRA[win]) {
       if (!alive()) return;
       await drawCmpIntra(sym, win, cl, alive);

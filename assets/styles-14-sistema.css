@@ -1433,3 +1433,10 @@ body {
 .ap-cmp-form small {
   flex-basis: 100%;
 }
+
+/* tela cheia do gráfico com o zoom do app (html { zoom }): 100vw/100dvh já saem ampliados; ÷ --zoom cobre a tela */
+.ap-charts.ap-full {
+  width: calc(100vw / var(--zoom, 1));
+  height: calc(100vh / var(--zoom, 1));
+  height: calc(100dvh / var(--zoom, 1));
+}
