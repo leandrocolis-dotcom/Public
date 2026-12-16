@@ -1746,9 +1746,10 @@ button.desk-m {
   right: auto;
   top: 50%;
   bottom: auto;
-  width: min(1240px, calc(100vw - 48px));
+  /* ÷ zoom do app (html { zoom }): sem isso a janela de 1240 px × 125% passava da tela */
+  width: min(1240px, calc((100vw - 48px) / var(--zoom, 1)));
   max-height: min(92vh, 1100px);
-  max-height: min(92dvh, 1100px);
+  max-height: min(calc(92dvh / var(--zoom, 1)), 1100px);
   transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy)));
   border: 1px solid var(--line-2);
   border-radius: 20px;

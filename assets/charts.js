@@ -64,6 +64,9 @@ const pickPlugin = {
   },
 };
 
+/** Zoom do app (Aparência − 100% +): html { zoom }; 1 sem zoom ou fora do navegador. */
+const appZoom = () => parseFloat(globalThis.document?.documentElement?.style?.zoom) || 1;
+
 export function mkChart(el, cfg) {
   if (typeof Chart === "undefined" || !el) return null;
   applyChartTheme(Chart);
@@ -73,7 +76,8 @@ export function mkChart(el, cfg) {
     maintainAspectRatio: false,
     animation: reduced() ? false : undefined,
     // tela 3x do iPhone: 2x já é nítido e gasta menos da metade da memória de canvas
-    devicePixelRatio: Math.min(2, globalThis.devicePixelRatio || 1),
+    // × zoom do app (html { zoom }): o canvas é ampliado na tela e ficava borrado a 125%/150%
+    devicePixelRatio: Math.min(2, (globalThis.devicePixelRatio || 1) * appZoom()),
     // tocar/clicar em qualquer altura da curva escolhe a data mais próxima (não precisa acertar o ponto)
     ...(cfg.type === "scatter"
       ? {}
@@ -83,8 +87,37 @@ export function mkChart(el, cfg) {
     ...cfg.options,
   };
   const c = new Chart(el, cfg);
+  fixZoomResize(c);
   state.charts.push(c);
   return c;
+}
+
+/**
+ * Tamanho do quadro do gráfico em px de CSS, sem o zoom do app (html { zoom }): clientWidth/Height menos o
+ * preenchimento. null = quadro escondido (sem medida). Puro sobre o elemento.
+ */
+export function boxSize(box) {
+  if (!box || !(box.clientWidth > 0) || !(box.clientHeight > 0)) return null;
+  const cs = getComputedStyle(box);
+  const px = (v) => parseFloat(v) || 0;
+  return {
+    w: box.clientWidth - px(cs.paddingLeft) - px(cs.paddingRight),
+    h: box.clientHeight - px(cs.paddingTop) - px(cs.paddingBottom),
+  };
+}
+
+/**
+ * Zoom do app (Aparência − 100% +, CSS zoom no html): o Chart.js mede o quadro por getBoundingClientRect, que
+ * já vem multiplicado pelo zoom, e o gráfico nascia z vezes mais largo (vazava do quadro a 125%, encolhia a 90%).
+ * resize() sem medida passa a usar o tamanho real do quadro; com medida (observador do Chart.js) segue igual.
+ */
+function fixZoomResize(c) {
+  const orig = c.resize.bind(c);
+  c.resize = (w, h) => {
+    const s = w === undefined && h === undefined ? boxSize(c.canvas?.parentNode) : null;
+    return s ? orig(s.w, s.h) : orig(w, h);
+  };
+  c.resize();
 }
 
 export const seriesOf = (code) => state.prices.series[code];
