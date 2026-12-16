@@ -16,6 +16,7 @@ import { divSignal } from "./rsi-divergence.js";
 import { shortTrend } from "./ifr-trend.js";
 import { listSymMap, rsiActiveSyms, rsiListMayNotify, rsiMayNotify, rsiWatchCfg } from "./rsi-watch.js"; // prettier-ignore
 import { watchLists } from "./watchlist.js";
+import { trigAlert, trigCfg, trigOn, trigStep } from "./trig-list.js";
 
 export const REPLAY = 10; // barras repassadas (aquece máquina de estados e cooldown)
 const FRESH = 2; // só avisa o que nasceu nas 2 últimas barras (o cron pode pular 1 minuto)
@@ -23,9 +24,10 @@ const FRESH = 2; // só avisa o que nasceu nas 2 últimas barras (o cron pode pu
 /** Ativos que o usuário quer ver avisados: acompanhados + os das listas com tipos marcados. */
 export function rsiPushSyms(prefs = {}, held = []) {
   const cfg = rsiWatchCfg(prefs.rsiWatch);
-  if (cfg.notify === false) return [];
+  const trig = Object.keys(trigCfg(prefs.trig)); // lista 🎯 Gatilhos: avisa mesmo com a chave geral desligada
+  if (cfg.notify === false) return trig;
   const map = listSymMap(watchLists(prefs), prefs.rsiLists);
-  return [...new Set([...rsiActiveSyms(held, prefs.rsiWatch), ...map.keys()])];
+  return [...new Set([...rsiActiveSyms(held, prefs.rsiWatch), ...map.keys(), ...trig])];
 }
 
 const cut = (s, endS) => {
@@ -37,7 +39,7 @@ const cut = (s, endS) => {
 };
 
 /** Avisos de um ativo: [{ ev, key, title, body, urgent, buy }]. `regular` = pregão aberto. */
-export function rsiPushSym(sym, s5, { nowS, regular, held = false, px = null }) {
+export function rsiPushSym(sym, s5, { nowS, regular, held = false, px = null, side = null }) {
   if (!s5?.t?.length) return [];
   const end0 = Math.floor(nowS / 300) * 300; // fim da última barra fechada
   let st = {};
@@ -68,9 +70,27 @@ export function rsiPushSym(sym, s5, { nowS, regular, held = false, px = null }) 
       alerts.push({ key: `rsi|${sym}|down|${read.bar}`, ev: "down", title: `${sym}: queda forte na carteira`, body: `A tendência virou forte para baixo. Confira o stop na corretora ou reduza.${p}`, mine: true }); // prettier-ignore
     }
     n2.dn = dn;
+    const live = k === 0 && Number.isFinite(px) ? liveMove(px, fr.m5?.closed?.c, read.ctx?.atr ?? null) : null; // prettier-ignore
+    // 🎯 Gatilhos: mesma decisão da tela, calculada para o lado escolhido (vender = como se tivesse o ativo)
+    if (side) {
+      const sm = n2._sm?.st ? { st: n2._sm.st } : null;
+      const div = divSignal(read);
+      const todo = decide({ read, sm, entry: ent, div, live, tr: shortTrend(s), band: rsiBand(fr), mkt: null, held: side === "sell" ? true : held, warm60: !!fr.m60?.warming }, screenTodo(read, sm?.st ?? null, ent, div, live)).todo; // prettier-ignore
+      const r = trigStep(st.tg, trigOn(side, todo, live), tMs);
+      n2.tg = r.next;
+      if (r.fire && fresh) {
+        const { title, body } = trigAlert(sym, side, todo, read.price);
+        out.push({
+          ev: `trig-${side}`,
+          key: `trig|${sym}|${side}|${read.bar}`,
+          title,
+          body,
+          trig: true,
+        });
+      }
+    }
     st = n2;
     if (!fresh) continue;
-    const live = Number.isFinite(px) ? liveMove(px, fr.m5?.closed?.c, read.ctx?.atr ?? null) : null; // prettier-ignore
     // compra só avisa se a decisão da tela (ifr-decide.js) também é comprar; o pêndulo (secundário) fica de fora aqui
     let buyOk = null;
     const decBuy = () => {
@@ -106,12 +126,26 @@ export function rsiPushAlerts({
   const map = listSymMap(watchLists(prefs), prefs.rsiLists);
   const tracked = new Set(rsiActiveSyms(held, prefs.rsiWatch));
   const heldSet = new Set(held);
+  const trig = trigCfg(prefs.trig);
+  const quiet = rsiWatchCfg(prefs.rsiWatch).notify === false;
   const out = [];
   for (const sym of syms) {
     const q = quotes[sym];
     const px = !regular && q?.xp > 0 ? q.xp : q?.p > 0 ? q.p : null;
-    for (const a of rsiPushSym(sym, series[sym], { nowS, regular, held: heldSet.has(sym), px })) {
+    for (const a of rsiPushSym(sym, series[sym], {
+      nowS,
+      regular,
+      held: heldSet.has(sym),
+      px,
+      side: trig[sym] ?? null,
+    })) {
+      // prettier-ignore
       if (sent.has(a.key)) continue;
+      if (a.trig) {
+        out.push({ key: a.key, title: a.title, body: a.body, tag: `trig-${sym}`, url: "./?tab=alloc", urgent: true }); // prettier-ignore
+        continue;
+      }
+      if (quiet) continue;
       if (!a.mine) {
         const byTracked = tracked.has(sym) && rsiMayNotify(sym, held, prefs.rsiWatch);
         if (!byTracked && !rsiListMayNotify(sym, a.ev, map, true)) continue;

@@ -30,6 +30,7 @@ import {
 } from "./rsi-watch.js";
 import { rsiEntry } from "./watch-rsi4.js";
 import { parseWatchlist, watchLists } from "./watchlist.js";
+import { SIDE_LABEL, trigAlert, trigCfg, trigOn, trigSet, trigStep } from "./trig-list.js";
 import { RANK_LABEL, strongDown } from "./ifr-rank.js";
 import { TR_OPTS, TR_RANK, shortTrend } from "./ifr-trend.js";
 import { BAND_LABEL, decide, rsiBand } from "./ifr-decide.js";
@@ -57,9 +58,17 @@ const portSyms = () =>
 const selList = () => {
   const id = normIfrF(state.prefs?.ifrF).list;
   if (id === "port") return { id: "port", name: "Carteira", syms: portSyms() };
+  if (id === "trig") return trigListOf();
   return id === "track" ? null : (watchLists(state.prefs).find((l) => l.id === id) ?? null);
 };
 const upSyms = (l) => (l?.syms ?? []).map((s) => String(s).toUpperCase()).filter(offshore);
+
+/** Lista fixa "🎯 Gatilhos" (prefs.trig): ativo + lado escolhido; avisa o momento a favor do lado. */
+const trigListOf = () => ({
+  id: "trig",
+  name: "🎯 Gatilhos",
+  syms: Object.keys(trigCfg(state.prefs?.trig)),
+});
 
 /** Ativos calculados: acompanhados + lista aberta na tabela + listas com avisos do IFR ligados (até MAX_SYMS). */
 export function rsiSymbols() {
@@ -67,7 +76,8 @@ export function rsiSymbols() {
   const shown = upSyms(selList()); // lista aberta na tabela do IFR
   const fromLists = [...listMap().keys()].filter(offshore); // listas da Watchlist com avisos do IFR ligados
   const esc = escSyms(state.prefs ?? {}, portSyms(), watchLists(state.prefs)).filter(offshore); // escadinha: carteira + listas
-  return [...new Set([...tracked, ...shown, ...fromLists, ...esc])].slice(0, MAX_SYMS);
+  const trig = trigListOf().syms.filter(offshore);
+  return [...new Set([...trig, ...tracked, ...shown, ...fromLists, ...esc])].slice(0, MAX_SYMS);
 }
 const listMap = () => listSymMap(watchLists(state.prefs), state.prefs?.rsiLists);
 
@@ -89,6 +99,57 @@ function listEditHtml(l) {
   return `<div class="rsi-watch" data-keep><p><b>Ativos da lista ${esc(l.name)}</b></p>
   <ul class="rsi-w-list">${items || '<li class="dim">Lista vazia.</li>'}</ul>
   <form class="rsi-w-add" data-ifr-lform="${esc(l.id)}"><input name="sym" placeholder="Tickers (ex.: NVDA, TSLA)" autocapitalize="characters" aria-label="Adicionar tickers"><button type="submit">Adicionar</button></form></div>`; // prettier-ignore
+}
+
+/** Editor da lista 🎯 Gatilhos: ativo, lado (Comprar/Vender), situação agora e ×. */
+function trigEditHtml(rows) {
+  const cfg = trigCfg(state.prefs?.trig);
+  const by = new Map(rows.map((r) => [r.sym, r]));
+  const items = Object.entries(cfg)
+    .map(([sym, side]) => {
+      const r = by.get(sym);
+      const on = r ? trigOn(side, trigTodo(r, side), r.live) : false;
+      const st = !r ? '<small class="dim">carregando…</small>' : on ? `<small class="up">✅ momento de ${SIDE_LABEL[side].toLowerCase()}</small>` : '<small class="dim">aguardando</small>'; // prettier-ignore
+      const b = (sd) => `<button type="button" class="rsi-sw${side === sd ? " on" : ""}" data-trig-side="${sd}" data-asym="${esc(sym)}" aria-pressed="${side === sd}">${SIDE_LABEL[sd]}</button>`; // prettier-ignore
+      return `<li class="rsi-w-it"><b>${esc(sym)}</b> ${b("buy")}${b("sell")} ${st}<button type="button" class="rsi-w-x" data-trig-rm="${esc(sym)}" aria-label="Tirar ${esc(sym)}">×</button></li>`; // prettier-ignore
+    })
+    .join("");
+  return `<div class="rsi-watch" data-keep><p><b>🎯 Gatilhos</b> <small class="dim">Escolha o lado; o app avisa (aberto ou fechado, pré/pregão/pós) quando IFR, momento, tendência curta e nota ficam a favor. Lembrete, não garantia.</small></p>
+  <ul class="rsi-w-list">${items || '<li class="dim">Nenhum ativo: adicione abaixo.</li>'}</ul>
+  <form class="rsi-w-add" data-trig-form><input name="sym" placeholder="Tickers (ex.: NVDA, TSLA)" autocapitalize="characters" aria-label="Adicionar tickers"><select name="side" aria-label="Lado"><option value="buy">Comprar</option><option value="sell">Vender</option></select><button type="submit">Adicionar</button></form></div>`; // prettier-ignore
+}
+
+/** Decisão da linha para o lado: vender é calculado como se tivesse o ativo (proteger vale). */
+function trigTodo(r, side) {
+  if (side !== "sell" || portSyms().includes(r.sym) || !r.read?.ok) return r.todo;
+  const sm = r.sm;
+  return decide({ read: r.read, sm, entry: r.entry, div: r.div, live: r.live, tr: r.tr, band: r.band, mkt: null, held: true, warm60: false }, screenTodo(r.read, sm?.st ?? null, r.entry, r.div, r.live)).todo; // prettier-ignore
+}
+
+function setTrig(sym, side) {
+  state.prefs.trig = trigSet(state.prefs.trig, sym, side);
+  savePrefs();
+  hooks.render();
+}
+
+if (typeof document !== "undefined") {
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest?.("[data-trig-side],[data-trig-rm]");
+    if (!b) return;
+    if (b.dataset.trigRm) return setTrig(b.dataset.trigRm, null);
+    setTrig(b.dataset.asym, b.dataset.trigSide);
+  });
+  document.addEventListener("submit", (e) => {
+    const f = e.target.closest?.("[data-trig-form]");
+    if (!f) return;
+    e.preventDefault();
+    let t = state.prefs.trig;
+    for (const x of parseWatchlist(f.elements.sym.value).items)
+      t = trigSet(t, x.sym, f.elements.side.value);
+    state.prefs.trig = t;
+    savePrefs();
+    hooks.render();
+  });
 }
 
 /** Tira (`rm`) ou acrescenta (`add` = lista de tickers) na lista `id` de prefs.watchlists. */
@@ -428,11 +489,13 @@ const chip = (on, attrs, label, n, cls = "") =>
   `<button type="button" class="dg-chip${on ? " on" : ""}${cls ? ` ${cls}` : ""}" ${attrs} aria-pressed="${on}">${label}${n == null ? "" : ` <small>${n}</small>`}</button>`; // prettier-ignore
 
 /** Abas de lista: Acompanhados + cada lista da Watchlist (as mesmas de prefs.watchlists). */
-function listTabsHtml(f, lists, nTrack) {
+function listTabsHtml(f, lists, nTrack, rows = []) {
   const tab = (id, label, n) => chip(f.list === id, `data-ifr-list="${esc(id)}"`, esc(label), n);
-  const cur = lists.find((l) => l.id === f.list && l.id !== "port");
+  const cur = lists.find((l) => l.id === f.list && l.id !== "port" && l.id !== "trig");
   const bell = cur ? listGroups(state.prefs.rsiLists, cur.id).length : 0;
-  const side = cur
+  const side = f.list === "trig"
+    ? `<details class="ifr-assets" data-ifr-dd="trig" open><summary class="btn small ghost">🎯 Escolher ativos e lado</summary>${trigEditHtml(rows)}</details>`
+    : cur
     ? `<button type="button" class="btn small ghost${openMenu === "rsil" ? " on" : ""}" data-ifr-menu="rsil" aria-expanded="${openMenu === "rsil"}" title="Avisos do IFR desta lista (app aberto, pregão regular)">🔔 Avisos ${bell ? `(${bell})` : "(nenhum)"}</button>` // prettier-ignore
     : `<details class="ifr-assets" data-ifr-dd="assets"${ddOpen.has("assets") ? " open" : ""}><summary class="btn small ghost">✎ Adicionar / tirar ativos</summary>${watchCtlHtml()}</details>`; // prettier-ignore
   const edit = cur ? `<details class="ifr-assets" data-ifr-dd="ledit"${ddOpen.has("ledit") ? " open" : ""}><summary class="btn small ghost">✎ Adicionar / tirar ativos</summary>${listEditHtml(cur)}</details>` : ""; // prettier-ignore
@@ -440,7 +503,7 @@ function listTabsHtml(f, lists, nTrack) {
     cur && openMenu === "rsil"
       ? `<div class="dg-menu" role="group" aria-label="Avisos do IFR da lista ${esc(cur.name)}">${RSI_GROUPS.map((g) => `<label><input type="checkbox" data-ifr-rsil="${g.id}" data-list="${esc(cur.id)}"${listGroups(state.prefs.rsiLists, cur.id).includes(g.id) ? " checked" : ""}> ${esc(g.label)}</label>`).join("")}<small class="dim">Nenhum marcado = a lista não avisa. A chave geral fica em Acompanhados › Escolher ativos.</small></div>` // prettier-ignore
       : "";
-  return `<div class="ifr-lists" role="tablist" aria-label="Lista" data-no-swipe>${lists.slice(0, 1).map((l) => tab(l.id, l.name, upSyms(l).length)).join("")}${tab("track", "Acompanhados", nTrack)}${lists.slice(1).map((l) => tab(l.id, l.name, upSyms(l).length)).join("")}${edit}${side}</div>${menu}`; // prettier-ignore
+  return `<div class="ifr-lists" role="tablist" aria-label="Lista" data-no-swipe>${lists.slice(0, 1).map((l) => tab(l.id, l.name, upSyms(l).length)).join("")}${tab("trig", "🎯 Gatilhos", upSyms(trigListOf()).length)}${tab("track", "Acompanhados", nTrack)}${lists.slice(1).map((l) => tab(l.id, l.name, upSyms(l).length)).join("")}${edit}${side}</div>${menu}`; // prettier-ignore
 }
 
 /**
@@ -587,7 +650,7 @@ export function rsiTableHtml(now = Date.now()) {
   const o = rsiReads(now);
   const f = ifrF();
   // "Carteira" fixa: sempre as posições atuais (10/12/2026, pedido do usuário)
-  const lists = [{ id: "port", name: "Carteira", syms: portSyms() }, ...watchLists(state.prefs).filter((l) => l.syms?.length)]; // prettier-ignore
+  const lists = [{ id: "port", name: "Carteira", syms: portSyms() }, trigListOf(), ...watchLists(state.prefs).filter((l) => l.syms?.length)]; // prettier-ignore
   if (f.list !== "track" && !lists.some((l) => l.id === f.list)) f.list = "track";
   const L = lists.find((l) => l.id === f.list);
   const inList = L ? new Set(upSyms(L)) : null;
@@ -609,7 +672,7 @@ export function rsiTableHtml(now = Date.now()) {
   const when = o.at ? new Date(o.at).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" }) : "–"; // prettier-ignore
   const empty = all.length ? "Nenhum ativo com esse filtro." : o.loading ? "Carregando as barras…" : L ? "Lista sem ativos dos EUA." : "Nenhum ativo ligado: use Escolher ativos."; // prettier-ignore
   return `<section class="card ifr-sec" data-keep><header class="ifr-h"><h3>IFR inteligente</h3><span class="dim">${HDR_SES[o.ses] ?? "pregão fechado: última leitura com o pós"} · barras de ${when}${cut}</span><span class="ifr-wins" title="${esc(TIP.todo)}"><b>O que fazer e Nota</b> = agora (minutos a horas) · <b>Swing</b> = decide no fechamento, fica 2–5 pregões</span></header>
-    ${listTabsHtml(f, lists, nTrack)}
+    ${listTabsHtml(f, lists.filter((l) => l.id !== "trig"), nTrack, f.list === "trig" ? all : [])}
     ${filtersHtml(f, all)}
     ${legendHtml()}
     ${gridHtml({ key: "ifr", ver: IFR_LAY_V, cols: IFR_COLS, rows, tools, empty, thExtra: (id) => fltBtn(f, id), after: fltMenu(f, all) })}
@@ -711,6 +774,7 @@ export function trackRsi(now = Date.now()) {
   const lmap = listMap();
   const cfgW = rsiWatchCfg(state.prefs?.rsiWatch);
   const mkt = pendScore(state.flow, state.live?.quotes, o.ses);
+  const trig = trigCfg(state.prefs?.trig);
   for (const { sym, read: read0, tracked, live, tr, band, warm60 } of o.rows) {
     if (!read0.ok || read0.stale) continue;
     const read = Number.isFinite(live?.px) ? { ...read0, price: live.px } : read0; // aviso com o preço de agora
@@ -736,6 +800,21 @@ export function trackRsi(now = Date.now()) {
     } else if (st[sym]?.dnAt) n2.dnAt = st[sym].dnAt;
     n2.dn = dn;
     if (dn !== !!st[sym]?.dn) changed = true;
+    // 🎯 Gatilhos: lado escolhido pelo usuário; mesma decisão da tela (vender = como se tivesse o ativo)
+    const side = trig[sym];
+    if (side) {
+      const sm = shownState(sym, read);
+      const div = divSignal(read);
+      const todo = decide({ read, sm, entry: ent, div, live, tr, band, mkt, held: side === "sell" ? true : held, warm60 }, screenTodo(read, sm?.st ?? null, ent, div, live)).todo; // prettier-ignore
+      const r = trigStep(st[sym]?.tg, trigOn(side, todo, live), now);
+      n2.tg = r.next;
+      if (r.next.on !== st[sym]?.tg?.on) changed = true;
+      if (r.fire) {
+        const { title, body } = trigAlert(sym, side, todo, read.price);
+        log.push({ key: `trig|${sym}|${side}|${read.bar}`, at: now, sym, ev: `trig-${side}`, title, body, price: read.price ?? null }); // prettier-ignore
+        osNotify(title, body, "./?tab=alloc", { tag: `trig-${sym}`, urgent: true });
+      }
+    }
     st[sym] = n2;
     // aviso de compra só quando a decisão da tela também é comprar (mesma regra de "O que fazer" e da nota)
     const buyOk = () => {

@@ -1038,3 +1038,7 @@ body {
     width: auto;
   }
 }
+
+/* 🎯 Gatilhos (16/12/2026): formulário quebra linha no celular, nada sai da tela */
+.rsi-w-add[data-trig-form] { display: flex; flex-wrap: wrap; gap: 6px; max-width: 100%; }
+.rsi-w-add[data-trig-form] input { flex: 1 1 140px; min-width: 0; }
