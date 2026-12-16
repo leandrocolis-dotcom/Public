@@ -810,9 +810,8 @@ export function viewDash(ctx) {
   const h = DASH_H[hk];
   // Fora do pregão, no 1D: prévia do regime com futuros e pré/pós-mercado (variação desde o último fechamento)
   const preview = OFF && h === 1 ? (SESSION_PT[ctx.session] ?? "fora do pregão") : null;
-  const rg = regime(ctx.flow.close, h, preview ? ctx.quotes : null, {
-    world: h === 1 ? ctx.quotes : null,
-  }); // nota do regime = mesma da Início (modelo, não lista de preços);
+  // só preço real também no regime desta aba (pedido do usuário: "preços reais, todos")
+  const rg = regime(close, h, preview ? Q : null, { world: h === 1 ? Q : null });
   const v = ctx.valuation;
   const pf = v
     ? `<button class="sb-item" data-tab="portfolio"><span class="l">Carteira</span><b>US$ ${nf(0).format(v.total)}</b><span class="${tone(v.dayPL ?? 0)}">${v.dayPLPct == null ? "" : `${sgn(v.dayPLPct)}${nf(2).format(Math.abs(v.dayPLPct) * 100)}% hoje`}</span></button>`
