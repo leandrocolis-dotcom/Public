@@ -9,7 +9,8 @@ import { Z_ALERT, moved, newsBadge, outlierBadge, zMove } from "./asset-news.js"
 import { layoutPanels, panelId } from "./dash-layout.js";
 import { ADDABLE, ADD_HINT, alignSeries, headlinesHtml } from "./dash-extra.js";
 import { futMonth } from "./futures.js";
-import { offQuote } from "./offmarket.js";
+import { offQuote, realQuotes, REAL_SRC } from "./offmarket.js";
+export { realQuotes };
 import {
   STRENGTH_NOTE,
   STRENGTH_W,
@@ -77,27 +78,6 @@ export let OUT = []; // ativos fora da curva no desenho atual (para o resumo do 
 export const BADGED = {}; // modo Off market: mesmas tabelas, com preço e variação fora do pregão
 
 const OFF_SRC = new Set(["fut", "fut~", "pre", "post", "night", "gth"]);
-const REAL_SRC = new Set(["live", "gth", "pre", "post", "night", "reg"]);
-
-/**
- * Só preço real na Visão geral (16/12/2026, pedido do usuário: "não quero que estime nada"): a cotação estimada
- * pelo futuro/ETF (offSrc fut, fut~, etf, vx…) volta ao último negócio do PRÓPRIO ativo — pré/pós/noite se houver,
- * senão o último fechamento regular ("fechado"). Futuros e ativos com mercado aberto seguem com o preço deles.
- */
-export function realQuotes(quotes = {}) {
-  const out = {};
-  for (const [s, q] of Object.entries(quotes)) {
-    if (!q?.offSrc || REAL_SRC.has(q.offSrc) || !(q.regP > 0)) {
-      out[s] = q;
-      continue;
-    }
-    const ext = q.xp > 0 && q.xk && q.xt > (q.regT ?? 0);
-    out[s] = ext
-      ? { ...q, p: q.xp, t: q.xt, offSrc: q.xk, offFut: null }
-      : { ...q, p: q.regP, t: q.regT, offSrc: "reg", offFut: null };
-  }
-  return out;
-}
 const FUT_CASH = { "ES=F": "^GSPC", "NQ=F": "^NDX", "YM=F": "^DJI", "RTY=F": "^RUT" };
 /** Variação a mostrar. Off (1D): desde o último fechamento regular, com o preço de pré/pós ou da proxy.
  *  Ativos cujo próprio mercado está aberto (Europa, Ásia, moedas, cripto) e futuros: variação normal. */

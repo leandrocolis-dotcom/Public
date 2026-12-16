@@ -27,7 +27,7 @@ import { FLOW_ASSETS } from "./flow-universe.js";
 import { STEPS, nextAuto, usSession } from "./refresh.js";
 import { pendHeadHtml } from "./pend-float.js";
 import { liveReversal, paintRevBanner } from "./reversal-view.js";
-import { betaProxies, effectiveMode, offQuotes } from "./offmarket.js";
+import { betaProxies, effectiveMode, offQuotes, realQuotes } from "./offmarket.js";
 import { flashTicks } from "./flash.js";
 import { initPwa } from "./pwa.js";
 import { REPLAY_DAYS, drawFlowDynamic, drawRotation, rotPlaying } from "./flow-view.js";
@@ -628,10 +628,9 @@ function rebuild({ fromFeed = false } = {}) {
       ? {
           ...state.liveRaw,
           // negócio noturno real de cada ativo pedido (carteira + setores) vence a estimativa pelo futuro
-          quotes: offQuotes(
-            withNight(state.liveRaw.quotes, hub.night),
-            Date.now() / 1000,
-            heldProxies(),
+          // só preço real em TODAS as telas (16/12/2026, pedido do usuário): estimativa por futuro/beta não entra
+          quotes: realQuotes(
+            offQuotes(withNight(state.liveRaw.quotes, hub.night), Date.now() / 1000, heldProxies()),
           ),
           mode: "off",
         }
