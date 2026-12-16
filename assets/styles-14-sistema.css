@@ -1300,3 +1300,44 @@ body {
 .rxp .cv-tt {
   cursor: help;
 }
+
+/* Início (16/12/2026, pedido do usuário): tudo centralizado embaixo do pêndulo, também no computador; variação da
+   nota e velocidade do humor logo abaixo da régua Defesa/Risco */
+@media (min-width: 861px) and (max-width: 1199px) {
+  html[data-theme] #view .hm > .hm-hero,
+  html[data-theme] #view .hm > .hm-hero:has(> .hm-hero-d) {
+    grid-template-areas: "t g" "t m" "d d";
+  }
+  html[data-theme] #view .hm > .hm-hero > .hm-hero-t {
+    align-self: start;
+  }
+}
+.hm-under {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  text-align: center;
+}
+.hm-under .hm-pmoves {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+}
+.hm-hero > .hm-more {
+  text-align: center;
+}
+.hm-hero > .hm-more > summary {
+  justify-content: center;
+}
+.hm-hero > .hm-more .hm-more-b {
+  align-items: center;
+}
+.hm-hero > .hm-more .hm-more-b > * {
+  width: 100%;
+  max-width: 560px;
+  margin-inline: auto;
+}
