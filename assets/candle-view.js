@@ -626,24 +626,39 @@ const ARROW = (v) => (v == null ? "–" : v > 0 ? "▲" : v < 0 ? "▼" : "◆")
  */
 function rxPanel(a, m, tf) {
   const v = rxVerdict(a.score, a.align.level);
-  const tfs = [["m60", "60m"], ["m30", "30m"], ["m5", "5m"], ["m1", "1m"]].map(([k, l]) => `<span class="rxp-tf ${toneV(a.sig[k])}" title="${esc(SIGTXT(a.sig[k]))}"><small>${l}</small><b>${ARROW(a.sig[k])}</b></span>`).join(""); // prettier-ignore
+  const zt = (r) => (!Number.isFinite(r) ? "flat" : r <= 30 ? "up" : r >= 70 ? "dn" : "flat"); // cor = área do gráfico do IFR
+  const TFK = [
+    ["m60", "60m", "Estrutura"],
+    ["m30", "30m", "Viés"],
+    ["m5", "5m", "Setup"],
+    ["m1", "1m", "Gatilho"],
+  ];
+  const tfs = TFK.map(([k, l, t]) => {
+    const r = a.rsis?.[k]?.v;
+    const rv = Number.isFinite(r) ? ` <em class="${zt(r)}">(${Math.round(r)})</em>` : "";
+    return `<span class="rxp-tf ${toneV(a.sig[k])}"><small>${tt(`${l}${rv}`, `${TERM_TIP[t]}\nAgora: ${SIGTXT(a.sig[k])}${Number.isFinite(r) ? `, IFR ${Math.round(r)}` : ""}.\n${TERM_TIP["IFR zonas"]}`)}</small><b>${ARROW(a.sig[k])}</b></span>`; // prettier-ignore
+  }).join("");
   // régua do IFR 0–100 com zonas 30/50/70 e o valor de agora
   const r = Number.isFinite(m?.v) ? Math.max(0, Math.min(100, m.v)) : null;
-  const rTone = r == null ? "flat" : r >= 70 ? "dn" : r <= 30 ? "up" : r >= 50 ? "up" : "dn";
+  const rTone = zt(r);
   const slope = m?.slope > 0 ? "subindo" : m?.slope < 0 ? "caindo" : "parado";
-  const rsiBar = `<div class="rxp-row"><span class="rxp-k">IFR ${esc(TF_TXT[tf] ?? "")}</span><div class="rxp-rsi" role="img" aria-label="IFR ${r == null ? "sem leitura" : Math.round(r)}"><i class="z1"></i><i class="z2"></i><i class="z3"></i>${r == null ? "" : `<b class="${rTone}" style="left:${r}%">${Math.round(r)}</b>`}</div><span class="rxp-v ${rTone}">${r == null ? "–" : `${slope}${m?.band?.id === "bull" ? " · faixa de alta" : m?.band?.id === "bear" ? " · faixa de baixa" : ""}`}</span></div>`; // prettier-ignore
+  const rsiBar = `<div class="rxp-row"><span class="rxp-k">${term("IFR", `IFR ${esc(TF_TXT[tf] ?? "")}`)}</span><div class="rxp-rsi" role="img" aria-label="IFR ${r == null ? "sem leitura" : Math.round(r)}"><i class="z1"></i><i class="z2"></i><i class="z3"></i>${r == null ? "" : `<b class="${rTone}" style="left:${r}%">${Math.round(r)}</b>`}</div><span class="rxp-v">${r == null ? "–" : `${slope}${m?.band?.id === "bull" ? ` · ${term("Cardwell", "faixa de alta")}` : m?.band?.id === "bear" ? ` · ${term("Cardwell", "faixa de baixa")}` : ""}`}</span></div>`; // prettier-ignore
   // régua de preço: gatilho de venda, VWAP, preço, gatilho de compra
   const lv = rxLadder([
-    { v: a.scen.sell.confirm, k: "sell", t: `Venda abaixo de ${pxS(a.scen.sell.confirm)}` },
-    { v: a.vwap?.w, k: "vwap", t: `VWAP ${pxS(a.vwap?.w)}` },
-    { v: a.px, k: "px", t: `Agora ${pxS(a.px)}` },
-    { v: a.scen.buy.confirm, k: "buy", t: `Compra acima de ${pxS(a.scen.buy.confirm)}` },
+    { v: a.scen.sell.confirm, k: "sell", tip: TERM_TIP["Gatilho venda"] },
+    { v: a.vwap?.w, k: "vwap", tip: TERM_TIP.VWAP },
+    { v: a.px, k: "px", tip: "Preço de agora." },
+    { v: a.scen.buy.confirm, k: "buy", tip: TERM_TIP["Gatilho compra"] },
   ]);
   const lab = { sell: "▼ venda", vwap: "VWAP", px: "agora", buy: "▲ compra" };
-  const ladder = lv.length ? `<div class="rxp-row"><span class="rxp-k">Preço</span><div class="rxp-lad">${lv.map((l, i) => `<span class="rxp-m ${l.k}${i % 2 ? " lo" : ""}" style="left:${l.x}%" title="${esc(l.t)}"><i></i><small>${lab[l.k]}<br>${pxS(l.v)}</small></span>`).join("")}</div></div>` : ""; // prettier-ignore
+  const ladder = lv.length ? `<div class="rxp-row"><span class="rxp-k">Preço</span><div class="rxp-lad">${lv.map((l, i) => `<span class="rxp-m ${l.k}${i % 2 ? " lo" : ""}"><i></i><small>${tt(`${lab[l.k]}<br>${pxS(l.v)}`, l.tip)}</small></span>`.replace('<span class="rxp-m', `<span style="left:${l.x}%" class="rxp-m`)).join("")}</div></div>` : ""; // prettier-ignore
   const q = Math.max(a.qB.total, a.qS.total);
-  const pills = [a.rvol != null ? `Volume ${num(a.rvol, 1)}x` : null, a.volRegime ? `Volatilidade ${a.volRegime}` : null, `Qualidade ${q}/100`].filter(Boolean).map((x) => `<span class="rxp-pill">${esc(x)}</span>`).join(""); // prettier-ignore
-  return `<div class="rxp ${v.tone}" data-keep><div class="rxp-v1"><b>${esc(v.word)}</b>${v.sub ? `<small>${esc(v.sub)}</small>` : ""}<span class="rxp-sc">score ${a.score > 0 ? "+" : ""}${num(a.score, 0)}</span></div><div class="rxp-tfs">${tfs}</div>${rsiBar}${ladder}<div class="rxp-pills">${pills}</div></div>`; // prettier-ignore
+  const pills = [
+    a.rvol != null ? tt(`Volume ${num(a.rvol, 1)}x`, TERM_TIP.RVOL) : null,
+    a.volRegime ? tt(`Volatilidade ${esc(a.volRegime)}`, TERM_TIP.Volatilidade) : null,
+    tt(`Qualidade ${q}/100`, TERM_TIP.Qualidade),
+  ].filter(Boolean).map((x) => `<span class="rxp-pill">${x}</span>`).join(""); // prettier-ignore
+  return `<div class="rxp ${v.tone}" data-keep><div class="rxp-v1"><b>${tt(esc(v.word), TERM_TIP.Veredito)}</b>${v.sub ? `<small>${esc(v.sub)}</small>` : ""}<span class="rxp-sc">${tt(`score ${a.score > 0 ? "+" : ""}${num(a.score, 0)}`, TERM_TIP.Score)}</span></div><div class="rxp-tfs">${tfs}</div>${rsiBar}${ladder}<div class="rxp-pills">${pills}</div></div>`; // prettier-ignore
 }
 
 const RX_HELP =
