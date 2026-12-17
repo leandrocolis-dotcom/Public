@@ -134,3 +134,41 @@ describe("painel de decisão do Raio X", () => {
     expect(l.every((x) => x.x > 0 && x.x < 100)).toBe(true);
   });
 });
+
+describe("rsiMarks (marcas do Raio X em qualquer gráfico)", () => {
+  it("mesmas marcas que o rsiMap e buraco de sessão não esconde o cruzamento", async () => {
+    const { rsiMarks, rsiMap } = await import("../assets/raiox.js");
+    // série sintética: sobe forte, cai forte, sobe de novo
+    const c = [];
+    let p = 100;
+    for (let i = 0; i < 80; i++) c.push((p += i < 30 ? 1 : i < 55 ? -1.4 : 1.2));
+    const cd = { t: c.map((_, i) => i * 300), o: c, h: c.map((x) => x + 0.2), l: c.map((x) => x - 0.2), c, prov: c.map(() => false) }; // prettier-ignore
+    const m = rsiMap(cd);
+    const k = rsiMarks(m.r, cd);
+    expect(k.events).toEqual(m.events);
+    expect(k.events.some((e) => e.kind === "x50dn")).toBe(true);
+    // buraco (pré/pós sem ponto) no meio do cruzamento: a marca cai na 1ª barra depois do buraco
+    const x = m.events.find((e) => e.kind === "x50dn").i;
+    const r2 = m.r.slice();
+    r2[x] = null;
+    const k2 = rsiMarks(r2, cd);
+    expect(k2.events.find((e) => e.kind === "x50dn")?.i).toBe(x + 1);
+  });
+
+  it("roll: a faixa de cada trecho, não a das 30 últimas; skip tira a vela aberta", async () => {
+    const { rsiMarks } = await import("../assets/raiox.js");
+    // IFR sintético: 60 barras em faixa de alta (recuos a ~45 virando para cima) e 40 em faixa de baixa
+    const r = [];
+    for (let i = 0; i < 60; i++) r.push(i % 6 === 3 ? 45 : i % 6 === 2 ? 52 : 65);
+    for (let i = 0; i < 40; i++) r.push(i % 6 === 3 ? 55 : i % 6 === 2 ? 48 : 35);
+    const px = { c: r.map((_, i) => 100 + i) };
+    const fixo = rsiMarks(r, px);
+    const roll = rsiMarks(r, px, null, null, { roll: true });
+    expect(fixo.events.some((e) => e.kind === "pullback")).toBe(false); // só a faixa de baixa do fim
+    expect(roll.events.filter((e) => e.kind === "pullback" && e.i < 60).length).toBeGreaterThan(3);
+    expect(roll.events.some((e) => e.kind === "bounce" && e.i >= 70)).toBe(true);
+    const skip = r.map((_, i) => i === r.length - 1);
+    const sk = rsiMarks(r, px, null, null, { skip, roll: true });
+    expect(sk.events.some((e) => e.i === r.length - 1)).toBe(false);
+  });
+});

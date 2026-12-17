@@ -61,7 +61,7 @@ describe("contas BTG", () => {
     expect(html).toContain("Atualizado ");
   });
   it("botão fica travado durante a leitura", () => {
-    expect(btgButton()).toContain("Atualizar BTG");
+    expect(btgButton()).toContain("BTG MCP");
     expect(btgButton({ busy: true })).toContain("disabled");
   });
   it("abre o internacional por ativo, do maior para o menor", () => {
