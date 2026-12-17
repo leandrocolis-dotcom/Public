@@ -545,17 +545,27 @@ function rsiZones(p) {
       ctx.textBaseline = "middle";
       ctx.textAlign = "left";
       const x = a.left + 6;
+      const fh = short ? 10 : 11;
+      const labs = []; // caixas dos rótulos: as marcas do IFR não passam por cima (texto nunca cruza texto)
+      const put = (txt, tx, ty, base = "middle") => {
+        ctx.fillText(txt, tx, ty);
+        const w2 = ctx.measureText(txt).width;
+        const x1 = ctx.textAlign === "right" ? tx - w2 : tx;
+        const y1 = base === "bottom" ? ty - fh : ty - fh / 2;
+        labs.push({ x1, x2: x1 + w2, y1, y2: y1 + fh });
+      };
       ctx.fillStyle = p.sell;
-      ctx.fillText("Sobrecompra >70", x, y(85));
+      put("Sobrecompra >70", x, y(85));
       ctx.fillStyle = p.buy;
-      ctx.fillText("Sobrevenda <30", x, y(15));
+      put("Sobrevenda <30", x, y(15));
       if (!short) {
         ctx.fillStyle = p.text3;
-        ctx.fillText("Neutra", x, y(60));
+        put("Neutra", x, y(60));
         ctx.textAlign = "right";
         ctx.textBaseline = "bottom";
-        ctx.fillText(w >= 260 ? "50 · alta acima / baixa abaixo" : "50", a.right - 6, y(50) - 2);
+        put(w >= 260 ? "50 · alta acima / baixa abaixo" : "50", a.right - 6, y(50) - 2, "bottom");
       }
+      ch.$zoneLabs = labs;
       ctx.restore();
     },
   };
@@ -579,9 +589,10 @@ function rsiMarksPlugin(mk, r, p) {
       const X = (i) => scales.x.getPixelForValue(i);
       const Y = (v) => scales.y.getPixelForValue(v);
       const inA = (x) => x >= a.left - 1 && x <= a.right + 1;
+      const labs = ch.$zoneLabs ?? [];
       ctx.save();
       ctx.beginPath();
-      ctx.rect(a.left - 8, a.top - 8, a.right - a.left + 16, a.bottom - a.top + 16);
+      ctx.rect(a.left, a.top - 8, a.right - a.left, a.bottom - a.top + 16);
       ctx.clip();
       for (const d of mk.divs) {
         const x1 = X(d.i1);
@@ -604,12 +615,17 @@ function rsiMarksPlugin(mk, r, p) {
       for (const e of mk.events) cand.push({ i: e.i, txt: RX_MARK[e.kind], tone: e.tone, pri: MARK_PRI[e.kind] ?? 3 }); // prettier-ignore
       cand.sort((a, b) => a.pri - b.pri || b.i - a.i);
       const kept = [];
+      const drawn = []; // o que foi desenhado (conferência)
+      ch.$marks = drawn;
       for (const c of cand) {
-        const x = X(c.i);
-        if (!inA(x) || !Number.isFinite(r[c.i]) || kept.some((k) => Math.abs(k - x) < MARK_GAP))
-          continue;
-        kept.push(x);
+        const x0 = X(c.i);
+        if (!inA(x0) || !Number.isFinite(r[c.i]) || kept.some((k) => Math.abs(k - x0) < MARK_GAP)) continue; // prettier-ignore
+        const x = Math.max(a.left + 6, Math.min(a.right - 6, x0)); // marca da borda inteira dentro do quadro
         const y = Y(r[c.i]) + (c.tone === "up" ? 10 : -10); // alta embaixo da linha, baixa em cima: não tapa a curva
+        const hw = c.small ? 7 : 6;
+        if (labs.some((b) => x + hw > b.x1 - 1 && x - hw < b.x2 + 1 && y + 7 > b.y1 - 1 && y - 7 < b.y2 + 1)) continue; // prettier-ignore
+        kept.push(x0);
+        drawn.push({ i: c.i, txt: c.txt, x, y });
         ctx.font = `700 ${c.small ? 9 : 12}px ${p.ui || "system-ui, sans-serif"}`;
         ctx.lineWidth = 3;
         ctx.strokeStyle = p.bg || "#000";
@@ -721,7 +737,29 @@ function engineRsi(sym, win, s) {
   return chartM5(use, s.t, Math.floor(now / 1000), { regular: ses !== "closed", ext: ses !== "open" }); // prettier-ignore
 }
 
-function paintRsi(labels, close, from = 0, eng = null, hl = null) {
+/** Ponto diário de hoje (NY) = preço ao vivo, ainda não fechado: sem marca do IFR. */
+function todaySkip(labels) {
+  const today = nyDate(Math.floor(Date.now() / 1000));
+  return labels.map((l, i) => i === labels.length - 1 && String(l).slice(0, 10) >= today);
+}
+
+/** Barras do intraday sem marca do IFR: vela em formação, ponto ao vivo, barra aberta e noite estimada. */
+function intraSkip(j, s, k, win) {
+  // velas: a em formação e a última quando leva o preço ao vivo (futuro chega com ~10 min de atraso)
+  if (k) return k.c.map((_, i) => !!k.prov?.[i] || (s.live && i === k.c.length - 1));
+  // tamanho da barra pelos próprios horários (1, 5 ou 30 min), não pela janela
+  let step = Infinity;
+  for (let i = 1; i < s.idx.length; i++) if (s.t[i] > s.t[i - 1]) step = Math.min(step, s.t[i] - s.t[i - 1]); // prettier-ignore
+  if (!Number.isFinite(step)) step = ONE_MIN(win) ? 60 : 300;
+  const now = Date.now() / 1000;
+  const est = j.bars?.e;
+  return s.close.map((_, i) => {
+    const bi = s.idx[i]; // ponto ao vivo (depois das barras) não tem índice
+    return bi == null || !!est?.[bi] || !(s.t[i] + step <= now);
+  });
+}
+
+function paintRsi(labels, close, from = 0, eng = null, { hl = null, skip = null } = {}) {
   const box = document.getElementById("apRsiBox");
   if (!box) return;
   const on = indOn(state.prefs).rsi;
@@ -732,7 +770,8 @@ function paintRsi(labels, close, from = 0, eng = null, hl = null) {
   const p = pal();
   const cc = close.length > r.length ? close.slice(close.length - r.length) : close;
   const ok = hl?.h?.length === r.length && hl?.l?.length === r.length;
-  const mk = rsiMarks(r, { c: cc, h: ok ? hl.h : null, l: ok ? hl.l : null });
+  // marcas só em barra confirmada: sem a vela em formação, o ponto ao vivo e a noite estimada pelo futuro (skip)
+  const mk = rsiMarks(r, { c: cc, h: ok ? hl.h : null, l: ok ? hl.l : null }, null, null, { skip: skip?.length === r.length ? skip : null, roll: true }); // prettier-ignore
   touchTip(
     drawerChart("apRsi", {
       type: "line",
@@ -1219,7 +1258,7 @@ function drawIntra(sym, j, win) {
     rsiFill = (e) => fillEstRsi(e, loc, est);
   }
   const eng = rsiFill(engineRsi(sym, win, v));
-  paintRsi(v.labels, v.close, 0, eng ?? (k && k.span !== k.step ? sampled(rsi(s.close)) : null));
+  paintRsi(v.labels, v.close, 0, eng ?? (k && k.span !== k.step ? sampled(rsi(s.close)) : null), { skip: intraSkip(j, s, k, win) }); // prettier-ignore
   if (zoom?.win !== win) zoom = { win, min: 0, max: n - 1, n, sess: null, fk: k ? `i${k.span}` : "line", all }; // prettier-ignore
   if (z) applyZoom({ min: z.min, max: z.max });
   paintSess(list, rets);
@@ -1466,7 +1505,7 @@ function draw(sym, raw, win, extra) {
       },
     }),
   );
-  paintRsi(labels, c, from);
+  paintRsi(labels, c, from, null, { skip: todaySkip(labels) });
   if (zoom?.win !== win)
     zoom = { win, min: 0, max: close.length - 1, n: close.length, sess: null, fk: "line" }; // prettier-ignore
   else if (zoomFor(win, close.length)) applyZoom({ min: zoom.min, max: zoom.max });
@@ -1524,7 +1563,7 @@ function drawDayCandles(sym, k, win, n, extra) {
   );
   if (ch) ch.$ySeries = ys;
   // IFR 14 diário, lido no fechamento de cada vela (na semanal/mensal, o do último pregão do período)
-  paintRsi(k.labels, k.c, 0, k.at(rsi(c)), { h: k.h, l: k.l });
+  paintRsi(k.labels, k.c, 0, k.at(rsi(c)), { hl: { h: k.h, l: k.l }, skip: k.prov?.length === k.c.length ? k.prov : todaySkip(k.labels) }); // prettier-ignore
   if (zoom?.win !== win)
     zoom = { win, min: 0, max: k.c.length - 1, n: k.c.length, sess: null, fk: k.tf }; // prettier-ignore
   else if (zoomFor(win, k.c.length)) applyZoom({ min: zoom.min, max: zoom.max });

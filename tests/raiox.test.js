@@ -154,4 +154,21 @@ describe("rsiMarks (marcas do Raio X em qualquer gráfico)", () => {
     const k2 = rsiMarks(r2, cd);
     expect(k2.events.find((e) => e.kind === "x50dn")?.i).toBe(x + 1);
   });
+
+  it("roll: a faixa de cada trecho, não a das 30 últimas; skip tira a vela aberta", async () => {
+    const { rsiMarks } = await import("../assets/raiox.js");
+    // IFR sintético: 60 barras em faixa de alta (recuos a ~45 virando para cima) e 40 em faixa de baixa
+    const r = [];
+    for (let i = 0; i < 60; i++) r.push(i % 6 === 3 ? 45 : i % 6 === 2 ? 52 : 65);
+    for (let i = 0; i < 40; i++) r.push(i % 6 === 3 ? 55 : i % 6 === 2 ? 48 : 35);
+    const px = { c: r.map((_, i) => 100 + i) };
+    const fixo = rsiMarks(r, px);
+    const roll = rsiMarks(r, px, null, null, { roll: true });
+    expect(fixo.events.some((e) => e.kind === "pullback")).toBe(false); // só a faixa de baixa do fim
+    expect(roll.events.filter((e) => e.kind === "pullback" && e.i < 60).length).toBeGreaterThan(3);
+    expect(roll.events.some((e) => e.kind === "bounce" && e.i >= 70)).toBe(true);
+    const skip = r.map((_, i) => i === r.length - 1);
+    const sk = rsiMarks(r, px, null, null, { skip, roll: true });
+    expect(sk.events.some((e) => e.i === r.length - 1)).toBe(false);
+  });
 });

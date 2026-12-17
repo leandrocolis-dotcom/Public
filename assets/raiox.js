@@ -63,36 +63,39 @@ export function rsiMap(cd, atr = null) {
   return { r, prov, v, slope, zone, inZone, band, events, divs, fs };
 }
 
+/** Faixa de oscilação de Cardwell/Brown num trecho de IFR (30 velas): alta = entre 40 e 80, baixa = 20 a 60. */
+function bandOf(seg) {
+  const tail = seg.filter(fin);
+  if (tail.length < 15) return null;
+  const lo = Math.min(...tail);
+  const hi = Math.max(...tail);
+  if (lo >= 40) return { id: "bull", text: `faixa de alta: IFR entre ${Math.round(lo)} e ${Math.round(hi)} (recuos param em 40–50)`, tone: "up" }; // prettier-ignore
+  if (hi <= 60) return { id: "bear", text: `faixa de baixa: IFR entre ${Math.round(lo)} e ${Math.round(hi)} (repiques param em 50–60)`, tone: "dn" }; // prettier-ignore
+  return {
+    id: "mix",
+    text: `sem faixa definida: IFR entre ${Math.round(lo)} e ${Math.round(hi)}`,
+    tone: "",
+  };
+}
+
 /**
  * Marcas da curva do IFR (as do Raio X), para qualquer gráfico: r = IFR por barra (null = sem ponto), px = { t, h?, l?,
- * c } alinhado a r (sem h/l usa o fechamento), ci = barras usadas (padrão: as que têm IFR; buracos de sessão somem).
+ * c } alinhado a r (sem h/l usa o fechamento), ci = barras usadas (padrão: as que têm IFR e não estão em skip, ex.
+ * vela em formação ou noite estimada; buracos de sessão somem). roll = faixa de alta/baixa das 30 velas até cada
+ * vela (gráfico longo), em vez das 30 últimas para a série inteira (Raio X).
  * Devolve { k, band, events, divs, fs } com índices de r. Mesmas regras do rsiMap (é ele que chama).
  */
-export function rsiMarks(r, px, atr = null, ci = null) {
+export function rsiMarks(r, px, atr = null, ci = null, { skip = null, roll = false } = {}) {
   if (!ci) {
     ci = [];
-    for (let i = 0; i < (r?.length ?? 0); i++) if (fin(r[i])) ci.push(i);
+    for (let i = 0; i < (r?.length ?? 0); i++) if (fin(r[i]) && !skip?.[i]) ci.push(i);
   }
   const rc = ci.map((i) => (fin(r[i]) ? r[i] : null));
   const cc = ci.map((i) => px.c[i]);
   const k = rc.findIndex(fin);
   if (k < 0) return { k, band: null, events: [], divs: [], fs: [] };
   // faixa de oscilação de Cardwell/Brown nas últimas 30 velas fechadas: alta = IFR entre 40 e 80, baixa = 20 a 60
-  const tail = rc.slice(-30).filter(fin);
-  const lo = Math.min(...tail);
-  const hi = Math.max(...tail);
-  const band =
-    tail.length < 15
-      ? null
-      : lo >= 40
-        ? { id: "bull", text: `faixa de alta: IFR entre ${Math.round(lo)} e ${Math.round(hi)} (recuos param em 40–50)`, tone: "up" } // prettier-ignore
-        : hi <= 60
-          ? { id: "bear", text: `faixa de baixa: IFR entre ${Math.round(lo)} e ${Math.round(hi)} (repiques param em 50–60)`, tone: "dn" } // prettier-ignore
-          : {
-              id: "mix",
-              text: `sem faixa definida: IFR entre ${Math.round(lo)} e ${Math.round(hi)}`,
-              tone: "",
-            };
+  const band = bandOf(rc.slice(-30));
   // eventos da curva, na ordem do tempo (índices da série completa)
   const events = [];
   for (let j = k + 1; j < rc.length; j++) {
@@ -114,9 +117,10 @@ export function rsiMarks(r, px, atr = null, ci = null) {
       events.push({ i, kind: "ob-out", text: "saiu da sobrecompra", tone: "dn" });
     // recuo na faixa de alta: IFR desceu a 40–55 e virou para cima (vale e alta na vela seguinte)
     const p = rc[j - 2];
-    if (band?.id === "bull" && fin(p) && a < p && b > a && a >= 40 && a <= 55)
+    const bj = roll ? bandOf(rc.slice(Math.max(0, j - 29), j + 1)) : band; // gráfico longo: a faixa daquele trecho
+    if (bj?.id === "bull" && fin(p) && a < p && b > a && a >= 40 && a <= 55)
       events.push({ i, kind: "pullback", text: "recuo na faixa de alta virou para cima", tone: "up" }); // prettier-ignore
-    if (band?.id === "bear" && fin(p) && a > p && b < a && a >= 50 && a <= 65)
+    if (bj?.id === "bear" && fin(p) && a > p && b < a && a >= 50 && a <= 65)
       events.push({ i, kind: "bounce", text: "repique na faixa de baixa virou para baixo", tone: "dn" }); // prettier-ignore
   }
   // divergências e failure swings só nas fechadas; índices voltam para a série completa
