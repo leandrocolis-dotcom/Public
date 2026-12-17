@@ -106,7 +106,7 @@ describe("offshoreCustodies", () => {
 
 describe("tela", () => {
   it("botão mostra o relógio enquanto lê", () => {
-    expect(custodyButtons(["IBKR"], {})).toContain("Atualizar IBKR");
+    expect(custodyButtons(["IBKR"], {})).toContain(">IBKR<");
     expect(custodyButtons(["IBKR"], { IBKR: { busy: true, startedAt: 1000 } }, 66000)).toContain(
       "1:05",
     );

@@ -15,7 +15,7 @@ export function custodyButtons(brokers = ["IBKR"], sync = {}, now = Date.now()) 
       const busy = !!s?.busy;
       const secs = busy && s.startedAt ? Math.max(0, Math.round((now - s.startedAt) / 1000)) : 0;
       const clock = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`;
-      return `<button class="btn small" data-action="custody-refresh" data-broker="${esc(b)}" ${busy ? 'disabled aria-busy="true"' : ""} title="Buscar agora posições e caixa na ${esc(b)} (leitura na nuvem, ~1–2 min; desiste em 4 min com o motivo)">${busy ? `Lendo a ${esc(b)}… ${clock}` : `Atualizar ${esc(b)}`}</button>`; // prettier-ignore
+      return `<button class="btn small" data-action="custody-refresh" data-broker="${esc(b)}" ${busy ? 'disabled aria-busy="true"' : ""} title="Buscar agora posições e caixa na ${esc(b)} (leitura na nuvem, ~1–2 min; desiste em 4 min com o motivo)">${busy ? `${esc(b)}… ${clock}` : esc(b)}</button>`; // prettier-ignore
     })
     .join(" ");
 }

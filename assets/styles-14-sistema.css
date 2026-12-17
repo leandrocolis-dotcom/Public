@@ -1451,3 +1451,24 @@ body {
   height: calc(100vh / var(--zoom, 1));
   height: calc(100dvh / var(--zoom, 1));
 }
+
+/* Atualizar carteira (17/12/2026): BTG MCP, BTG Trader e IBKR lado a lado numa linha */
+.pf-btg-act {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 6px;
+  align-items: center;
+}
+.pf-btg-act .pf-btg-at {
+  flex-basis: 100%;
+}
+.pf-btg-act:has(.pf-btg-at) {
+  flex-wrap: wrap;
+}
+.pf-btg-act .btn {
+  min-height: 32px;
+  padding: 4px 10px;
+  font-size: 0.82rem;
+  white-space: nowrap;
+  flex: 0 0 auto;
+}

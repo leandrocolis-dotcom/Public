@@ -301,7 +301,7 @@ export function btgButton(sync, now = Date.now()) {
   const busy = !!sync?.busy;
   const secs = busy && sync.startedAt ? Math.max(0, Math.round((now - sync.startedAt) / 1000)) : 0;
   const clock = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`;
-  return `<button class="btn small" data-action="btg-refresh" ${busy ? 'disabled aria-busy="true"' : ""} title="Buscar agora posições e valores no BTG (leitura na nuvem, ~1 min). O BTG só é lido por este botão.">${busy ? `Lendo o BTG na nuvem… ${clock}` : "Atualizar BTG"}</button>`; // prettier-ignore
+  return `<button class="btn small" data-action="btg-refresh" ${busy ? 'disabled aria-busy="true"' : ""} title="Buscar agora posições e valores no BTG (leitura na nuvem, ~1 min). O BTG só é lido por este botão.">${busy ? `BTG MCP… ${clock}` : "BTG MCP"}</button>`; // prettier-ignore
 }
 
 /** Pop-up do resultado do botão Atualizar BTG: confirmação ou motivo + reconectar e tentar de novo. */
@@ -412,8 +412,8 @@ export function btgParts(
     ? `${facts.length ? `<div class="pf-btg-facts">${facts.join("")}</div>` : ""}<div class="pf-btg-mix" role="img" aria-label="Patrimônio por classe: ${mixRows.map((m) => `${esc(m.k)} ${pctTxt(m.w)}`).join(", ")}">${mixRows.map((m) => `<span class="mx t${MIX_TONE[m.k] ?? 4}" style="flex:${m.w.toFixed(4)}" title="${esc(m.k)} · ${brl(m.brl, 0)} · ${pctTxt(m.w)}"></span>`).join("")}</div>
       <ul class="pf-btg-leg">${mixRows.map((m) => `<li><i class="mx t${MIX_TONE[m.k] ?? 4}"></i>${esc(m.k)} <b>${pctTxt(m.w)}</b> <small class="muted">${brl(m.brl, 0)}</small></li>`).join("")}</ul>`
     : ""; // prettier-ignore
-  const card = `<section class="card pf-btg" aria-label="Contas BTG">
-    <div class="pf-btg-head"><span class="lab">Contas BTG</span><span class="pf-btg-act"><small class="muted pf-btg-at" title="Última foto do BTG gravada na nuvem">Atualizado ${upd ? fmtDT(upd) : "–"}</small>${btgButton(sync)}${btgTraderButton()}${extraAct ? ` ${extraAct}` : ""}</span></div>
+  const card = `<section class="card pf-btg" aria-label="Atualizar carteira">
+    <div class="pf-btg-head"><span class="lab">Atualizar carteira</span><span class="pf-btg-act"><small class="muted pf-btg-at" title="Última foto do BTG gravada na nuvem">Atualizado ${upd ? fmtDT(upd) : "–"}</small>${btgButton(sync)}${btgTraderButton()}${extraAct ? ` ${extraAct}` : ""}</span></div>
     ${manualWarn}
     ${mix}
   </section>`;
