@@ -80,6 +80,20 @@ describe("montador da foto do BTG", () => {
     const b = buildSnapshot(fx("pos"), JSON.stringify(rf), fx("fn"));
     expect(b.onshore.items).toEqual(a.onshore.items);
   });
+  it("previdência (PGBL) vira linhas próprias, fora da sobra do saldo", () => {
+    const fn = JSON.stringify({ positionDate: "2026-12-01T03:00:00.000Z", totalAmount: 0, summary: [{ name: "Previdência", positionValue: 60, assets: { pension: { corporatePensionInformations: [{ fundType: "PGBL", pensionPositions: [{ fundName: "Prev A", grossAssetValue: 40, assetCostPrice: 39, positionDate: "2026-11-28T00:00:00.000-0300" }, { fundName: "Prev B", grossAssetValue: 20, positionDate: "2026-11-28T00:00:00.000-0300" }] }], pensionInformations: [], externalPensionInformations: [] } } }] }); // prettier-ignore
+    const base = buildSnapshot(fx("pos"), fx("rf"), fx("fn"));
+    const raw = buildSnapshot(fx("pos"), fx("rf"), fn);
+    expect(raw.onshore.items.filter((i) => i.name.startsWith("PGBL"))).toEqual([
+      { name: "PGBL · Prev A", value: 40, date: "2026-11-28", cost: 39 },
+      { name: "PGBL · Prev B", value: 20, date: "2026-11-28" },
+    ]);
+    const rest = (r) => r.onshore.items.find((i) => i.name.startsWith("Saldo"))?.value ?? 0;
+    expect(rest(base) - rest(raw)).toBeCloseTo(
+      60 - (base.onshore.items.find((i) => i.name === "Fundo Y")?.value ?? 0),
+      2,
+    );
+  });
   it("com get_balances, separa valores em trânsito do saldo em conta", () => {
     const bal = { investment: { balance: { statementAccount: { transitAmount: 60 } } } };
     const raw = buildSnapshot(fx("pos"), fx("rf"), fx("fn"), bal);
