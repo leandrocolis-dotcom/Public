@@ -1451,3 +1451,43 @@ body {
   height: calc(100vh / var(--zoom, 1));
   height: calc(100dvh / var(--zoom, 1));
 }
+
+/* Carteira › Brasil (17/12/2026, pedido do usuário): no celular cada célula da grade trazia a própria borda do Cofre
+   e as linhas ficavam em alturas diferentes debaixo dos números; a separação é só da linha inteira. Grupo de
+   previdência (PGBL) = uma linha que abre os fundos. */
+@media (max-width: 700px) {
+  .pf-t tbody td,
+  .pf-t tfoot td {
+    border: 0 !important;
+    box-shadow: none !important;
+  }
+  .pf-t tbody tr {
+    border-bottom: 1px solid var(--line);
+  }
+  .pf-t tbody tr.pf-sub {
+    padding-left: 14px;
+  }
+}
+.pf-grp-t {
+  all: unset;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 40px;
+}
+.pf-grp-t:focus-visible {
+  outline: 2px solid var(--accent, currentColor);
+  outline-offset: 2px;
+}
+.pf-grp-c {
+  width: 1em;
+  color: var(--text-2);
+}
+.pf-t tr.pf-sub .pf-prod {
+  font-weight: 400;
+  color: var(--text-2);
+}
+.pf-t tr.pf-sub td.c-sym {
+  padding-left: 22px;
+}

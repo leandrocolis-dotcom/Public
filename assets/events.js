@@ -9,7 +9,7 @@ import { BADGED, OUT, sparkPick, sparkUnpick } from "./dash.js";
 import { applyManualPrices } from "./engine.js";
 import { nyDate } from "./live.js";
 import { decSep, num, setDecimalSep } from "./format.js";
-import { brokerView, nextManual, withManual } from "./btg.js";
+import { BR_OPEN, brokerView, nextManual, withManual } from "./btg.js";
 import { addDays, brDay } from "./pf-history.js";
 import {
   parseNumber,
@@ -508,7 +508,11 @@ export function initEvents(h) {
       render();
     } else if (d.action === "btg-item-add")
       openDrawer(`<h2 style="padding-right:30px">Incluir produto no Brasil</h2>${btgItemForm()}`); // prettier-ignore
-    else if (d.action === "btg-item-edit") {
+    else if (d.action === "btg-grp") {
+      if (BR_OPEN.has(d.key)) BR_OPEN.delete(d.key);
+      else BR_OPEN.add(d.key);
+      render();
+    } else if (d.action === "btg-item-edit") {
       const i = btgNow()?.items.find((x) => x.idx === +d.idx);
       if (i) openDrawer(`<h2 style="padding-right:30px">Editar produto</h2>${btgItemForm(i)}`);
     } else if (d.action === "btg-item-remove") {

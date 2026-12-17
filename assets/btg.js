@@ -423,20 +423,75 @@ export function btgParts(
 const two = (top, bottom, tone = "") =>
   `<span class="c2 ${tone}">${top}</span><small class="c2s ${tone}">${bottom}</small>`;
 
+/** Grupos de previdência abertos na tabela do Brasil (só nesta aba do aparelho). */
+export const BR_OPEN = new Set();
+
+/**
+ * Junta os fundos de um mesmo plano de previdência ("PGBL · fundo", "VGBL · fundo") numa linha só, com a soma de
+ * valor, aplicado e rendimento; os fundos ficam em `kids` (17/12/2026, pedido do usuário: o plano é um produto só).
+ * Os outros produtos passam iguais, na ordem de valor.
+ */
+export function onshoreGroups(items) {
+  const out = [];
+  const groups = new Map();
+  for (const i of items) {
+    const m = /^(PGBL|VGBL)\s·\s(.+)$/.exec(i.name);
+    if (!m) {
+      out.push(i);
+      continue;
+    }
+    let g = groups.get(m[1]);
+    if (!g) {
+      g = { key: m[1], name: `Previdência ${m[1]}`, kind: "Previdência", kids: [] };
+      groups.set(m[1], g);
+      out.push(g);
+    }
+    g.kids.push({ ...i, name: m[2], kind: m[1] });
+  }
+  for (const g of groups.values()) {
+    const sum = (k) => g.kids.reduce((a, x) => a + (x[k] ?? 0), 0);
+    const withCost = g.kids.filter((x) => x.cost != null);
+    g.value = sum("value");
+    g.wLocal = sum("wLocal");
+    g.cost = withCost.length === g.kids.length ? sum("cost") : null;
+    g.pl = g.cost != null ? g.value - g.cost : null;
+    g.plPct = g.pl != null && g.cost > 0 ? g.pl / g.cost : null;
+    g.date =
+      g.kids
+        .map((x) => x.date)
+        .filter(Boolean)
+        .sort()
+        .at(-1) ?? null;
+    g.kids.sort((a, b) => (b.value ?? 0) - (a.value ?? 0));
+  }
+  return out.sort((a, b) => (b.value ?? 0) - (a.value ?? 0));
+}
+
 /** Carteira Brasil no mesmo desenho da internacional (classes .pf-t, colunas e filtro iguais). */
 export function brazilTable(v, hide = []) {
   const off = new Set(hide);
   const hideCls = [...off].map((k) => ` hide-${k}`).join("");
   const mCols = ["val", "tot"].filter((k) => !off.has(k)).length;
   const mGrid = `minmax(64px, 1fr)${" auto".repeat(mCols)}`;
-  const rows = v.items
-    .map((i) => `<tr>
+  const row = (i, sub = "") => `<tr${sub}>
       <td class="c-sym"><span class="tk pf-prod">${esc(i.name)}</span> <button class="pf-edit" data-action="btg-item-edit" data-idx="${i.idx}" title="Editar produto" aria-label="Editar ${esc(i.name)}">✎</button><small class="c2s nm">${esc(i.kind)}${i.due ? ` · vence ${esc(i.due)}` : ""}</small></td>
       <td class="num c-qty">${two(i.cost != null ? brl(i.cost) : "–", i.due ?? "–")}</td>
       <td class="num c-px">${two(esc(i.kind), brDate(i.date))}</td>
       <td class="num c-val">${two(brl(i.value), pctTxt(i.wLocal))}</td>
-      <td class="num c-tot">${i.pl != null ? two(sBrl(i.pl), sPct(i.plPct), cls(i.pl)) : two("–", "–")}</td></tr>`)
-    .join(""); // prettier-ignore
+      <td class="num c-tot">${i.pl != null ? two(sBrl(i.pl), sPct(i.plPct), cls(i.pl)) : two("–", "–")}</td></tr>`; // prettier-ignore
+  const rows = onshoreGroups(v.items)
+    .map((g) => {
+      if (!g.kids) return row(g);
+      const open = BR_OPEN.has(g.key);
+      const head = `<tr class="pf-grp${open ? " open" : ""}">
+      <td class="c-sym"><button class="pf-grp-t" data-action="btg-grp" data-key="${esc(g.key)}" aria-expanded="${open}"><span class="pf-grp-c" aria-hidden="true">${open ? "▾" : "▸"}</span> <span class="tk pf-prod">${esc(g.name)}</span></button><small class="c2s nm">${esc(g.kind)} · ${g.kids.length} fundos</small></td>
+      <td class="num c-qty">${two(g.cost != null ? brl(g.cost) : "–", "–")}</td>
+      <td class="num c-px">${two(esc(g.kind), brDate(g.date))}</td>
+      <td class="num c-val">${two(brl(g.value), pctTxt(g.wLocal))}</td>
+      <td class="num c-tot">${g.pl != null ? two(sBrl(g.pl), sPct(g.plPct), cls(g.pl)) : two("–", "–")}</td></tr>`; // prettier-ignore
+      return head + (open ? g.kids.map((k) => row(k, ' class="pf-sub"')).join("") : "");
+    })
+    .join("");
   return `<div class="tw pf-tw2"><table class="pf-t pf-t-br${hideCls}" data-sortable="pfbr" data-tt-filter style="--pf-gc: ${mGrid}"><thead><tr><th class="c-sym">Produto</th><th class="num c-qty">Aplicado · vence</th><th class="num c-px">Classe · posição</th><th class="num c-val">Valor · peso</th><th class="num c-tot">Total</th></tr></thead><tbody>${rows}</tbody>
     <tfoot><tr><td class="c-sym"><b>Total</b></td><td class="c-qty"></td><td class="c-px"></td><td class="num c-val">${two(`<b>${brl(v.onshore)}</b>`, "100%")}</td><td class="num c-tot">${v.onPL != null ? two(sBrl(v.onPL), sPct(v.onPLPct), cls(v.onPL)) : ""}</td></tr></tfoot></table></div>`; // prettier-ignore
 }

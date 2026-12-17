@@ -30,13 +30,25 @@ const summary = (scale = 1, at = iso(now)) => ({
   asOf: at,
   fx: { ptax: FX, date: dayOf(now) },
   onshore: {
-    total: 128450.3 * scale,
+    total: 129450.3 * scale,
     items: [
       { name: "CDB Banco Exemplo 110% CDI", value: 52000.1 * scale, date: "2028-03-15" },
       { name: "LCA Exemplo IPCA+ 6,1%", value: 31200.55 * scale, date: "2027-08-02" },
       { name: "Tesouro IPCA+ 2035", value: 24800.4 * scale, date: "2035-05-15" },
       { name: "Fundo Multimercado Exemplo FIC FIM", value: 18649.25 * scale },
       { name: "Saldo em conta investimento", value: 1800 * scale },
+      {
+        name: "PGBL · Prev Exemplo Selic FIRF RL",
+        value: 600 * scale,
+        cost: 580,
+        date: "2026-12-14",
+      },
+      {
+        name: "PGBL · Prev Exemplo Multimercado FICFIM RL",
+        value: 400 * scale,
+        cost: 410,
+        date: "2026-12-14",
+      },
     ],
   },
   offshore: {
@@ -127,6 +139,10 @@ async function supa(route) {
       p.on("pageerror", (e) => errs.push(e.message.slice(0, 140)));
       await p.goto(`${BASE}/?tab=${tab}`, { waitUntil: "domcontentloaded" });
       await p.waitForTimeout(Number(process.env.WAIT ?? 5000));
+      // CLICK=<seletor> clica antes de medir; SEL=<seletor> salva também o recorte do elemento (conferência visual)
+      if (process.env.CLICK) await p.click(process.env.CLICK).then(() => p.waitForTimeout(600)).catch(() => {}); // prettier-ignore
+      if (process.env.SEL) await p.locator(process.env.SEL).first().screenshot({ path: path.join(OUT, `${tab}-${vk}-sel.png`) }).catch(() => {}); // prettier-ignore
+      if (process.env.EVAL) console.log(tab, vk, JSON.stringify(await p.evaluate(process.env.EVAL).catch((e) => String(e)))); // prettier-ignore
       const m = await p.evaluate(measurePage);
       await p.screenshot({ path: path.join(OUT, `${tab}-${vk}.jpg`), type: "jpeg", quality: 55, fullPage: true }).catch(() => {}); // prettier-ignore
       report.push({ tab, vp: vk, ...m, errs: errs.slice(0, 2) });
