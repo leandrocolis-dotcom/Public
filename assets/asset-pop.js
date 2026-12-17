@@ -18,6 +18,7 @@ import { fetchQuotes, hubQuote, overlayNight } from "./quote-hub.js";
 import { meanOrNull as mean } from "./num-util.js";
 import { chartM5 } from "./rsi-calc.js";
 import { MARK as RX_MARK, rsiMarks } from "./raiox.js";
+import { ifrWindows, ifrWinsHtml, markLegendHtml } from "./ifr-windows.js";
 import { PROXY } from "./offmarket.js";
 import { barBeta, fillEstRsi, withFutureNight, withNightEstimate } from "./index-night.js";
 import { nightTrail, noteNight } from "./night-trail.js";
@@ -215,6 +216,7 @@ export function assetPanelHtml(sym, local, fb = null, head = "") {
       </div>
     </div>
     <div class="ap-rsi-read" id="apRsiRead" data-keep${on.rsi ? "" : " hidden"}></div>
+    <div class="ap-ifrx" id="apIfrX"${on.rsi ? "" : " hidden"}><div id="apIfrWins" data-keep></div>${markLegendHtml(state.prefs?.apMarkLeg === true)}</div>
     <p class="note" id="apNote">Com médias de 50 e 200 dias.</p>
     <div class="ap-sec ap-ranges">
       ${rangeBar(live.dl == null && q.fb ? "Faixa do último pregão" : "Faixa do dia", q.dl, q.dh, price, d)}
@@ -665,6 +667,49 @@ function paintRsiRead(r, on) {
   el.innerHTML = `<span class="ap-rsi-dot" aria-hidden="true"></span><span>${esc(rd.text)}</span>${it(`IFR 14 (índice de força relativa, 0 a 100) nas barras de ${tf} da janela: força das altas contra as quedas nas últimas 14 barras. Acima de 70 = sobrecompra; abaixo de 30 = sobrevenda; acima de 50 os compradores dominam. A tendência de 60 min vem do IFR inteligente (Carteira › Alocação), quando o ativo é acompanhado; "a confirmar" = ainda sem 2 barras de confirmação. Marcas na curva (as do Raio X, só barras fechadas): ↑/↓ cruzou 50, ▲ saiu da sobrevenda, ▽ entrou em sobrevenda, △ entrou em sobrecompra, ▼ saiu da sobrecompra, ★ recuo na faixa de alta virou para cima, ✕ repique na faixa de baixa virou para baixo, FS failure swing, tracejado = divergência. Não é sinal de compra ou venda.`)}`; // prettier-ignore
 }
 
+/** Barras da central para a faixa de janelas: válidas ou de outro lote; vencidas = busca e redesenha a faixa. */
+function winBars(sym, win, now) {
+  const key = barsKey({ symbols: [sym], win });
+  const own = peekBars(key);
+  const fresh = own && now < own.exp ? own.data?.series?.[sym] : null;
+  const ser = fresh ?? seriesAnywhere(sym, win, now);
+  if (!ser || (!fresh && own && !own.loading))
+    getBars(key, { bg: true })
+      .then(() => current?.sym === sym && paintIfrWins())
+      .catch(() => {});
+  return ser ?? own?.data?.series?.[sym] ?? null;
+}
+
+const nyHm = (t) => new Date(t * 1000).toLocaleTimeString("pt-BR", { timeZone: "America/New_York", hour: "2-digit", minute: "2-digit" }); // prettier-ignore
+
+/**
+ * Faixa "IFR por janela" embaixo do painel (17/12/2026): 1/5/15/60 min do IFR inteligente + 30 min e diário do Raio X,
+ * mesmas contas (ifr-windows.js). Refeita a cada desenho do IFR (15 s no intraday). Diário = histórico do app (5 anos
+ * se o local for curto) com o preço de agora no dia de hoje.
+ */
+function paintIfrWins() {
+  const el = document.getElementById("apIfrWins");
+  const sym = current?.sym;
+  if (!el || !sym) return;
+  const now = Date.now();
+  const s5 = winBars(sym, "rsix", now);
+  const s1 = winBars(sym, "m1", now);
+  const lh = long.get(sym);
+  let d = lh && !(lh instanceof Promise) && lh.close?.length > (current.local?.close?.length ?? 0) ? lh : current.local; // prettier-ignore
+  if (!(d?.close?.length > 60) && !current.longAsk) {
+    current.longAsk = true;
+    const tok = current;
+    longHistory(sym).then((v) => {
+      if (v?.close?.length) long.set(sym, v);
+      if (current === tok) paintIfrWins();
+    });
+  }
+  const daily = d?.close?.length ? withLatestDay(d, chartQuote(sym)).close : null;
+  const ses = usSession(now);
+  const rows = ifrWindows(s5, s1, daily, Math.floor(now / 1000), { regular: ses !== "closed", ext: ses !== "open" }); // prettier-ignore
+  el.innerHTML = ifrWinsHtml(rows, nyHm);
+}
+
 /** Balão do IFR: a linha confirmada; onde ela não tem ponto (barra em formação/agora), a provisória. */
 export function rsiTipPick(it) {
   const v = (k) => it.chart?.data?.datasets?.[k]?.data?.[it.dataIndex];
@@ -764,9 +809,12 @@ function paintRsi(labels, close, from = 0, eng = null, { hl = null, skip = null 
   if (!box) return;
   const on = indOn(state.prefs).rsi;
   box.hidden = !on;
+  const x = document.getElementById("apIfrX");
+  if (x) x.hidden = !on;
   if (!on) return paintRsiRead([], false);
   const r = eng ?? rsi(close).slice(from);
   paintRsiRead(r, true);
+  paintIfrWins();
   const p = pal();
   const cc = close.length > r.length ? close.slice(close.length - r.length) : close;
   const ok = hl?.h?.length === r.length && hl?.l?.length === r.length;
@@ -1699,6 +1747,13 @@ export function mountAssetPanel(sym, local, extra = {}) {
   };
   current = token;
   token.go = go;
+  token.local = data;
+  // legenda das marcas do IFR: aberta ou fechada fica salva (nuvem com as prefs)
+  root?.querySelector("[data-ap-markleg]")?.addEventListener("toggle", (e) => {
+    if (state.prefs.apMarkLeg === e.target.open) return;
+    state.prefs.apMarkLeg = e.target.open;
+    savePrefs();
+  });
   if (!bound) {
     bound = true;
     document.addEventListener("click", (e) => {

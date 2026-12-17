@@ -1511,3 +1511,117 @@ body {
   white-space: nowrap;
   flex: 0 0 auto;
 }
+/* Janela do ativo (17/12/2026): legenda das marcas do IFR (abre/fecha) + faixa "IFR por janela" (ifr-windows.js) */
+.ap-ifrx[hidden] {
+  display: none;
+}
+.ap-ifrx {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+}
+.ifr-leg {
+  font-size: 12.5px;
+  color: var(--text-2);
+}
+.ifr-leg > summary {
+  cursor: pointer;
+  min-height: 32px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  color: var(--text-2);
+}
+.ifr-leg-mini {
+  color: var(--text-3);
+  letter-spacing: 0.06em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.ifr-leg-ul {
+  list-style: none;
+  margin: 4px 0 6px;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.ifr-leg-ul li {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr);
+  gap: 6px;
+  align-items: baseline;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.ifr-leg-ul {
+  font-size: 12.5px;
+  color: var(--text-2);
+}
+.ifr-leg-s {
+  text-align: center;
+  font-size: 13px;
+  color: var(--text-2);
+}
+.ifr-leg-s[data-t="up"] {
+  color: var(--buy);
+}
+.ifr-leg-s[data-t="dn"] {
+  color: var(--sell);
+}
+.ifr-wins {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 4px;
+  max-width: 480px;
+}
+.ifr-win {
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 4px;
+  padding: 3px 2px;
+  border-radius: 5px;
+  background: var(--surface-2);
+  white-space: nowrap;
+  overflow: hidden;
+}
+.ifr-win-l {
+  font-size: 10.5px;
+  color: var(--text-3);
+}
+.ifr-win-v {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+.ifr-win-v i {
+  font-style: normal;
+  font-size: 10px;
+  margin-left: 1px;
+  color: var(--text-3);
+}
+.ifr-win[data-z="ob"] .ifr-win-v {
+  color: var(--sell);
+}
+.ifr-win[data-z="os"] .ifr-win-v {
+  color: var(--buy);
+}
+.ifr-win[data-stale] {
+  opacity: 0.6;
+}
+.ifr-leg-dash {
+  display: inline-block;
+  width: 18px;
+  vertical-align: middle;
+  border-top: 2px dashed var(--text-2);
+}
+.ifr-leg-dash[data-k="div"] {
+  transform: rotate(-24deg);
+}
+.ifr-leg-dash[data-k="prov"] {
+  border-top-width: 1.5px;
+}

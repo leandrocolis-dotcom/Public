@@ -1,6 +1,7 @@
 // Aba Carteira › Velas (14/12/2026, pedido do usuário): leitura das velas de 1 min, 5 min, 30 min e 1 hora de cada
 // posição da carteira, em tempo real. Contas puras em assets/candle-read.js; aqui só a busca e o desenho.
 // Descrição do que está acontecendo, não sinal (padrões reprovados como previsão: docs/ESTUDO-CANDLES-REVERSAO.md).
+import { markLegendList } from "./ifr-windows.js";
 import { barsKey, seriesAnywhere, useBars } from "./bars-hub.js";
 import { CONTROL, DAY_FRAME, FRAMES, buildFrames, dayFrame, levels, openOf, readFrame, toneOf } from "./candle-read.js"; // prettier-ignore
 import { fetchJSON } from "./net.js";
@@ -614,7 +615,7 @@ function rxBlock(fr, reads, tf, sym) {
   const o = { key, fmt: pxS, hhmm: fmtT };
   if (cd?.t?.length) rxLast.set(key, { cd, m, o });
   const full = `<button type="button" class="chip rx-full" data-sym="${esc(sym)}" data-rxfull title="Abre o gráfico completo do ativo em velas (zoom, janelas 1D a 5A, MMs, Bollinger, IFR e ferramentas de desenho)">⤢ Gráfico completo</button>`; // prettier-ignore
-  return `<div class="rx-box"><div class="rx-tfs" role="group" aria-label="Tempo do gráfico">${tabs}${full}</div>${rxChartHtml(cd, m, { ...o, n: v.n, off: v.off })}<details class="mt-more" data-k="${sym}|rxmap"${openSet.has(`${sym}|rxmap`) ? " open" : ""}><summary>Eventos do IFR e legenda</summary>${list}<p class="rx-leg muted small" data-keep>${term("IFR", "IFR 14")} · ${term("Divergência", "divergência")} · ${term("Failure swing", "FS")} · ${term("Cardwell", "faixas")} · ▲ saiu da sobrevenda · ▼ saiu da sobrecompra · ↑↓ cruzou 50 · ★ recuo na faixa de alta virou para cima · FS failure swing · linha = divergência · tracejado = vela aberta</p></details></div>`; // prettier-ignore
+  return `<div class="rx-box"><div class="rx-tfs" role="group" aria-label="Tempo do gráfico">${tabs}${full}</div>${rxChartHtml(cd, m, { ...o, n: v.n, off: v.off })}<details class="mt-more" data-k="${sym}|rxmap"${openSet.has(`${sym}|rxmap`) ? " open" : ""}><summary>Eventos do IFR e legenda</summary>${list}<p class="rx-leg muted small" data-keep>${term("IFR", "IFR 14")} · ${term("Divergência", "divergência")} · ${term("Failure swing", "FS")} · ${term("Cardwell", "faixas")} · tracejado = vela aberta</p>${markLegendList()}</details></div>`; // prettier-ignore
 }
 
 const TF_TXT = { m1: "1 min", m5: "5 min", m30: "30 min", m60: "60 min", d1: "diário" };
