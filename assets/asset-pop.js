@@ -17,6 +17,7 @@ import { mkt } from "./market.js";
 import { fetchQuotes, hubQuote, overlayNight } from "./quote-hub.js";
 import { meanOrNull as mean } from "./num-util.js";
 import { chartM5 } from "./rsi-calc.js";
+import { MARK as RX_MARK, rsiMarks } from "./raiox.js";
 import { PROXY } from "./offmarket.js";
 import { barBeta, fillEstRsi, withFutureNight, withNightEstimate } from "./index-night.js";
 import { nightTrail, noteNight } from "./night-trail.js";
@@ -560,6 +561,76 @@ function rsiZones(p) {
   };
 }
 
+/**
+ * Marcas da curva do IFR iguais às do Raio X (16/12/2026, pedido do usuário): ↑/↓ cruzou 50, ▲ saiu da sobrevenda,
+ * ▽ entrou em sobrevenda, △ entrou em sobrecompra, ▼ saiu da sobrecompra, ★ recuo na faixa de alta, ✕ repique na
+ * faixa de baixa, FS failure swing e a divergência como linha. Só barras confirmadas (a provisória não marca).
+ * Mesmas regras do Raio X (`rsiMarks` em assets/raiox.js); descrição, não sinal.
+ */
+const MARK_GAP = 13; // px entre marcas
+const MARK_PRI = { pullback: 1, bounce: 1, "os-out": 2, "ob-out": 2, "os-in": 2, "ob-in": 2, x50up: 3, x50dn: 3 }; // prettier-ignore
+function rsiMarksPlugin(mk, r, p) {
+  return {
+    id: "rsiMarks",
+    afterDatasetsDraw(ch) {
+      const { ctx, chartArea: a, scales } = ch;
+      if (!a || !scales.x || !scales.y || !mk) return;
+      const col = (t) => (t === "up" ? p.buy : t === "dn" ? p.sell : p.text2);
+      const X = (i) => scales.x.getPixelForValue(i);
+      const Y = (v) => scales.y.getPixelForValue(v);
+      const inA = (x) => x >= a.left - 1 && x <= a.right + 1;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(a.left - 8, a.top - 8, a.right - a.left + 16, a.bottom - a.top + 16);
+      ctx.clip();
+      for (const d of mk.divs) {
+        const x1 = X(d.i1);
+        const x2 = X(d.i2);
+        if (!inA(x1) && !inA(x2)) continue;
+        ctx.strokeStyle = col(d.tone);
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([4, 3]);
+        ctx.beginPath();
+        ctx.moveTo(x1, Y(r[d.i1]));
+        ctx.lineTo(x2, Y(r[d.i2]));
+        ctx.stroke();
+      }
+      ctx.setLineDash([]);
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      // espaço mínimo entre marcas: as mais importantes e as mais recentes primeiro; aproximar mostra as outras
+      const cand = [];
+      for (const x of mk.fs) if ((x.conf ?? x.C) != null) cand.push({ i: x.conf ?? x.C, txt: "FS", tone: x.tone, pri: 0, small: true }); // prettier-ignore
+      for (const e of mk.events) cand.push({ i: e.i, txt: RX_MARK[e.kind], tone: e.tone, pri: MARK_PRI[e.kind] ?? 3 }); // prettier-ignore
+      cand.sort((a, b) => a.pri - b.pri || b.i - a.i);
+      const kept = [];
+      for (const c of cand) {
+        const x = X(c.i);
+        if (!inA(x) || !Number.isFinite(r[c.i]) || kept.some((k) => Math.abs(k - x) < MARK_GAP))
+          continue;
+        kept.push(x);
+        const y = Y(r[c.i]) + (c.tone === "up" ? 10 : -10); // alta embaixo da linha, baixa em cima: não tapa a curva
+        ctx.font = `700 ${c.small ? 9 : 12}px ${p.ui || "system-ui, sans-serif"}`;
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = p.bg || "#000";
+        ctx.strokeText(c.txt, x, y);
+        ctx.fillStyle = col(c.tone);
+        ctx.fillText(c.txt, x, y);
+      }
+      ctx.restore();
+    },
+  };
+}
+
+/** Texto das marcas da barra no balão do IFR. */
+function marksAt(mk, i) {
+  if (!mk) return [];
+  const out = mk.events.filter((e) => e.i === i).map((e) => `${RX_MARK[e.kind]} ${e.text}`);
+  for (const x of mk.fs) if ((x.conf ?? x.C) === i) out.push(`FS ${x.text}`);
+  for (const d of mk.divs) if (d.i2 === i) out.push(`╌ ${d.text}`);
+  return out;
+}
+
 /** Tempo gráfico das barras da janela aberta (o IFR 14 é calculado nelas). */
 const tfOf = (win) => (ONE_MIN(win) ? "1 min" : INTRA[win] ? "5 min" : "diário");
 
@@ -575,7 +646,7 @@ function paintRsiRead(r, on) {
   el.hidden = !rd.zone;
   if (!rd.zone) return;
   el.dataset.z = rd.zone;
-  el.innerHTML = `<span class="ap-rsi-dot" aria-hidden="true"></span><span>${esc(rd.text)}</span>${it(`IFR 14 (índice de força relativa, 0 a 100) nas barras de ${tf} da janela: força das altas contra as quedas nas últimas 14 barras. Acima de 70 = sobrecompra; abaixo de 30 = sobrevenda; acima de 50 os compradores dominam. A tendência de 60 min vem do IFR inteligente (Carteira › Alocação), quando o ativo é acompanhado; "a confirmar" = ainda sem 2 barras de confirmação. Não é sinal de compra ou venda.`)}`; // prettier-ignore
+  el.innerHTML = `<span class="ap-rsi-dot" aria-hidden="true"></span><span>${esc(rd.text)}</span>${it(`IFR 14 (índice de força relativa, 0 a 100) nas barras de ${tf} da janela: força das altas contra as quedas nas últimas 14 barras. Acima de 70 = sobrecompra; abaixo de 30 = sobrevenda; acima de 50 os compradores dominam. A tendência de 60 min vem do IFR inteligente (Carteira › Alocação), quando o ativo é acompanhado; "a confirmar" = ainda sem 2 barras de confirmação. Marcas na curva (as do Raio X, só barras fechadas): ↑/↓ cruzou 50, ▲ saiu da sobrevenda, ▽ entrou em sobrevenda, △ entrou em sobrecompra, ▼ saiu da sobrecompra, ★ recuo na faixa de alta virou para cima, ✕ repique na faixa de baixa virou para baixo, FS failure swing, tracejado = divergência. Não é sinal de compra ou venda.`)}`; // prettier-ignore
 }
 
 /** Balão do IFR: a linha confirmada; onde ela não tem ponto (barra em formação/agora), a provisória. */
@@ -650,7 +721,7 @@ function engineRsi(sym, win, s) {
   return chartM5(use, s.t, Math.floor(now / 1000), { regular: ses !== "closed", ext: ses !== "open" }); // prettier-ignore
 }
 
-function paintRsi(labels, close, from = 0, eng = null) {
+function paintRsi(labels, close, from = 0, eng = null, hl = null) {
   const box = document.getElementById("apRsiBox");
   if (!box) return;
   const on = indOn(state.prefs).rsi;
@@ -659,6 +730,9 @@ function paintRsi(labels, close, from = 0, eng = null) {
   const r = eng ?? rsi(close).slice(from);
   paintRsiRead(r, true);
   const p = pal();
+  const cc = close.length > r.length ? close.slice(close.length - r.length) : close;
+  const ok = hl?.h?.length === r.length && hl?.l?.length === r.length;
+  const mk = rsiMarks(r, { c: cc, h: ok ? hl.h : null, l: ok ? hl.l : null });
   touchTip(
     drawerChart("apRsi", {
       type: "line",
@@ -670,11 +744,11 @@ function paintRsi(labels, close, from = 0, eng = null) {
       { label: "50", data: r.map(() => 50), borderColor: p.text3, borderWidth: 1, borderDash: [3, 4], pointRadius: 0 },
       { label: "30", data: r.map(() => 30), borderColor: p.buy, borderWidth: 1, borderDash: [3, 4], pointRadius: 0 },
     ] }, // prettier-ignore
-      plugins: [rsiZones(p)],
+      plugins: [rsiZones(p), rsiMarksPlugin(mk, r, p)],
       options: {
         plugins: {
           legend: { display: false },
-          tooltip: { filter: rsiTipPick, callbacks: { title: rsiTipTitle } },
+          tooltip: { filter: rsiTipPick, callbacks: { title: rsiTipTitle, afterBody: (it) => marksAt(mk, it?.[0]?.dataIndex) } }, // prettier-ignore
         },
         scales: {
           x: { display: false, offset: xOff },
@@ -1450,7 +1524,7 @@ function drawDayCandles(sym, k, win, n, extra) {
   );
   if (ch) ch.$ySeries = ys;
   // IFR 14 diário, lido no fechamento de cada vela (na semanal/mensal, o do último pregão do período)
-  paintRsi(k.labels, k.c, 0, k.at(rsi(c)));
+  paintRsi(k.labels, k.c, 0, k.at(rsi(c)), { h: k.h, l: k.l });
   if (zoom?.win !== win)
     zoom = { win, min: 0, max: k.c.length - 1, n: k.c.length, sess: null, fk: k.tf }; // prettier-ignore
   else if (zoomFor(win, k.c.length)) applyZoom({ min: zoom.min, max: zoom.max });

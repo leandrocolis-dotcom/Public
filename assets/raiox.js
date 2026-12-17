@@ -51,14 +51,32 @@ export function rsiMap(cd, atr = null) {
   let prov = null;
   const lastProv = cd.prov?.[n - 1] ? n - 1 : null;
   if (lastProv != null && cc.length > 14) prov = rsi([...cc, cd.c[n - 1]], 14).at(-1);
-  const k = rc.findIndex(fin);
-  if (k < 0) return { r, prov, v: null, slope: 0, zone: rxZone(null), inZone: 0, band: null, events: [], divs: [], fs: [] }; // prettier-ignore
+  const mk = rsiMarks(r, cd, atr, ci);
+  if (mk.k < 0) return { r, prov, v: null, slope: 0, zone: rxZone(null), inZone: 0, band: null, events: [], divs: [], fs: [] }; // prettier-ignore
+  const { k, band, events, divs, fs } = mk;
   const v = rc.at(-1);
   const v3 = rc.at(-4);
   const slope = fin(v3) ? v - v3 : 0;
   const zone = rxZone(v);
   let inZone = 0;
   for (let j = rc.length - 1; j >= k && rxZone(rc[j]).id === zone.id; j--) inZone++;
+  return { r, prov, v, slope, zone, inZone, band, events, divs, fs };
+}
+
+/**
+ * Marcas da curva do IFR (as do Raio X), para qualquer gráfico: r = IFR por barra (null = sem ponto), px = { t, h?, l?,
+ * c } alinhado a r (sem h/l usa o fechamento), ci = barras usadas (padrão: as que têm IFR; buracos de sessão somem).
+ * Devolve { k, band, events, divs, fs } com índices de r. Mesmas regras do rsiMap (é ele que chama).
+ */
+export function rsiMarks(r, px, atr = null, ci = null) {
+  if (!ci) {
+    ci = [];
+    for (let i = 0; i < (r?.length ?? 0); i++) if (fin(r[i])) ci.push(i);
+  }
+  const rc = ci.map((i) => (fin(r[i]) ? r[i] : null));
+  const cc = ci.map((i) => px.c[i]);
+  const k = rc.findIndex(fin);
+  if (k < 0) return { k, band: null, events: [], divs: [], fs: [] };
   // faixa de oscilação de Cardwell/Brown nas últimas 30 velas fechadas: alta = IFR entre 40 e 80, baixa = 20 a 60
   const tail = rc.slice(-30).filter(fin);
   const lo = Math.min(...tail);
@@ -102,7 +120,7 @@ export function rsiMap(cd, atr = null) {
       events.push({ i, kind: "bounce", text: "repique na faixa de baixa virou para baixo", tone: "dn" }); // prettier-ignore
   }
   // divergências e failure swings só nas fechadas; índices voltam para a série completa
-  const s = { t: ci.map((i) => cd.t[i]), h: ci.map((i) => cd.h[i]), l: ci.map((i) => cd.l[i]), c: cc, r: rc }; // prettier-ignore
+  const s = { t: ci.map((i) => px.t?.[i] ?? i), h: px.h ? ci.map((i) => px.h[i]) : cc, l: px.l ? ci.map((i) => px.l[i]) : cc, c: cc, r: rc }; // prettier-ignore
   let divs = [];
   let fs = [];
   try {
@@ -127,7 +145,7 @@ export function rsiMap(cd, atr = null) {
     divs = [];
     fs = []; // série curta: sem divergência, nunca inventada
   }
-  return { r, prov, v, slope, zone, inZone, band, events, divs, fs };
+  return { k, band, events, divs, fs };
 }
 
 const f1 = (x) => (fin(x) ? String(Math.round(x)) : "–");
@@ -150,7 +168,7 @@ export function rsiMapLines(m, cd, hhmm) {
   return out;
 }
 
-const MARK = { x50up: "↑", x50dn: "↓", "os-out": "▲", "os-in": "▽", "ob-in": "△", "ob-out": "▼", pullback: "★", bounce: "✕" }; // prettier-ignore
+export const MARK = { x50up: "↑", x50dn: "↓", "os-out": "▲", "os-in": "▽", "ob-in": "△", "ob-out": "▼", pullback: "★", bounce: "✕" }; // prettier-ignore
 const pct = (x) => `${Math.max(0, Math.min(100, x)).toFixed(2)}%`;
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]); // prettier-ignore
 
