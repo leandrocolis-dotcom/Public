@@ -146,9 +146,12 @@ export function buildSnapshot(posIn, rfIn, fnIn, balIn = null) {
   const pos = unwrap(posIn);
   const rf = unwrap(rfIn);
   const fn = unwrap(fnIn);
-  const seg = (a, id) => (a?.summary ?? []).find((s) => s.id === id);
-  const fis = seg(rf, "RF")?.assets?.fixedIncomes?.items ?? [];
-  const funds = seg(fn, "FN")?.assets?.funds?.items ?? [];
+  // o BTG parou de mandar `id` no bloco (16/12/2026: só "name": "Renda Fixa"); acha pelo id, senão pelo tipo de ativo
+  const seg = (a, id, kind) =>
+    (a?.summary ?? []).find((s) => s.id === id) ??
+    (a?.summary ?? []).find((s) => s?.assets?.[kind]);
+  const fis = seg(rf, "RF", "fixedIncomes")?.assets?.fixedIncomes?.items ?? [];
+  const funds = seg(fn, "FN", "funds")?.assets?.funds?.items ?? [];
   const items = [];
   for (const fi of fis) {
     const date = day(fi.positionDate) ?? day(rf?.positionDate);

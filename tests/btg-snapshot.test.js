@@ -73,6 +73,13 @@ describe("montador da foto do BTG", () => {
     expect(raw.offshore.cashUsd).toBe(100);
     expect(raw.fx).toEqual({ ptax: 5.5358, date: "2026-11-30" });
   });
+  it("bloco de renda fixa sem id (formato do BTG desde 16/12/2026) acha pelo tipo de ativo", () => {
+    const rf = JSON.parse(fx("rf"));
+    for (const s of rf.summary ?? []) delete s.id;
+    const a = buildSnapshot(fx("pos"), fx("rf"), fx("fn"));
+    const b = buildSnapshot(fx("pos"), JSON.stringify(rf), fx("fn"));
+    expect(b.onshore.items).toEqual(a.onshore.items);
+  });
   it("com get_balances, separa valores em trânsito do saldo em conta", () => {
     const bal = { investment: { balance: { statementAccount: { transitAmount: 60 } } } };
     const raw = buildSnapshot(fx("pos"), fx("rf"), fx("fn"), bal);
