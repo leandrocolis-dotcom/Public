@@ -146,9 +146,12 @@ export function buildSnapshot(posIn, rfIn, fnIn, balIn = null) {
   const pos = unwrap(posIn);
   const rf = unwrap(rfIn);
   const fn = unwrap(fnIn);
-  const seg = (a, id) => (a?.summary ?? []).find((s) => s.id === id);
-  const fis = seg(rf, "RF")?.assets?.fixedIncomes?.items ?? [];
-  const funds = seg(fn, "FN")?.assets?.funds?.items ?? [];
+  // o BTG parou de mandar `id` no bloco (16/12/2026: só "name": "Renda Fixa"); acha pelo id, senão pelo tipo de ativo
+  const seg = (a, id, kind) =>
+    (a?.summary ?? []).find((s) => s.id === id) ??
+    (a?.summary ?? []).find((s) => s?.assets?.[kind]);
+  const fis = seg(rf, "RF", "fixedIncomes")?.assets?.fixedIncomes?.items ?? [];
+  const funds = seg(fn, "FN", "funds")?.assets?.funds?.items ?? [];
   const items = [];
   for (const fi of fis) {
     const date = day(fi.positionDate) ?? day(rf?.positionDate);
@@ -165,6 +168,13 @@ export function buildSnapshot(posIn, rfIn, fnIn, balIn = null) {
   }
   for (const f of funds)
     items.push({ name: f.fundName, value: f.grossAssetValue, date: day(f.positionDate) ?? day(fn?.positionDate) }); // prettier-ignore
+  // previdência (17/12/2026: o PGBL de ~R$ 1 mil caía na sobra "Saldo em conta"): a rotina pede includeFN +
+  // includePREV na mesma chamada; uma linha por fundo do plano (PGBL/VGBL), valor bruto
+  const pen = (seg(fn, "PREV", "pension") ?? seg(rf, "PREV", "pension"))?.assets?.pension;
+  for (const k of ["pensionInformations", "corporatePensionInformations", "externalPensionInformations"])
+    for (const c of pen?.[k] ?? [])
+      for (const p of c?.pensionPositions ?? [])
+        items.push({ name: `${c.fundType ?? "Previdência"} · ${p.fundName}`, value: p.grossAssetValue, date: day(p.positionDate) ?? day(fn?.positionDate), ...(n(p.assetCostPrice) != null ? { cost: p.assetCostPrice } : {}) }); // prettier-ignore
   const total = n(rf?.totalAmount) ?? n(fn?.totalAmount);
   // Sobra = total da conta − produtos: valores em trânsito + saldo parado em conta. Com get_balances (4º arquivo,
   // opcional), separa as duas linhas pelo transitAmount; sem ele, uma linha com o nome honesto (01/12/2026: a sobra
