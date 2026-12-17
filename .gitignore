@@ -7,3 +7,4 @@ __pycache__
 *.pyc
 dist
 .ui-audit/
+.ui-audit-cloud/
