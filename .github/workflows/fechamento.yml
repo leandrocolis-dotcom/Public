@@ -182,8 +182,9 @@ jobs:
           git config user.name "pendulo-bot"
           git config user.email "pendulo-bot@users.noreply.github.com"
           git commit -q -m "chore(fechamento): pregão ${{ steps.gate.outputs.day }} [skip ci]"
+          echo "Arquivos alterados fora do commit (guardados no pull):"; git status --short
           for i in 1 2 3 4; do
-            git pull -q --rebase origin "${GITHUB_REF_NAME}" && git push -q origin "HEAD:${GITHUB_REF_NAME}" && exit 0
+            git pull -q --rebase --autostash origin "${GITHUB_REF_NAME}" && git push -q origin "HEAD:${GITHUB_REF_NAME}" && exit 0
             sleep $((i * 10))
           done
           echo "push falhou 4 vezes"; exit 1
