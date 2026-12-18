@@ -140,7 +140,7 @@ function fix(table, cells, widths) {
   });
   table.classList.add("crz-fix");
   table.style.tableLayout = "fixed";
-  table.style.width = `${sum}px`;
+  table.style.width = `max(${sum}px, 100%)`; // nunca mais estreita que o quadro: a sobra se reparte
   table.style.minWidth = `${sum}px`;
 }
 
@@ -215,7 +215,7 @@ function moveTo(x) {
   d.moved = true;
   setW(d.cells[d.i], w);
   const sum = d.widths.reduce((s, v, k) => s + (k === d.i ? w : v), 0);
-  d.table.style.width = `${sum}px`;
+  d.table.style.width = `max(${sum}px, 100%)`;
   d.table.style.minWidth = `${sum}px`;
   d.cur = w;
 }

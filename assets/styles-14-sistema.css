@@ -1680,3 +1680,86 @@ body {
   color: var(--sell, #f85149);
   border-color: currentColor;
 }
+
+/* ── Carteira no computador (18/12/2026, pedido do usuário: "tudo desalinhado"; diagramação do WealthOS) ──
+   Tabela de posições como grade financeira: linhas inteiras, colunas alinhadas, número tabular à direita,
+   cabeçalho discreto, ativo em 2 linhas (ticker + nome), horário do preço numa linha só. */
+@media (min-width: 901px) {
+  html .pf-t {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+  }
+  /* célula de sinais era flex e saía da grade (linhas terminavam antes do cabeçalho) */
+  html .pf-t td.c-sig,
+  html .pf-t th.c-sig {
+    display: table-cell;
+    width: 1%;
+    white-space: nowrap;
+    vertical-align: middle;
+  }
+  html .pf-t td.c-sig > * {
+    display: inline-flex;
+    vertical-align: middle;
+  }
+  html .pf-t > thead > tr > th {
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text-3);
+    font-weight: 600;
+    padding: 10px 14px;
+    vertical-align: bottom;
+    white-space: nowrap;
+    border-bottom: 1px solid var(--line, rgba(255, 255, 255, 0.12));
+    background: none;
+  }
+  html .pf-t > :is(tbody, tfoot) > tr > td {
+    padding: 12px 14px;
+    vertical-align: middle;
+    height: auto;
+    border-bottom: 1px solid var(--line-2, rgba(255, 255, 255, 0.06));
+  }
+  html .pf-t td.num,
+  html .pf-t th.num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+  html .pf-t .c2,
+  html .pf-t .c2s {
+    display: block;
+    white-space: nowrap;
+    line-height: 1.35;
+  }
+  html .pf-t .c2s {
+    font-size: 11.5px;
+    margin-top: 2px;
+  }
+  html .pf-t .c2s:not(.pos, .neg) {
+    color: var(--text-3);
+  }
+  html .pf-t td.c-sym {
+    min-width: 220px;
+  }
+  html .pf-t td.c-sym .nm {
+    max-width: 260px;
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--text-3);
+    font-size: 12px;
+  }
+  html .pf-t > tbody > tr:hover > td {
+    background: color-mix(in srgb, var(--text-1, #fff) 3%, transparent);
+  }
+  html .pf-t > tfoot > tr > td {
+    border-bottom: 0;
+    border-top: 1px solid var(--line, rgba(255, 255, 255, 0.12));
+    background: none;
+    box-shadow: none;
+  }
+  html .pf-t > tfoot > tr:last-child > td {
+    font-weight: 600;
+  }
+}
