@@ -1363,7 +1363,12 @@ function cmpChipsHtml(sym, info = cmpLast, missing = []) {
   };
   const chip = (s, color, del) =>
     `<span class="ap-cmp-chip"><i style="background:${color}"></i><b>${esc(s)}</b>${nameTip(quoteOf(s)?.n)}${val(s)}${del ? `<button type="button" data-ap-cmp-del="${esc(s)}" aria-label="Tirar ${esc(s)} da comparação" title="Tirar da comparação">×</button>` : ""}</span>`; // prettier-ignore
-  return chip(sym, pal().text, false) + list.map((s) => chip(s, cmpColor(list, s), true)).join("");
+  const clear = `<button type="button" class="ap-cmp-clear" data-ap-cmp-clear title="Tirar todos os ativos da comparação">Limpar tudo</button>`; // prettier-ignore
+  return (
+    chip(sym, pal().text, false) +
+    list.map((s) => chip(s, cmpColor(list, s), true)).join("") +
+    clear
+  );
 }
 
 function paintCmpBar(sym, missing = []) {
@@ -1785,6 +1790,15 @@ export function mountAssetPanel(sym, local, extra = {}) {
         paintCmpBar(current?.sym);
         if (cmpOpen) document.querySelector("#drawerBody [data-ap-cmp-form] input")?.focus();
         return;
+      }
+      if (e.target.closest("[data-ap-cmp-clear]") && current?.sym) {
+        const s = current.sym;
+        state.prefs.apCmp = withCmp(state.prefs, s, []);
+        savePrefs();
+        cmpLast = null;
+        cmpOpen = false;
+        paintCmpBar(s);
+        return current?.go?.(current.win);
       }
       const cdel = e.target.closest("[data-ap-cmp-del]");
       if (cdel && current?.sym) {

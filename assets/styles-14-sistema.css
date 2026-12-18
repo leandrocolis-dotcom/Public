@@ -1408,13 +1408,19 @@ body {
   position: relative;
   width: 28px;
   height: 28px;
-  border: 0;
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.18));
   border-radius: 50%;
-  background: none;
-  color: var(--text-3);
+  background: var(--surface-2);
+  color: var(--text);
   font: inherit;
-  font-size: 16px;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1;
   cursor: pointer;
+}
+.ap-cmp-chip button:hover {
+  color: var(--sell, #f85149);
+  border-color: currentColor;
 }
 .ap-cmp-chip button::after {
   content: "";
@@ -1656,4 +1662,21 @@ body {
 .ifr-trend-u {
   color: var(--text-3);
   font-size: 11px;
+}
+
+/* Comparar (18/12/2026, pedido do usuário: "não tem botão para tirar"): × destacado + Limpar tudo */
+.ap-cmp-clear {
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.18));
+  border-radius: 999px;
+  background: none;
+  color: var(--text-2, var(--text));
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.ap-cmp-clear:hover {
+  color: var(--sell, #f85149);
+  border-color: currentColor;
 }
