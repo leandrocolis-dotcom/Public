@@ -1783,3 +1783,25 @@ body {
     padding-right: 8px;
   }
 }
+
+/* ── Revisão visual das telas no computador (18/12/2026, mesmo pedido) ── */
+/* IFR: a frase das janelas de decisão herdava a grade de 6 colunas do .ifr-wins da janela do ativo */
+.ifr-h > .ifr-wins {
+  display: block;
+  max-width: none;
+  flex-basis: 100%;
+}
+/* Notícias em 2 colunas: "Mais relevantes" sobe para a 1ª linha livre (antes ficava um vão no topo) */
+@media (min-width: 1200px) {
+  html[data-theme] #view .bb {
+    grid-auto-flow: row dense;
+  }
+}
+/* Renda fixa: cartões de resumo ocupam a largura e o nome do produto não quebra em 3 linhas */
+.rk-tiles {
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+}
+.rk-tile b {
+  overflow-wrap: normal;
+  word-break: normal;
+}
