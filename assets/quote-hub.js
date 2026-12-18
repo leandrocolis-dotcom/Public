@@ -91,11 +91,15 @@ export function want(id, syms, now = Date.now()) {
 
 /** Ativos para a presença, em ordem de prioridade: carteira, depois as telas (a mais recente primeiro). */
 export function demandSyms(now = Date.now(), held = []) {
-  const lists = [...hub.wants.values()]
-    .filter((w) => now - w.at < WANT_FOR)
+  // ativo aberto na janela do ativo vem antes de tudo (18/12/2026: SNDU aberto ficava fora dos 40 da Webull)
+  const panel = hub.wants.get("panel");
+  const top = panel && now - panel.at < WANT_FOR ? panel.syms : [];
+  const lists = [...hub.wants.entries()]
+    .filter(([id, w]) => id !== "panel" && now - w.at < WANT_FOR)
+    .map(([, w]) => w)
     .sort((a, b) => b.at - a.at)
     .flatMap((w) => w.syms);
-  return [...new Set([...held, ...lists])].slice(0, 80);
+  return [...new Set([...top, ...held, ...lists])].slice(0, 80);
 }
 
 /** O app registra como avisar presença (cloud.touchDemand). */

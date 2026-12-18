@@ -14,7 +14,7 @@ import { INDICATORS, TOOLS, addDrawing, bollinger, drawingsFor, indOn, rsi, rsiL
 import { it, nameTip } from "./info-tips.js";
 import { CMP_COLORS, CMP_MAX, addCmp, buildCompare, cmpList, commonStart, rebaseAt, withCmp } from "./compare.js"; // prettier-ignore
 import { mkt } from "./market.js";
-import { fetchQuotes, hubQuote, overlayNight } from "./quote-hub.js";
+import { fetchQuotes, hubQuote, overlayNight, want } from "./quote-hub.js";
 import { meanOrNull as mean } from "./num-util.js";
 import { chartM5 } from "./rsi-calc.js";
 import { MARK as RX_MARK, rsiMarks } from "./raiox.js";
@@ -269,7 +269,9 @@ function paintPrice(sym, p = null, pc = null) {
   const price = q?.p > 0 ? q.p : p;
   const prev = q?.p > 0 ? (q.pc ?? null) : pc;
   if (price > 0) {
-    el.innerHTML = priceHtml(price, prev);
+    const h = priceHtml(price, prev);
+    if (el.innerHTML === h) return; // repintado a cada 1 s: só mexe no DOM quando o preço muda
+    el.innerHTML = h;
     paintReturns1D(sym);
   }
 }
@@ -1670,6 +1672,7 @@ export function redrawAssetPanel() {
 }
 
 /** Desenha o gráfico e liga os botões de janela. Chamar no `after` do openDrawer. */
+let priceFast;
 let priceTick = null;
 export function mountAssetPanel(sym, local, extra = {}) {
   ta.ruler = null;
@@ -1906,11 +1909,18 @@ export function mountAssetPanel(sym, local, extra = {}) {
     if (current !== token || !document.getElementById("apPrice")) return clearInterval(priceTick);
     if (document.hidden) return;
     const has = state.live?.quotes?.[sym] ?? mkt.quotes[sym];
+    want("panel", [sym]); // ativo aberto = 1º da fila das fontes rápidas (Yahoo direto + Webull) e camada quente
     if (!has && n++ % 4 === 0) await fetchQuotes([sym], { id: "panel", bg: false });
     paintPrice(sym);
   };
   pt();
   priceTick = setInterval(pt, 15_000);
+  // preço grande segue o preço do app a cada 1 s (18/12/2026: esperava 15 s e ficava atrás do preço de tela)
+  clearInterval(priceFast);
+  priceFast = setInterval(() => {
+    if (current !== token || !document.getElementById("apPrice")) return clearInterval(priceFast);
+    if (!document.hidden) paintPrice(sym);
+  }, 1_000);
   // rentabilidade de todas as janelas (até 5A): busca o histórico longo se o local for curto
   if (!data || data.close.length < 1261)
     longHistory(sym).then((lh) => {

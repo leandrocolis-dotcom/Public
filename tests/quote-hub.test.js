@@ -73,12 +73,12 @@ describe("quote-hub: busca", () => {
 });
 
 describe("quote-hub: presença", () => {
-  it("carteira primeiro, depois a tela mais recente; até 80; pedidos velhos saem", () => {
+  it("ativo aberto (panel) primeiro, depois carteira, depois a tela mais recente; até 80; pedidos velhos saem", () => {
     const now = 10_000_000;
     want("watch", ["AAA", "BBB"], now - 60_000);
     want("panel", ["CCC"], now - 1_000);
     want("old", ["ZZZ"], now - 10 * 60_000);
-    expect(demandSyms(now, ["HELD", "BBB"])).toEqual(["HELD", "BBB", "CCC", "AAA"]);
+    expect(demandSyms(now, ["HELD", "BBB"])).toEqual(["CCC", "HELD", "BBB", "AAA"]);
     want(
       "big",
       Array.from({ length: 200 }, (_, i) => `B${i}`),
