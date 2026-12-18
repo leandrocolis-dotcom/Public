@@ -1846,3 +1846,8 @@ html[data-theme] #view .mc-grid > .card {
     white-space: nowrap;
   }
 }
+/* Faixa de chips das Velas: grade que preenche a linha (o Score não cai sozinho). */
+html[data-theme] #view .mt-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(104px, 1fr));
+}
