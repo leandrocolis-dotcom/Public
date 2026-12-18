@@ -1625,3 +1625,11 @@ body {
 .ifr-leg-dash[data-k="prov"] {
   border-top-width: 1.5px;
 }
+
+/* Legenda do IFR: "como usar" destacado (18/12/2026) */
+.ifr-leg-use {
+  display: block;
+  margin-top: 2px;
+  color: var(--text);
+  font-weight: 500;
+}

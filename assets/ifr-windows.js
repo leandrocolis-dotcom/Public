@@ -15,31 +15,31 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&l
  * provisório). tone = cor no gráfico (up = verde, dn = vermelho). Textos com as MESMAS regras de `rsiMarks`.
  */
 export const MARK_LEGEND = [
-  { kind: "x50up", tone: "up", name: "Cruzou 50 para cima", text: "O IFR passou de abaixo para acima de 50: nas últimas 14 barras as altas passaram a pesar mais que as quedas (compradores no comando)." }, // prettier-ignore
-  { kind: "x50dn", tone: "dn", name: "Cruzou 50 para baixo", text: "O IFR passou de acima para abaixo de 50: as quedas passaram a pesar mais (vendedores no comando)." }, // prettier-ignore
-  { kind: "os-in", tone: "dn", name: "Entrou em sobrevenda", text: "O IFR caiu a 30 ou menos: queda forte e esticada. Ainda não é virada; pode seguir caindo." }, // prettier-ignore
-  { kind: "os-out", tone: "up", name: "Saiu da sobrevenda", text: "O IFR voltou acima de 30: a queda perdeu força (primeiro sinal de repique, a confirmar)." }, // prettier-ignore
-  { kind: "ob-in", tone: "up", name: "Entrou em sobrecompra", text: "O IFR chegou a 70 ou mais: alta forte e esticada. Ainda não é topo; em tendência forte fica lá por um tempo." }, // prettier-ignore
-  { kind: "ob-out", tone: "dn", name: "Saiu da sobrecompra", text: "O IFR voltou abaixo de 70: a alta perdeu força (primeiro sinal de correção, a confirmar)." }, // prettier-ignore
-  { kind: "pullback", tone: "up", name: "Recuo na faixa de alta", text: "Em tendência de alta (IFR oscilando entre 40 e 80 nas últimas 30 barras, Cardwell/Brown) o IFR recuou a 40–55 e virou para cima: recuo que parou onde costuma parar na alta." }, // prettier-ignore
-  { kind: "bounce", tone: "dn", name: "Repique na faixa de baixa", text: "Em tendência de baixa (IFR entre 20 e 60 nas últimas 30 barras) o IFR repicou a 50–65 e virou para baixo: repique que parou onde costuma parar na baixa." }, // prettier-ignore
-  { kind: "fs", sym: "FS", tone: "", name: "Failure swing (Wilder)", text: "O IFR rompeu o próprio topo ou fundo anterior antes do preço. Verde = comprador (IFR rompe o topo depois de um fundo mais alto); vermelho = vendedor." }, // prettier-ignore
-  { kind: "div", sym: "╌", tone: "", name: "Divergência (linha tracejada)", text: "Preço e IFR apontam para lados diferentes entre dois topos ou dois fundos. Verde = altista (preço faz fundo mais baixo e o IFR não); vermelho = baixista. \"Oculta\" = a favor da tendência." }, // prettier-ignore
-  { kind: "prov", sym: "┄", tone: "", name: "Trecho tracejado da curva", text: "Barra ainda em formação: valor provisório com o preço de agora. Nenhuma marca é feita nela; só conta quando a barra fecha." }, // prettier-ignore
+  { kind: "x50up", tone: "up", name: "Cruzou 50 para cima", text: "Compradores assumiram o comando.", use: "Confirma uma alta que já começou. Bom para manter ou ampliar; sozinho chega tarde para comprar no fundo." }, // prettier-ignore
+  { kind: "x50dn", tone: "dn", name: "Cruzou 50 para baixo", text: "Vendedores assumiram o comando.", use: "Se você tem o ativo, aperte o stop ou reduza. Evite comprar até voltar acima de 50." }, // prettier-ignore
+  { kind: "os-in", tone: "dn", name: "Entrou em sobrevenda (≤ 30)", text: "Queda forte e esticada.", use: "Não compre ainda: pode seguir caindo. Espere sair da sobrevenda." }, // prettier-ignore
+  { kind: "os-out", tone: "up", name: "Saiu da sobrevenda", text: "A queda perdeu força.", use: "Primeiro sinal de repique. Compra pequena só com stop abaixo do fundo; aumente se cruzar 50." }, // prettier-ignore
+  { kind: "ob-in", tone: "up", name: "Entrou em sobrecompra (≥ 70)", text: "Alta forte e esticada.", use: "Não é ordem de venda: em tendência forte fica lá. Não compre esticado; quem tem, sobe o stop." }, // prettier-ignore
+  { kind: "ob-out", tone: "dn", name: "Saiu da sobrecompra", text: "A alta perdeu força.", use: "Bom momento para realizar parte do lucro ou subir o stop." }, // prettier-ignore
+  { kind: "pullback", tone: "up", name: "Recuo na faixa de alta ★", text: "Em tendência de alta, o IFR recuou a 40–55 e virou para cima.", use: "O ponto clássico de compra na alta: entrar no recuo, não no topo. Stop abaixo do fundo do recuo." }, // prettier-ignore
+  { kind: "bounce", tone: "dn", name: "Repique na faixa de baixa", text: "Em tendência de baixa, o IFR repicou a 50–65 e virou para baixo.", use: "O repique acabou. Se você tem o ativo, é ponto para vender ou reduzir; não compre." }, // prettier-ignore
+  { kind: "fs", sym: "FS", tone: "", name: "Failure swing", text: "O IFR rompeu o próprio topo/fundo antes do preço.", use: "Antecipa a virada. Verde: prepare a compra e espere o preço confirmar. Vermelho: proteja a posição." }, // prettier-ignore
+  { kind: "div", sym: "╌", tone: "", name: "Divergência (linha tracejada)", text: "Preço e IFR apontam para lados diferentes.", use: "Alerta de virada, não gatilho. Verde: a queda está perdendo força. Vermelho: a alta está perdendo força. \"Oculta\" = a tendência deve continuar." }, // prettier-ignore
+  { kind: "prov", sym: "┄", tone: "", name: "Trecho tracejado", text: "Barra ainda aberta (valor provisório).", use: "Ignore até fechar: o valor ainda muda." }, // prettier-ignore
 ].map((x) => ({ ...x, sym: x.sym ?? MARK[x.kind] }));
 
 /** Lista da legenda (uma linha por marca), também usada no Raio X. */
 export function markLegendList() {
   const rows = MARK_LEGEND.map(
     (x) =>
-      `<li><b class="ifr-leg-s" data-t="${x.tone}" aria-hidden="true">${x.kind === "div" || x.kind === "prov" ? `<i class="ifr-leg-dash" data-k="${x.kind}"></i>` : esc(x.sym)}</b><span><b>${esc(x.name)}.</b> ${esc(x.text)}</span></li>`,
+      `<li><b class="ifr-leg-s" data-t="${x.tone}" aria-hidden="true">${x.kind === "div" || x.kind === "prov" ? `<i class="ifr-leg-dash" data-k="${x.kind}"></i>` : esc(x.sym)}</b><span><b>${esc(x.name)}.</b> ${esc(x.text)} <span class="ifr-leg-use">→ ${esc(x.use)}</span></span></li>`,
   ).join("");
   return `<ul class="ifr-leg-ul">${rows}</ul>`;
 }
 
 /** Legenda que abre e fecha (<details>). open = estado salvo. */
 export function markLegendHtml(open = false) {
-  return `<details class="ifr-leg" data-ap-markleg data-keep${open ? " open" : ""}><summary>Legenda das marcas do IFR <span class="ifr-leg-mini" aria-hidden="true">${MARK_LEGEND.filter((x) => x.kind !== "prov").map((x) => esc(x.sym)).join(" ")}</span></summary>${markLegendList()}<p class="muted small">Marcas só em barra fechada, nas mesmas regras do Raio X. Descrevem a curva; não são sinal de compra ou venda.</p></details>`; // prettier-ignore
+  return `<details class="ifr-leg" data-ap-markleg data-keep${open ? " open" : ""}><summary>Legenda das marcas do IFR <span class="ifr-leg-mini" aria-hidden="true">${MARK_LEGEND.filter((x) => x.kind !== "prov").map((x) => esc(x.sym)).join(" ")}</span></summary>${markLegendList()}<p class="muted small">Use as marcas junto com a tendência: no mesmo sentido dela pesam mais; contra ela, pedem confirmação. Só valem em barra fechada. Nos testes do app, nenhuma marca sozinha bateu o custo da operação: são apoio à decisão, não ordem de compra ou venda.</p></details>`; // prettier-ignore
 }
 
 /** Janelas da faixa: as do IFR inteligente (1/5/15/60 min) e as do Raio X (30 min e diário). */
