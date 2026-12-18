@@ -113,3 +113,13 @@ describe("faixa compacta numa linha (17/12/2026)", () => {
     expect(h).not.toContain("ifr-win-z");
   });
 });
+
+import { trendLineHtml } from "../assets/ifr-windows.js";
+describe("trendLineHtml", () => {
+  it("mostra a tendência curta e o uso", () => {
+    expect(trendLineHtml(null)).toBe("");
+    expect(trendLineHtml({ key: "up", t: 3.1, vr: 1.3 })).toContain("▲ Alta");
+    expect(trendLineHtml({ key: "down", t: -2.5, vr: 1.2 })).toContain('data-tr="down"');
+    expect(trendLineHtml({ key: "wait" })).toContain("aguardando");
+  });
+});

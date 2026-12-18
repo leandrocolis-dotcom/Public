@@ -1633,3 +1633,27 @@ body {
   color: var(--text);
   font-weight: 500;
 }
+
+/* Janela do ativo (18/12/2026): Tendência curta acima do IFR por janela, para decidir junto */
+.ifr-trend {
+  max-width: 480px;
+  margin: 0 0 4px;
+  padding: 3px 6px;
+  border-radius: 5px;
+  background: var(--surface-2);
+  font-size: 12px;
+  line-height: 1.35;
+}
+.ifr-trend b {
+  font-size: 13px;
+}
+.ifr-trend[data-tr="up"] b {
+  color: var(--buy);
+}
+.ifr-trend[data-tr="down"] b {
+  color: var(--sell);
+}
+.ifr-trend-u {
+  color: var(--text-3);
+  font-size: 11px;
+}

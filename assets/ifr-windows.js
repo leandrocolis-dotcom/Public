@@ -114,7 +114,7 @@ const f0 = (x) => String(Math.round(x));
 const arrow = (d) => (!fin(d) ? "" : d >= 1 ? "↗" : d <= -1 ? "↘" : "→");
 
 /** Faixa com uma janela ao lado da outra (fundo simples). hhmm(t s) formata a hora da última barra fechada. */
-export function ifrWinsHtml(rows, hhmm = () => "") {
+export function ifrWinsHtml(rows, hhmm = () => "", tr = null) {
   const box = rows
     .map((w) => {
       const tip = !fin(w.v)
@@ -124,5 +124,41 @@ export function ifrWinsHtml(rows, hhmm = () => "") {
       return `<div class="ifr-win" data-z="${w.zone.id}"${w.stale ? " data-stale" : ""} title="${esc(tip)}"><span class="ifr-win-l">${esc(w.short ?? w.label)}</span><b class="ifr-win-v">${v}</b></div>`; // prettier-ignore
     })
     .join("");
-  return `<div class="ifr-wins" role="group" aria-label="IFR por janela">${box}</div>`;
+  return `${trendLineHtml(tr)}<div class="ifr-wins" role="group" aria-label="IFR por janela">${box}</div>`;
+}
+
+const TR_TXT = {
+  up: [
+    "▲ Alta",
+    "up",
+    "preço subindo de forma consistente nas últimas ~3 h: comprar só no recuo do IFR, manter quem tem",
+  ],
+  down: [
+    "▼ Baixa",
+    "down",
+    "preço caindo de forma consistente nas últimas ~3 h: não comprar; quem tem, proteja (stop)",
+  ],
+  rev: [
+    "↔ Vai e volta",
+    "rev",
+    "preço oscila sem direção: IFR extremo tende a voltar ao meio; evite seguir rompimentos",
+  ],
+  none: [
+    "– Sem tendência",
+    "none",
+    "movimento sem direção estatística clara: o IFR sozinho decide pouco",
+  ],
+};
+
+/** Linha da Tendência curta (shortTrend, mesma da aba IFR) acima das janelas do IFR. tr null = não mostra. */
+export function trendLineHtml(tr) {
+  if (!tr) return "";
+  if (tr.key === "wait") {
+    const tip = "Tendência curta precisa de ~3 h de pregão regular de hoje (36 barras de 5 min).";
+    return `<div class="ifr-trend" data-tr="wait" title="${esc(tip)}"><span class="ifr-win-l">Tendência curta</span> <b>⏳ aguardando 3 h de pregão</b></div>`; // prettier-ignore
+  }
+  const [txt, id, use] = TR_TXT[tr.key] ?? TR_TXT.none;
+  const st = fin(tr.t) ? ` (t ${tr.t.toFixed(1)} · VR ${fin(tr.vr) ? tr.vr.toFixed(2) : "–"})` : "";
+  const tip = `Tendência curta (últimas 36 barras de 5 min do pregão de hoje)${st}: ${use}. Única leitura do app que passou no teste (seguir por 60 min).`; // prettier-ignore
+  return `<div class="ifr-trend" data-tr="${id}" title="${esc(tip)}"><span class="ifr-win-l">Tendência curta</span> <b>${txt}</b> <span class="ifr-trend-u">${esc(use)}</span></div>`; // prettier-ignore
 }

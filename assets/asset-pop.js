@@ -19,6 +19,7 @@ import { meanOrNull as mean } from "./num-util.js";
 import { chartM5 } from "./rsi-calc.js";
 import { MARK as RX_MARK, rsiMarks } from "./raiox.js";
 import { ifrWindows, ifrWinsHtml, markLegendHtml } from "./ifr-windows.js";
+import { shortTrend } from "./ifr-trend.js";
 import { PROXY } from "./offmarket.js";
 import { barBeta, fillEstRsi, withFutureNight, withNightEstimate } from "./index-night.js";
 import { nightTrail, noteNight } from "./night-trail.js";
@@ -707,7 +708,7 @@ function paintIfrWins() {
   const daily = d?.close?.length ? withLatestDay(d, chartQuote(sym)).close : null;
   const ses = usSession(now);
   const rows = ifrWindows(s5, s1, daily, Math.floor(now / 1000), { regular: ses !== "closed", ext: ses !== "open" }); // prettier-ignore
-  el.innerHTML = ifrWinsHtml(rows, nyHm);
+  el.innerHTML = ifrWinsHtml(rows, nyHm, s5 ? shortTrend(s5) : { key: "wait" });
 }
 
 /** Balão do IFR: a linha confirmada; onde ela não tem ponto (barra em formação/agora), a provisória. */
