@@ -1685,6 +1685,11 @@ body {
    Tabela de posições como grade financeira: linhas inteiras, colunas alinhadas, número tabular à direita,
    cabeçalho discreto, ativo em 2 linhas (ticker + nome), horário do preço numa linha só. */
 @media (min-width: 901px) {
+  /* sem caixa de rolagem de 720 px: o rodapé Caixa/Total ficava escondido */
+  html[data-theme] #view .tw.pf-tw2 {
+    max-height: none;
+    overflow: visible;
+  }
   html .pf-t {
     width: 100%;
     border-collapse: separate;
@@ -1740,6 +1745,9 @@ body {
   }
   html .pf-t td.c-sym {
     min-width: 180px;
+  }
+  html .pf-t td.c-sym :is(.m-px, .m-lp) {
+    display: none;
   }
   html .pf-t td.c-sym .nm {
     max-width: 260px;
