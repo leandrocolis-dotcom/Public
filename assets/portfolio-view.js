@@ -146,9 +146,11 @@ function sigCell(sym, list, open, sh = null) {
   for (const sg of list) (by[sg.kind] ??= []).push(sg);
   const icons = ["entry", "exit", "risk"]
     .filter((k) => by[k])
-    .map((k) => `<span class="pf-si ${KIND[k].tone}">${SIG_ICON[k]}${by[k].length > 1 ? by[k].length : ""}</span>`)
+    .map((k) => `<span class="pf-si ${KIND[k].tone}">${SIG_ICON[k]}${by[k].length > 1 ? by[k].length : ""}<span class="pf-sl"> ${KIND[k].label}</span></span>`)
     .join(""); // prettier-ignore
-  const rsIcon = sh ? `<span class="pf-si rs" aria-label="Regime piorou">↘</span>` : "";
+  const rsIcon = sh
+    ? `<span class="pf-si rs" aria-label="Regime piorou">↘<span class="pf-sl"> Regime</span></span>`
+    : "";
   const rsTip = sh ? [`Regime piorou: ${sh.from?.label ?? "?"} → ${sh.to?.label ?? "?"}`] : [];
   const tip = [...rsTip, ...list.map((sg) => `${KIND[sg.kind].label}: ${sg.title}`)].join(" · ");
   const rsPop = sh ? `<div class="pf-sp rs"><b>↘ Regime piorou: ${esc(sh.from?.label ?? "?")} → ${esc(sh.to?.label ?? "?")}${sh.to?.day != null ? ` · hoje ${pct(sh.to.day, 1)}` : ""}</b><small>${esc(sh.why.join(" · "))}. Comparado ao pregão anterior. ${esc(REGIME_TIP)}</small></div>` : ""; // prettier-ignore

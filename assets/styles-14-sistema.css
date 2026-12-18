@@ -1831,3 +1831,18 @@ html[data-theme] #view .mc-grid > .card {
 .cv-fh b {
   flex-shrink: 0;
 }
+/* Sinais da Carteira com rótulo em texto no computador (layout do Canva); celular só ícone. */
+.pf-sl {
+  display: none;
+}
+@media (min-width: 1280px) {
+  html[data-theme] #view .pf-t .pf-sl {
+    display: inline;
+    font-size: 11px;
+    font-weight: 600;
+  }
+  html[data-theme] #view .pf-t .pf-sigb {
+    gap: 8px;
+    white-space: nowrap;
+  }
+}
