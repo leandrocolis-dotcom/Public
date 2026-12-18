@@ -1851,3 +1851,15 @@ html[data-theme] #view .mt-strip {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(104px, 1fr));
 }
+/* Faixa de 4 números acima da tabela (layout do Canva), só no computador. */
+.pf-kx {
+  display: none;
+}
+@media (min-width: 901px) {
+  html[data-theme] #view .pf-kx {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+    margin: 0 0 12px;
+  }
+}
