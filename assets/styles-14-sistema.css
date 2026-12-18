@@ -1739,7 +1739,7 @@ body {
     color: var(--text-3);
   }
   html .pf-t td.c-sym {
-    min-width: 220px;
+    min-width: 180px;
   }
   html .pf-t td.c-sym .nm {
     max-width: 260px;
@@ -1761,5 +1761,12 @@ body {
   }
   html .pf-t > tfoot > tr:last-child > td {
     font-weight: 600;
+  }
+}
+@media (min-width: 901px) and (max-width: 1279px) {
+  html .pf-t > thead > tr > th,
+  html .pf-t > :is(tbody, tfoot) > tr > td {
+    padding-left: 8px;
+    padding-right: 8px;
   }
 }
