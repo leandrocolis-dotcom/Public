@@ -16,6 +16,7 @@ import { usSession } from "../assets/refresh.js";
 import { PRE, nyClock, sessionInfo } from "../assets/sessions.js";
 import { REGIME_SYMS, regimePair } from "../assets/regime-history.js";
 import { mktRegimeAlerts } from "../assets/mkt-regime-alerts.js";
+import { regimePub } from "../assets/regime-pub.js";
 import { regimeReversal, reversalAlerts } from "../assets/regime-reversal.js";
 import { topicTitle } from "../assets/notif-topics.js";
 import { quietNow } from "../assets/weekend.js";
@@ -305,7 +306,9 @@ async function computeAlerts0(body, get) {
     const alerts = {};
     for (const u of users)
       alerts[u.id] = [...btgFor(u), ...mktFor(mkt, u.prefs ?? {}, new Set(u.sent ?? []))];
-    return { alerts, mkt: mkt.length, score: pair?.now?.score ?? null };
+    // pub: nota pública para o widget do iPhone (a função push grava em Storage; só dado de mercado)
+    const pub = regimePub(pair, { ses: usSession() });
+    return { alerts, mkt: mkt.length, score: pair?.now?.score ?? null, pub };
   }
   // ativos de todas as carteiras (sem repetir): histórico de 2 anos + cotação ao vivo, em lotes
   const syms = [...new Set(users.flatMap((u) => (u.holdings ?? []).map((h) => h.sym)))].slice(

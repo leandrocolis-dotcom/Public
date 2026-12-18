@@ -59,12 +59,12 @@ let warm = false; // 1ª chamada da instância: sem cache, pula a varredura de l
 /** Avisos de cada usuário: calcula aqui; se o pacote não carregar, pede à rota antiga da Vercel (reserva). */
 async function alertsOf(
   body: Record<string, unknown>,
-): Promise<{ alerts: Record<string, any[]>; ixlog: Record<string, any>; via: string }> {
+): Promise<{ alerts: Record<string, any[]>; ixlog: Record<string, any>; via: string; pub?: any }> {
   try {
     const { m, get } = await loadCore();
     const r = await m.computeAlerts(body.only ? body : { ...body, noLeaders: !warm }, get);
     warm = true;
-    return { alerts: r.alerts ?? {}, ixlog: r.ixlog ?? {}, via: "local" };
+    return { alerts: r.alerts ?? {}, ixlog: r.ixlog ?? {}, via: "local", pub: r.pub ?? null };
   } catch (e) {
     const r = await fetch(`${APP}/api/push-alerts`, {
       method: "POST",
@@ -101,6 +101,24 @@ async function rest(path: string, { method = "GET", body, prefer }: Opts = {}) {
     );
   const txt = r.status === 204 ? "" : await r.text();
   return txt ? JSON.parse(txt) : null;
+}
+
+// Widget do iPhone (18/12/2026): nota do pêndulo em Storage PÚBLICO (bucket pendulo-pub, supabase/pub-bucket.sql),
+// lida sem chave em /storage/v1/object/public/pendulo-pub/regime.json. Só nota, faixa, variação de 1 h e módulos.
+async function publishRegime(pub: unknown) {
+  const r = await fetch(`${URL_}/storage/v1/object/pendulo-pub/regime.json`, {
+    method: "POST",
+    headers: {
+      apikey: KEY,
+      Authorization: `Bearer ${KEY}`,
+      "Content-Type": "application/json",
+      "x-upsert": "true",
+      "cache-control": "max-age=30",
+    },
+    body: JSON.stringify(pub),
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!r.ok) throw new Error(`HTTP ${r.status} ${(await r.text()).slice(0, 120)}`);
 }
 
 async function vapidKeys() {
@@ -168,11 +186,14 @@ async function send(dry: boolean, only: string | null = null, extra: Record<stri
     users.push({ id, holdings, prefs: last?.prefs ?? {}, sent: sent.map((r: any) => r.key), broker: brokerBy.get(id) ?? null, alloc: allocBy.get(id) ?? null, cp: cpBy.get(id) ?? null }); // prettier-ignore
   }
   if (!users.length) return { users: byUser.size, sent: 0, log: [] };
-  const { alerts, ixlog, via } = await alertsOf(
+  const { alerts, ixlog, via, pub } = await alertsOf(
     only ? { users, only, ...extra } : { users, ...extra },
   );
   let sentN = 0;
   const log: string[] = [];
+  // nota pública do pêndulo para o widget do iPhone (só dado de mercado): falhar aqui não para os avisos
+  if (pub && !dry)
+    await publishRegime(pub).catch((e) => log.push(`regime.json: ${(e as Error)?.message}`));
   // Motor intraday (docs/MOTOR-INTRADAY.md): log de eventos e cobertura por ativo/dia. Falha no log não
   // impede o envio dos avisos; vira linha no log da execução.
   if (!dry)
