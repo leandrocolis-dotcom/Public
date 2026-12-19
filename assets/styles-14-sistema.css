@@ -1008,7 +1008,7 @@ body {
   margin: 0 0 0 auto;
 }
 .ap .ap-wins {
-  grid-template-columns: repeat(11, minmax(0, 1fr));
+  grid-template-columns: repeat(12, minmax(0, 1fr)); /* 12 janelas desde a 15min (19/12/2026) */
   margin-top: 8px;
 }
 .ap .ap-sess:not([hidden]) {
@@ -1861,5 +1861,13 @@ html[data-theme] #view .mt-strip {
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 10px;
     margin: 0 0 12px;
+  }
+}
+
+/* Menu Análise técnica no toque: opções com alvo de 40 px (regra do app; QA 19/12/2026) */
+@media (pointer: coarse) {
+  .ap-ta-menu .ap-ind,
+  .ap-ta-menu .ap-tool {
+    min-height: 40px;
   }
 }

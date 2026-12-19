@@ -1937,6 +1937,15 @@ button.desk-m {
 .ap-dot.ma200 {
   color: var(--wait);
 }
+.ap-dot.ema20 {
+  color: #ec4899;
+}
+.ap-dot.ema50 {
+  color: #06b6d4;
+}
+.ap-dot.vwap {
+  color: #f97316;
+}
 .ap-dot.bb,
 .ap-dot.rsi {
   color: var(--text-2);

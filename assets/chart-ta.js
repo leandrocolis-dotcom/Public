@@ -77,6 +77,36 @@ export function rsi(c, n = 14) {
   return out;
 }
 
+/**
+ * VWAP do dia (pura): Σ preço típico (máx + mín + fech.) ÷ 3 × volume ÷ Σ volume, reiniciando a cada dia
+ * (`dayOf(t)`, ex. o dia de NY: pré, pregão e pós entram no mesmo dia, como a VWAP de sessão com horário estendido).
+ * Barra sem volume não entra na conta (barra estimada); até a 1ª barra com volume do dia, null. Sem máxima/mínima,
+ * usa o fechamento.
+ */
+export function vwapDay(t, h, l, c, v, dayOf) {
+  const out = new Array(c.length).fill(null);
+  let cur = null;
+  let pv = 0;
+  let vv = 0;
+  for (let i = 0; i < c.length; i++) {
+    const d = dayOf(t[i]);
+    if (d !== cur) {
+      cur = d;
+      pv = vv = 0;
+    }
+    const ci = c[i];
+    const w = v?.[i];
+    if (Number.isFinite(ci) && Number.isFinite(w) && w > 0) {
+      const hi = Number.isFinite(h?.[i]) ? h[i] : ci;
+      const lo = Number.isFinite(l?.[i]) ? l[i] : ci;
+      pv += ((hi + lo + ci) / 3) * w;
+      vv += w;
+    }
+    if (vv > 0) out[i] = pv / vv;
+  }
+  return out;
+}
+
 export const FIB = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1];
 
 /** Níveis de Fibonacci do movimento a → b (0% = b, o fim do movimento; 100% = a, a origem). */
@@ -138,10 +168,14 @@ export const INDICATORS = [
   ["ma20", "MM20"],
   ["ma50", "MM50"],
   ["ma200", "MM200"],
+  ["ema20", "EMA20"],
+  ["ema50", "EMA50"],
+  ["vwap", "VWAP"],
   ["bb", "Bollinger"],
   ["rsi", "IFR 14"],
 ];
-export const IND_DEFAULT = { ma20: false, ma50: true, ma200: true, bb: false, rsi: false };
+// EMA 20/50 ligadas por padrão (19/12/2026, pedido do usuário)
+export const IND_DEFAULT = { ma20: false, ma50: true, ma200: true, ema20: true, ema50: true, vwap: true, bb: false, rsi: false }; // prettier-ignore
 export const indOn = (prefs) => ({ ...IND_DEFAULT, ...(prefs?.apInd ?? {}) });
 
 export const TOOLS = [
