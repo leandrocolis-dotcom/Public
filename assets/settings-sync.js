@@ -127,3 +127,42 @@ export function applyRemote(keys, remote, { get, set, del }) {
   }
   return [...touched];
 }
+
+/** Chaves do aparelho: cursor da sincronia incremental ({ uid, cur }) e chaves editadas ainda não gravadas. */
+export const CURSOR_KEY = "pendulo.cloudCursor";
+export const DIRTY_KEY = "pendulo.cloudDirty";
+/**
+ * Folga do cursor (ms). Zero: o servidor carimba o "s" depois de travar a linha (supabase/settings-delta.sql),
+ * então o "s" cresce na ordem das gravações e nenhuma gravação confirmada fica abaixo do cursor. Folga > 0 faria
+ * a última entrada gravada (ex.: curva do P&L de hoje) ser baixada de novo em toda sincronia.
+ */
+export const CURSOR_SLACK = 0;
+
+/** Chaves do pacote que `stampChanges` carimbou agora (antes × depois dos carimbos). */
+export function stampedKeys(before, after) {
+  return Object.keys(after).filter((k) => after[k] !== before[k]);
+}
+
+/**
+ * Sincronia incremental (19/12/2026): `remote` = só o que mudou na nuvem depois do cursor (tudo, se full).
+ * Puxa o que chegou mais novo; grava só o que mudou aqui (dirty) e ganha da nuvem, e, na leitura completa,
+ * também o que a nuvem não tem (1ª sincronia deste aparelho, como o caminho antigo fazia).
+ * Devolve { merged, pull, put } (put = { chave: { v, at } }).
+ */
+export function planSync(local = {}, remote = {}, { full = false, dirty = [] } = {}) {
+  const dirt = new Set(dirty);
+  const keys = full
+    ? new Set([...Object.keys(local), ...Object.keys(remote)])
+    : new Set([...Object.keys(remote), ...dirt]);
+  const loc = {};
+  for (const k of keys) if (local[k]) loc[k] = local[k];
+  const { merged, pull } = mergeBundles(loc, remote);
+  const put = {};
+  for (const k of keys) {
+    const l = loc[k];
+    const r = remote[k];
+    if (!l) continue;
+    if (r ? l.at > r.at : full || dirt.has(k)) put[k] = { v: l.v ?? null, at: l.at };
+  }
+  return { merged, pull, put };
+}

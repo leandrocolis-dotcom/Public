@@ -420,6 +420,35 @@ export async function pullSettings() {
   }
 }
 
+/**
+ * Só as edições gravadas na nuvem depois do cursor `since` (ms do servidor; 0 = tudo), pela função
+ * pendulo_settings_pull (supabase/settings-delta.sql): { cur, data }. Função ausente no banco = null (o app usa
+ * o caminho antigo, da linha inteira).
+ */
+export async function pullSettingsSince(since = 0) {
+  try {
+    const r = await call(`/rest/v1/rpc/pendulo_settings_pull`, {
+      method: "POST",
+      token: await token(),
+      body: { since },
+    });
+    return { cur: Number(r?.cur) || 0, data: r?.data ?? {} };
+  } catch (e) {
+    if (e.status === 404) return null;
+    throw e;
+  }
+}
+
+/** Grava só as chaves mudadas ({ chave: { v, at } }); o servidor mescla chave a chave. Devolve o "s" gravado. */
+export async function putSettings(delta) {
+  const s = await call(`/rest/v1/rpc/pendulo_settings_put`, {
+    method: "POST",
+    token: await token(),
+    body: { delta },
+  });
+  return Number(s) || 0;
+}
+
 export async function pushSettings(data) {
   await call(`/rest/v1/pendulo_settings?on_conflict=user_id`, {
     method: "POST",

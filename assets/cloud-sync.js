@@ -5,11 +5,16 @@ import { fmtTime } from "./format.js";
 import * as cloud from "./cloud.js";
 import { syncTrades } from "./trades.js";
 import {
+  CURSOR_KEY,
+  CURSOR_SLACK,
+  DIRTY_KEY,
   STAMPS_KEY,
   applyRemote,
   localBundle,
   mergeBundles,
+  planSync,
   stampChanges,
+  stampedKeys,
   tracked,
 } from "./settings-sync.js";
 
@@ -209,8 +214,10 @@ export function initSettingsSync(onApplied) {
   const touch = (store, k, next) => {
     const old = rawGet.call(store, k);
     return () => {
+      const before = { ...stamps };
       stampChanges(k, old, next, stamps);
       rawSet.call(localStorage, STAMPS_KEY, JSON.stringify(stamps));
+      markDirty(stampedKeys(before, stamps));
       clearTimeout(settingsTimer);
       settingsTimer = setTimeout(() => syncSettings(), 1500);
     };
@@ -229,15 +236,46 @@ export function initSettingsSync(onApplied) {
   };
 }
 
-/** Puxa, mescla (a edição mais nova vence, chave a chave) e grava. Devolve true se algo local mudou. */
+const readJson = (k, dflt) => {
+  try {
+    return JSON.parse(rawGet.call(localStorage, k) ?? "null") ?? dflt;
+  } catch {
+    return dflt;
+  }
+};
+/** Chaves editadas aqui e ainda não gravadas na nuvem (sobrevivem a fechar o app). */
+function markDirty(keys) {
+  if (!keys.length) return;
+  const d = new Set(readJson(DIRTY_KEY, []));
+  for (const k of keys) d.add(k);
+  rawSet.call(localStorage, DIRTY_KEY, JSON.stringify([...d]));
+}
+
+/**
+ * Puxa, mescla (a edição mais nova vence, chave a chave) e grava. Devolve true se algo local mudou.
+ * Incremental (19/12/2026, egress do Supabase): baixa só o que mudou na nuvem depois do cursor e grava só as
+ * chaves editadas aqui (supabase/settings-delta.sql). Sem as funções no banco, cai no caminho antigo (linha
+ * inteira).
+ */
 export async function syncSettings() {
   if (!rawSet || !cloud.cloudUser()) return false;
   if (settingsBusy) return settingsBusy;
   settingsBusy = (async () => {
     try {
-      const remote = (await cloud.pullSettings())?.data ?? {};
       const get = (k) => rawGet.call(localStorage, k);
-      const { merged, pull, push } = mergeBundles(localBundle(get, stamps), remote);
+      const uid = cloud.cloudUser()?.id ?? null;
+      const cursor = readJson(CURSOR_KEY, null);
+      const since = cursor?.uid === uid && cursor.cur > 0 ? cursor.cur : 0;
+      const delta = await cloud.pullSettingsSince(since ? Math.max(1, since - CURSOR_SLACK) : 0);
+      const local = localBundle(get, stamps);
+      let merged, pull, put, push;
+      if (delta) {
+        const dirty = readJson(DIRTY_KEY, []);
+        ({ merged, pull, put } = planSync(local, delta.data, { full: !since, dirty }));
+      } else {
+        const remote = (await cloud.pullSettings())?.data ?? {};
+        ({ merged, pull, push } = mergeBundles(local, remote));
+      }
       let touched = [];
       if (pull.length) {
         touched = applyRemote(pull, merged, {
@@ -248,7 +286,20 @@ export async function syncSettings() {
         for (const k of pull) stamps[k] = merged[k].at;
         rawSet.call(localStorage, STAMPS_KEY, JSON.stringify(stamps));
       }
-      if (push) await cloud.pushSettings(merged);
+      if (delta) {
+        // edições feitas durante a leitura ficam para a próxima: só limpa o que foi gravado
+        const sent = Object.keys(put);
+        // cursor = o que esta leitura viu; NUNCA o "s" da própria gravação: outro aparelho pode ter gravado entre a
+        // leitura e a gravação (s no meio) e ficaria para sempre abaixo do cursor (QA 19/12/2026). A gravação
+        // própria volta uma vez na próxima leitura (pequena, a mescla é idempotente).
+        const cur = Math.max(since, delta.cur);
+        if (sent.length) await cloud.putSettings(put);
+        const left = readJson(DIRTY_KEY, []).filter(
+          (k) => !sent.includes(k) || stamps[k] !== put[k].at,
+        );
+        rawSet.call(localStorage, DIRTY_KEY, JSON.stringify(left));
+        if (cur > 0) rawSet.call(localStorage, CURSOR_KEY, JSON.stringify({ uid, cur }));
+      } else if (push) await cloud.pushSettings(merged);
       if (touched.length) onSettingsApplied?.(touched);
       return touched.length > 0;
     } catch {
