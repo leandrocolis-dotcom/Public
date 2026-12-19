@@ -10,7 +10,8 @@ import { barsKey, getBars, peekBars, seriesAnywhere } from "./bars-hub.js";
 import { alpha, pal } from "./theme.js";
 import { savePrefs, state } from "./state.js";
 import { bindChartFull } from "./chart-full.js";
-import { INDICATORS, TOOLS, addDrawing, bollinger, drawingsFor, indOn, rsi, rsiLine, shortLab, smaOf, taPlugin } from "./chart-ta.js"; // prettier-ignore
+import { INDICATORS, TOOLS, addDrawing, bollinger, drawingsFor, indOn, rsi, rsiLine, shortLab, smaOf, taPlugin, vwapDay } from "./chart-ta.js"; // prettier-ignore
+import { ema } from "./ta.js";
 import { it, nameTip } from "./info-tips.js";
 import { CMP_COLORS, CMP_MAX, addCmp, buildCompare, cmpList, commonStart, rebaseAt, withCmp } from "./compare.js"; // prettier-ignore
 import { mkt } from "./market.js";
@@ -28,12 +29,17 @@ import { aggregate, barsToCandles, candlePlugin, candleTip, candleTone, dailyCan
 
 // 1min: o dia em barras de 1 min (day trade); 1D (janela padrão ao abrir, pedido do usuário em 09/12/2026) e 5D: barras de 5 min (intraday), com o
 // último preço ao vivo; o resto: fechamentos diários
-export const INTRA = { "1min": 1, "1h": 1, "5h": 1, "1D": 1, "5D": 5 };
+export const INTRA = { "1min": 1, "1h": 1, "5h": 1, "15min": 5, "1D": 1, "5D": 5 };
+// 15min (19/12/2026, pedido do usuário): sempre velas de 15 min, montadas das barras de 5 min dos últimos 5 pregões
+// (a EMA50 já começa aquecida no dia de hoje); abre nas últimas velas que cabem, a pinça mostra o resto
+export const FIXED_SPAN = { "15min": 900 };
 // 1h e 5h (15/12/2026, pedido do usuário: ver só os últimos momentos): barras de 1 min das últimas N horas
 export const HOURS = { "1h": 1, "5h": 5 };
 const ONE_MIN = (w) => w === "1min" || !!HOURS[w];
+// janelas de vela fixa que abrem nas últimas velas que cabem (px por vela)
+const FIT_SLOT = { "1min": 6, "15min": 8 };
 export const DEFAULT_WIN = "1D";
-export const WINDOWS = [["1min", 1], ["1h", 0], ["5h", 0], ["1D", 1], ["5D", 5], ["1M", 21], ["3M", 63], ["6M", 126], ["1A", 252], ["2A", 504], ["5A", 1260]]; // prettier-ignore
+export const WINDOWS = [["1min", 1], ["1h", 0], ["5h", 0], ["15min", 0], ["1D", 1], ["5D", 5], ["1M", 21], ["3M", 63], ["6M", 126], ["1A", 252], ["2A", 504], ["5A", 1260]]; // prettier-ignore
 let current = null; // painel aberto agora (ignora respostas de um painel já fechado)
 let bound = false;
 let tick = null; // atualização automática do 1D/5D enquanto o painel está aberto
@@ -107,8 +113,8 @@ export function windowReturns(close, live = null) {
   const last = Number.isFinite(live?.p) && live.p > 0 ? live.p : c.at(-1);
   const out = {};
   for (const [l, n] of WINDOWS) {
-    if (HOURS[l])
-      out[l] = null; // medida no gráfico (barras de 1 min), não nos fechamentos diários
+    if (HOURS[l] || FIXED_SPAN[l])
+      out[l] = null; // medida no gráfico (barras intraday), não nos fechamentos diários
     else if ((l === "1D" || l === "1min") && live?.p > 0 && live?.pc > 0)
       out[l] = live.p / live.pc - 1;
     else {
@@ -676,9 +682,11 @@ function winBars(sym, win, now) {
   const own = peekBars(key);
   const fresh = own && now < own.exp ? own.data?.series?.[sym] : null;
   const ser = fresh ?? seriesAnywhere(sym, win, now);
-  if (!ser || (!fresh && own && !own.loading))
+  // só busca de novo sem entrada ou com ela vencida: resposta válida SEM o ativo esperava a próxima busca, mas
+  // pedia de novo na hora e o redesenho chamava outra busca sem fim (página travada, QA 19/12/2026)
+  if (!ser && (!own || (now >= own.exp && !own.loading)))
     getBars(key, { bg: true })
-      .then(() => current?.sym === sym && paintIfrWins())
+      .then(() => current?.sym === sym && peekBars(key)?.data?.series?.[sym] && paintIfrWins())
       .catch(() => {});
   return ser ?? own?.data?.series?.[sym] ?? null;
 }
@@ -1119,12 +1127,16 @@ function intraCandles(j, s, win, all = false, sel = null) {
   if (s.live) cd = withLiveBar(cd, { p: s.close.at(-1), t: s.t.at(-1), s: s.sess?.at(-1) }, step, gmt); // prettier-ignore
   cd = markForming(cd, step, now);
   let span = step;
-  if (win !== "1min" || all || sel?.length) {
+  const fixed = FIXED_SPAN[win];
+  if (fixed && !all && !sel?.length) {
+    span = fixed;
+    cd = markForming(aggregate(cd, fixed, gmt, anchor), fixed, now);
+  } else if (win !== "1min" || all || sel?.length) {
     // 1min com "↺ Tudo" ou uma sessão inteira: não cabe em 1 min; o tempo da vela sobe como nas outras janelas.
     // Com sessão escolhida, conta só as velas dela (são as que ficam na tela)
     const vis = (c) =>
       sel?.length ? c.s.filter((x) => sel.includes(nightToPost(x))).length : c.t.length;
-    const opts = [...new Set([step, 300, 900, 1800, 3600, 7200, 14400])].map((sp) => [sp, vis(sp === step ? cd : aggregate(cd, sp, gmt, anchor))]); // prettier-ignore
+    const opts = [...new Set([step, 300, 900, 1800, 3600, 7200, 14400])].filter((sp) => sp >= (fixed ?? 0)).map((sp) => [sp, vis(sp === step ? cd : aggregate(cd, sp, gmt, anchor))]); // prettier-ignore
     span = pickFrame(opts, plotWidth(), MIN_SLOT);
     if (span !== step) cd = markForming(aggregate(cd, span, gmt, anchor), span, now);
   }
@@ -1220,10 +1232,11 @@ const refLabel = (win) =>
   INTRA[win] === 1 && !HOURS[win] ? "Fechamento anterior" : "Início da janela";
 
 function drawIntra(sym, j, win) {
+  const full = j; // barras inteiras (a VWAP do dia começa no início do dia, não no início da janela)
   if (HOURS[win]) j = lastHours(j, HOURS[win]);
   const s = intradaySeries(j, INTRA[win], chartQuote(sym));
-  if (s && HOURS[win]) {
-    s.ref = s.close[0]; // rentabilidade da janela = desde o início das N horas
+  if (s && (HOURS[win] || FIXED_SPAN[win])) {
+    if (HOURS[win]) s.ref = s.close[0]; // rentabilidade da janela = desde o início das N horas
     const r = s.close.at(-1) / s.ref - 1;
     const el = document.querySelector(`#drawerBody [data-ap-ret="${win}"]`);
     if (el && Number.isFinite(r)) {
@@ -1236,9 +1249,9 @@ function drawIntra(sym, j, win) {
     if (note) note.textContent = `Sem barras intraday de ${sym} agora. Tente de novo em instantes.`;
     return;
   }
-  const all = win === "1min" && zoom?.win === win && !!zoom.all;
+  const all = !!FIT_SLOT[win] && zoom?.win === win && !!zoom.all;
   const sel = zoom?.win === win && zoom.sess?.length ? zoom.sess : null;
-  const k = candleOn() ? intraCandles(j, s, win, all, sel) : null;
+  const k = candleOn() || FIXED_SPAN[win] ? intraCandles(j, s, win, all, sel) : null;
   frameZoom(win, k ? `i${k.span}` : "line");
   // série do gráfico: a linha (barras + preço ao vivo) ou as velas
   const v = k ? { labels: k.labels, close: k.c, sess: k.s, t: k.rsiT } : s;
@@ -1254,10 +1267,13 @@ function drawIntra(sym, j, win) {
     if (sp) zoom = { ...zoom, ...sp, n: v.close.length };
   }
   const n = v.close.length;
-  if (k && win === "1min" && !all && (zoom?.win !== win || (zoom.fit && !zoom.sess?.length))) {
+  if (k && FIT_SLOT[win] && !all && (zoom?.win !== win || (zoom.fit && !zoom.sess?.length))) {
     // 1min em velas: as últimas que cabem com 6 px (o dia inteiro de 1 min não cabe na tela), refeito a cada
     // redesenho e quando a largura muda; "↺ Tudo" agrupa para caber e a pinça vale até trocar de janela
-    const fit = Math.max(1, Math.floor(plotWidth() / ONE_MIN_SLOT));
+    const fit = Math.max(
+      1,
+      Math.floor(plotWidth() / (win === "1min" ? ONE_MIN_SLOT : FIT_SLOT[win])),
+    );
     zoom = {
       win,
       min: Math.max(0, n - fit),
@@ -1285,6 +1301,9 @@ function drawIntra(sym, j, win) {
         segment: s.sess ? { borderColor: (x) => (pick() && !pick().includes(nightToPost(s.sess[x.p1DataIndex])) ? fade(base(x.p1DataIndex)) : EXT_COLOR(s.sess[x.p1DataIndex])), borderDash: (x) => (s.sess[x.p1DataIndex] !== "reg" ? [3, 2] : undefined) } : undefined },
       { label: refLabel(win), data: v.close.map(() => s.ref), borderColor: pal().text, borderWidth: 1, borderDash: [4, 4], pointRadius: 0 },
       ...bandSets(s.close, 0, sampled),
+      ...maSets(v.close),
+      ...emaSets(v.close),
+      ...vwapSets(full, s, sampled),
       ...(cs ? cs.extra : []),
     ] }, // prettier-ignore
       plugins: [
@@ -1314,14 +1333,15 @@ function drawIntra(sym, j, win) {
   if (z) applyZoom({ min: z.min, max: z.max });
   paintSess(list, rets);
   pinch();
-  paintLegend([[refLabel(win), pal().text, null, null, true]]);
+  const emaTf = `${(k ? k.span : ONE_MIN(win) ? 60 : 300) / 60} min`;
+  paintLegend([[refLabel(win), pal().text, null, null, true], ...maLegend(emaTf), ...emaLegend(emaTf), ...vwapLegend(full, s)]); // prettier-ignore
   paintLive(sym, s.labels.at(-1));
   if (INTRA[win] === 1 && s.close?.length) paintPrice(sym, s.close.at(-1), s.ref);
   if (note) {
     const open = state.live?.market_state === "REGULAR";
-    const bars = k ? `Velas de ${k.span / 60} min${k.span !== k.step ? ` (barras de ${k.step / 60} min agrupadas para caber na tela; IFR e Bollinger no fechamento de cada vela)` : ""}` : `Barras de ${ONE_MIN(win) ? "1 min" : "5 min"}${HOURS[win] ? ` · últimas ${HOURS[win]} h` : ""}`; // prettier-ignore
+    const bars = k ? `Velas de ${k.span / 60} min${k.span !== k.step ? ` (barras de ${k.step / 60} min agrupadas${FIXED_SPAN[win] && k.span === FIXED_SPAN[win] ? "" : " para caber na tela"}; IFR e Bollinger de ${k.step / 60} min no fechamento de cada vela)` : ""}` : `Barras de ${ONE_MIN(win) ? "1 min" : "5 min"}${HOURS[win] ? ` · últimas ${HOURS[win]} h` : ""}`; // prettier-ignore
     const ext = s.sess?.some((x) => x !== "reg") ? (k ? " · pré e pós-mercado mais claros" : ` · pré-mercado em azul, pós em violeta (tracejado)`) + (INTRA[win] === 1 ? ", desde o pós da véspera" : "") + (j.est ? ` · fora do pregão o índice é estimado pelo futuro (${j.est})` : "") + (j.nightEst ? ` · noite (20h–4h) pelos negócios noturnos vistos pelo app${j.nightFut ? `, caminho entre eles estimado pelo futuro (${j.nightFut})` : ""}` : "") : ""; // prettier-ignore
-    note.textContent = `${bars}${ext}${win === "5D" ? ` (${s.days} pregões)` : ""}${s.live ? " + preço ao vivo" : ""}${k?.prov?.at(-1) ? " · última vela em formação (vazada)" : ""}${open ? (ONE_MIN(win) ? " · atualiza a cada 15 s" : " · atualiza a cada minuto") : ""}. Horário da bolsa.`; // prettier-ignore
+    note.textContent = `${bars}${ext}${win === "5D" || FIXED_SPAN[win] ? ` (${s.days} pregões)` : ""}${emaNote(emaTf)}${vwapNote(full, s)}${s.live ? " + preço ao vivo" : ""}${k?.prov?.at(-1) ? " · última vela em formação (vazada)" : ""}${open ? (ONE_MIN(win) ? " · atualiza a cada 15 s" : " · atualiza a cada minuto") : ""}. Horário da bolsa.`; // prettier-ignore
   }
 }
 
@@ -1335,6 +1355,57 @@ function bandSets(c, from, cut = (a) => a.slice(from)) {
     { label: "Bollinger inf.", data: cut(b.dn), borderColor: `${col}88`, borderWidth: 1, borderDash: [4, 4], pointRadius: 0, fill: "-1", backgroundColor: `${col}14` },
   ]; // prettier-ignore
 }
+
+/**
+ * EMA 20 e 50 (se ligadas) na série do gráfico: no intraday, nas velas mostradas (ou nas barras da linha); no
+ * diário, nos fechamentos diários lidos no fechamento de cada vela semanal/mensal (`cut`), como as MMs.
+ * Semente = média simples das n primeiras, alfa = 2/(n+1) (`ema` de ta.js, a mesma do MACD).
+ */
+const EMAS = [["ema20", 20, "#ec4899"], ["ema50", 50, "#06b6d4"]]; // prettier-ignore
+function emaSets(c, cut = (a) => a) {
+  const on = indOn(state.prefs);
+  return EMAS.filter(([k]) => on[k]).map(([, n, color]) => ({ label: `EMA${n}`, data: cut(ema(c, n)), borderColor: color, borderWidth: 1.2, pointRadius: 0 })); // prettier-ignore
+}
+const emaLegend = (tf = null) =>
+  EMAS.filter(([k]) => indOn(state.prefs)[k]).map(([, n, color]) => [`EMA${n}${tf ? ` (${tf})` : ""}`, color]); // prettier-ignore
+const emaNote = (tf) =>
+  emaLegend().length || maLegend().length ? ` · médias nas velas/barras de ${tf}` : "";
+
+// MM20/50/200 também no intraday (19/12/2026: toda opção do menu Análise técnica aparece/some em qualquer janela)
+const MAS = () => [["ma20", 20, TOUCH], ["ma50", 50, pal().info], ["ma200", 200, pal().wait]]; // prettier-ignore
+function maSets(c) {
+  const on = indOn(state.prefs);
+  return MAS().filter(([k]) => on[k]).map(([, n, color]) => ({ label: `MM${n}`, data: smaOf(c, n), borderColor: color, borderWidth: 1.1, pointRadius: 0 })); // prettier-ignore
+}
+const maLegend = (tf = null) =>
+  MAS().filter(([k]) => indOn(state.prefs)[k]).map(([, n, color]) => [`MM${n}${tf ? ` (${tf})` : ""}`, color]); // prettier-ignore
+
+/**
+ * VWAP do dia nas barras do gráfico (1 ou 5 min, com volume), lida no fechamento de cada vela (`cut`); o ponto ao
+ * vivo repete a última. Reinicia a cada dia de NY (pré + pregão + pós). Sem volume na fonte (índice, futuro
+ * estimado): não desenha.
+ */
+const VWAP_COLOR = "#f97316";
+function vwapOf(j, s) {
+  const b = j?.bars;
+  if (!indOn(state.prefs).vwap || !b?.v || !s?.t?.length) return null;
+  const gmt = j.gmtoffset ?? 0;
+  // conta em TODAS as barras baixadas (dia inteiro, também o pré e o pregão de ontem antes do pós mostrado no 1D
+  // e o começo do dia antes das janelas 1h/5h) e lida pelo horário de cada ponto da série
+  const all = vwapDay(b.t, b.h, b.l, b.c, b.v, (t) => Math.floor((t + gmt) / 86400));
+  const at = new Map(b.t.map((t, i) => [t, all[i]]));
+  const vw = s.t.map((t) => at.get(t) ?? null);
+  if (s.live && vw.length > 1 && vw.at(-1) == null) vw[vw.length - 1] = vw.at(-2); // ponto ao vivo
+  return vw.some((x) => x != null) ? vw : null;
+}
+function vwapSets(j, s, cut) {
+  const vw = vwapOf(j, s);
+  return vw ? [{ label: "VWAP", data: cut(vw), borderColor: VWAP_COLOR, borderWidth: 1.3, borderDash: [6, 3], pointRadius: 0 }] : []; // prettier-ignore
+}
+const vwapLegend = (j, s) =>
+  vwapOf(j, s) ? [["VWAP (do dia)", VWAP_COLOR, null, null, true]] : [];
+const vwapNote = (j, s) =>
+  !indOn(state.prefs).vwap ? "" : vwapOf(j, s) ? " · VWAP do dia (pré + pregão + pós), reinicia a cada dia" : " · VWAP indisponível (fonte sem volume)"; // prettier-ignore
 
 /** Série diária com o último preço (pré/pós/noite) como ponto de hoje, se mais novo que o último fechamento. Pura. */
 export function withLatestDay(data, q) {
@@ -1550,6 +1621,7 @@ function draw(sym, raw, win, extra) {
       { label: sym, data: close, borderColor: p.text, borderWidth: 1.6, pointRadius: 0 },
       ...MA.filter((m) => on[m.k]).map((m) => ({ label: `MM${m.len}`, data: m.s, borderColor: m.color, borderWidth: 1.1, pointRadius: 0 })),
       ...bandSets(c, from),
+      ...emaSets(c, (a) => a.slice(from)),
       ...(extra?.avg ? [{ label: "Preço médio", data: close.map(() => extra.avg), borderColor: p.sell, borderWidth: 1, borderDash: [4, 4], pointRadius: 0 }] : []),
     ] }, // prettier-ignore
       plugins: [taFor(sym, "d", labels, close, close[0], close.at(-1) < 10 ? 4 : 2)],
@@ -1573,12 +1645,13 @@ function draw(sym, raw, win, extra) {
   paintLegend([
     ...(on.ma50 ? [["MM50", p.info, "ma50", { sym, price, ma50, ma200 }]] : []),
     ...(on.ma200 ? [["MM200", p.wait, "ma200", { sym, price, ma50, ma200 }]] : []),
+    ...emaLegend(),
     ...(extra?.avg ? [["Preço médio", p.sell, null, null, true]] : []),
   ]);
   paintLive(sym, data.dates.at(-1));
   const note = document.getElementById("apNote");
   if (note)
-    note.textContent = `${c.length - from} pregões${c.length < n ? ` (histórico disponível: ${c.length})` : ""}${candleOn() ? " · velas indisponíveis para este ativo (sem abertura/máxima/mínima na fonte)" : ""}. Rentabilidade da janela = último preço ÷ preço no início.`; // prettier-ignore
+    note.textContent = `${c.length - from} pregões${c.length < n ? ` (histórico disponível: ${c.length})` : ""}${candleOn() ? " · velas indisponíveis para este ativo (sem abertura/máxima/mínima na fonte)" : ""}. Rentabilidade da janela = último preço ÷ preço no início.${indOn(state.prefs).vwap ? " VWAP só nas janelas intraday (1min a 5D)." : ""}`; // prettier-ignore
 }
 
 /** Janelas diárias em velas (diárias, ou semanais quando as diárias não cabem na tela). */
@@ -1605,6 +1678,7 @@ function drawDayCandles(sym, k, win, n, extra) {
       cs.main,
       ...MA.filter((m) => on[m.k]).map((m) => ({ label: `MM${m.len}`, data: m.s, borderColor: m.color, borderWidth: 1.1, pointRadius: 0 })),
       ...bandSets(c, k.from, k.at),
+      ...emaSets(c, k.at),
       ...(extra?.avg ? [{ label: "Preço médio", data: k.c.map(() => extra.avg), borderColor: p.sell, borderWidth: 1, borderDash: [4, 4], pointRadius: 0 }] : []),
       ...cs.extra,
     ] }, // prettier-ignore
@@ -1631,13 +1705,14 @@ function drawDayCandles(sym, k, win, n, extra) {
   paintLegend([
     ...(on.ma50 ? [["MM50", p.info, "ma50", { sym, price, ma50, ma200 }]] : []),
     ...(on.ma200 ? [["MM200", p.wait, "ma200", { sym, price, ma50, ma200 }]] : []),
+    ...emaLegend(),
     ...(extra?.avg ? [["Preço médio", p.sell, null, null, true]] : []),
   ]);
   paintLive(sym, k.dc.dates.at(-1));
   const days = c.length - k.from;
   const note = document.getElementById("apNote");
   if (note)
-    note.textContent = `${k.weekly ? `${k.c.length} velas ${k.tf === "w" ? "semanais" : "mensais"} (${days} pregões; as diárias não cabem na tela; médias, Bollinger e IFR diários no último pregão de cada ${k.tf === "w" ? "semana" : "mês"})` : `${days} velas diárias`}${c.length < n ? ` (histórico disponível: ${c.length})` : ""}${k.prov.at(-1) ? " · vela de hoje em formação (vazada)" : ""}. Rentabilidade da janela = último preço ÷ preço no início.`; // prettier-ignore
+    note.textContent = `${k.weekly ? `${k.c.length} velas ${k.tf === "w" ? "semanais" : "mensais"} (${days} pregões; as diárias não cabem na tela; médias, Bollinger e IFR diários no último pregão de cada ${k.tf === "w" ? "semana" : "mês"})` : `${days} velas diárias`}${c.length < n ? ` (histórico disponível: ${c.length})` : ""}${k.prov.at(-1) ? " · vela de hoje em formação (vazada)" : ""}. Rentabilidade da janela = último preço ÷ preço no início.${indOn(state.prefs).vwap ? " VWAP só nas janelas intraday (1min a 5D)." : ""}`; // prettier-ignore
 }
 
 /** 5 anos com abertura/máxima/mínima (velas diárias), uma vez por ativo; null se a fonte não der. */
