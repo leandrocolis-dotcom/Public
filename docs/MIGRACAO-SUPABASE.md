@@ -12,7 +12,8 @@ Regra: o projeto antigo fica INTACTO até cada app ser trocado e conferido; só 
 | 2 | Viagem Europa | ✅ nada a migrar: o app já usa o `cfp-app` (`travel_*`); as tabelas antigas (`cities`, `trip_days`, `tickets`…) e as de finanças antigas (`profiles`, `portfolios`, `assets`…) estão paradas desde ago/2026, ficam só no backup |
 | 3a | Vida360: ESTRUTURA no `cfp-app` (29 tabelas, restrições, índices, RLS, 7 funções, 5 gatilhos, permissões) | ✅ 19/12/2026, idêntica (hash do catálogo igual nos dois projetos; o gatilho `vw_handle_new_user` em `auth.users` fica para a virada, senão cria perfil em todo cadastro dos outros apps) |
 | 4a | Pêndulo: ESTRUTURA no `cfp-app` (28 tabelas, 30 funções com a URL interna do `btg-build` já no `cfp-app`, 5 gatilhos, permissões iguais) + `pendulo_btg_error_codes` (15 linhas) + bucket `pendulo-pub` | ✅ 19/12/2026, idêntica (só faltam 2 linhas de comentário em 2 funções) |
-| 3b/4b | DADOS (cópia com IDs trocados), Edge Functions, segredos, pg_cron, troca nos apps | ⏳ na virada de cada app (cópia de dados antes da virada ficaria velha) |
+| 3c | Edge Functions no `cfp-app` (as 10: vw-admin, vw-push-test, vw-extra-push, vw-med-push, v360-health-bridge, btg-build, btg-fire, custody-fire, quotes-feed, push), `verify_jwt` igual ao antigo | ✅ 19/12/2026, paradas (nenhum cron nem app aponta para elas) |
+| 3b/4b | DADOS (cópia com IDs trocados), segredos, pg_cron, troca nos apps | ⏳ na virada de cada app (cópia de dados antes da virada ficaria velha) |
 
 Mapa de usuários também no `cfp-app`: `migracao_20261219.user_map` (esquema sem acesso de anon/authenticated).
 
@@ -61,7 +62,7 @@ Rodar no Mac (Terminal). `OLD` e `NEW` = connection strings de Project Settings 
    ```
    Conferir: `select count(*)` de cada tabela = origem; nenhuma linha com `user_id` fora de `auth.users`.
 3. Segredos das Edge Functions: recadastrar no `cfp-app` (Edge Functions › Secrets) com os mesmos nomes.
-4. Publicar as Edge Functions no `cfp-app` (mesmo código; `verify_jwt` igual ao antigo) e recriar as tarefas do pg_cron com a URL nova (comandos em `bkp_merge_20261219._cron`; os que levam chave no cabeçalho usam a chave do `cfp-app`).
+4. Edge Functions já publicadas (19/12/2026; se o código mudar até a virada, publicar de novo) e recriar as tarefas do pg_cron com a URL nova (comandos em `bkp_merge_20261219._cron`; os que levam chave no cabeçalho usam a chave do `cfp-app`).
 5. Trocar no app a URL/chave pública (`iufliktjawnfawerwvtg` → `obgphnzxdwfxidssigsd`) e as variáveis na Vercel; publicar; conferir login, leitura, gravação e um push.
 6. Desligar no projeto antigo SÓ as tarefas pg_cron daquele app (evita push duplicado). Não apagar nada.
 
