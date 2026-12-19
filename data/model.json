@@ -1592,94 +1592,94 @@
  "degraded": [],
  "preview": {
   "dec:buy-part:buy": {
-   "n": 102,
-   "raw": 1358,
-   "score": 0.5004
+   "n": 83,
+   "raw": 567,
+   "score": 0.4799
   },
   "level:res:buy": {
-   "n": 162,
-   "raw": 503,
-   "score": 0.4234
+   "n": 99,
+   "raw": 188,
+   "score": 0.4311
   },
   "dec:buy:buy": {
-   "n": 89,
-   "raw": 1379,
-   "score": 0.4551
+   "n": 55,
+   "raw": 438,
+   "score": 0.4008
   },
   "level:sup:wait": {
-   "n": 241,
-   "raw": 2291,
-   "score": 0.7648
+   "n": 205,
+   "raw": 723,
+   "score": 0.7703
   },
   "level:stop:sell": {
-   "n": 186,
-   "raw": 1094,
-   "score": 0.4602
+   "n": 134,
+   "raw": 367,
+   "score": 0.3949
   },
   "dec:wait:wait": {
-   "n": 102,
-   "raw": 1325,
-   "score": 0.8093
+   "n": 75,
+   "raw": 447,
+   "score": 0.7679
   },
   "level:res:wait": {
-   "n": 243,
-   "raw": 2294,
-   "score": 0.7929
+   "n": 212,
+   "raw": 768,
+   "score": 0.7668
   },
   "sig:pullback10:buy": {
-   "n": 207,
-   "raw": 1358,
-   "score": 0.4166
+   "n": 145,
+   "raw": 404,
+   "score": 0.4029
   },
   "sig:breakdown:sell": {
-   "n": 234,
-   "raw": 1242,
-   "score": 0.5061
+   "n": 146,
+   "raw": 379,
+   "score": 0.4578
   },
   "sig:lost200:sell": {
-   "n": 176,
-   "raw": 443,
-   "score": 0.5296
+   "n": 99,
+   "raw": 152,
+   "score": 0.5171
   },
   "dec:reduce:sell": {
-   "n": 110,
-   "raw": 1378,
-   "score": 0.479
+   "n": 71,
+   "raw": 436,
+   "score": 0.4559
   },
   "dec:sell:sell": {
-   "n": 78,
-   "raw": 1116,
-   "score": 0.5031
+   "n": 38,
+   "raw": 174,
+   "score": 0.48
   },
   "sig:stretched:sell": {
-   "n": 76,
-   "raw": 151,
-   "score": 0.4536
+   "n": 38,
+   "raw": 54,
+   "score": 0.4868
   },
   "sig:dip:buy": {
-   "n": 50,
-   "raw": 142,
-   "score": 0.4576
+   "n": 34,
+   "raw": 65,
+   "score": 0.4498
   },
   "sig:reversal:buy": {
-   "n": 102,
-   "raw": 326,
-   "score": 0.3487
+   "n": 54,
+   "raw": 101,
+   "score": 0.3806
   },
   "sig:rally_down:sell": {
-   "n": 195,
-   "raw": 587,
-   "score": 0.5018
+   "n": 112,
+   "raw": 169,
+   "score": 0.4271
   },
   "level:sup:buy": {
-   "n": 67,
-   "raw": 98,
-   "score": 0.4689
+   "n": 43,
+   "raw": 50,
+   "score": 0.4826
   },
   "level:res:sell": {
-   "n": 26,
-   "raw": 28,
-   "score": 0.4231
+   "n": 8,
+   "raw": 8,
+   "score": 0.5
   }
  },
  "backfill": {
@@ -1769,10 +1769,10 @@
  },
  "weightMethod": "correlação",
  "universe": {
-  "n": 145,
-  "held": 2,
-  "lists": 249,
-  "note": null
+  "n": 42,
+  "held": 0,
+  "lists": 0,
+  "note": "nuvem: pendulo_portfolio?select=holdings: HTTP 402"
  },
- "updatedAt": "2026-12-18T21:25:10.394Z"
+ "updatedAt": "2026-12-19T06:10:03.079Z"
 }

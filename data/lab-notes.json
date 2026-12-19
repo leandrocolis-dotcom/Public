@@ -1,6 +1,6 @@
 {
  "v": 1,
- "updated": "2026-12-18",
+ "updated": "2026-12-19",
  "n": 56,
  "from": "2026-09-30",
  "to": "2026-12-18",
@@ -30,7 +30,7 @@
    "id": "H4",
    "title": "Depois de um pregão forte, o mercado devolve até a abertura seguinte",
    "st": "up",
-   "now": "correlação pregão → fechamento-abertura seguinte -0.31 em 55 noites",
+   "now": "correlação pregão → fechamento-abertura seguinte -0.30 em 55 noites",
    "guide": "Depois de um pregão muito forte, segurar alavancado à noite tem viés contra: considere realizar parte."
   },
   {
@@ -44,7 +44,7 @@
    "id": "H6",
    "title": "No pós-mercado o pêndulo é menos confiável",
    "st": "up",
-   "now": "nota × SPY: 0.60 no pós contra 0.85 no pregão",
+   "now": "nota × SPY: 0.59 no pós contra 0.85 no pregão",
    "guide": "No pós, dê menos peso ao pêndulo: ele descola mais do preço."
   }
  ],

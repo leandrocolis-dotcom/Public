@@ -1,22 +1,22 @@
 # Estudo silencioso do IFR inteligente (modo sombra)
 
-Gerado em 2026-12-18 por `scripts/rsi-silent-study.mjs` (resumo em `data/rsi-silent-study.json`, registros em `data/rsi-silent-journal.json`). Não muda tela, aviso nem regra.
+Gerado em 2026-12-19 por `scripts/rsi-silent-study.mjs` (resumo em `data/rsi-silent-study.json`, registros em `data/rsi-silent-journal.json`). Não muda tela, aviso nem regra.
 
 ## Conclusão
 
 - **Nenhuma indicação passou** nos critérios registrados (excesso acima do custo e p corrigido < 0,05 no desenvolvimento E na validação). As indicações do IFR inteligente seguem como leitura, não como gatilho.
-- **Trava do preço** (compra virando "Aguardar: preço caindo agora"): 1325 compras bloqueadas; se tivesse comprado mesmo assim, excesso em 30 min 0,054% e em 60 min 0,053% (negativo = a trava evitou perda).
-- **Comprar com o preço caindo** (sinais de compra sem a trava, todas as sessões, 30 min): incoerentes 523 com excesso médio 0,044% × coerentes 6005 com −0,014%.
-- **Instabilidade**: o "O que fazer" troca 41,2 vezes por ativo por pregão (pré 14,2, pregão 19,4, pós 7,6); cada indicação dura em mediana 15 min e 44% duram 10 min ou menos.
-- **Atraso — Entrada ✅: sim**: 42% chegam tarde (o preço já tinha subido ≥ 1 ATR nos 30 min antes); em 120 min a maior alta média é 3,27 ATR e a maior queda 4,23 ATR.
-- **Atraso — O que fazer sem a trava: Bom ponto de entrada**: 42% chegam tarde (o preço já tinha subido ≥ 1 ATR nos 30 min antes); em 120 min a maior alta média é 3,50 ATR e a maior queda 4,61 ATR.
+- **Trava do preço** (compra virando "Aguardar: preço caindo agora"): 1432 compras bloqueadas; se tivesse comprado mesmo assim, excesso em 30 min 0,061% e em 60 min 0,065% (negativo = a trava evitou perda).
+- **Comprar com o preço caindo** (sinais de compra sem a trava, todas as sessões, 30 min): incoerentes 526 com excesso médio 0,043% × coerentes 6195 com −0,012%.
+- **Instabilidade**: o "O que fazer" troca 41,4 vezes por ativo por pregão (pré 14,2, pregão 19,5, pós 7,7); cada indicação dura em mediana 15 min e 44% duram 10 min ou menos.
+- **Atraso — Entrada ✅: sim**: 42% chegam tarde (o preço já tinha subido ≥ 1 ATR nos 30 min antes); em 120 min a maior alta média é 3,28 ATR e a maior queda 4,19 ATR.
+- **Atraso — O que fazer sem a trava: Bom ponto de entrada**: 42% chegam tarde (o preço já tinha subido ≥ 1 ATR nos 30 min antes); em 120 min a maior alta média é 3,49 ATR e a maior queda 4,53 ATR.
 - **Atraso — O que fazer sem a trava: Comprar: alta confirmada**: 32% chegam tarde (o preço já tinha subido ≥ 1 ATR nos 30 min antes); em 120 min a maior alta média é 3,09 ATR e a maior queda 3,40 ATR.
 - Custo de ida e volta usado: 0,193% (BTG, ordem de US$ 10.000; no pré/pós o spread real é maior).
 
 ## Dados e regras
 
-- Fonte: Yahoo Finance v8/chart (interval=5m, includePrePost=true, range=10d nesta rodada). Período 2026-09-23 a 2026-12-17 (60 pregões completos, com pré e pós); validação de 2026-11-18 em diante.
-- Ativos (20): AAPL, AMD, AMZN, ARKK, GLD, IWM, META, MSFT, NVDA, QQQ, SMH, SOXL, SPY, SQQQ, TLT, TQQQ, TSLA, XLE, XLF, XLK. Registros (barras em que algo mudou na tela): 60357. Testes (Bonferroni): 870.
+- Fonte: Yahoo Finance v8/chart (interval=5m, includePrePost=true, range=10d nesta rodada). Período 2026-09-23 a 2026-12-18 (61 pregões completos, com pré e pós); validação de 2026-11-18 em diante.
+- Ativos (20): AAPL, AMD, AMZN, ARKK, GLD, IWM, META, MSFT, NVDA, QQQ, SMH, SOXL, SPY, SQQQ, TLT, TQQQ, TSLA, XLE, XLF, XLK. Registros (barras em que algo mudou na tela): 61842. Testes (Bonferroni): 875.
 - A tela é refeita barra a barra com o motor do app (rsiFramesOf com pré/pós fora do pregão, rsiRead, máquina de estados, ✅, divergência, screenTodo com e sem a trava do preço), sem olhar o futuro. Regras completas no cabeçalho do script, registradas antes de rodar.
 
 ## Por variável (todas as sessões)
@@ -25,153 +25,153 @@ Excesso = retorno na direção da indicação menos o retorno médio de todas as
 
 | Indicação | Dir. | n | 15 min | 30 min | 60 min | 120 min | Até 20h | Acerto 60 min | p Bonf. 60 min (validação) | Veredito |
 |---|---|---|---|---|---|---|---|---|---|---|
-| Composto: 25 a 50 | ↑ | 7834 | −0,011% | −0,017% | −0,028% | −0,033% | −0,222% | 47% | 1,000 | reprovado |
-| Composto: −25 a 25 | info | 39122 | 0,002% | 0,006% | 0,004% | 0,001% | −0,073% | 48% | – | info |
-| Composto: −50 a −25 | ↓ | 6324 | 0,017% | 0,034% | 0,042% | 0,072% | 0,153% | 53% | 1,000 | reprovado |
-| Composto: ≤ −50 | ↓ | 3080 | −0,013% | 0,011% | 0,003% | 0,065% | 0,059% | 51% | 1,000 | reprovado |
-| Composto: ≥ 50 | ↑ | 3997 | 0,007% | 0,026% | 0,010% | 0,029% | 0,061% | 47% | 1,000 | reprovado |
-| Correção: 30–50 | contra/a favor do lado | 3840 | −0,038% | −0,068% | −0,077% | −0,064% | −0,017% | 46% | 1,000 | reprovado |
-| Correção: 50–70 | contra/a favor do lado | 107 | −0,066% | −0,025% | −0,074% | −0,100% | 0,147% | 48% | 1,000 | reprovado |
-| Correção: < 30 | contra/a favor do lado | 56410 | 0,001% | −0,004% | −0,002% | 0,006% | 0,106% | 51% | 1,000 | reprovado |
-| Entrada ✅: sim | ↑ | 4620 | −0,012% | −0,018% | −0,033% | −0,051% | −0,102% | 46% | 1,000 | reprovado |
-| Exaustão: 30–50 | contra/a favor do lado | 3495 | 0,022% | 0,045% | 0,060% | 0,067% | 0,158% | 52% | 1,000 | reprovado |
-| Exaustão: 50–70 | contra/a favor do lado | 119 | 0,027% | −0,031% | 0,028% | 0,002% | −0,132% | 45% | 1,000 | reprovado |
-| Exaustão: < 30 | contra/a favor do lado | 56742 | 0,002% | −0,002% | 0,005% | 0,010% | 0,109% | 51% | 1,000 | reprovado |
-| Divergência hot: sim | ↑ | 3888 | −0,001% | −0,005% | −0,046% | −0,023% | −0,137% | 47% | 1,000 | reprovado |
-| Momento: 25 a 50 | ↑ | 11895 | −0,012% | −0,013% | −0,009% | −0,008% | −0,096% | 46% | 1,000 | reprovado |
-| Momento: −25 a 25 | info | 29478 | 0,001% | 0,001% | 0,006% | 0,017% | −0,126% | 48% | – | info |
-| Momento: −50 a −25 | ↓ | 9379 | −0,013% | −0,012% | 0,001% | 0,021% | 0,098% | 50% | 1,000 | reprovado |
-| Momento: ≤ −50 | ↓ | 4110 | −0,031% | −0,039% | −0,035% | −0,011% | 0,108% | 49% | 1,000 | reprovado |
-| Momento: ≥ 50 | ↑ | 5495 | −0,035% | −0,029% | −0,076% | −0,054% | −0,035% | 44% | 1,000 | reprovado |
-| Tendência: 25 a 50 | ↑ | 4822 | 0,006% | −0,009% | −0,011% | −0,005% | −0,107% | 48% | 1,000 | reprovado |
-| Tendência: −25 a 25 | info | 32427 | −0,001% | 0,007% | 0,002% | −0,003% | −0,044% | 48% | – | info |
-| Tendência: −50 a −25 | ↓ | 3313 | 0,009% | −0,003% | 0,001% | −0,005% | 0,098% | 52% | 1,000 | reprovado |
-| Tendência: ≤ −50 | ↓ | 9364 | 0,012% | 0,033% | 0,045% | 0,065% | 0,159% | 53% | 1,000 | reprovado |
-| Tendência: ≥ 50 | ↑ | 10431 | 0,002% | 0,003% | 0,010% | 0,007% | −0,014% | 47% | 1,000 | reprovado |
-| Estado: Atenção | info | 2845 | −0,004% | 0,001% | −0,009% | 0,007% | −0,031% | 47% | – | info |
-| Estado: Correção | contra/a favor do lado | 3567 | 0,013% | 0,011% | 0,032% | 0,040% | 0,103% | 52% | 1,000 | reprovado |
-| Estado: Deterioração | contra/a favor do lado | 3939 | 0,004% | −0,011% | −0,011% | 0,028% | 0,153% | 51% | 1,000 | reprovado |
-| Estado: Normal | info | 10060 | 0,003% | 0,002% | −0,008% | −0,012% | −0,106% | 48% | – | info |
-| Estado: Normalização | contra/a favor do lado | 9657 | 0,012% | 0,004% | −0,015% | −0,014% | 0,109% | 50% | 1,000 | reprovado |
-| Estado: Recuperação | contra/a favor do lado | 1731 | −0,025% | −0,023% | −0,019% | −0,012% | 0,011% | 46% | 1,000 | reprovado |
-| Estado: Retomada | contra/a favor do lado | 4113 | 0,002% | −0,019% | −0,033% | −0,068% | −0,137% | 46% | 1,000 | reprovado |
-| Estado: Possível reversão | contra/a favor do lado | 1227 | −0,001% | −0,005% | −0,005% | −0,017% | 0,012% | 52% | 1,000 | reprovado |
-| O que fazer sem a trava: Aguardar | info | 5488 | −0,002% | 0,006% | 0,002% | −0,021% | −0,176% | 47% | – | info |
-| O que fazer sem a trava: Aguardar o recuo | info | 1719 | −0,003% | 0,014% | 0,006% | −0,022% | 0,024% | 50% | – | info |
-| O que fazer sem a trava: Bom ponto de entrada | ↑ | 2469 | −0,014% | −0,028% | −0,052% | −0,054% | −0,114% | 45% | 1,000 | reprovado |
-| O que fazer sem a trava: Comprar no recuo | ↑ | 740 | 0,000% | −0,009% | −0,027% | −0,004% | 0,155% | 45% | 1,000 | reprovado |
-| O que fazer sem a trava: Comprar: alta confirmada | ↑ | 4115 | −0,008% | 0,004% | −0,013% | 0,013% | 0,062% | 48% | 1,000 | reprovado |
-| O que fazer sem a trava: Entrar ou recompor | ↑ | 1505 | −0,024% | −0,014% | 0,001% | 0,014% | 0,065% | 46% | 1,000 | reprovado |
-| O que fazer sem a trava: Manter | info | 11911 | −0,005% | −0,011% | 0,014% | 0,010% | −0,120% | 48% | – | info |
-| O que fazer sem a trava: Não comprar | info | 8996 | 0,004% | 0,018% | 0,003% | 0,001% | −0,100% | 48% | – | info |
-| O que fazer sem a trava: Não comprar agora | info | 1989 | −0,023% | −0,021% | −0,031% | −0,044% | 0,012% | 47% | – | info |
-| O que fazer sem a trava: Reduzir no repique | ↓ | 2408 | 0,022% | 0,037% | 0,066% | 0,057% | 0,140% | 55% | 1,000 | reprovado |
-| O que fazer sem a trava: Reduzir posição | ↓ | 3640 | −0,014% | 0,019% | 0,041% | 0,053% | 0,259% | 52% | 1,000 | reprovado |
-| O que fazer sem a trava: Subir o stop | ↓ | 2462 | −0,008% | −0,015% | −0,017% | −0,053% | −0,066% | 50% | 1,000 | reprovado |
-| O que fazer (tela, com trava): Aguardar | info | 5488 | −0,002% | 0,006% | 0,002% | −0,021% | −0,176% | 47% | – | info |
-| O que fazer (tela, com trava): Aguardar o recuo | info | 1719 | −0,003% | 0,014% | 0,006% | −0,022% | 0,024% | 50% | – | info |
-| O que fazer (tela, com trava): Aguardar: esticado, espere recuo | info | 303 | 0,044% | 0,115% | 0,137% | 0,206% | 0,429% | 51% | – | info |
-| O que fazer (tela, com trava): Aguardar: preço caindo agora | info | 1300 | 0,050% | 0,049% | 0,033% | 0,078% | 0,104% | 51% | – | info |
-| O que fazer (tela, com trava): Bom ponto de entrada | ↑ | 2327 | −0,015% | −0,038% | −0,060% | −0,075% | −0,108% | 44% | 1,000 | reprovado |
-| O que fazer (tela, com trava): Comprar no recuo | ↑ | 723 | 0,006% | −0,011% | −0,030% | −0,032% | 0,129% | 44% | 1,000 | reprovado |
-| O que fazer (tela, com trava): Comprar: alta confirmada | ↑ | 4638 | −0,010% | 0,008% | −0,010% | 0,024% | 0,062% | 48% | 1,000 | reprovado |
-| O que fazer (tela, com trava): Entrar ou recompor | ↑ | 1517 | −0,021% | −0,016% | 0,013% | 0,047% | 0,164% | 46% | 1,000 | reprovado |
-| O que fazer (tela, com trava): Manter | info | 11911 | −0,005% | −0,011% | 0,014% | 0,010% | −0,120% | 48% | – | info |
-| O que fazer (tela, com trava): Não comprar | info | 8996 | 0,004% | 0,018% | 0,003% | 0,001% | −0,100% | 48% | – | info |
-| O que fazer (tela, com trava): Não comprar agora | info | 1989 | −0,023% | −0,021% | −0,031% | −0,044% | 0,012% | 47% | – | info |
-| O que fazer (tela, com trava): Reduzir no repique | ↓ | 2408 | 0,022% | 0,037% | 0,066% | 0,057% | 0,140% | 55% | 1,000 | reprovado |
-| O que fazer (tela, com trava): Reduzir posição | ↓ | 3640 | −0,014% | 0,019% | 0,041% | 0,053% | 0,259% | 52% | 1,000 | reprovado |
-| O que fazer (tela, com trava): Subir o stop | ↓ | 2462 | −0,008% | −0,015% | −0,017% | −0,053% | −0,066% | 50% | 1,000 | reprovado |
-| todoD: Aguardar | info | 608 | 0,002% | 0,005% | 0,009% | −0,042% | −0,348% | 45% | – | info |
-| todoD: Aguardar o recuo | info | 187 | −0,013% | 0,021% | 0,046% | 0,040% | 0,479% | 55% | – | info |
-| todoD: Aguardar: esticado, espere recuo | info | 303 | 0,044% | 0,115% | 0,137% | 0,206% | 0,429% | 51% | – | info |
-| todoD: Aguardar: faixa de baixa | info | 44 | −0,045% | 0,087% | 0,044% | −0,025% | −0,530% | 45% | – | info |
-| todoD: Aguardar: preço caindo agora | info | 52 | −0,037% | 0,112% | 0,010% | 0,381% | 0,955% | 56% | – | info |
-| todoD: Aguardar: tendência curta de baixa | info | 12 | −0,074% | −0,127% | −0,120% | −0,275% | −0,556% | 33% | – | info |
-| todoD: Bom ponto de entrada | ↑ | 129 | −0,132% | −0,211% | −0,152% | −0,220% | 0,927% | 45% | 1,000 | reprovado |
-| todoD: Comprar no recuo | ↑ | 37 | 0,197% | 0,304% | 0,364% | 0,298% | 0,427% | 36% | 1,000 | reprovado |
-| todoD: Comprar: recuo na alta | ↑ | 274 | 0,002% | −0,064% | −0,176% | −0,210% | −0,120% | 41% | 1,000 | reprovado |
-| todoD: Entrar ou recompor | ↑ | 161 | 0,006% | 0,058% | 0,137% | 0,459% | 1,396% | 54% | 1,000 | reprovado |
-| todoD: Manter | info | 1328 | −0,007% | −0,003% | 0,019% | 0,067% | 0,060% | 48% | – | info |
-| todoD: Não comprar | info | 1416 | 0,011% | 0,018% | −0,025% | 0,017% | 0,133% | 48% | – | info |
-| todoD: Não comprar agora | info | 280 | −0,005% | 0,053% | 0,005% | −0,076% | 0,402% | 46% | – | info |
-| Trava do preço: compra que a trava virou Aguardar | ↑ | 1603 | 0,047% | 0,054% | 0,053% | 0,101% | 0,119% | 51% | 1,000 | reprovado |
+| Composto: 25 a 50 | ↑ | 8413 | −0,008% | −0,012% | −0,019% | −0,015% | −0,173% | 48% | 1,000 | reprovado |
+| Composto: −25 a 25 | info | 39749 | 0,002% | 0,006% | 0,006% | 0,004% | −0,051% | 48% | – | info |
+| Composto: −50 a −25 | ↓ | 6375 | 0,018% | 0,036% | 0,045% | 0,081% | 0,160% | 53% | 1,000 | reprovado |
+| Composto: ≤ −50 | ↓ | 3106 | −0,012% | 0,012% | 0,006% | 0,071% | 0,083% | 51% | 1,000 | reprovado |
+| Composto: ≥ 50 | ↑ | 4199 | 0,008% | 0,028% | 0,016% | 0,040% | 0,100% | 48% | 1,000 | reprovado |
+| Correção: 30–50 | contra/a favor do lado | 4146 | −0,034% | −0,065% | −0,072% | −0,054% | −0,003% | 47% | 1,000 | reprovado |
+| Correção: 50–70 | contra/a favor do lado | 111 | −0,061% | −0,023% | −0,073% | −0,105% | 0,129% | 49% | 1,000 | reprovado |
+| Correção: < 30 | contra/a favor do lado | 57585 | 0,001% | −0,004% | −0,002% | 0,006% | 0,083% | 51% | 1,000 | reprovado |
+| Entrada ✅: sim | ↑ | 4745 | −0,012% | −0,017% | −0,027% | −0,038% | −0,051% | 47% | 1,000 | reprovado |
+| Exaustão: 30–50 | contra/a favor do lado | 3672 | 0,021% | 0,045% | 0,060% | 0,061% | 0,139% | 52% | 1,000 | reprovado |
+| Exaustão: 50–70 | contra/a favor do lado | 120 | 0,025% | −0,031% | 0,026% | 0,000% | −0,145% | 46% | 1,000 | reprovado |
+| Exaustão: < 30 | contra/a favor do lado | 58049 | 0,001% | −0,002% | 0,004% | 0,009% | 0,086% | 51% | 1,000 | reprovado |
+| Divergência hot: sim | ↑ | 3941 | −0,001% | −0,005% | −0,047% | −0,027% | −0,132% | 47% | 1,000 | reprovado |
+| Momento: 25 a 50 | ↑ | 12278 | −0,011% | −0,011% | −0,008% | −0,006% | −0,076% | 46% | 1,000 | reprovado |
+| Momento: −25 a 25 | info | 30225 | 0,002% | 0,001% | 0,006% | 0,018% | −0,104% | 49% | – | info |
+| Momento: −50 a −25 | ↓ | 9528 | −0,012% | −0,011% | 0,002% | 0,019% | 0,078% | 50% | 1,000 | reprovado |
+| Momento: ≤ −50 | ↓ | 4146 | −0,031% | −0,036% | −0,032% | −0,012% | 0,104% | 49% | 1,000 | reprovado |
+| Momento: ≥ 50 | ↑ | 5665 | −0,032% | −0,025% | −0,071% | −0,048% | −0,007% | 45% | 1,000 | reprovado |
+| Tendência: 25 a 50 | ↑ | 5097 | 0,008% | −0,009% | −0,010% | 0,003% | −0,044% | 49% | 1,000 | reprovado |
+| Tendência: −25 a 25 | info | 32835 | −0,001% | 0,007% | 0,003% | −0,002% | −0,025% | 48% | – | info |
+| Tendência: −50 a −25 | ↓ | 3339 | 0,009% | −0,002% | 0,002% | −0,001% | 0,123% | 52% | 1,000 | reprovado |
+| Tendência: ≤ −50 | ↓ | 9436 | 0,013% | 0,035% | 0,048% | 0,073% | 0,152% | 53% | 1,000 | reprovado |
+| Tendência: ≥ 50 | ↑ | 11135 | 0,004% | 0,005% | 0,017% | 0,019% | 0,027% | 48% | 1,000 | reprovado |
+| Estado: Atenção | info | 2907 | −0,003% | 0,001% | −0,010% | 0,006% | −0,017% | 47% | – | info |
+| Estado: Correção | contra/a favor do lado | 3625 | 0,013% | 0,011% | 0,030% | 0,041% | 0,087% | 51% | 1,000 | reprovado |
+| Estado: Deterioração | contra/a favor do lado | 4016 | 0,004% | −0,010% | −0,010% | 0,029% | 0,141% | 51% | 1,000 | reprovado |
+| Estado: Normal | info | 10213 | 0,004% | 0,002% | −0,007% | −0,010% | −0,087% | 48% | – | info |
+| Estado: Normalização | contra/a favor do lado | 9807 | 0,013% | 0,004% | −0,016% | −0,014% | 0,090% | 50% | 1,000 | reprovado |
+| Estado: Recuperação | contra/a favor do lado | 1766 | −0,024% | −0,022% | −0,018% | −0,014% | 0,010% | 46% | 1,000 | reprovado |
+| Estado: Retomada | contra/a favor do lado | 4226 | 0,001% | −0,019% | −0,033% | −0,067% | −0,128% | 47% | 1,000 | reprovado |
+| Estado: Possível reversão | contra/a favor do lado | 1247 | −0,005% | −0,004% | −0,006% | −0,024% | −0,017% | 51% | 1,000 | reprovado |
+| O que fazer sem a trava: Aguardar | info | 5543 | −0,001% | 0,006% | 0,002% | −0,022% | −0,155% | 47% | – | info |
+| O que fazer sem a trava: Aguardar o recuo | info | 1771 | −0,002% | 0,014% | 0,011% | −0,015% | 0,079% | 51% | – | info |
+| O que fazer sem a trava: Bom ponto de entrada | ↑ | 2594 | −0,012% | −0,025% | −0,039% | −0,030% | −0,042% | 46% | 1,000 | reprovado |
+| O que fazer sem a trava: Comprar no recuo | ↑ | 775 | 0,003% | −0,003% | −0,019% | 0,005% | 0,197% | 46% | 1,000 | reprovado |
+| O que fazer sem a trava: Comprar: alta confirmada | ↑ | 4115 | −0,009% | 0,003% | −0,015% | 0,007% | 0,040% | 48% | 1,000 | reprovado |
+| O que fazer sem a trava: Entrar ou recompor | ↑ | 1616 | −0,017% | −0,007% | 0,013% | 0,031% | 0,116% | 47% | 1,000 | reprovado |
+| O que fazer sem a trava: Manter | info | 12177 | −0,004% | −0,010% | 0,014% | 0,010% | −0,099% | 48% | – | info |
+| O que fazer sem a trava: Não comprar | info | 9096 | 0,004% | 0,017% | 0,003% | −0,000% | −0,086% | 49% | – | info |
+| O que fazer sem a trava: Não comprar agora | info | 2067 | −0,019% | −0,017% | −0,027% | −0,032% | 0,057% | 47% | – | info |
+| O que fazer sem a trava: Reduzir no repique | ↓ | 2427 | 0,023% | 0,038% | 0,068% | 0,062% | 0,158% | 55% | 1,000 | reprovado |
+| O que fazer sem a trava: Reduzir posição | ↓ | 3683 | −0,014% | 0,021% | 0,043% | 0,052% | 0,240% | 52% | 1,000 | reprovado |
+| O que fazer sem a trava: Subir o stop | ↓ | 2526 | −0,009% | −0,015% | −0,018% | −0,057% | −0,079% | 49% | 1,000 | reprovado |
+| O que fazer (tela, com trava): Aguardar | info | 5543 | −0,001% | 0,006% | 0,002% | −0,022% | −0,155% | 47% | – | info |
+| O que fazer (tela, com trava): Aguardar o recuo | info | 1771 | −0,002% | 0,014% | 0,011% | −0,015% | 0,079% | 51% | – | info |
+| O que fazer (tela, com trava): Aguardar: esticado, espere recuo | info | 443 | 0,047% | 0,127% | 0,182% | 0,287% | 0,862% | 58% | – | info |
+| O que fazer (tela, com trava): Aguardar: preço caindo agora | info | 1315 | 0,053% | 0,052% | 0,037% | 0,082% | 0,125% | 51% | – | info |
+| O que fazer (tela, com trava): Bom ponto de entrada | ↑ | 2412 | −0,014% | −0,036% | −0,051% | −0,064% | −0,043% | 45% | 1,000 | reprovado |
+| O que fazer (tela, com trava): Comprar no recuo | ↑ | 755 | 0,008% | −0,006% | −0,022% | −0,024% | 0,168% | 46% | 1,000 | reprovado |
+| O que fazer (tela, com trava): Comprar: alta confirmada | ↑ | 4638 | −0,011% | 0,006% | −0,013% | 0,018% | 0,040% | 48% | 1,000 | reprovado |
+| O que fazer (tela, com trava): Entrar ou recompor | ↑ | 1634 | −0,017% | −0,011% | 0,022% | 0,058% | 0,216% | 48% | 1,000 | reprovado |
+| O que fazer (tela, com trava): Manter | info | 12177 | −0,004% | −0,010% | 0,014% | 0,010% | −0,099% | 48% | – | info |
+| O que fazer (tela, com trava): Não comprar | info | 9096 | 0,004% | 0,017% | 0,003% | −0,000% | −0,086% | 49% | – | info |
+| O que fazer (tela, com trava): Não comprar agora | info | 2067 | −0,019% | −0,017% | −0,027% | −0,032% | 0,057% | 47% | – | info |
+| O que fazer (tela, com trava): Reduzir no repique | ↓ | 2427 | 0,023% | 0,038% | 0,068% | 0,062% | 0,158% | 55% | 1,000 | reprovado |
+| O que fazer (tela, com trava): Reduzir posição | ↓ | 3683 | −0,014% | 0,021% | 0,043% | 0,052% | 0,240% | 52% | 1,000 | reprovado |
+| O que fazer (tela, com trava): Subir o stop | ↓ | 2526 | −0,009% | −0,015% | −0,018% | −0,057% | −0,079% | 49% | 1,000 | reprovado |
+| todoD: Aguardar | info | 663 | 0,009% | 0,018% | 0,034% | −0,001% | 0,031% | 47% | – | info |
+| todoD: Aguardar o recuo | info | 257 | −0,007% | 0,020% | 0,072% | 0,127% | 0,852% | 57% | – | info |
+| todoD: Aguardar: esticado, espere recuo | info | 443 | 0,047% | 0,127% | 0,182% | 0,287% | 0,862% | 58% | – | info |
+| todoD: Aguardar: faixa de baixa | info | 44 | −0,046% | 0,086% | 0,041% | −0,031% | −0,554% | 45% | – | info |
+| todoD: Aguardar: preço caindo agora | info | 67 | 0,058% | 0,178% | 0,139% | 0,524% | 1,514% | 60% | – | info |
+| todoD: Aguardar: tendência curta de baixa | info | 17 | −0,052% | −0,101% | −0,017% | −0,023% | −0,084% | 40% | – | info |
+| todoD: Bom ponto de entrada | ↑ | 190 | −0,073% | −0,118% | −0,033% | −0,099% | 1,482% | 50% | 1,000 | reprovado |
+| todoD: Comprar no recuo | ↑ | 74 | 0,131% | 0,223% | 0,299% | 0,280% | 0,917% | 56% | 1,000 | reprovado |
+| todoD: Comprar: recuo na alta | ↑ | 475 | 0,010% | 0,001% | 0,009% | 0,134% | 0,644% | 53% | 1,000 | reprovado |
+| todoD: Entrar ou recompor | ↑ | 281 | 0,021% | 0,073% | 0,170% | 0,436% | 1,647% | 61% | 1,000 | reprovado |
+| todoD: Manter | info | 1620 | 0,008% | 0,012% | 0,047% | 0,103% | 0,384% | 51% | – | info |
+| todoD: Não comprar | info | 1624 | 0,016% | 0,024% | −0,001% | 0,070% | 0,456% | 50% | – | info |
+| todoD: Não comprar agora | info | 362 | 0,009% | 0,068% | 0,038% | 0,038% | 0,803% | 49% | – | info |
+| Trava do preço: compra que a trava virou Aguardar | ↑ | 1758 | 0,048% | 0,061% | 0,065% | 0,120% | 0,178% | 53% | 1,000 | reprovado |
 
 ## Por sessão (60 min, excesso e n)
 
 | Indicação | Pré | Pregão | Pós |
 |---|---|---|---|
-| Composto: 25 a 50 | 0,013% (1049) | −0,031% (1368) | −0,144% (439) |
-| Composto: −25 a 25 | 0,027% (3722) | −0,018% (4581) | 0,014% (2081) |
-| Composto: −50 a −25 | 0,001% (1034) | 0,095% (1498) | −0,024% (546) |
-| Composto: ≤ −50 | −0,036% (522) | 0,041% (841) | −0,017% (237) |
-| Composto: ≥ 50 | 0,032% (700) | 0,008% (771) | −0,125% (161) |
-| Correção: 30–50 | −0,034% (395) | −0,053% (1246) | −0,182% (481) |
-| Correção: 50–70 | 0,185% (6) | 0,004% (56) | −0,310% (25) |
-| Correção: < 30 | −0,016% (5160) | 0,019% (6333) | −0,016% (2644) |
-| Entrada ✅: sim | −0,012% (958) | −0,050% (1102) | −0,064% (410) |
-| Exaustão: 30–50 | 0,022% (747) | 0,098% (1100) | 0,088% (262) |
-| Exaustão: 50–70 | −0,086% (36) | 0,161% (66) | −0,547% (8) |
-| Exaustão: < 30 | −0,017% (5083) | 0,021% (6393) | −0,010% (2758) |
-| Divergência hot: sim | −0,033% (1339) | −0,058% (1552) | −0,049% (544) |
-| Momento: 25 a 50 | 0,014% (2334) | −0,039% (2880) | −0,001% (1012) |
-| Momento: −25 a 25 | 0,021% (3807) | −0,010% (5010) | −0,003% (2255) |
-| Momento: −50 a −25 | −0,029% (2038) | 0,027% (2752) | −0,025% (981) |
-| Momento: ≤ −50 | −0,053% (1201) | 0,015% (1370) | −0,132% (416) |
-| Momento: ≥ 50 | −0,008% (1483) | −0,064% (1548) | −0,271% (457) |
-| Tendência: 25 a 50 | 0,042% (612) | −0,049% (810) | −0,019% (272) |
-| Tendência: −25 a 25 | 0,025% (3042) | −0,017% (3621) | 0,015% (1656) |
-| Tendência: −50 a −25 | 0,023% (611) | −0,010% (847) | −0,019% (258) |
-| Tendência: ≤ −50 | 0,019% (1097) | 0,073% (1668) | −0,016% (617) |
-| Tendência: ≥ 50 | 0,024% (1041) | −0,004% (1246) | −0,065% (368) |
-| Estado: Atenção | 0,025% (884) | −0,030% (1159) | −0,023% (310) |
-| Estado: Correção | 0,026% (895) | 0,043% (1302) | 0,019% (553) |
-| Estado: Deterioração | −0,021% (1387) | −0,002% (1714) | 0,023% (461) |
-| Estado: Normal | 0,005% (2635) | −0,021% (3366) | −0,014% (1334) |
-| Estado: Normalização | −0,040% (2328) | −0,006% (3303) | 0,003% (1351) |
-| Estado: Recuperação | −0,013% (415) | −0,032% (638) | −0,001% (372) |
-| Estado: Retomada | −0,018% (991) | −0,040% (1729) | −0,007% (417) |
-| Estado: Possível reversão | −0,018% (486) | 0,009% (523) | −0,007% (145) |
-| O que fazer sem a trava: Aguardar | 0,005% (1632) | −0,006% (2039) | −0,015% (574) |
-| O que fazer sem a trava: Aguardar o recuo | 0,042% (446) | −0,029% (585) | −0,002% (240) |
-| O que fazer sem a trava: Bom ponto de entrada | −0,035% (553) | −0,061% (629) | −0,091% (220) |
-| O que fazer sem a trava: Comprar no recuo | 0,008% (179) | −0,064% (242) | −0,006% (129) |
-| O que fazer sem a trava: Comprar: alta confirmada | 0,014% (1114) | −0,032% (1256) | 0,011% (509) |
-| O que fazer sem a trava: Entrar ou recompor | 0,064% (345) | −0,012% (613) | −0,095% (126) |
-| O que fazer sem a trava: Manter | 0,050% (2617) | −0,005% (3498) | −0,008% (1418) |
-| O que fazer sem a trava: Não comprar | 0,027% (2069) | −0,017% (2735) | 0,021% (1204) |
-| O que fazer sem a trava: Não comprar agora | −0,023% (641) | −0,010% (689) | −0,195% (170) |
-| O que fazer sem a trava: Reduzir no repique | 0,071% (618) | 0,076% (906) | 0,028% (402) |
-| O que fazer sem a trava: Reduzir posição | 0,051% (992) | 0,044% (1467) | −0,031% (405) |
-| O que fazer sem a trava: Subir o stop | −0,020% (815) | −0,019% (984) | 0,054% (248) |
-| O que fazer (tela, com trava): Aguardar | 0,005% (1632) | −0,006% (2039) | −0,015% (574) |
-| O que fazer (tela, com trava): Aguardar o recuo | 0,042% (446) | −0,029% (585) | −0,002% (240) |
-| O que fazer (tela, com trava): Aguardar: esticado, espere recuo | 0,295% (94) | 0,047% (90) | −0,118% (34) |
-| O que fazer (tela, com trava): Aguardar: preço caindo agora | −0,028% (269) | 0,064% (561) | 0,001% (133) |
-| O que fazer (tela, com trava): Bom ponto de entrada | −0,058% (528) | −0,056% (598) | −0,087% (212) |
-| O que fazer (tela, com trava): Comprar no recuo | −0,007% (167) | −0,068% (237) | 0,002% (130) |
-| O que fazer (tela, com trava): Comprar: alta confirmada | 0,000% (1152) | −0,021% (1326) | −0,015% (548) |
-| O que fazer (tela, com trava): Entrar ou recompor | 0,068% (328) | −0,001% (582) | −0,066% (124) |
-| O que fazer (tela, com trava): Manter | 0,050% (2617) | −0,005% (3498) | −0,008% (1418) |
-| O que fazer (tela, com trava): Não comprar | 0,027% (2069) | −0,017% (2735) | 0,021% (1204) |
-| O que fazer (tela, com trava): Não comprar agora | −0,023% (641) | −0,010% (689) | −0,195% (170) |
-| O que fazer (tela, com trava): Reduzir no repique | 0,071% (618) | 0,076% (906) | 0,028% (402) |
-| O que fazer (tela, com trava): Reduzir posição | 0,051% (992) | 0,044% (1467) | −0,031% (405) |
-| O que fazer (tela, com trava): Subir o stop | −0,020% (815) | −0,019% (984) | 0,054% (248) |
-| todoD: Aguardar | 0,170% (186) | −0,091% (210) | −0,110% (77) |
-| todoD: Aguardar o recuo | 0,086% (52) | −0,001% (50) | −0,013% (28) |
-| todoD: Aguardar: esticado, espere recuo | 0,295% (94) | 0,047% (90) | −0,118% (34) |
-| todoD: Aguardar: faixa de baixa | 0,184% (14) | −0,035% (14) | −0,240% (3) |
-| todoD: Aguardar: preço caindo agora | −0,027% (12) | 0,015% (19) | 0,055% (8) |
-| todoD: Aguardar: tendência curta de baixa | −0,194% (2) | −0,227% (2) | 0,060% (2) |
-| todoD: Bom ponto de entrada | −0,151% (36) | −0,097% (39) | −0,208% (11) |
-| todoD: Comprar no recuo | 0,891% (13) | −0,197% (5) | −0,042% (10) |
-| todoD: Comprar: recuo na alta | −0,013% (55) | −0,376% (56) | −0,111% (35) |
-| todoD: Entrar ou recompor | 0,309% (36) | 0,144% (39) | −0,140% (21) |
-| todoD: Manter | 0,079% (299) | −0,003% (387) | −0,031% (154) |
-| todoD: Não comprar | 0,127% (316) | −0,128% (371) | −0,050% (163) |
-| todoD: Não comprar agora | −0,152% (89) | 0,124% (99) | 0,040% (13) |
-| Trava do preço: compra que a trava virou Aguardar | 0,056% (353) | 0,062% (637) | −0,032% (161) |
+| Composto: 25 a 50 | 0,016% (1088) | −0,015% (1441) | −0,123% (473) |
+| Composto: −25 a 25 | 0,027% (3796) | −0,018% (4639) | 0,012% (2105) |
+| Composto: −50 a −25 | 0,003% (1044) | 0,100% (1506) | −0,020% (550) |
+| Composto: ≤ −50 | −0,033% (528) | 0,043% (847) | −0,011% (238) |
+| Composto: ≥ 50 | 0,030% (705) | 0,019% (816) | −0,101% (178) |
+| Correção: 30–50 | −0,036% (403) | −0,049% (1296) | −0,167% (508) |
+| Correção: 50–70 | 0,183% (6) | 0,006% (57) | −0,312% (25) |
+| Correção: < 30 | −0,016% (5250) | 0,018% (6430) | −0,014% (2679) |
+| Entrada ✅: sim | −0,006% (978) | −0,043% (1134) | −0,060% (423) |
+| Exaustão: 30–50 | 0,026% (770) | 0,096% (1131) | 0,077% (278) |
+| Exaustão: 50–70 | −0,090% (36) | 0,157% (67) | −0,549% (8) |
+| Exaustão: < 30 | −0,017% (5170) | 0,018% (6502) | −0,009% (2809) |
+| Divergência hot: sim | −0,033% (1356) | −0,059% (1575) | −0,051% (554) |
+| Momento: 25 a 50 | 0,013% (2382) | −0,034% (2949) | 0,001% (1048) |
+| Momento: −25 a 25 | 0,021% (3882) | −0,009% (5100) | −0,003% (2301) |
+| Momento: −50 a −25 | −0,026% (2071) | 0,028% (2787) | −0,024% (998) |
+| Momento: ≤ −50 | −0,049% (1213) | 0,017% (1383) | −0,130% (419) |
+| Momento: ≥ 50 | −0,004% (1513) | −0,055% (1598) | −0,263% (473) |
+| Tendência: 25 a 50 | 0,039% (646) | −0,046% (831) | −0,018% (280) |
+| Tendência: −25 a 25 | 0,026% (3094) | −0,013% (3658) | 0,013% (1669) |
+| Tendência: −50 a −25 | 0,027% (618) | −0,010% (850) | −0,016% (259) |
+| Tendência: ≤ −50 | 0,019% (1109) | 0,078% (1677) | −0,011% (621) |
+| Tendência: ≥ 50 | 0,025% (1058) | 0,006% (1318) | −0,048% (403) |
+| Estado: Atenção | 0,019% (906) | −0,028% (1182) | −0,023% (316) |
+| Estado: Correção | 0,029% (914) | 0,039% (1323) | 0,019% (560) |
+| Estado: Deterioração | −0,017% (1407) | −0,002% (1748) | 0,021% (470) |
+| Estado: Normal | 0,006% (2683) | −0,019% (3411) | −0,015% (1354) |
+| Estado: Normalização | −0,039% (2357) | −0,008% (3357) | 0,006% (1376) |
+| Estado: Recuperação | −0,012% (422) | −0,031% (653) | −0,003% (377) |
+| Estado: Retomada | −0,022% (1005) | −0,037% (1769) | −0,003% (438) |
+| Estado: Possível reversão | −0,026% (500) | 0,014% (528) | −0,004% (145) |
+| O que fazer sem a trava: Aguardar | 0,006% (1656) | −0,005% (2054) | −0,018% (577) |
+| O que fazer sem a trava: Aguardar o recuo | 0,038% (461) | −0,016% (605) | −0,000% (247) |
+| O que fazer sem a trava: Bom ponto de entrada | −0,022% (573) | −0,046% (661) | −0,080% (233) |
+| O que fazer sem a trava: Comprar no recuo | 0,011% (184) | −0,050% (255) | −0,002% (135) |
+| O que fazer sem a trava: Comprar: alta confirmada | 0,011% (1114) | −0,035% (1256) | 0,008% (509) |
+| O que fazer sem a trava: Entrar ou recompor | 0,057% (356) | 0,008% (647) | −0,060% (147) |
+| O que fazer sem a trava: Manter | 0,049% (2666) | −0,002% (3571) | −0,009% (1449) |
+| O que fazer sem a trava: Não comprar | 0,028% (2098) | −0,017% (2757) | 0,017% (1213) |
+| O que fazer sem a trava: Não comprar agora | −0,021% (663) | −0,000% (719) | −0,186% (178) |
+| O que fazer sem a trava: Reduzir no repique | 0,074% (624) | 0,077% (911) | 0,030% (405) |
+| O que fazer sem a trava: Reduzir posição | 0,050% (1010) | 0,047% (1480) | −0,026% (407) |
+| O que fazer sem a trava: Subir o stop | −0,015% (829) | −0,023% (1012) | 0,046% (257) |
+| O que fazer (tela, com trava): Aguardar | 0,006% (1656) | −0,005% (2054) | −0,018% (577) |
+| O que fazer (tela, com trava): Aguardar o recuo | 0,038% (461) | −0,016% (605) | −0,000% (247) |
+| O que fazer (tela, com trava): Aguardar: esticado, espere recuo | 0,330% (108) | 0,128% (131) | −0,040% (51) |
+| O que fazer (tela, com trava): Aguardar: preço caindo agora | −0,039% (271) | 0,072% (567) | 0,009% (136) |
+| O que fazer (tela, com trava): Bom ponto de entrada | −0,044% (546) | −0,052% (616) | −0,075% (225) |
+| O que fazer (tela, com trava): Comprar no recuo | −0,003% (172) | −0,055% (249) | 0,006% (136) |
+| O que fazer (tela, com trava): Comprar: alta confirmada | −0,003% (1152) | −0,024% (1326) | −0,018% (548) |
+| O que fazer (tela, com trava): Entrar ou recompor | 0,060% (338) | 0,016% (613) | −0,038% (143) |
+| O que fazer (tela, com trava): Manter | 0,049% (2666) | −0,002% (3571) | −0,009% (1449) |
+| O que fazer (tela, com trava): Não comprar | 0,028% (2098) | −0,017% (2757) | 0,017% (1213) |
+| O que fazer (tela, com trava): Não comprar agora | −0,021% (663) | −0,000% (719) | −0,186% (178) |
+| O que fazer (tela, com trava): Reduzir no repique | 0,074% (624) | 0,077% (911) | 0,030% (405) |
+| O que fazer (tela, com trava): Reduzir posição | 0,050% (1010) | 0,047% (1480) | −0,026% (407) |
+| O que fazer (tela, com trava): Subir o stop | −0,015% (829) | −0,023% (1012) | 0,046% (257) |
+| todoD: Aguardar | 0,174% (210) | −0,050% (225) | −0,104% (80) |
+| todoD: Aguardar o recuo | 0,064% (66) | 0,069% (68) | 0,019% (36) |
+| todoD: Aguardar: esticado, espere recuo | 0,330% (108) | 0,128% (131) | −0,040% (51) |
+| todoD: Aguardar: faixa de baixa | 0,181% (14) | −0,037% (14) | −0,241% (3) |
+| todoD: Aguardar: preço caindo agora | −0,180% (14) | 0,294% (25) | 0,192% (11) |
+| todoD: Aguardar: tendência curta de baixa | −0,196% (2) | 0,017% (6) | 0,060% (2) |
+| todoD: Bom ponto de entrada | 0,031% (53) | −0,070% (52) | −0,038% (20) |
+| todoD: Comprar no recuo | 0,703% (18) | 0,117% (16) | 0,025% (16) |
+| todoD: Comprar: recuo na alta | 0,044% (89) | 0,017% (99) | −0,027% (54) |
+| todoD: Entrar ou recompor | 0,211% (46) | 0,241% (70) | 0,002% (40) |
+| todoD: Manter | 0,100% (349) | 0,043% (460) | −0,018% (187) |
+| todoD: Não comprar | 0,131% (367) | −0,088% (425) | −0,038% (180) |
+| todoD: Não comprar agora | −0,099% (111) | 0,160% (131) | 0,044% (21) |
+| Trava do preço: compra que a trava virou Aguardar | 0,068% (368) | 0,076% (678) | −0,019% (178) |
 
 ## Atraso
 
@@ -179,113 +179,114 @@ Minutos até o preço andar 0,5 ATR (de 5 min) a favor, mediana dos que chegaram
 
 | Indicação | Sessão | n | Chegou a 0,5 ATR | Mediana (min) | Pico (min) | MFE | MAE | Tardio |
 |---|---|---|---|---|---|---|---|---|
-| Entrada ✅: sim | todas | 4620 | 85% | 10 | 45 | 3,27 | 4,23 | 42% |
-| Entrada ✅: sim | pré | 1735 | 96% | 10 | 65 | 4,30 | 5,01 | 46% |
-| Entrada ✅: sim | pregão | 2014 | 89% | 10 | 45 | 2,80 | 4,11 | 44% |
-| Entrada ✅: sim | pós | 871 | 54% | 15 | 25 | 2,28 | 2,89 | 32% |
-| Divergência hot: sim | todas | 3888 | 86% | 10 | 45 | 2,73 | 3,10 | 31% |
-| Divergência hot: sim | pré | 1480 | 94% | 15 | 55 | 3,22 | 3,55 | 34% |
-| Divergência hot: sim | pregão | 1732 | 89% | 10 | 45 | 2,47 | 2,87 | 31% |
-| Divergência hot: sim | pós | 676 | 60% | 15 | 30 | 2,29 | 2,68 | 25% |
-| Estado: Correção | todas | 3567 | 88% | 10 | 50 | 3,62 | 3,26 | 25% |
-| Estado: Correção | pré | 1087 | 97% | 10 | 70 | 4,65 | 4,41 | 30% |
-| Estado: Correção | pregão | 1690 | 91% | 10 | 50 | 3,29 | 2,93 | 25% |
-| Estado: Correção | pós | 790 | 69% | 10 | 30 | 2,85 | 2,35 | 17% |
-| Estado: Deterioração | todas | 3939 | 91% | 10 | 60 | 3,60 | 3,26 | 20% |
-| Estado: Deterioração | pré | 1532 | 97% | 10 | 75 | 4,48 | 4,15 | 22% |
-| Estado: Deterioração | pregão | 1866 | 91% | 10 | 55 | 3,03 | 2,64 | 20% |
-| Estado: Deterioração | pós | 541 | 75% | 10 | 25 | 3,05 | 2,84 | 15% |
-| Estado: Normalização | todas | 9657 | 88% | 10 | 55 | 3,40 | 2,99 | 17% |
-| Estado: Normalização | pré | 3045 | 97% | 15 | 70 | 3,82 | 3,55 | 20% |
-| Estado: Normalização | pregão | 4598 | 91% | 10 | 55 | 3,13 | 2,60 | 17% |
-| Estado: Normalização | pós | 2014 | 70% | 15 | 30 | 3,37 | 3,03 | 13% |
-| Estado: Recuperação | todas | 1731 | 83% | 15 | 45 | 3,06 | 3,89 | 16% |
-| Estado: Recuperação | pré | 480 | 93% | 10 | 60 | 4,64 | 5,49 | 18% |
-| Estado: Recuperação | pregão | 765 | 89% | 10 | 50 | 2,64 | 3,33 | 19% |
-| Estado: Recuperação | pós | 486 | 63% | 15 | 30 | 2,12 | 3,15 | 11% |
-| Estado: Retomada | todas | 4113 | 89% | 10 | 45 | 3,29 | 3,64 | 22% |
-| Estado: Retomada | pré | 1259 | 96% | 10 | 65 | 4,66 | 5,11 | 23% |
-| Estado: Retomada | pregão | 2281 | 88% | 10 | 45 | 2,67 | 3,15 | 21% |
-| Estado: Retomada | pós | 573 | 74% | 10 | 20 | 2,77 | 2,32 | 21% |
-| Estado: Possível reversão | todas | 1227 | 93% | 10 | 50 | 2,86 | 2,78 | 31% |
-| Estado: Possível reversão | pré | 502 | 97% | 20 | 65 | 3,16 | 2,89 | 33% |
-| Estado: Possível reversão | pregão | 567 | 93% | 5 | 45 | 2,64 | 2,69 | 29% |
+| Entrada ✅: sim | todas | 4745 | 85% | 10 | 45 | 3,28 | 4,19 | 42% |
+| Entrada ✅: sim | pré | 1773 | 96% | 15 | 65 | 4,33 | 4,94 | 46% |
+| Entrada ✅: sim | pregão | 2070 | 89% | 10 | 45 | 2,80 | 4,11 | 44% |
+| Entrada ✅: sim | pós | 902 | 56% | 15 | 25 | 2,27 | 2,85 | 33% |
+| Divergência hot: sim | todas | 3941 | 86% | 10 | 45 | 2,73 | 3,08 | 31% |
+| Divergência hot: sim | pré | 1500 | 94% | 15 | 55 | 3,22 | 3,54 | 34% |
+| Divergência hot: sim | pregão | 1755 | 89% | 10 | 45 | 2,48 | 2,86 | 31% |
+| Divergência hot: sim | pós | 686 | 60% | 15 | 30 | 2,28 | 2,65 | 25% |
+| Estado: Correção | todas | 3625 | 88% | 10 | 50 | 3,62 | 3,26 | 25% |
+| Estado: Correção | pré | 1110 | 97% | 10 | 70 | 4,64 | 4,41 | 30% |
+| Estado: Correção | pregão | 1716 | 91% | 10 | 50 | 3,32 | 2,93 | 26% |
+| Estado: Correção | pós | 799 | 69% | 10 | 30 | 2,83 | 2,34 | 17% |
+| Estado: Deterioração | todas | 4016 | 91% | 10 | 60 | 3,57 | 3,26 | 20% |
+| Estado: Deterioração | pré | 1554 | 97% | 10 | 75 | 4,45 | 4,17 | 22% |
+| Estado: Deterioração | pregão | 1905 | 90% | 10 | 55 | 3,00 | 2,63 | 20% |
+| Estado: Deterioração | pós | 557 | 73% | 10 | 25 | 2,99 | 2,86 | 15% |
+| Estado: Normalização | todas | 9807 | 88% | 10 | 55 | 3,37 | 2,99 | 17% |
+| Estado: Normalização | pré | 3084 | 97% | 15 | 70 | 3,80 | 3,56 | 20% |
+| Estado: Normalização | pregão | 4668 | 91% | 10 | 55 | 3,11 | 2,60 | 17% |
+| Estado: Normalização | pós | 2055 | 69% | 15 | 30 | 3,33 | 3,00 | 12% |
+| Estado: Recuperação | todas | 1766 | 83% | 15 | 50 | 3,06 | 3,87 | 16% |
+| Estado: Recuperação | pré | 489 | 93% | 10 | 60 | 4,64 | 5,47 | 18% |
+| Estado: Recuperação | pregão | 784 | 89% | 10 | 50 | 2,65 | 3,31 | 18% |
+| Estado: Recuperação | pós | 493 | 63% | 15 | 30 | 2,12 | 3,16 | 11% |
+| Estado: Retomada | todas | 4226 | 89% | 10 | 50 | 3,28 | 3,61 | 22% |
+| Estado: Retomada | pré | 1279 | 96% | 10 | 65 | 4,65 | 5,09 | 23% |
+| Estado: Retomada | pregão | 2339 | 89% | 10 | 45 | 2,67 | 3,14 | 22% |
+| Estado: Retomada | pós | 608 | 75% | 10 | 25 | 2,74 | 2,25 | 22% |
+| Estado: Possível reversão | todas | 1247 | 93% | 10 | 50 | 2,85 | 2,82 | 31% |
+| Estado: Possível reversão | pré | 516 | 97% | 20 | 65 | 3,14 | 2,98 | 34% |
+| Estado: Possível reversão | pregão | 573 | 93% | 5 | 45 | 2,63 | 2,70 | 28% |
 | Estado: Possível reversão | pós | 158 | 75% | 10 | 30 | 2,71 | 2,74 | 34% |
-| O que fazer sem a trava: Bom ponto de entrada | todas | 2469 | 85% | 10 | 40 | 3,50 | 4,61 | 42% |
-| O que fazer sem a trava: Bom ponto de entrada | pré | 920 | 95% | 10 | 60 | 4,42 | 5,20 | 43% |
-| O que fazer sem a trava: Bom ponto de entrada | pregão | 1101 | 89% | 10 | 40 | 2,98 | 4,41 | 44% |
-| O que fazer sem a trava: Bom ponto de entrada | pós | 448 | 54% | 15 | 20 | 2,84 | 3,89 | 34% |
-| O que fazer sem a trava: Comprar no recuo | todas | 740 | 83% | 10 | 45 | 3,42 | 4,93 | 10% |
-| O que fazer sem a trava: Comprar no recuo | pré | 224 | 95% | 10 | 65 | 4,83 | 5,44 | 11% |
-| O que fazer sem a trava: Comprar no recuo | pregão | 322 | 88% | 10 | 45 | 3,17 | 4,53 | 11% |
-| O que fazer sem a trava: Comprar no recuo | pós | 194 | 61% | 15 | 30 | 2,16 | 5,00 | 5% |
+| O que fazer sem a trava: Bom ponto de entrada | todas | 2594 | 85% | 10 | 45 | 3,49 | 4,53 | 42% |
+| O que fazer sem a trava: Bom ponto de entrada | pré | 958 | 95% | 10 | 60 | 4,46 | 5,07 | 43% |
+| O que fazer sem a trava: Bom ponto de entrada | pregão | 1157 | 89% | 10 | 40 | 2,97 | 4,39 | 44% |
+| O que fazer sem a trava: Bom ponto de entrada | pós | 479 | 57% | 15 | 25 | 2,78 | 3,75 | 35% |
+| O que fazer sem a trava: Comprar no recuo | todas | 775 | 83% | 10 | 45 | 3,42 | 4,82 | 10% |
+| O que fazer sem a trava: Comprar no recuo | pré | 231 | 95% | 10 | 65 | 4,90 | 5,40 | 11% |
+| O que fazer sem a trava: Comprar no recuo | pregão | 341 | 88% | 10 | 45 | 3,16 | 4,41 | 12% |
+| O que fazer sem a trava: Comprar no recuo | pós | 203 | 62% | 10 | 30 | 2,15 | 4,87 | 4% |
 | O que fazer sem a trava: Comprar: alta confirmada | todas | 4115 | 86% | 10 | 45 | 3,09 | 3,40 | 32% |
 | O que fazer sem a trava: Comprar: alta confirmada | pré | 1524 | 94% | 15 | 65 | 3,60 | 4,17 | 35% |
 | O que fazer sem a trava: Comprar: alta confirmada | pregão | 1785 | 89% | 10 | 40 | 2,81 | 3,25 | 33% |
 | O que fazer sem a trava: Comprar: alta confirmada | pós | 806 | 62% | 15 | 35 | 2,76 | 2,24 | 26% |
-| O que fazer sem a trava: Entrar ou recompor | todas | 1505 | 87% | 10 | 45 | 3,17 | 4,14 | 46% |
-| O que fazer sem a trava: Entrar ou recompor | pré | 467 | 96% | 10 | 70 | 5,00 | 5,04 | 47% |
-| O que fazer sem a trava: Entrar ou recompor | pregão | 835 | 87% | 10 | 45 | 2,40 | 4,08 | 45% |
-| O que fazer sem a trava: Entrar ou recompor | pós | 203 | 69% | 10 | 20 | 2,08 | 2,23 | 48% |
-| O que fazer sem a trava: Reduzir no repique | todas | 2408 | 89% | 10 | 50 | 3,28 | 3,07 | 10% |
-| O que fazer sem a trava: Reduzir no repique | pré | 725 | 97% | 10 | 70 | 4,22 | 4,00 | 8% |
-| O que fazer sem a trava: Reduzir no repique | pregão | 1142 | 91% | 10 | 50 | 3,08 | 2,91 | 11% |
-| O que fazer sem a trava: Reduzir no repique | pós | 541 | 74% | 10 | 35 | 2,43 | 2,13 | 8% |
-| O que fazer sem a trava: Reduzir posição | todas | 3640 | 90% | 10 | 55 | 3,25 | 3,14 | 45% |
-| O que fazer sem a trava: Reduzir posição | pré | 1211 | 98% | 15 | 80 | 4,39 | 3,89 | 46% |
-| O que fazer sem a trava: Reduzir posição | pregão | 1906 | 91% | 10 | 50 | 2,71 | 2,70 | 43% |
-| O que fazer sem a trava: Reduzir posição | pós | 523 | 72% | 10 | 30 | 2,56 | 3,03 | 47% |
-| O que fazer sem a trava: Subir o stop | todas | 2462 | 90% | 10 | 55 | 3,53 | 3,31 | 33% |
-| O que fazer sem a trava: Subir o stop | pré | 964 | 97% | 10 | 65 | 4,51 | 4,30 | 36% |
-| O que fazer sem a trava: Subir o stop | pregão | 1169 | 91% | 10 | 55 | 2,93 | 2,59 | 34% |
-| O que fazer sem a trava: Subir o stop | pós | 329 | 69% | 10 | 25 | 2,76 | 2,95 | 23% |
-| O que fazer (tela, com trava): Bom ponto de entrada | todas | 2327 | 85% | 10 | 40 | 3,44 | 4,65 | 40% |
-| O que fazer (tela, com trava): Bom ponto de entrada | pré | 856 | 95% | 10 | 60 | 4,24 | 5,32 | 41% |
-| O que fazer (tela, com trava): Bom ponto de entrada | pregão | 1038 | 89% | 10 | 40 | 3,00 | 4,45 | 42% |
-| O que fazer (tela, com trava): Bom ponto de entrada | pós | 433 | 55% | 15 | 20 | 2,91 | 3,77 | 33% |
-| O que fazer (tela, com trava): Comprar no recuo | todas | 723 | 83% | 10 | 45 | 3,42 | 4,98 | 9% |
-| O que fazer (tela, com trava): Comprar no recuo | pré | 214 | 95% | 10 | 65 | 4,86 | 5,55 | 10% |
-| O que fazer (tela, com trava): Comprar no recuo | pregão | 315 | 88% | 10 | 45 | 3,20 | 4,59 | 11% |
-| O que fazer (tela, com trava): Comprar no recuo | pós | 194 | 61% | 10 | 30 | 2,15 | 4,99 | 4% |
+| O que fazer sem a trava: Entrar ou recompor | todas | 1616 | 88% | 10 | 50 | 3,14 | 4,03 | 47% |
+| O que fazer sem a trava: Entrar ou recompor | pré | 485 | 96% | 10 | 70 | 4,94 | 4,99 | 46% |
+| O que fazer sem a trava: Entrar ou recompor | pregão | 889 | 88% | 10 | 45 | 2,44 | 4,01 | 47% |
+| O que fazer sem a trava: Entrar ou recompor | pós | 242 | 73% | 10 | 30 | 2,11 | 2,14 | 48% |
+| O que fazer sem a trava: Reduzir no repique | todas | 2427 | 89% | 10 | 50 | 3,28 | 3,06 | 10% |
+| O que fazer sem a trava: Reduzir no repique | pré | 734 | 97% | 10 | 70 | 4,24 | 3,97 | 8% |
+| O que fazer sem a trava: Reduzir no repique | pregão | 1148 | 91% | 10 | 50 | 3,07 | 2,90 | 11% |
+| O que fazer sem a trava: Reduzir no repique | pós | 545 | 74% | 10 | 35 | 2,42 | 2,12 | 8% |
+| O que fazer sem a trava: Reduzir posição | todas | 3683 | 91% | 10 | 55 | 3,24 | 3,15 | 45% |
+| O que fazer sem a trava: Reduzir posição | pré | 1234 | 98% | 15 | 80 | 4,36 | 3,92 | 46% |
+| O que fazer sem a trava: Reduzir posição | pregão | 1924 | 91% | 10 | 50 | 2,70 | 2,70 | 43% |
+| O que fazer sem a trava: Reduzir posição | pós | 525 | 72% | 10 | 30 | 2,56 | 3,02 | 47% |
+| O que fazer sem a trava: Subir o stop | todas | 2526 | 90% | 10 | 55 | 3,49 | 3,32 | 33% |
+| O que fazer sem a trava: Subir o stop | pré | 979 | 97% | 10 | 65 | 4,48 | 4,33 | 36% |
+| O que fazer sem a trava: Subir o stop | pregão | 1202 | 90% | 10 | 50 | 2,90 | 2,59 | 34% |
+| O que fazer sem a trava: Subir o stop | pós | 345 | 67% | 10 | 25 | 2,67 | 2,98 | 22% |
+| O que fazer (tela, com trava): Bom ponto de entrada | todas | 2412 | 85% | 10 | 40 | 3,45 | 4,60 | 40% |
+| O que fazer (tela, com trava): Bom ponto de entrada | pré | 886 | 95% | 10 | 60 | 4,30 | 5,20 | 41% |
+| O que fazer (tela, com trava): Bom ponto de entrada | pregão | 1067 | 89% | 10 | 40 | 2,98 | 4,50 | 42% |
+| O que fazer (tela, com trava): Bom ponto de entrada | pós | 459 | 57% | 15 | 25 | 2,86 | 3,65 | 33% |
+| O que fazer (tela, com trava): Comprar no recuo | todas | 755 | 84% | 10 | 45 | 3,42 | 4,89 | 9% |
+| O que fazer (tela, com trava): Comprar no recuo | pré | 221 | 95% | 10 | 65 | 4,92 | 5,51 | 10% |
+| O que fazer (tela, com trava): Comprar no recuo | pregão | 331 | 89% | 10 | 45 | 3,18 | 4,50 | 11% |
+| O que fazer (tela, com trava): Comprar no recuo | pós | 203 | 63% | 10 | 30 | 2,14 | 4,86 | 3% |
 | O que fazer (tela, com trava): Comprar: alta confirmada | todas | 4638 | 86% | 10 | 45 | 3,01 | 3,25 | 31% |
 | O que fazer (tela, com trava): Comprar: alta confirmada | pré | 1663 | 94% | 15 | 65 | 3,63 | 4,08 | 34% |
 | O que fazer (tela, com trava): Comprar: alta confirmada | pregão | 2064 | 89% | 10 | 45 | 2,67 | 3,02 | 31% |
 | O que fazer (tela, com trava): Comprar: alta confirmada | pós | 911 | 62% | 15 | 35 | 2,63 | 2,22 | 25% |
-| O que fazer (tela, com trava): Entrar ou recompor | todas | 1517 | 87% | 10 | 50 | 3,24 | 4,05 | 44% |
-| O que fazer (tela, com trava): Entrar ou recompor | pré | 464 | 96% | 10 | 70 | 5,31 | 5,02 | 44% |
-| O que fazer (tela, com trava): Entrar ou recompor | pregão | 846 | 87% | 10 | 45 | 2,39 | 3,95 | 44% |
-| O que fazer (tela, com trava): Entrar ou recompor | pós | 207 | 68% | 10 | 25 | 2,08 | 2,20 | 45% |
-| O que fazer (tela, com trava): Reduzir no repique | todas | 2408 | 89% | 10 | 50 | 3,28 | 3,07 | 10% |
-| O que fazer (tela, com trava): Reduzir no repique | pré | 725 | 97% | 10 | 70 | 4,22 | 4,00 | 8% |
-| O que fazer (tela, com trava): Reduzir no repique | pregão | 1142 | 91% | 10 | 50 | 3,08 | 2,91 | 11% |
-| O que fazer (tela, com trava): Reduzir no repique | pós | 541 | 74% | 10 | 35 | 2,43 | 2,13 | 8% |
-| O que fazer (tela, com trava): Reduzir posição | todas | 3640 | 90% | 10 | 55 | 3,25 | 3,14 | 45% |
-| O que fazer (tela, com trava): Reduzir posição | pré | 1211 | 98% | 15 | 80 | 4,39 | 3,89 | 46% |
-| O que fazer (tela, com trava): Reduzir posição | pregão | 1906 | 91% | 10 | 50 | 2,71 | 2,70 | 43% |
-| O que fazer (tela, com trava): Reduzir posição | pós | 523 | 72% | 10 | 30 | 2,56 | 3,03 | 47% |
-| O que fazer (tela, com trava): Subir o stop | todas | 2462 | 90% | 10 | 55 | 3,53 | 3,31 | 33% |
-| O que fazer (tela, com trava): Subir o stop | pré | 964 | 97% | 10 | 65 | 4,51 | 4,30 | 36% |
-| O que fazer (tela, com trava): Subir o stop | pregão | 1169 | 91% | 10 | 55 | 2,93 | 2,59 | 34% |
-| O que fazer (tela, com trava): Subir o stop | pós | 329 | 69% | 10 | 25 | 2,76 | 2,95 | 23% |
-| todoD: Bom ponto de entrada | todas | 129 | 87% | 15 | 40 | 2,30 | 3,98 | 36% |
-| todoD: Bom ponto de entrada | pré | 54 | 100% | 10 | 60 | 3,01 | 5,94 | 38% |
-| todoD: Bom ponto de entrada | pregão | 59 | 85% | 15 | 30 | 2,00 | 2,77 | 39% |
-| todoD: Bom ponto de entrada | pós | 16 | 50% | 20 | 20 | 0,92 | 1,68 | 19% |
-| todoD: Comprar no recuo | todas | 37 | 81% | 10 | 40 | 5,02 | 3,40 | 11% |
-| todoD: Comprar no recuo | pré | 16 | 100% | 5 | 75 | 9,65 | 4,98 | 6% |
-| todoD: Comprar no recuo | pós | 13 | 54% | 10 | 15 | 1,31 | 2,16 | 0% |
-| todoD: Comprar: recuo na alta | todas | 274 | 81% | 10 | 40 | 3,58 | 4,83 | 6% |
-| todoD: Comprar: recuo na alta | pré | 96 | 98% | 15 | 60 | 5,93 | 5,64 | 7% |
-| todoD: Comprar: recuo na alta | pregão | 99 | 87% | 10 | 50 | 3,14 | 5,97 | 1% |
-| todoD: Comprar: recuo na alta | pós | 79 | 54% | 10 | 15 | 1,16 | 2,29 | 13% |
-| todoD: Entrar ou recompor | todas | 161 | 88% | 10 | 80 | 4,44 | 3,18 | 41% |
-| todoD: Entrar ou recompor | pré | 60 | 98% | 10 | 95 | 7,99 | 5,66 | 37% |
-| todoD: Entrar ou recompor | pregão | 71 | 89% | 10 | 65 | 2,86 | 1,61 | 44% |
-| todoD: Entrar ou recompor | pós | 30 | 63% | 15 | 30 | 0,88 | 1,86 | 43% |
-| Trava do preço: compra que a trava virou Aguardar | todas | 1603 | 89% | 10 | 50 | 2,66 | 2,69 | 26% |
-| Trava do preço: compra que a trava virou Aguardar | pré | 479 | 94% | 10 | 65 | 4,19 | 3,86 | 30% |
-| Trava do preço: compra que a trava virou Aguardar | pregão | 886 | 90% | 10 | 50 | 2,08 | 2,29 | 22% |
-| Trava do preço: compra que a trava virou Aguardar | pós | 238 | 72% | 10 | 30 | 1,75 | 1,85 | 34% |
+| O que fazer (tela, com trava): Entrar ou recompor | todas | 1634 | 88% | 10 | 50 | 3,20 | 4,01 | 44% |
+| O que fazer (tela, com trava): Entrar ou recompor | pré | 483 | 96% | 10 | 70 | 5,23 | 4,96 | 43% |
+| O que fazer (tela, com trava): Entrar ou recompor | pregão | 903 | 87% | 10 | 45 | 2,39 | 4,01 | 45% |
+| O que fazer (tela, com trava): Entrar ou recompor | pós | 248 | 73% | 10 | 30 | 2,18 | 2,04 | 42% |
+| O que fazer (tela, com trava): Reduzir no repique | todas | 2427 | 89% | 10 | 50 | 3,28 | 3,06 | 10% |
+| O que fazer (tela, com trava): Reduzir no repique | pré | 734 | 97% | 10 | 70 | 4,24 | 3,97 | 8% |
+| O que fazer (tela, com trava): Reduzir no repique | pregão | 1148 | 91% | 10 | 50 | 3,07 | 2,90 | 11% |
+| O que fazer (tela, com trava): Reduzir no repique | pós | 545 | 74% | 10 | 35 | 2,42 | 2,12 | 8% |
+| O que fazer (tela, com trava): Reduzir posição | todas | 3683 | 91% | 10 | 55 | 3,24 | 3,15 | 45% |
+| O que fazer (tela, com trava): Reduzir posição | pré | 1234 | 98% | 15 | 80 | 4,36 | 3,92 | 46% |
+| O que fazer (tela, com trava): Reduzir posição | pregão | 1924 | 91% | 10 | 50 | 2,70 | 2,70 | 43% |
+| O que fazer (tela, com trava): Reduzir posição | pós | 525 | 72% | 10 | 30 | 2,56 | 3,02 | 47% |
+| O que fazer (tela, com trava): Subir o stop | todas | 2526 | 90% | 10 | 55 | 3,49 | 3,32 | 33% |
+| O que fazer (tela, com trava): Subir o stop | pré | 979 | 97% | 10 | 65 | 4,48 | 4,33 | 36% |
+| O que fazer (tela, com trava): Subir o stop | pregão | 1202 | 90% | 10 | 50 | 2,90 | 2,59 | 34% |
+| O que fazer (tela, com trava): Subir o stop | pós | 345 | 67% | 10 | 25 | 2,67 | 2,98 | 22% |
+| todoD: Bom ponto de entrada | todas | 190 | 91% | 15 | 50 | 2,66 | 4,03 | 37% |
+| todoD: Bom ponto de entrada | pré | 76 | 100% | 15 | 60 | 3,99 | 4,83 | 39% |
+| todoD: Bom ponto de entrada | pregão | 79 | 89% | 15 | 40 | 1,87 | 4,17 | 38% |
+| todoD: Bom ponto de entrada | pós | 35 | 74% | 20 | 40 | 1,54 | 1,94 | 31% |
+| todoD: Comprar no recuo | todas | 74 | 89% | 10 | 75 | 4,45 | 3,03 | 9% |
+| todoD: Comprar no recuo | pré | 24 | 100% | 5 | 75 | 9,33 | 4,84 | 8% |
+| todoD: Comprar no recuo | pregão | 25 | 96% | 15 | 45 | 2,48 | 2,36 | 20% |
+| todoD: Comprar no recuo | pós | 25 | 72% | 10 | 55 | 1,62 | 1,92 | 0% |
+| todoD: Comprar: recuo na alta | todas | 475 | 89% | 10 | 65 | 3,78 | 3,70 | 7% |
+| todoD: Comprar: recuo na alta | pré | 176 | 99% | 15 | 85 | 5,82 | 4,17 | 6% |
+| todoD: Comprar: recuo na alta | pregão | 175 | 93% | 10 | 60 | 3,26 | 4,56 | 7% |
+| todoD: Comprar: recuo na alta | pós | 124 | 69% | 15 | 30 | 1,55 | 1,74 | 10% |
+| todoD: Entrar ou recompor | todas | 281 | 92% | 10 | 70 | 3,65 | 3,31 | 40% |
+| todoD: Entrar ou recompor | pré | 83 | 99% | 10 | 85 | 6,65 | 5,10 | 31% |
+| todoD: Entrar ou recompor | pregão | 128 | 93% | 10 | 65 | 2,63 | 3,08 | 50% |
+| todoD: Entrar ou recompor | pós | 70 | 81% | 10 | 45 | 1,87 | 1,52 | 33% |
+| Trava do preço: compra que a trava virou Aguardar | todas | 1758 | 89% | 10 | 55 | 2,71 | 2,65 | 30% |
+| Trava do preço: compra que a trava virou Aguardar | pré | 509 | 94% | 10 | 65 | 4,29 | 3,82 | 33% |
+| Trava do preço: compra que a trava virou Aguardar | pregão | 966 | 91% | 10 | 50 | 2,14 | 2,31 | 26% |
+| Trava do preço: compra que a trava virou Aguardar | pós | 283 | 76% | 10 | 30 | 1,86 | 1,72 | 36% |
 
 ## Incoerência: comprar com preço caindo
 
@@ -293,70 +294,70 @@ Incoerente = o preço andou ≥ 0,25 ATR contra a indicação nos 15 E nos 30 mi
 
 | Indicação | Sessão | % incoerentes | Incoerentes 30 min | Coerentes 30 min | Incoerentes 60 min | Coerentes 60 min |
 |---|---|---|---|---|---|---|
-| O que fazer sem a trava: Bom ponto de entrada | todas | 5% | 0,068% (87, acerto 57%) | −0,035% (1501, acerto 42%) | 0,008% (65, acerto 55%) | −0,064% (1215, acerto 44%) |
-| O que fazer sem a trava: Bom ponto de entrada | pré | 4% | −0,015% (24, acerto 54%) | −0,027% (533, acerto 46%) | 0,030% (17, acerto 71%) | −0,057% (449, acerto 45%) |
-| O que fazer sem a trava: Bom ponto de entrada | pregão | 5% | 0,097% (51, acerto 55%) | −0,019% (709, acerto 43%) | −0,021% (43, acerto 51%) | −0,064% (586, acerto 46%) |
-| O que fazer sem a trava: Bom ponto de entrada | pós | 4% | 0,086% (15, acerto 67%) | −0,082% (279, acerto 37%) | −0,030% (13, acerto 38%) | −0,096% (205, acerto 38%) |
-| O que fazer sem a trava: Comprar no recuo | todas | 10% | −0,061% (61, acerto 57%) | −0,002% (538, acerto 46%) | −0,151% (56, acerto 43%) | −0,010% (476, acerto 45%) |
-| O que fazer sem a trava: Comprar no recuo | pré | 14% | −0,066% (28, acerto 57%) | 0,098% (150, acerto 51%) | −0,278% (28, acerto 39%) | 0,081% (134, acerto 48%) |
-| O que fazer sem a trava: Comprar no recuo | pregão | 9% | −0,102% (27, acerto 52%) | −0,053% (238, acerto 42%) | −0,043% (25, acerto 40%) | −0,067% (217, acerto 43%) |
-| O que fazer sem a trava: Comprar no recuo | pós | 6% | 0,131% (7, acerto 86%) | −0,020% (150, acerto 47%) | 0,063% (4, acerto 75%) | −0,009% (125, acerto 47%) |
-| O que fazer sem a trava: Comprar: alta confirmada | todas | 9% | 0,082% (302, acerto 54%) | −0,005% (2811, acerto 48%) | 0,082% (234, acerto 49%) | −0,025% (2338, acerto 49%) |
-| O que fazer sem a trava: Comprar: alta confirmada | pré | 10% | 0,086% (108, acerto 48%) | 0,020% (934, acerto 48%) | −0,047% (93, acerto 42%) | 0,022% (771, acerto 50%) |
-| O que fazer sem a trava: Comprar: alta confirmada | pregão | 10% | 0,087% (157, acerto 55%) | −0,018% (1311, acerto 49%) | 0,164% (121, acerto 50%) | −0,053% (1135, acerto 48%) |
-| O que fazer sem a trava: Comprar: alta confirmada | pós | 6% | 0,076% (39, acerto 67%) | −0,020% (586, acerto 44%) | 0,140% (31, acerto 65%) | 0,002% (477, acerto 48%) |
-| O que fazer sem a trava: Entrar ou recompor | todas | 6% | −0,052% (73, acerto 51%) | −0,013% (1155, acerto 46%) | 0,010% (62, acerto 53%) | 0,000% (977, acerto 45%) |
-| O que fazer sem a trava: Entrar ou recompor | pré | 5% | −0,059% (19, acerto 47%) | 0,047% (350, acerto 49%) | 0,047% (18, acerto 56%) | 0,070% (303, acerto 45%) |
-| O que fazer sem a trava: Entrar ou recompor | pregão | 7% | 0,000% (51, acerto 47%) | −0,029% (666, acerto 46%) | 0,053% (45, acerto 44%) | −0,017% (568, acerto 48%) |
-| O que fazer sem a trava: Entrar ou recompor | pós | 6% | −0,485% (8, acerto 63%) | −0,081% (148, acerto 37%) | −0,733% (6, acerto 67%) | −0,063% (120, acerto 42%) |
-| O que fazer (tela, com trava): Bom ponto de entrada | todas | 5% | 0,013% (85, acerto 56%) | −0,043% (1431, acerto 42%) | −0,004% (67, acerto 52%) | −0,074% (1163, acerto 44%) |
-| O que fazer (tela, com trava): Bom ponto de entrada | pré | 4% | −0,015% (24, acerto 54%) | −0,044% (508, acerto 44%) | 0,022% (19, acerto 63%) | −0,088% (434, acerto 44%) |
-| O que fazer (tela, com trava): Bom ponto de entrada | pregão | 5% | 0,002% (48, acerto 52%) | −0,025% (674, acerto 42%) | −0,053% (41, acerto 49%) | −0,056% (557, acerto 45%) |
-| O que fazer (tela, com trava): Bom ponto de entrada | pós | 4% | 0,086% (15, acerto 67%) | −0,082% (268, acerto 37%) | −0,030% (13, acerto 38%) | −0,092% (197, acerto 39%) |
-| O que fazer (tela, com trava): Comprar no recuo | todas | 8% | −0,004% (50, acerto 60%) | −0,011% (535, acerto 46%) | −0,120% (45, acerto 42%) | −0,019% (471, acerto 45%) |
-| O que fazer (tela, com trava): Comprar no recuo | pré | 13% | 0,016% (23, acerto 61%) | 0,064% (146, acerto 49%) | −0,222% (23, acerto 35%) | 0,044% (130, acerto 47%) |
-| O que fazer (tela, com trava): Comprar no recuo | pregão | 7% | −0,070% (21, acerto 52%) | −0,056% (240, acerto 42%) | −0,037% (19, acerto 42%) | −0,070% (218, acerto 43%) |
-| O que fazer (tela, com trava): Comprar no recuo | pós | 6% | 0,131% (7, acerto 86%) | −0,010% (150, acerto 48%) | 0,063% (4, acerto 75%) | 0,000% (126, acerto 47%) |
-| O que fazer (tela, com trava): Comprar: alta confirmada | todas | 12% | 0,063% (401, acerto 54%) | −0,000% (2985, acerto 48%) | 0,075% (284, acerto 48%) | −0,021% (2428, acerto 48%) |
-| O que fazer (tela, com trava): Comprar: alta confirmada | pré | 12% | 0,027% (130, acerto 48%) | 0,025% (991, acerto 48%) | −0,095% (102, acerto 40%) | 0,010% (800, acerto 49%) |
-| O que fazer (tela, com trava): Comprar: alta confirmada | pregão | 14% | 0,086% (216, acerto 56%) | −0,001% (1397, acerto 49%) | 0,140% (150, acerto 47%) | −0,042% (1176, acerto 49%) |
-| O que fazer (tela, com trava): Comprar: alta confirmada | pós | 8% | 0,070% (57, acerto 61%) | −0,037% (623, acerto 43%) | 0,031% (48, acerto 60%) | −0,020% (499, acerto 47%) |
-| O que fazer (tela, com trava): Entrar ou recompor | todas | 6% | 0,039% (57, acerto 53%) | −0,021% (1136, acerto 46%) | 0,079% (47, acerto 57%) | 0,008% (947, acerto 46%) |
-| O que fazer (tela, com trava): Entrar ou recompor | pré | 5% | 0,073% (15, acerto 53%) | 0,022% (346, acerto 49%) | 0,132% (12, acerto 67%) | 0,064% (298, acerto 45%) |
-| O que fazer (tela, com trava): Entrar ou recompor | pregão | 7% | 0,041% (41, acerto 49%) | −0,036% (652, acerto 46%) | 0,043% (37, acerto 46%) | −0,004% (545, acerto 48%) |
-| O que fazer (tela, com trava): Entrar ou recompor | pós | 6% | 0,060% (7, acerto 71%) | −0,067% (147, acerto 37%) | 0,213% (4, acerto 75%) | −0,075% (120, acerto 39%) |
-| O que fazer sem a trava: Reduzir no repique | todas | 65% | 0,049% (1376, acerto 56%) | 0,025% (707, acerto 51%) | 0,065% (1233, acerto 54%) | 0,072% (554, acerto 56%) |
-| O que fazer sem a trava: Reduzir no repique | pré | 74% | 0,035% (430, acerto 55%) | −0,046% (141, acerto 49%) | 0,095% (390, acerto 55%) | 0,015% (121, acerto 56%) |
-| O que fazer sem a trava: Reduzir no repique | pregão | 64% | 0,083% (680, acerto 58%) | 0,065% (371, acerto 53%) | 0,057% (614, acerto 53%) | 0,117% (292, acerto 58%) |
-| O que fazer sem a trava: Reduzir no repique | pós | 56% | −0,009% (272, acerto 54%) | −0,005% (198, acerto 48%) | 0,045% (246, acerto 58%) | 0,004% (155, acerto 51%) |
-| O que fazer sem a trava: Reduzir posição | todas | 9% | −0,014% (273, acerto 52%) | 0,024% (2901, acerto 53%) | 0,057% (241, acerto 52%) | 0,051% (2416, acerto 53%) |
-| O que fazer sem a trava: Reduzir posição | pré | 8% | 0,131% (74, acerto 61%) | 0,020% (913, acerto 53%) | 0,181% (70, acerto 61%) | 0,076% (783, acerto 56%) |
-| O que fazer sem a trava: Reduzir posição | pregão | 11% | −0,156% (168, acerto 48%) | 0,032% (1564, acerto 54%) | 0,062% (159, acerto 51%) | 0,042% (1308, acerto 53%) |
-| O que fazer sem a trava: Reduzir posição | pós | 7% | 0,320% (33, acerto 48%) | 0,004% (439, acerto 49%) | −0,194% (30, acerto 40%) | −0,018% (375, acerto 46%) |
-| O que fazer sem a trava: Subir o stop | todas | 15% | 0,112% (347, acerto 56%) | −0,039% (1824, acerto 46%) | 0,123% (330, acerto 56%) | −0,047% (1662, acerto 48%) |
-| O que fazer sem a trava: Subir o stop | pré | 15% | 0,023% (139, acerto 50%) | −0,041% (705, acerto 51%) | 0,023% (135, acerto 56%) | −0,033% (653, acerto 52%) |
-| O que fazer sem a trava: Subir o stop | pregão | 16% | 0,125% (174, acerto 54%) | −0,033% (884, acerto 44%) | 0,112% (167, acerto 50%) | −0,046% (817, acerto 47%) |
-| O que fazer sem a trava: Subir o stop | pós | 13% | 0,550% (38, acerto 89%) | −0,044% (245, acerto 40%) | 0,679% (33, acerto 88%) | −0,042% (215, acerto 43%) |
-| O que fazer (tela, com trava): Reduzir no repique | todas | 65% | 0,049% (1376, acerto 56%) | 0,025% (707, acerto 51%) | 0,065% (1233, acerto 54%) | 0,072% (554, acerto 56%) |
-| O que fazer (tela, com trava): Reduzir no repique | pré | 74% | 0,035% (430, acerto 55%) | −0,046% (141, acerto 49%) | 0,095% (390, acerto 55%) | 0,015% (121, acerto 56%) |
-| O que fazer (tela, com trava): Reduzir no repique | pregão | 64% | 0,083% (680, acerto 58%) | 0,065% (371, acerto 53%) | 0,057% (614, acerto 53%) | 0,117% (292, acerto 58%) |
-| O que fazer (tela, com trava): Reduzir no repique | pós | 56% | −0,009% (272, acerto 54%) | −0,005% (198, acerto 48%) | 0,045% (246, acerto 58%) | 0,004% (155, acerto 51%) |
-| O que fazer (tela, com trava): Reduzir posição | todas | 9% | −0,014% (273, acerto 52%) | 0,024% (2901, acerto 53%) | 0,057% (241, acerto 52%) | 0,051% (2416, acerto 53%) |
-| O que fazer (tela, com trava): Reduzir posição | pré | 8% | 0,131% (74, acerto 61%) | 0,020% (913, acerto 53%) | 0,181% (70, acerto 61%) | 0,076% (783, acerto 56%) |
-| O que fazer (tela, com trava): Reduzir posição | pregão | 11% | −0,156% (168, acerto 48%) | 0,032% (1564, acerto 54%) | 0,062% (159, acerto 51%) | 0,042% (1308, acerto 53%) |
-| O que fazer (tela, com trava): Reduzir posição | pós | 7% | 0,320% (33, acerto 48%) | 0,004% (439, acerto 49%) | −0,194% (30, acerto 40%) | −0,018% (375, acerto 46%) |
-| O que fazer (tela, com trava): Subir o stop | todas | 15% | 0,112% (347, acerto 56%) | −0,039% (1824, acerto 46%) | 0,123% (330, acerto 56%) | −0,047% (1662, acerto 48%) |
-| O que fazer (tela, com trava): Subir o stop | pré | 15% | 0,023% (139, acerto 50%) | −0,041% (705, acerto 51%) | 0,023% (135, acerto 56%) | −0,033% (653, acerto 52%) |
-| O que fazer (tela, com trava): Subir o stop | pregão | 16% | 0,125% (174, acerto 54%) | −0,033% (884, acerto 44%) | 0,112% (167, acerto 50%) | −0,046% (817, acerto 47%) |
-| O que fazer (tela, com trava): Subir o stop | pós | 13% | 0,550% (38, acerto 89%) | −0,044% (245, acerto 40%) | 0,679% (33, acerto 88%) | −0,042% (215, acerto 43%) |
-| Entrada ✅: sim | todas | 4% | −0,033% (137, acerto 52%) | −0,019% (2754, acerto 44%) | −0,058% (102, acerto 53%) | −0,037% (2149, acerto 46%) |
-| Entrada ✅: sim | pré | 3% | −0,020% (37, acerto 49%) | −0,004% (988, acerto 48%) | 0,050% (29, acerto 66%) | −0,026% (783, acerto 49%) |
-| Entrada ✅: sim | pregão | 5% | −0,078% (79, acerto 51%) | −0,014% (1269, acerto 44%) | −0,149% (63, acerto 48%) | −0,044% (1039, acerto 46%) |
-| Entrada ✅: sim | pós | 3% | 0,104% (23, acerto 61%) | −0,061% (539, acerto 35%) | 0,015% (19, acerto 42%) | −0,068% (389, acerto 39%) |
-| Divergência hot: sim | todas | 15% | 0,063% (486, acerto 48%) | −0,022% (2763, acerto 47%) | −0,012% (435, acerto 45%) | −0,058% (2511, acerto 48%) |
-| Divergência hot: sim | pré | 13% | 0,109% (137, acerto 52%) | 0,020% (885, acerto 47%) | 0,030% (122, acerto 43%) | −0,057% (802, acerto 48%) |
-| Divergência hot: sim | pregão | 18% | 0,068% (295, acerto 47%) | −0,042% (1353, acerto 48%) | 0,019% (282, acerto 46%) | −0,075% (1270, acerto 49%) |
-| Divergência hot: sim | pós | 9% | −0,073% (59, acerto 44%) | −0,046% (542, acerto 45%) | −0,145% (55, acerto 42%) | −0,038% (486, acerto 45%) |
+| O que fazer sem a trava: Bom ponto de entrada | todas | 4% | 0,067% (87, acerto 57%) | −0,031% (1581, acerto 43%) | 0,005% (65, acerto 55%) | −0,048% (1277, acerto 45%) |
+| O que fazer sem a trava: Bom ponto de entrada | pré | 4% | −0,017% (24, acerto 54%) | −0,026% (558, acerto 46%) | 0,028% (17, acerto 71%) | −0,041% (468, acerto 46%) |
+| O que fazer sem a trava: Bom ponto de entrada | pregão | 5% | 0,096% (51, acerto 55%) | −0,014% (746, acerto 44%) | −0,024% (43, acerto 51%) | −0,047% (618, acerto 47%) |
+| O que fazer sem a trava: Bom ponto de entrada | pós | 4% | 0,085% (15, acerto 67%) | −0,076% (298, acerto 38%) | −0,033% (13, acerto 38%) | −0,084% (218, acerto 39%) |
+| O que fazer sem a trava: Comprar no recuo | todas | 10% | −0,058% (63, acerto 59%) | 0,004% (565, acerto 47%) | −0,135% (58, acerto 45%) | −0,003% (498, acerto 47%) |
+| O que fazer sem a trava: Comprar no recuo | pré | 14% | −0,061% (29, acerto 59%) | 0,094% (155, acerto 52%) | −0,247% (29, acerto 41%) | 0,079% (138, acerto 49%) |
+| O que fazer sem a trava: Comprar no recuo | pregão | 9% | −0,098% (28, acerto 54%) | −0,040% (252, acerto 44%) | −0,042% (26, acerto 42%) | −0,050% (229, acerto 45%) |
+| O que fazer sem a trava: Comprar no recuo | pós | 5% | 0,130% (7, acerto 86%) | −0,015% (158, acerto 48%) | 0,060% (4, acerto 75%) | −0,004% (131, acerto 49%) |
+| O que fazer sem a trava: Comprar: alta confirmada | todas | 9% | 0,080% (302, acerto 54%) | −0,007% (2811, acerto 48%) | 0,079% (234, acerto 49%) | −0,028% (2338, acerto 49%) |
+| O que fazer sem a trava: Comprar: alta confirmada | pré | 10% | 0,085% (108, acerto 48%) | 0,018% (934, acerto 48%) | −0,051% (93, acerto 42%) | 0,019% (771, acerto 50%) |
+| O que fazer sem a trava: Comprar: alta confirmada | pregão | 10% | 0,085% (157, acerto 55%) | −0,020% (1311, acerto 49%) | 0,161% (121, acerto 50%) | −0,056% (1135, acerto 48%) |
+| O que fazer sem a trava: Comprar: alta confirmada | pós | 6% | 0,075% (39, acerto 67%) | −0,022% (586, acerto 44%) | 0,137% (31, acerto 65%) | −0,000% (477, acerto 48%) |
+| O que fazer sem a trava: Entrar ou recompor | todas | 6% | −0,051% (74, acerto 51%) | −0,006% (1238, acerto 47%) | 0,007% (62, acerto 53%) | 0,014% (1041, acerto 47%) |
+| O que fazer sem a trava: Entrar ou recompor | pré | 5% | −0,051% (20, acerto 50%) | 0,043% (362, acerto 49%) | 0,043% (18, acerto 56%) | 0,062% (314, acerto 44%) |
+| O que fazer sem a trava: Entrar ou recompor | pregão | 7% | −0,001% (51, acerto 47%) | −0,016% (710, acerto 48%) | 0,050% (45, acerto 44%) | 0,005% (602, acerto 50%) |
+| O que fazer sem a trava: Entrar ou recompor | pós | 5% | −0,487% (8, acerto 63%) | −0,063% (176, acerto 40%) | −0,737% (6, acerto 67%) | −0,031% (141, acerto 48%) |
+| O que fazer (tela, com trava): Bom ponto de entrada | todas | 5% | 0,012% (85, acerto 56%) | −0,041% (1487, acerto 43%) | −0,007% (67, acerto 52%) | −0,063% (1208, acerto 44%) |
+| O que fazer (tela, com trava): Bom ponto de entrada | pré | 4% | −0,017% (24, acerto 54%) | −0,043% (528, acerto 45%) | 0,020% (19, acerto 63%) | −0,070% (451, acerto 45%) |
+| O que fazer (tela, com trava): Bom ponto de entrada | pregão | 5% | 0,000% (48, acerto 52%) | −0,024% (694, acerto 43%) | −0,056% (41, acerto 49%) | −0,051% (575, acerto 45%) |
+| O que fazer (tela, com trava): Bom ponto de entrada | pós | 4% | 0,085% (15, acerto 67%) | −0,076% (285, acerto 38%) | −0,033% (13, acerto 38%) | −0,078% (210, acerto 41%) |
+| O que fazer (tela, com trava): Comprar no recuo | todas | 8% | −0,002% (52, acerto 62%) | −0,006% (561, acerto 47%) | −0,102% (47, acerto 45%) | −0,012% (492, acerto 47%) |
+| O que fazer (tela, com trava): Comprar no recuo | pré | 13% | 0,019% (24, acerto 63%) | 0,061% (151, acerto 50%) | −0,186% (24, acerto 38%) | 0,044% (134, acerto 48%) |
+| O que fazer (tela, com trava): Comprar no recuo | pregão | 7% | −0,066% (22, acerto 55%) | −0,044% (253, acerto 44%) | −0,036% (20, acerto 45%) | −0,056% (229, acerto 45%) |
+| O que fazer (tela, com trava): Comprar no recuo | pós | 5% | 0,130% (7, acerto 86%) | −0,005% (158, acerto 49%) | 0,060% (4, acerto 75%) | 0,004% (132, acerto 48%) |
+| O que fazer (tela, com trava): Comprar: alta confirmada | todas | 12% | 0,061% (401, acerto 54%) | −0,002% (2985, acerto 48%) | 0,072% (284, acerto 48%) | −0,024% (2428, acerto 48%) |
+| O que fazer (tela, com trava): Comprar: alta confirmada | pré | 12% | 0,026% (130, acerto 48%) | 0,023% (991, acerto 48%) | −0,098% (102, acerto 40%) | 0,008% (800, acerto 49%) |
+| O que fazer (tela, com trava): Comprar: alta confirmada | pregão | 14% | 0,084% (216, acerto 56%) | −0,003% (1397, acerto 49%) | 0,137% (150, acerto 47%) | −0,045% (1176, acerto 49%) |
+| O que fazer (tela, com trava): Comprar: alta confirmada | pós | 8% | 0,068% (57, acerto 61%) | −0,038% (623, acerto 43%) | 0,028% (48, acerto 60%) | −0,023% (499, acerto 47%) |
+| O que fazer (tela, com trava): Entrar ou recompor | todas | 6% | 0,039% (58, acerto 53%) | −0,014% (1211, acerto 47%) | 0,076% (47, acerto 57%) | 0,019% (1004, acerto 48%) |
+| O que fazer (tela, com trava): Entrar ou recompor | pré | 6% | 0,076% (16, acerto 56%) | 0,017% (357, acerto 49%) | 0,130% (12, acerto 67%) | 0,055% (308, acerto 45%) |
+| O que fazer (tela, com trava): Entrar ou recompor | pregão | 6% | 0,039% (41, acerto 49%) | −0,026% (692, acerto 48%) | 0,039% (37, acerto 46%) | 0,014% (576, acerto 50%) |
+| O que fazer (tela, com trava): Entrar ou recompor | pós | 6% | 0,059% (7, acerto 71%) | −0,045% (172, acerto 42%) | 0,210% (4, acerto 75%) | −0,045% (139, acerto 45%) |
+| O que fazer sem a trava: Reduzir no repique | todas | 65% | 0,050% (1385, acerto 56%) | 0,025% (713, acerto 51%) | 0,068% (1240, acerto 55%) | 0,072% (560, acerto 56%) |
+| O que fazer sem a trava: Reduzir no repique | pré | 74% | 0,035% (436, acerto 56%) | −0,044% (142, acerto 49%) | 0,098% (394, acerto 55%) | 0,020% (122, acerto 57%) |
+| O que fazer sem a trava: Reduzir no repique | pregão | 64% | 0,085% (681, acerto 58%) | 0,064% (375, acerto 53%) | 0,060% (615, acerto 53%) | 0,113% (296, acerto 57%) |
+| O que fazer sem a trava: Reduzir no repique | pós | 56% | −0,008% (274, acerto 53%) | −0,004% (199, acerto 48%) | 0,047% (248, acerto 57%) | 0,006% (156, acerto 51%) |
+| O que fazer sem a trava: Reduzir posição | todas | 9% | 0,008% (278, acerto 52%) | 0,025% (2928, acerto 53%) | 0,054% (246, acerto 52%) | 0,053% (2438, acerto 53%) |
+| O que fazer sem a trava: Reduzir posição | pré | 8% | 0,133% (74, acerto 61%) | 0,022% (928, acerto 53%) | 0,185% (70, acerto 61%) | 0,073% (796, acerto 55%) |
+| O que fazer sem a trava: Reduzir posição | pregão | 11% | −0,117% (173, acerto 49%) | 0,031% (1574, acerto 54%) | 0,053% (165, acerto 50%) | 0,047% (1315, acerto 53%) |
+| O que fazer sem a trava: Reduzir posição | pós | 6% | 0,322% (33, acerto 48%) | 0,006% (441, acerto 49%) | −0,190% (30, acerto 40%) | −0,013% (377, acerto 46%) |
+| O que fazer sem a trava: Subir o stop | todas | 15% | 0,112% (351, acerto 56%) | −0,040% (1876, acerto 46%) | 0,127% (334, acerto 57%) | −0,048% (1708, acerto 48%) |
+| O que fazer sem a trava: Subir o stop | pré | 15% | 0,024% (140, acerto 50%) | −0,038% (717, acerto 51%) | 0,029% (136, acerto 57%) | −0,029% (665, acerto 52%) |
+| O que fazer sem a trava: Subir o stop | pregão | 15% | 0,125% (177, acerto 54%) | −0,036% (913, acerto 43%) | 0,114% (170, acerto 51%) | −0,051% (842, acerto 47%) |
+| O que fazer sem a trava: Subir o stop | pós | 13% | 0,552% (38, acerto 89%) | −0,049% (256, acerto 39%) | 0,683% (33, acerto 88%) | −0,048% (224, acerto 42%) |
+| O que fazer (tela, com trava): Reduzir no repique | todas | 65% | 0,050% (1385, acerto 56%) | 0,025% (713, acerto 51%) | 0,068% (1240, acerto 55%) | 0,072% (560, acerto 56%) |
+| O que fazer (tela, com trava): Reduzir no repique | pré | 74% | 0,035% (436, acerto 56%) | −0,044% (142, acerto 49%) | 0,098% (394, acerto 55%) | 0,020% (122, acerto 57%) |
+| O que fazer (tela, com trava): Reduzir no repique | pregão | 64% | 0,085% (681, acerto 58%) | 0,064% (375, acerto 53%) | 0,060% (615, acerto 53%) | 0,113% (296, acerto 57%) |
+| O que fazer (tela, com trava): Reduzir no repique | pós | 56% | −0,008% (274, acerto 53%) | −0,004% (199, acerto 48%) | 0,047% (248, acerto 57%) | 0,006% (156, acerto 51%) |
+| O que fazer (tela, com trava): Reduzir posição | todas | 9% | 0,008% (278, acerto 52%) | 0,025% (2928, acerto 53%) | 0,054% (246, acerto 52%) | 0,053% (2438, acerto 53%) |
+| O que fazer (tela, com trava): Reduzir posição | pré | 8% | 0,133% (74, acerto 61%) | 0,022% (928, acerto 53%) | 0,185% (70, acerto 61%) | 0,073% (796, acerto 55%) |
+| O que fazer (tela, com trava): Reduzir posição | pregão | 11% | −0,117% (173, acerto 49%) | 0,031% (1574, acerto 54%) | 0,053% (165, acerto 50%) | 0,047% (1315, acerto 53%) |
+| O que fazer (tela, com trava): Reduzir posição | pós | 6% | 0,322% (33, acerto 48%) | 0,006% (441, acerto 49%) | −0,190% (30, acerto 40%) | −0,013% (377, acerto 46%) |
+| O que fazer (tela, com trava): Subir o stop | todas | 15% | 0,112% (351, acerto 56%) | −0,040% (1876, acerto 46%) | 0,127% (334, acerto 57%) | −0,048% (1708, acerto 48%) |
+| O que fazer (tela, com trava): Subir o stop | pré | 15% | 0,024% (140, acerto 50%) | −0,038% (717, acerto 51%) | 0,029% (136, acerto 57%) | −0,029% (665, acerto 52%) |
+| O que fazer (tela, com trava): Subir o stop | pregão | 15% | 0,125% (177, acerto 54%) | −0,036% (913, acerto 43%) | 0,114% (170, acerto 51%) | −0,051% (842, acerto 47%) |
+| O que fazer (tela, com trava): Subir o stop | pós | 13% | 0,552% (38, acerto 89%) | −0,049% (256, acerto 39%) | 0,683% (33, acerto 88%) | −0,048% (224, acerto 42%) |
+| Entrada ✅: sim | todas | 4% | −0,035% (137, acerto 52%) | −0,018% (2834, acerto 44%) | −0,061% (102, acerto 53%) | −0,030% (2211, acerto 47%) |
+| Entrada ✅: sim | pré | 3% | −0,021% (37, acerto 49%) | −0,005% (1013, acerto 48%) | 0,048% (29, acerto 66%) | −0,018% (802, acerto 49%) |
+| Entrada ✅: sim | pregão | 4% | −0,079% (79, acerto 51%) | −0,012% (1306, acerto 44%) | −0,152% (63, acerto 48%) | −0,036% (1071, acerto 46%) |
+| Entrada ✅: sim | pós | 3% | 0,103% (23, acerto 61%) | −0,059% (558, acerto 36%) | 0,013% (19, acerto 42%) | −0,063% (402, acerto 40%) |
+| Divergência hot: sim | todas | 15% | 0,063% (491, acerto 48%) | −0,023% (2804, acerto 47%) | −0,009% (440, acerto 45%) | −0,060% (2551, acerto 48%) |
+| Divergência hot: sim | pré | 13% | 0,107% (138, acerto 52%) | 0,019% (897, acerto 47%) | 0,029% (123, acerto 44%) | −0,057% (813, acerto 48%) |
+| Divergência hot: sim | pregão | 18% | 0,070% (299, acerto 47%) | −0,042% (1372, acerto 48%) | 0,023% (286, acerto 47%) | −0,077% (1289, acerto 48%) |
+| Divergência hot: sim | pós | 9% | −0,074% (59, acerto 44%) | −0,046% (552, acerto 45%) | −0,148% (55, acerto 42%) | −0,039% (496, acerto 46%) |
 
 ## O que NÃO foi testado
 
