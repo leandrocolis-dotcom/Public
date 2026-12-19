@@ -137,6 +137,38 @@ async function vapidKeys() {
   return { publicKey: k.public_key as string, privateKey: k.private_key as string };
 }
 
+// pendulo_settings (19/12/2026, egress do Supabase): antes a linha inteira (~140 KB, com a curva do P&L) a cada
+// rodada. Agora só as chaves que os avisos leem (pendulo.prefs|*, pendulo.alloc|a.*) e, depois da 1ª leitura da
+// instância, só as que mudaram (cursor "s" do servidor, supabase/settings-delta.sql); o resto fica na memória.
+// Sem a função no banco: caminho antigo.
+const setCache = new Map<string, Record<string, unknown>>();
+let setCur = 0;
+async function settingsRows(): Promise<{ user_id: string; data: Record<string, unknown> }[]> {
+  let rows: any[];
+  try {
+    rows = await rest("rpc/pendulo_settings_for_push", {
+      method: "POST",
+      body: { since: setCur },
+    });
+  } catch (e) {
+    if (!/HTTP 404/.test((e as Error)?.message ?? "")) throw e;
+    return await rest("pendulo_settings?select=user_id,data");
+  }
+  const full = !setCur;
+  let fresh = false;
+  let cur = setCur;
+  for (const r of rows ?? []) {
+    if (!full && !setCache.has(r.user_id)) fresh = true; // usuário novo: a próxima rodada relê tudo
+    setCache.set(r.user_id, {
+      ...(full ? {} : (setCache.get(r.user_id) ?? {})),
+      ...(r.data ?? {}),
+    });
+    cur = Math.max(cur, Number(r.cur) || 0);
+  }
+  setCur = fresh ? 0 : cur;
+  return [...setCache].map(([user_id, data]) => ({ user_id, data }));
+}
+
 async function send(dry: boolean, only: string | null = null, extra: Record<string, unknown> = {}) {
   const keys = await vapidKeys();
   webpush.setVapidDetails(
@@ -150,7 +182,7 @@ async function send(dry: boolean, only: string | null = null, extra: Record<stri
     // login do conector BTG (aviso "🔑 Reconectar BTG" / "⏳ expira"): falhar aqui não pode parar os outros avisos
     rest("pendulo_broker?select=user_id,synced_at,try_at,try_detail,login_at").catch(() => []),
     // Carteira › Alocação (estado salvo pelo app: níveis e stop informado por ativo); falhar não para o resto
-    rest("pendulo_settings?select=user_id,data").catch(() => []),
+    settingsRows().catch(() => []),
   ]);
   const byUser = new Map<string, any[]>();
   for (const s of subs) byUser.set(s.user_id, [...(byUser.get(s.user_id) ?? []), s]);
