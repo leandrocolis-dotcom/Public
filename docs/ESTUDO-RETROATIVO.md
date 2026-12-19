@@ -1,63 +1,62 @@
 # Estudo retroativo do aprendizado (prévia)
 
-> Gerado por `scripts/retro-study.mjs` em 13/12/2026. Reproduzir: `node scripts/retro-study.mjs --syms=...`.
+> Gerado por `scripts/retro-study.mjs` em 19/12/2026. Reproduzir: `node scripts/retro-study.mjs --syms=...`.
 > É **prévia**: as regras foram escolhidas olhando esses anos, então o resultado é otimista. Não aprova nada no modelo
 > real, que só aprende com o diário fora da amostra. Material educacional; não é recomendação de investimento.
 
 ## Amostra
 
-- Período avaliado: **22/12/2017 a 11/12/2026** (2254 pregões; histórico de 10y, com ~1 ano de aquecimento).
-- **280 ativos**: os ETFs do Pêndulo e a carteira (SOXS, NVD, SNDQ).
-- **208.227 gatilhos encerrados** (Decisão do trader a cada 5 pregões, sinais de curto prazo e níveis), um por ativo e lógica a cada 5 pregões, como no diário real.
-- Medida: resultado em R (stop de 2,5 ATR, 0,05% de custo por perna, entrada no fechamento do dia do gatilho), no horizonte da lógica (decisões 20 pregões; sinais e níveis 5), em **excesso sobre a média do universo** no mesmo dia. Regime: S&P acima/abaixo da média de 200 dias (408 dias em baixa).
+- Período avaliado: **02/01/2018 a 18/12/2026** (2247 pregões; histórico de 10y, com ~1 ano de aquecimento).
+- **40 ativos**: os ETFs do Pêndulo e a carteira (–).
+- **44.720 gatilhos encerrados** (Decisão do trader a cada 5 pregões, sinais de curto prazo e níveis), um por ativo e lógica a cada 5 pregões, como no diário real.
+- Medida: resultado em R (stop de 2,5 ATR, 0,05% de custo por perna, entrada no fechamento do dia do gatilho), no horizonte da lógica (decisões 20 pregões; sinais e níveis 5), em **excesso sobre a média do universo** no mesmo dia. Regime: S&P acima/abaixo da média de 200 dias (412 dias em baixa).
 - Decisão do trader sem fundamentos (não há fundamentos antigos) e sem o regime macro do dia.
 
 ## Lógicas que mandam operar
 
 | Lógica | Dias | Acerto (regra antiga) | Excesso em R (faixa 90%) | Alta / baixa | Regra antiga | Regra nova |
 |---|---:|---:|---:|---:|---|---|
-| dec:reduce:sell | 1356 | 45% | −0,01 (−0,05 a +0,03) | +0,01 / −0,08 (237 d) | Eliminada | Eliminada |
-| sig:breakdown:sell | 2091 | 49% | −0,01 (−0,03 a +0,01) | −0,01 / −0,02 (360 d) | Eliminada | Eliminada |
-| level:res:buy | 1957 | 47% | −0,01 (−0,03 a +0,01) | −0,00 / −0,05 (294 d) | Eliminada | Eliminada |
-| sig:stretched:sell | 780 | 50% | −0,01 (−0,06 a +0,04) | −0,01 / −0,00 (114 d) | Eliminada | Eliminada |
-| dec:sell:sell | 1237 | 46% | −0,01 (−0,06 a +0,03) | +0,03 / −0,18 (267 d) | Eliminada | Eliminada |
-| sig:lost200:sell | 1742 | 48% | −0,02 (−0,04 a +0,01) | −0,01 / −0,03 (329 d) | Eliminada | Eliminada |
-| level:sup:buy | 871 | 48% | −0,02 (−0,05 a +0,02) | −0,01 / −0,07 (81 d) | Eliminada | Eliminada |
-| dec:buy-part:buy | 1460 | 46% | −0,02 (−0,06 a +0,02) | +0,00 / −0,14 (209 d) | Eliminada | Eliminada |
-| sig:pullback10:buy | 1954 | 47% | −0,02 (−0,04 a +0,00) | −0,02 / −0,04 (312 d) | Eliminada | Eliminada |
-| level:stop:sell | 1817 | 44% | −0,02 (−0,04 a +0,00) | −0,03 / −0,00 (331 d) | Eliminada | Eliminada |
-| dec:buy:buy | 1449 | 46% | −0,02 (−0,06 a +0,01) | +0,02 / −0,34 (163 d) | Eliminada | Eliminada |
-| sig:dip:buy | 565 | 49% | −0,03 (−0,08 a +0,01) | −0,02 / −0,15 (70 d) | Eliminada | Eliminada |
-| sig:rally_down:sell | 1774 | 48% | −0,03 (−0,06 a −0,01) | −0,02 / −0,09 (299 d) | Eliminada | Eliminada |
-| sig:reversal:buy | 917 | 47% | −0,04 (−0,07 a −0,00) | −0,04 / −0,04 (145 d) | Eliminada | Eliminada |
-| level:res:sell | 294 | 37% | −0,11 (−0,18 a −0,05) | −0,10 / −0,14 (68 d) | Eliminada | Eliminada |
+| dec:reduce:sell | 464 | 42% | +0,12 (+0,06 a +0,18) | +0,12 / +0,13 (95 d) | Eliminada | Aprovada ✓BH |
+| sig:lost200:sell | 808 | 45% | −0,00 (−0,04 a +0,04) | −0,00 / +0,01 (161 d) | Eliminada | Eliminada |
+| level:stop:sell | 992 | 42% | −0,01 (−0,04 a +0,02) | −0,02 / +0,00 (175 d) | Eliminada | Eliminada |
+| sig:pullback10:buy | 1074 | 49% | −0,02 (−0,06 a +0,01) | −0,02 / −0,03 (199 d) | Eliminada | Eliminada |
+| level:res:sell | 128 | 44% | −0,02 (−0,11 a +0,06) | −0,03 / −0,02 (32 d) | Eliminada | Eliminada |
+| sig:rally_down:sell | 736 | 46% | −0,03 (−0,07 a +0,02) | −0,00 / −0,11 (157 d) | Eliminada | Eliminada |
+| sig:dip:buy | 328 | 52% | −0,03 (−0,09 a +0,04) | −0,01 / −0,12 (39 d) | Eliminada | Eliminada |
+| sig:stretched:sell | 367 | 46% | −0,04 (−0,11 a +0,04) | −0,03 / −0,08 (49 d) | Eliminada | Eliminada |
+| dec:buy:buy | 554 | 49% | −0,04 (−0,11 a +0,03) | −0,02 / −0,16 (68 d) | Eliminada | Eliminada |
+| level:sup:buy | 352 | 49% | −0,04 (−0,10 a +0,02) | −0,03 / −0,08 (39 d) | Eliminada | Eliminada |
+| sig:breakdown:sell | 1159 | 45% | −0,05 (−0,08 a −0,02) | −0,06 / −0,02 (243 d) | Eliminada | Eliminada |
+| level:res:buy | 1171 | 49% | −0,05 (−0,08 a −0,02) | −0,04 / −0,16 (123 d) | Eliminada | Eliminada |
+| sig:reversal:buy | 381 | 50% | −0,06 (−0,12 a −0,01) | −0,06 / −0,07 (82 d) | Eliminada | Eliminada |
+| dec:sell:sell | 335 | 38% | −0,07 (−0,15 a +0,02) | −0,10 / −0,00 (114 d) | Eliminada | Eliminada |
+| dec:buy-part:buy | 579 | 51% | −0,15 (−0,22 a −0,07) | −0,09 / −0,44 (86 d) | Eliminada | Eliminada |
 
 ## Lógicas de "esperar" (seguem pelo aproveitamento)
 
 | Lógica | Dias | Aproveitamento | Status |
 |---|---:|---:|---|
-| dec:wait:wait | 1377 | 76% | Aprovada |
-| level:res:wait | 2219 | 77% | Aprovada |
-| level:sup:wait | 2233 | 76% | Aprovada |
-| level:stop:wait | 44 | 81% | Aprovada |
+| level:sup:wait | 1825 | 74% | Aprovada |
+| dec:wait:wait | 487 | 75% | Aprovada |
+| level:res:wait | 1604 | 76% | Aprovada |
 
 ## O filtro de vantagem funcionou?
 
 | Grupo | Excesso em R por dia | Dias |
 |---|---:|---:|
-| Bloqueadas pelo filtro | −0,07 | 1459 |
-| Liberadas | +0,01 | 1782 |
-| Nota A | −0,07 | 992 |
-| Nota B | −0,02 | 1371 |
-| Nota C | +0,08 | 1160 |
-| Nota D | −0,07 | 1459 |
+| Bloqueadas pelo filtro | −0,10 | 453 |
+| Liberadas | −0,02 | 750 |
+| Nota A | −0,05 | 473 |
+| Nota B | −0,04 | 589 |
+| Nota C | +0,11 | 163 |
+| Nota D | −0,10 | 453 |
 
 ## Pesos da Decisão do trader (correlação com o excesso em 20 pregões)
 
-- tech: 0,008 (79715 decisões)
+- tech: -0,007 (17205 decisões)
 - fund: – (0 decisões)
-- market: -0,003 (79715 decisões)
-- history: -0,026 (79715 decisões)
+- market: -0,018 (17205 decisões)
+- history: -0,022 (17205 decisões)
 
 ## Leitura
 
