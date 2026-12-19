@@ -10,8 +10,17 @@ Regra: o projeto antigo fica INTACTO até cada app ser trocado e conferido; só 
 | 1 | Cópia de segurança no próprio banco (`bkp_merge_20261219`: 95 tabelas, contagem conferida 1 a 1; usuários, pg_cron, RLS, funções, mapa de usuários `_user_map`) | ✅ 19/12/2026 |
 | 1b | Cópia externa (`pg_dump` no Mac do usuário) | ⏳ usuário |
 | 2 | Viagem Europa | ✅ nada a migrar: o app já usa o `cfp-app` (`travel_*`); as tabelas antigas (`cities`, `trip_days`, `tickets`…) e as de finanças antigas (`profiles`, `portfolios`, `assets`…) estão paradas desde ago/2026, ficam só no backup |
-| 3 | Vida360 (`vw_*`, 29 tabelas + funções `vw-*`, `v360-health-bridge`, `send-reminders`) | ⏳ precisa das senhas dos dois bancos e dos segredos das funções |
-| 4 | Pêndulo (`pendulo_*`, 28 tabelas + funções `push`, `quotes-feed`, `btg-*`, `custody-fire`, pg_cron, bucket `pendulo-pub`) | ⏳ idem |
+| 3a | Vida360: ESTRUTURA no `cfp-app` (29 tabelas, restrições, índices, RLS, 7 funções, 5 gatilhos, permissões) | ✅ 19/12/2026, idêntica (hash do catálogo igual nos dois projetos; o gatilho `vw_handle_new_user` em `auth.users` fica para a virada, senão cria perfil em todo cadastro dos outros apps) |
+| 4a | Pêndulo: ESTRUTURA no `cfp-app` (28 tabelas, 30 funções com a URL interna do `btg-build` já no `cfp-app`, 5 gatilhos, permissões iguais) + `pendulo_btg_error_codes` (15 linhas) + bucket `pendulo-pub` | ✅ 19/12/2026, idêntica (só faltam 2 linhas de comentário em 2 funções) |
+| 3b/4b | DADOS (cópia com IDs trocados), Edge Functions, segredos, pg_cron, troca nos apps | ⏳ na virada de cada app (cópia de dados antes da virada ficaria velha) |
+
+Mapa de usuários também no `cfp-app`: `migracao_20261219.user_map` (esquema sem acesso de anon/authenticated).
+
+### Dependências fora do Supabase (trocar na virada)
+- Vida360: `vida-wellness-app/config.js` e `sw.js` (URL + chave pública), cron `vw-*` (comandos em `_cron`).
+- VetorX (16W): `NEXT_PUBLIC_VIDA360_URL` / fallback em `src/lib/vida360-bridge.ts` e `vida360-link.tsx`; app iOS `ios/VetorXHealth/Info.plist`; **Atalhos do iPhone** que fazem POST em `…/functions/v1/v360-health-bridge` (editar no aparelho).
+- WealthOS: `src/lib/btg-routine.ts` (`PENDULO_SUPABASE_PROJECT`) e o **prompt fixo da rotina** "BTG carteira (botão do app)" (`docs/btg-rotina-prompt.md`, o usuário cola em claude.ai/code/routines).
+- Pêndulo: URL/chave em `assets/` (busca por `iufliktjawnfawerwvtg`), widget do iPhone (URL do `regime.json`), tarefa agendada do fechamento.
 | 5 | Pausar o projeto antigo (30 dias) e só então apagar | ⏳ |
 
 Nomes `vw_*` e `pendulo_*` NÃO existem no `cfp-app` (conferido): sem colisão.
