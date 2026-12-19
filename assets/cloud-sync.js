@@ -289,8 +289,11 @@ export async function syncSettings() {
       if (delta) {
         // edições feitas durante a leitura ficam para a próxima: só limpa o que foi gravado
         const sent = Object.keys(put);
-        let cur = Math.max(since, delta.cur);
-        if (sent.length) cur = Math.max(cur, await cloud.putSettings(put));
+        // cursor = o que esta leitura viu; NUNCA o "s" da própria gravação: outro aparelho pode ter gravado entre a
+        // leitura e a gravação (s no meio) e ficaria para sempre abaixo do cursor (QA 19/12/2026). A gravação
+        // própria volta uma vez na próxima leitura (pequena, a mescla é idempotente).
+        const cur = Math.max(since, delta.cur);
+        if (sent.length) await cloud.putSettings(put);
         const left = readJson(DIRTY_KEY, []).filter(
           (k) => !sent.includes(k) || stamps[k] !== put[k].at,
         );

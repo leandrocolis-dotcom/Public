@@ -41,8 +41,9 @@ function device(srv) {
       dirty: [...d.dirty],
     });
     for (const k of pull) d.local[k] = { v: merged[k].v, at: merged[k].at };
-    let cur = Math.max(d.cur, delta.cur);
-    if (Object.keys(put).length) cur = Math.max(cur, srv.put(put));
+    const cur = Math.max(d.cur, delta.cur);
+    if (Object.keys(put).length) srv.put(put);
+    d.onPut?.();
     d.dirty.clear();
     d.cur = cur;
   };
@@ -77,6 +78,26 @@ describe("sincronia incremental das edições", () => {
   it("campo apagado aqui sobe como null", () => {
     const { put } = planSync({ a: { v: null, at: 70 } }, {}, { dirty: ["a"] });
     expect(put).toEqual({ a: { v: null, at: 70 } });
+  });
+
+  it("gravação de outro aparelho entre a leitura e a gravação não se perde (QA S10)", () => {
+    const srv = fakeServer();
+    const a = device(srv);
+    const b = device(srv);
+    a.edit("x", 1, 1);
+    a.sync();
+    b.sync();
+    a.edit("y", 2, 2);
+    a.onPut = () => {}; // B grava antes do put de A: simula pela ordem abaixo
+    b.edit("raceB", 9, 3);
+    const delta = srv.pull(a.cur); // A lê
+    b.sync(); // B grava no meio
+    const { put } = planSync(a.local, delta.data, { dirty: [...a.dirty] });
+    srv.put(put); // A grava (s maior que o de B)
+    a.dirty.clear();
+    a.cur = Math.max(a.cur, delta.cur); // regra do app: cursor = o que a leitura viu
+    a.sync();
+    expect(a.local.raceB?.v).toBe(9);
   });
 
   it("carimbos mudados", () => {
