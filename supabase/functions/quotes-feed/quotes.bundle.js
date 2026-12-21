@@ -651,6 +651,17 @@ async function fetchAll(symbols = SYMBOLS, extra = [], { deadline = null } = {})
     });
     calls.nasdaq += got.filter((e) => e !== void 0).length;
   }
+  const extLeft = extNeed.filter((x) => !quotes[x].xp).slice(0, 8);
+  if (extLeft.length && timeLeft(deadline) > 3e3) {
+    const got = await Promise.all(extLeft.map((x) => chartExtCached(x, deadline)));
+    got.forEach((e, i) => {
+      const q = quotes[extLeft[i]];
+      if (!e || !(e.t > (q.t ?? 0)) || !(q.p > 0)) return;
+      const xc = e.p / q.p - 1;
+      if (Math.abs(xc) > 0.25) return;
+      Object.assign(q, { xk: e.k, xp: e.p, xt: e.t, xc, xsrc: "chart" });
+    });
+  }
   applyFutContracts(quotes, fut, new Set(asked));
   if (quotes["^VIX"] && vixGthWindow(Date.now())) {
     try {
@@ -687,6 +698,35 @@ async function vixGth(deadline = null) {
   const c = res?.indicators?.quote?.[0]?.close ?? [];
   for (let i = t.length - 1; i >= 0; i--) if (c[i] > 0) return { p: c[i], t: t[i] };
   return null;
+}
+function chartExt(res) {
+  const t = res?.timestamp ?? [];
+  const c = res?.indicators?.quote?.[0]?.close ?? [];
+  for (let i = t.length - 1; i >= 0; i--) {
+    if (!(c[i] > 0)) continue;
+    const min = nyClock(t[i] * 1e3).min;
+    if (min >= 570 && min < 960) return null;
+    return { k: min < 570 ? "pre" : "post", p: c[i], t: t[i] };
+  }
+  return null;
+}
+var chartCache = /* @__PURE__ */ new Map();
+async function chartExtCached(sym, deadline) {
+  const c = chartCache.get(sym);
+  if (c && Date.now() - c.at < 3e4) return c.v;
+  let v = null;
+  try {
+    const r = await get(
+      `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?interval=1m&range=1d&includePrePost=true`,
+      {},
+      deadline
+    );
+    if (r.ok) v = chartExt((await r.json())?.chart?.result?.[0]);
+  } catch {
+    v = null;
+  }
+  chartCache.set(sym, { at: Date.now(), v });
+  return v;
 }
 
 // assets/feed-tiers.js

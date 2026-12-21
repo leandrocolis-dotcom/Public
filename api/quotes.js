@@ -296,6 +296,19 @@ export async function fetchAll(symbols = SYMBOLS, extra = [], { deadline = null 
     });
     calls.nasdaq += got.filter((e) => e !== undefined).length;
   }
+  // Sem negócio estendido na cotação nem na Nasdaq (ETF novo listado na Cboe: ANTT, 21/12/2026): último negócio
+  // real das barras de 1 min do gráfico do Yahoo com pré/pós. Só preço negociado; nada estimado.
+  const extLeft = extNeed.filter((x) => !quotes[x].xp).slice(0, 8);
+  if (extLeft.length && timeLeft(deadline) > 3000) {
+    const got = await Promise.all(extLeft.map((x) => chartExtCached(x, deadline)));
+    got.forEach((e, i) => {
+      const q = quotes[extLeft[i]];
+      if (!e || !(e.t > (q.t ?? 0)) || !(q.p > 0)) return;
+      const xc = e.p / q.p - 1;
+      if (Math.abs(xc) > 0.25) return;
+      Object.assign(q, { xk: e.k, xp: e.p, xt: e.t, xc, xsrc: "chart" });
+    });
+  }
   applyFutContracts(quotes, fut, new Set(asked));
   // VIX real nas horas estendidas da CBOE (3:15–9:30 de NY): o /v7/quote repete o fechamento, mas o gráfico de 5 min
   // tem o índice ao vivo. Medido em 30/11/2026 (60 pregões): a estimativa pelo VIXY errava 1,9% em média; pelo ES, 3,1%.
@@ -347,6 +360,38 @@ const MAX_NIGHT = 25;
  * (o /v7/quote repete o regular). Um pedido por símbolo, por isso só a carteira (até 25).
  * Devolve { SYM: { xp, regP, postP } } só quando o preço noturno difere do último pós/regular.
  */
+/** Último negócio do pré/pós nas barras de 1 min (pura): { k, p, t } ou null. Pregão regular não conta. */
+export function chartExt(res) {
+  const t = res?.timestamp ?? [];
+  const c = res?.indicators?.quote?.[0]?.close ?? [];
+  for (let i = t.length - 1; i >= 0; i--) {
+    if (!(c[i] > 0)) continue;
+    const min = nyClock(t[i] * 1000).min;
+    if (min >= 570 && min < 960) return null; // último negócio é do pregão: nada a acrescentar
+    return { k: min < 570 ? "pre" : "post", p: c[i], t: t[i] };
+  }
+  return null;
+}
+
+const chartCache = new Map();
+async function chartExtCached(sym, deadline) {
+  const c = chartCache.get(sym);
+  if (c && Date.now() - c.at < 30_000) return c.v;
+  let v = null;
+  try {
+    const r = await get(
+      `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?interval=1m&range=1d&includePrePost=true`,
+      {},
+      deadline,
+    );
+    if (r.ok) v = chartExt((await r.json())?.chart?.result?.[0]);
+  } catch {
+    v = null;
+  }
+  chartCache.set(sym, { at: Date.now(), v });
+  return v;
+}
+
 export function nightOf(meta) {
   const xp = meta?.fulldayPrice;
   const reg = meta?.regularMarketPrice;
