@@ -209,6 +209,9 @@ if ((storedPrefs.prefsV ?? 0) < 7) Object.assign(storedPrefs, { pendFloat: "on",
 // gráfico do ativo volta limpo: linha de preço, curvas desligadas (21/12/2026, pedido do usuário)
 if ((storedPrefs.prefsV ?? 0) < 8)
   Object.assign(storedPrefs, { apInd: {}, apCandle: false, prefsV: 8 });
+// v9: a limpeza da v8 escondeu o painel do IFR; volta ligado uma vez (21/12/2026, pedido do usuário)
+if ((storedPrefs.prefsV ?? 0) < 9)
+  Object.assign(storedPrefs, { apInd: { ...(storedPrefs.apInd ?? {}), rsi: true }, prefsV: 9 });
 if (storedPrefs.tab === "brwatch") storedPrefs.tab = "watch"; // Watchlist só na Carteira desde 07/12/2026
 // Aba salva que não existe mais (ex.: Pares, removida em 11/2026) volta para o Início.
 if (TAB_ALIAS[storedPrefs.tab]) storedPrefs.tab = TAB_ALIAS[storedPrefs.tab];
