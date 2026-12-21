@@ -39,7 +39,7 @@ const ONE_MIN = (w) => w === "1min" || !!HOURS[w];
 // janelas de vela fixa que abrem nas últimas velas que cabem (px por vela)
 const FIT_SLOT = { "1min": 6, "15min": 8 };
 export const DEFAULT_WIN = "1D";
-export const WINDOWS = [["1min", 1], ["1h", 0], ["5h", 0], ["15min", 0], ["1D", 1], ["5D", 5], ["1M", 21], ["3M", 63], ["6M", 126], ["1A", 252], ["2A", 504], ["5A", 1260]]; // prettier-ignore
+export const WINDOWS = [["1min", 1], ["15min", 0], ["1h", 0], ["5h", 0], ["1D", 1], ["5D", 5], ["1M", 21], ["3M", 63], ["6M", 126], ["1A", 252], ["2A", 504], ["5A", 1260]]; // prettier-ignore
 let current = null; // painel aberto agora (ignora respostas de um painel já fechado)
 let bound = false;
 let tick = null; // atualização automática do 1D/5D enquanto o painel está aberto
