@@ -2,23 +2,23 @@
 
 Diário de `scripts/pos-decide-study.mjs --journal` (fechamento diário), só pregões depois de 2026-12-14, mesmas regras registradas do estudo (`docs/ESTUDO-DECISAO-POSICAO.md`). Veredito com ≥ 20 pregões.
 
-- Pregões: 4 (2026-12-15 a 2026-12-18). Status: **em observação**.
+- Pregões: 5 (2026-12-15 a 2026-12-21). Status: **em observação**.
 
 | Decisão | Horizonte | Desenv. n | Desenv. excesso | Valid. n | Valid. excesso | Aprovado |
 |---|---|---|---|---|---|---|
-| Vender | 30 min | 3 | -0.199% | 3 | -0.380% | – |
-| Vender | 60 min | 3 | -0.495% | 2 | -0.518% | – |
-| Vender | 120 min | 3 | -0.384% | 2 | -1.283% | – |
-| Vender | fim do dia | 3 | -0.532% | 1 | -0.536% | – |
-| Reduzir | 30 min | 75 | -0.007% | 54 | -0.112% | – |
-| Reduzir | 60 min | 65 | 0.003% | 50 | -0.100% | – |
-| Reduzir | 120 min | 50 | 0.011% | 39 | -0.247% | – |
-| Reduzir | fim do dia | 33 | 0.083% | 27 | -0.408% | – |
-| Saída (Vender ou Reduzir) | 30 min | 75 | -0.010% | 54 | -0.084% | – |
-| Saída (Vender ou Reduzir) | 60 min | 65 | -0.018% | 50 | -0.066% | – |
-| Saída (Vender ou Reduzir) | 120 min | 50 | 0.009% | 39 | -0.247% | – |
-| Saída (Vender ou Reduzir) | fim do dia | 33 | 0.081% | 27 | -0.408% | – |
-| Comprar mais | 30 min | 0 | – | 4 | 0.144% | – |
-| Comprar mais | 60 min | 0 | – | 4 | 0.198% | – |
-| Comprar mais | 120 min | 0 | – | 4 | 0.334% | – |
-| Comprar mais | fim do dia | 0 | – | 3 | 0.478% | – |
+| Vender | 30 min | 6 | -0.290% | 0 | – | – |
+| Vender | 60 min | 5 | -0.504% | 0 | – | – |
+| Vender | 120 min | 5 | -0.743% | 0 | – | – |
+| Vender | fim do dia | 4 | -0.533% | 0 | – | – |
+| Reduzir | 30 min | 98 | -0.040% | 71 | -0.052% | – |
+| Reduzir | 60 min | 86 | -0.023% | 66 | -0.087% | – |
+| Reduzir | 120 min | 65 | 0.009% | 56 | -0.124% | – |
+| Reduzir | fim do dia | 44 | 0.108% | 35 | -0.306% | – |
+| Saída (Vender ou Reduzir) | 30 min | 98 | -0.027% | 71 | -0.052% | – |
+| Saída (Vender ou Reduzir) | 60 min | 86 | -0.019% | 66 | -0.087% | – |
+| Saída (Vender ou Reduzir) | 120 min | 65 | 0.008% | 56 | -0.124% | – |
+| Saída (Vender ou Reduzir) | fim do dia | 44 | 0.107% | 35 | -0.306% | – |
+| Comprar mais | 30 min | 0 | – | 5 | 0.094% | – |
+| Comprar mais | 60 min | 0 | – | 5 | 0.012% | – |
+| Comprar mais | 120 min | 0 | – | 5 | 0.234% | – |
+| Comprar mais | fim do dia | 0 | – | 4 | 0.327% | – |
