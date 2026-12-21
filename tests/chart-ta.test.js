@@ -62,7 +62,7 @@ describe("indicadores da janela do ativo", () => {
   });
 
   it("indicadores ligados: padrão tudo desligado; preferência salva manda", () => {
-    expect(indOn({})).toMatchObject({ ma50: false, ma200: false, bb: false, rsi: false });
+    expect(indOn({})).toMatchObject({ ma50: false, ma200: false, bb: false, rsi: true });
     expect(indOn({ apInd: { rsi: true, ma200: false } })).toMatchObject({ rsi: true, ma200: false, ma50: false }); // prettier-ignore
   });
 });

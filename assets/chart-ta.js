@@ -174,8 +174,8 @@ export const INDICATORS = [
   ["bb", "Bollinger"],
   ["rsi", "IFR 14"],
 ];
-// Todas desligadas por padrão: o usuário liga no menu "Curvas" (21/12/2026, pedido do usuário)
-export const IND_DEFAULT = { ma20: false, ma50: false, ma200: false, ema20: false, ema50: false, vwap: false, bb: false, rsi: false }; // prettier-ignore
+// Curvas desligadas por padrão; painel do IFR (com as marcas) ligado: o usuário liga no menu "Curvas" (21/12/2026, pedido do usuário)
+export const IND_DEFAULT = { ma20: false, ma50: false, ma200: false, ema20: false, ema50: false, vwap: false, bb: false, rsi: true }; // prettier-ignore
 export const indOn = (prefs) => ({ ...IND_DEFAULT, ...(prefs?.apInd ?? {}) });
 
 export const TOOLS = [
