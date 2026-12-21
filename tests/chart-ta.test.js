@@ -61,9 +61,9 @@ describe("indicadores da janela do ativo", () => {
     expect(measure(0, 5, 0, 1).chg).toBeNull();
   });
 
-  it("indicadores ligados: padrão MM50 e MM200; preferência salva manda", () => {
-    expect(indOn({})).toMatchObject({ ma50: true, ma200: true, bb: false, rsi: false });
-    expect(indOn({ apInd: { rsi: true, ma200: false } })).toMatchObject({ rsi: true, ma200: false, ma50: true }); // prettier-ignore
+  it("indicadores ligados: padrão tudo desligado; preferência salva manda", () => {
+    expect(indOn({})).toMatchObject({ ma50: false, ma200: false, bb: false, rsi: false });
+    expect(indOn({ apInd: { rsi: true, ma200: false } })).toMatchObject({ rsi: true, ma200: false, ma50: false }); // prettier-ignore
   });
 });
 

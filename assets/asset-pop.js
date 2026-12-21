@@ -204,10 +204,13 @@ export function assetPanelHtml(sym, local, fb = null, head = "") {
     <div class="ap-top"><div class="ap-price" id="apPrice" data-sym="${esc(sym)}">${priceHtml(price, q.pc ?? (c.length > 1 ? c.at(-2) : null))}</div><span id="apLive">${liveHtml(st)}</span></div>
     ${head ? `<div class="ap-head">${head}</div>` : ""}
     <div class="ap-bar"><div class="ap-ctl">
-      <button type="button" class="ap-ctl-btn" data-ap-candle-tg aria-pressed="${candleOn()}" title="Linha ou velas (candles)">${CANDLE_SVG}<span>${candleOn() ? "Velas" : "Linha"}</span></button>
-      <div class="ap-ta"><button type="button" class="ap-ctl-btn" data-ap-tamenu aria-expanded="false" aria-haspopup="true">${GLYPH.t}<span>Análise técnica</span> ▾</button>
-        <div class="ap-ta-menu" hidden>
-          <div class="ap-ta-h">Indicadores</div><div class="ap-inds" role="group" aria-label="Indicadores">${inds}</div>
+      <div class="ap-ta"><button type="button" class="ap-ctl-btn" data-ap-tamenu="curves" aria-expanded="false" aria-haspopup="true">${CANDLE_SVG}<span>Curvas</span> ▾</button>
+        <div class="ap-ta-menu" data-menu="curves" hidden>
+          <div class="ap-ta-h">Preço</div><div class="ap-inds" role="radiogroup" aria-label="Tipo do gráfico de preço"><button class="ap-ind" data-ap-ptype="line" aria-pressed="${!candleOn()}">Linha</button><button class="ap-ind" data-ap-ptype="candle" aria-pressed="${candleOn()}">Velas</button></div>
+          <div class="ap-ta-h">Curvas (toque para mostrar ou esconder)</div><div class="ap-inds" role="group" aria-label="Curvas">${inds}</div>
+        </div></div>
+      <div class="ap-ta"><button type="button" class="ap-ctl-btn" data-ap-tamenu="tools" aria-expanded="false" aria-haspopup="true">${GLYPH.t}<span>Ferramentas</span> ▾</button>
+        <div class="ap-ta-menu" data-menu="tools" hidden>
           <div class="ap-ta-h">Ferramentas</div><div class="ap-tools" role="toolbar" aria-label="Ferramentas de análise técnica">${tools}<button class="ap-tool" data-ap-clear title="Apagar os desenhos deste ativo" aria-label="Apagar desenhos">${GLYPH.x}</button></div>
         </div></div>
       <button type="button" class="ap-ctl-btn" data-ap-cmp-tg aria-expanded="${cmpOpen}" title="Comparar com até ${CMP_MAX} ativos (todos partem do mesmo ponto da janela)">＋<span>Comparar</span></button>
@@ -1079,12 +1082,7 @@ function bindCandle(canvas) {
   b.title = on ? "Voltar ao gráfico de linha" : "Ver em velas (candles)";
   b.setAttribute("aria-label", b.title);
   // botão da barra acima do gráfico (fora da tela cheia o do canto fica escondido)
-  const tg = document.querySelector("#drawerBody [data-ap-candle-tg]");
-  if (tg) {
-    tg.setAttribute("aria-pressed", String(on));
-    const sp = tg.querySelector("span");
-    if (sp) sp.textContent = on ? "Velas" : "Linha";
-  }
+  document.querySelectorAll("#drawerBody [data-ap-ptype]").forEach((x) => x.setAttribute("aria-pressed", String((x.dataset.apPtype === "candle") === on))); // prettier-ignore
 }
 
 /**
@@ -1251,11 +1249,14 @@ function drawIntra(sym, j, win) {
   }
   const all = !!FIT_SLOT[win] && zoom?.win === win && !!zoom.all;
   const sel = zoom?.win === win && zoom.sess?.length ? zoom.sess : null;
-  const k = candleOn() || FIXED_SPAN[win] ? intraCandles(j, s, win, all, sel) : null;
-  frameZoom(win, k ? `i${k.span}` : "line");
+  // 15min: velas de 15 min montadas das barras de 5 min; em linha, a linha passa pelos fechamentos dessas velas
+  const k0 = candleOn() || FIXED_SPAN[win] ? intraCandles(j, s, win, all, sel) : null;
+  const k = candleOn() ? k0 : null;
+  frameZoom(win, k ? `i${k.span}` : k0 ? `l${k0.span}` : "line");
   // série do gráfico: a linha (barras + preço ao vivo) ou as velas
-  const v = k ? { labels: k.labels, close: k.c, sess: k.s, t: k.rsiT } : s;
-  const sampled = (arr) => (k ? sampleAt(k.rsiT, s.t, arr) : arr);
+  const kv = k ?? k0;
+  const v = kv ? { labels: kv.labels, close: kv.c, sess: kv.s, t: kv.rsiT } : s;
+  const sampled = (arr) => (kv ? sampleAt(kv.rsiT, s.t, arr) : arr);
   const up = s.close.at(-1) >= s.ref;
   const list = [...new Set(s.sess ?? [])];
   lastSess = v.sess;
@@ -1267,7 +1268,7 @@ function drawIntra(sym, j, win) {
     if (sp) zoom = { ...zoom, ...sp, n: v.close.length };
   }
   const n = v.close.length;
-  if (k && FIT_SLOT[win] && !all && (zoom?.win !== win || (zoom.fit && !zoom.sess?.length))) {
+  if (kv && FIT_SLOT[win] && !all && (zoom?.win !== win || (zoom.fit && !zoom.sess?.length))) {
     // 1min em velas: as últimas que cabem com 6 px (o dia inteiro de 1 min não cabe na tela), refeito a cada
     // redesenho e quando a largura muda; "↺ Tudo" agrupa para caber e a pinça vale até trocar de janela
     const fit = Math.max(
@@ -1280,25 +1281,25 @@ function drawIntra(sym, j, win) {
       max: n - 1,
       n,
       sess: null,
-      fk: `i${k.span}`,
+      fk: k ? `i${k.span}` : `l${kv.span}`,
       fit: true,
     };
   }
   const z = zoomFor(win, n);
-  const base = (i) => EXT_COLOR(s.sess[i]) ?? (up ? pal().buy : pal().sell);
-  const ys = k ? [k.h, k.l] : [s.close];
+  const base = (i) => EXT_COLOR(v.sess[i]) ?? (up ? pal().buy : pal().sell);
+  const ys = k ? [k.h, k.l] : [v.close];
   const d = s.close.at(-1) < 10 ? 4 : 2;
   const cs = k ? candleSets(sym, k) : null;
-  const plug = taFor(sym, k && k.span !== k.step ? `${win}@${k.span / 60}m` : win, v.labels, v.close, s.ref, d); // prettier-ignore
+  const plug = taFor(sym, kv && kv.span !== kv.step ? `${win}@${kv.span / 60}m` : win, v.labels, v.close, s.ref, d); // prettier-ignore
   ta.ctx.veil = !k;
   xOff = !!k;
   const ch = touchTip(
     drawerChart("apChart", {
       type: "line",
       data: { labels: v.labels, datasets: [
-      cs ? cs.main : { label: sym, data: s.close, borderColor: up ? pal().buy : pal().sell, borderWidth: 1.6, pointRadius: 0,
+      cs ? cs.main : { label: sym, data: v.close, borderColor: up ? pal().buy : pal().sell, borderWidth: 1.6, pointRadius: 0,
         // pré-mercado em azul, pós-mercado em violeta (tracejados); pregão regular na cor da variação
-        segment: s.sess ? { borderColor: (x) => (pick() && !pick().includes(nightToPost(s.sess[x.p1DataIndex])) ? fade(base(x.p1DataIndex)) : EXT_COLOR(s.sess[x.p1DataIndex])), borderDash: (x) => (s.sess[x.p1DataIndex] !== "reg" ? [3, 2] : undefined) } : undefined },
+        segment: v.sess ? { borderColor: (x) => (pick() && !pick().includes(nightToPost(v.sess[x.p1DataIndex])) ? fade(base(x.p1DataIndex)) : EXT_COLOR(v.sess[x.p1DataIndex])), borderDash: (x) => (v.sess[x.p1DataIndex] !== "reg" ? [3, 2] : undefined) } : undefined },
       { label: refLabel(win), data: v.close.map(() => s.ref), borderColor: pal().text, borderWidth: 1, borderDash: [4, 4], pointRadius: 0 },
       ...bandSets(s.close, 0, sampled),
       ...maSets(v.close),
@@ -1328,18 +1329,18 @@ function drawIntra(sym, j, win) {
     rsiFill = (e) => fillEstRsi(e, loc, est);
   }
   const eng = rsiFill(engineRsi(sym, win, v));
-  paintRsi(v.labels, v.close, 0, eng ?? (k && k.span !== k.step ? sampled(rsi(s.close)) : null), { skip: intraSkip(j, s, k, win) }); // prettier-ignore
-  if (zoom?.win !== win) zoom = { win, min: 0, max: n - 1, n, sess: null, fk: k ? `i${k.span}` : "line", all }; // prettier-ignore
+  paintRsi(v.labels, v.close, 0, eng ?? (kv && kv.span !== kv.step ? sampled(rsi(s.close)) : null), { skip: intraSkip(j, s, kv, win) }); // prettier-ignore
+  if (zoom?.win !== win) zoom = { win, min: 0, max: n - 1, n, sess: null, fk: k ? `i${k.span}` : k0 ? `l${k0.span}` : "line", all }; // prettier-ignore
   if (z) applyZoom({ min: z.min, max: z.max });
   paintSess(list, rets);
   pinch();
-  const emaTf = `${(k ? k.span : ONE_MIN(win) ? 60 : 300) / 60} min`;
+  const emaTf = `${(kv ? kv.span : ONE_MIN(win) ? 60 : 300) / 60} min`;
   paintLegend([[refLabel(win), pal().text, null, null, true], ...maLegend(emaTf), ...emaLegend(emaTf), ...vwapLegend(full, s)]); // prettier-ignore
   paintLive(sym, s.labels.at(-1));
   if (INTRA[win] === 1 && s.close?.length) paintPrice(sym, s.close.at(-1), s.ref);
   if (note) {
     const open = state.live?.market_state === "REGULAR";
-    const bars = k ? `Velas de ${k.span / 60} min${k.span !== k.step ? ` (barras de ${k.step / 60} min agrupadas${FIXED_SPAN[win] && k.span === FIXED_SPAN[win] ? "" : " para caber na tela"}; IFR e Bollinger de ${k.step / 60} min no fechamento de cada vela)` : ""}` : `Barras de ${ONE_MIN(win) ? "1 min" : "5 min"}${HOURS[win] ? ` · últimas ${HOURS[win]} h` : ""}`; // prettier-ignore
+    const bars = !k && kv ? `Linha nos fechamentos de ${kv.span / 60} min (barras de ${kv.step / 60} min agrupadas)` : k ? `Velas de ${k.span / 60} min${k.span !== k.step ? ` (barras de ${k.step / 60} min agrupadas${FIXED_SPAN[win] && k.span === FIXED_SPAN[win] ? "" : " para caber na tela"}; IFR e Bollinger de ${k.step / 60} min no fechamento de cada vela)` : ""}` : `Barras de ${ONE_MIN(win) ? "1 min" : "5 min"}${HOURS[win] ? ` · últimas ${HOURS[win]} h` : ""}`; // prettier-ignore
     const ext = s.sess?.some((x) => x !== "reg") ? (k ? " · pré e pós-mercado mais claros" : ` · pré-mercado em azul, pós em violeta (tracejado)`) + (INTRA[win] === 1 ? ", desde o pós da véspera" : "") + (j.est ? ` · fora do pregão o índice é estimado pelo futuro (${j.est})` : "") + (j.nightEst ? ` · noite (20h–4h) pelos negócios noturnos vistos pelo app${j.nightFut ? `, caminho entre eles estimado pelo futuro (${j.nightFut})` : ""}` : "") : ""; // prettier-ignore
     note.textContent = `${bars}${ext}${win === "5D" || FIXED_SPAN[win] ? ` (${s.days} pregões)` : ""}${emaNote(emaTf)}${vwapNote(full, s)}${s.live ? " + preço ao vivo" : ""}${k?.prov?.at(-1) ? " · última vela em formação (vazada)" : ""}${open ? (ONE_MIN(win) ? " · atualiza a cada 15 s" : " · atualiza a cada minuto") : ""}. Horário da bolsa.`; // prettier-ignore
   }
@@ -1842,24 +1843,34 @@ export function mountAssetPanel(sym, local, extra = {}) {
     bound = true;
     document.addEventListener("click", (e) => {
       const menuBtn = e.target.closest("[data-ap-tamenu]");
-      const menu = document.querySelector("#drawerBody .ap-ta-menu");
-      if (menuBtn && menu) {
-        menu.hidden = !menu.hidden;
-        menuBtn.setAttribute("aria-expanded", String(!menu.hidden));
-        return;
+      const menus = [...document.querySelectorAll("#drawerBody .ap-ta-menu")];
+      const closeMenus = (keep) =>
+        menus.forEach((m) => {
+          if (m === keep) return;
+          m.hidden = true;
+          m.parentElement
+            ?.querySelector("[data-ap-tamenu]")
+            ?.setAttribute("aria-expanded", "false");
+        });
+      if (menuBtn) {
+        const menu = menuBtn.parentElement?.querySelector(".ap-ta-menu");
+        if (menu) {
+          closeMenus(menu);
+          menu.hidden = !menu.hidden;
+          menuBtn.setAttribute("aria-expanded", String(!menu.hidden));
+          return;
+        }
       }
       // fora do menu (ou escolheu uma ferramenta de desenho): fecha
-      if (
-        menu &&
-        !menu.hidden &&
-        (!e.target.closest(".ap-ta") || e.target.closest("[data-ap-tool]"))
-      ) {
-        menu.hidden = true;
-        document
-          .querySelector("#drawerBody [data-ap-tamenu]")
-          ?.setAttribute("aria-expanded", "false");
+      const inMenu = e.target.closest(".ap-ta");
+      if (!inMenu || e.target.closest("[data-ap-tool]")) closeMenus(null);
+      const pt = e.target.closest("[data-ap-ptype]");
+      if (pt) {
+        const want = pt.dataset.apPtype === "candle";
+        document.querySelectorAll("#drawerBody [data-ap-ptype]").forEach((x) => x.setAttribute("aria-pressed", String((x.dataset.apPtype === "candle") === want))); // prettier-ignore
+        if (want !== candleOn()) toggleCandle();
+        return;
       }
-      if (e.target.closest("[data-ap-candle-tg]")) return toggleCandle();
       if (e.target.closest("[data-ap-cmp-tg]")) {
         cmpOpen = !cmpOpen;
         paintCmpBar(current?.sym);
@@ -1964,12 +1975,12 @@ export function mountAssetPanel(sym, local, extra = {}) {
     document.addEventListener(
       "keydown",
       (e) => {
-        const menu = document.querySelector("#drawerBody .ap-ta-menu");
-        if (e.key === "Escape" && menu && !menu.hidden) {
+        const menu = document.querySelector("#drawerBody .ap-ta-menu:not([hidden])");
+        if (e.key === "Escape" && menu) {
           // Esc com o menu aberto fecha só o menu (não a janela do ativo)
           menu.hidden = true;
-          document
-            .querySelector("#drawerBody [data-ap-tamenu]")
+          menu.parentElement
+            ?.querySelector("[data-ap-tamenu]")
             ?.setAttribute("aria-expanded", "false");
           e.stopImmediatePropagation();
           return;

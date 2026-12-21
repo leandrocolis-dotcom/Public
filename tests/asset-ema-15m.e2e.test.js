@@ -48,9 +48,9 @@ function bars() {
 }
 
 describe("EMA 20/50 e janela de 15 min (puro)", () => {
-  it("EMA 20 e 50 ligadas por padrão; a preferência salva manda", () => {
-    expect(indOn({})).toMatchObject({ ema20: true, ema50: true });
-    expect(indOn({ apInd: { ema50: false } })).toMatchObject({ ema20: true, ema50: false });
+  it("curvas desligadas por padrão; a preferência salva manda", () => {
+    expect(indOn({})).toMatchObject({ ema20: false, ema50: false, vwap: false, ma50: false });
+    expect(indOn({ apInd: { ema20: true } })).toMatchObject({ ema20: true, ema50: false });
   });
   it("VWAP do dia: Σ típico × volume ÷ Σ volume, reinicia no dia novo, barra sem volume fica fora", () => {
     const day = (t) => Math.floor(t / 100);
@@ -64,9 +64,9 @@ describe("EMA 20/50 e janela de 15 min (puro)", () => {
     // segunda rota: preço constante = VWAP constante
     expect(vwapDay([1, 2], [5, 5], [5, 5], [5, 5], [3, 7], day)).toEqual([5, 5]);
   });
-  it("menu Análise técnica lista MM20/50/200, EMA20/50, VWAP, Bollinger e IFR; VWAP ligada por padrão", () => {
+  it("menu Curvas lista MM20/50/200, EMA20/50, VWAP, Bollinger e IFR; VWAP desligada por padrão", () => {
     expect(INDICATORS.map(([k]) => k)).toEqual(["ma20", "ma50", "ma200", "ema20", "ema50", "vwap", "bb", "rsi"]); // prettier-ignore
-    expect(indOn({}).vwap).toBe(true);
+    expect(indOn({}).vwap).toBe(false);
   });
   it("15min não tem rentabilidade pelos fechamentos diários (medida no gráfico)", () => {
     expect(windowReturns([1, 2, 3], { p: 3, pc: 2 })["15min"]).toBeNull();
@@ -95,7 +95,8 @@ describe.skipIf(!pw)("EMA e 15 min na tela", () => {
         const errs = [];
         p.on("pageerror", (e) => errs.push(e.message));
         const html = `<meta name="viewport" content="width=device-width,initial-scale=1"><link rel=stylesheet href="/assets/styles.css"><script src="/vendor/chart.umd.min.js"></script><aside class="drawer"><div class="drawer-box"><div id="drawerBody"></div></div></aside>
-<script type="module">import { assetPanelHtml, mountAssetPanel } from "/assets/asset-pop.js";
+<script type="module">import { assetPanelHtml, mountAssetPanel } from "/assets/asset-pop.js"; import { state } from "/assets/state.js";
+state.prefs.apInd = { ma50: true, ma200: true, ema20: true, ema50: true, vwap: true };
 const n = 300, close = Array.from({ length: n }, (_, i) => +(100 + i / 5 + Math.sin(i / 7) * 3).toFixed(2));
 const dates = Array.from({ length: n }, (_, i) => new Date(Date.UTC(2025, 0, 1) + i * 86400000).toISOString().slice(0, 10));
 const l = { close, dates }; window.daily = close;
@@ -131,10 +132,10 @@ drawerBody.innerHTML = assetPanelHtml("SPY", l); mountAssetPanel("SPY", l); wind
           });
         // 15min
         await p.click('[data-ap-win="15min"]');
-        await p.waitForFunction(() => /Velas de 15 min/.test(document.getElementById("apNote")?.textContent ?? "")); // prettier-ignore
+        await p.waitForFunction(() => /de 15 min/.test(document.getElementById("apNote")?.textContent ?? "")); // prettier-ignore
         const r15 = await read();
         // liga/desliga pelo menu Análise técnica
-        await p.click("[data-ap-tamenu]");
+        await p.click('[data-ap-tamenu="curves"]');
         await p.click('[data-ap-ind="ema20"]');
         await p.click('[data-ap-ind="vwap"]');
         await p.waitForFunction(() => !/EMA20/.test(document.getElementById("apLegend")?.textContent ?? "")); // prettier-ignore
@@ -144,8 +145,8 @@ drawerBody.innerHTML = assetPanelHtml("SPY", l); mountAssetPanel("SPY", l); wind
         await p.waitForFunction(() => /EMA20/.test(document.getElementById("apLegend")?.textContent ?? "")); // prettier-ignore
         const on = await read();
         // o menu fica aberto para marcar várias opções; fecha pelo próprio botão
-        expect(await p.isVisible(".ap-ta-menu")).toBe(true);
-        await p.click("[data-ap-tamenu]");
+        expect(await p.isVisible('[data-menu="curves"]')).toBe(true);
+        await p.click('[data-ap-tamenu="curves"]');
         // 1D (linha ou velas automáticas) e 3M (diário)
         await p.click('[data-ap-win="1D"]');
         await p.waitForFunction(() => /Horário da bolsa/.test(document.getElementById("apNote")?.textContent ?? "") && !/Velas de 15 min \(/.test(document.getElementById("apNote").textContent)); // prettier-ignore
