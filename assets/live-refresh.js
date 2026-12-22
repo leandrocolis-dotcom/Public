@@ -68,7 +68,7 @@ export function makeLiveRefresh({ rebuild, render, scheduleRender, toast }) {
 
   // Sessão noturna (corretoras 24h): o canal não tem esse preço (o Yahoo só o expõe por ativo, no gráfico);
   // a carteira pede a cada minuto em api/quotes?night= e aplica por cima do pós.
-  // No pré segue valendo para quem ainda não negociou (nightStamp): só busca, uma vez, o que falta.
+  // No pré e no pregão segue valendo para quem ainda não negociou (nightStamp): só busca, uma vez, o que falta.
   let nightBusy = false;
   let preTried = { at: 0, syms: new Set() };
   async function refreshNight() {
@@ -92,6 +92,7 @@ export function makeLiveRefresh({ rebuild, render, scheduleRender, toast }) {
     if (!inNight) {
       if (!state.liveRaw) return; // sem cotação ainda: não dá para saber quem já negociou no pré
       if (preTried.at !== stamp) preTried = { at: stamp, syms: new Set() };
+      if (hub.night && stamp - hub.night.at > 8 * 3600_000) hub.night = state.night = null; // noite de outro dia (app congelado)
       const has = (x) => hub.night?.q?.[x] || preTried.syms.has(x);
       const last = (x) => Math.max(quoteTime(state.liveRaw.quotes[x]), quoteTime(hub.quotes[x]));
       syms = syms.filter((x) => !has(x) && last(x) * 1000 < stamp);

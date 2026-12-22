@@ -20,7 +20,7 @@ describe("virada da noite para o pré", () => {
     expect(nightStamp(ms("2026-12-22T08:30:00Z"))).toBe(ms("2026-12-22T08:30:00Z"));
     expect(nightStamp(ms("2026-12-22T09:02:33Z"))).toBe(END);
     expect(nightStamp(ms("2026-12-22T14:29:59Z"))).toBe(END);
-    expect(nightStamp(ms("2026-12-22T14:30:00Z"))).toBeNull(); // pregão
+    expect(nightStamp(ms("2026-12-22T15:00:00Z"))).toBe(END); // pregão, até o 1º negócio
     expect(nightStamp(ms("2026-12-22T22:00:00Z"))).toBeNull(); // pós
     expect(nightStamp(ms("2026-12-26T10:00:00Z"))).toBeNull(); // sábado
   });
@@ -55,7 +55,7 @@ describe("refreshNight no pré", () => {
   });
   const api = { rebuild: () => {}, render: () => {}, scheduleRender: () => {}, toast: () => {} };
 
-  it("app aberto depois das 4h busca uma vez só quem não negociou; some no pregão", async () => {
+  it("app aberto depois das 4h busca uma vez só quem não negociou; some no pós", async () => {
     fetchJSON.mockImplementation(async () => ({ fetched_at: new Date().toISOString(), night: { CRWU: { xp: 8.44, regP: 9.39 } } })); // prettier-ignore
     vi.setSystemTime(new Date("2026-12-22T09:02:00Z"));
     const { refreshNight } = makeLiveRefresh(api);
@@ -68,7 +68,10 @@ describe("refreshNight no pré", () => {
     vi.setSystemTime(new Date("2026-12-22T09:03:00Z"));
     await refreshNight();
     expect(fetchJSON).toHaveBeenCalledTimes(1);
-    vi.setSystemTime(new Date("2026-12-22T14:30:10Z"));
+    vi.setSystemTime(new Date("2026-12-22T14:30:10Z")); // abriu e a CRWU ainda não negociou
+    await refreshNight();
+    expect(state.night.q.CRWU.xp).toBe(8.44);
+    vi.setSystemTime(new Date("2026-12-22T21:00:10Z"));
     await refreshNight();
     expect(state.night).toBeNull();
     expect(hub.night).toBeNull();
@@ -82,5 +85,15 @@ describe("refreshNight no pré", () => {
     vi.setSystemTime(new Date("2026-12-22T09:00:20Z"));
     await refreshNight();
     expect(state.night.q.CRWU.xp).toBe(8.44);
+  });
+  it("app congelado de um pré para o outro não reaproveita a noite de ontem", async () => {
+    const yest = Date.parse("2026-12-21T08:59:59Z");
+    hub.night = { at: yest, q: { CRWU: { xp: 9.95, regP: 9.62 } } };
+    state.night = hub.night;
+    fetchJSON.mockImplementation(async () => ({ night: { CRWU: { xp: 8.44, regP: 9.39 } } }));
+    vi.setSystemTime(new Date("2026-12-22T09:02:00Z"));
+    await makeLiveRefresh(api).refreshNight();
+    expect(state.night.q.CRWU.xp).toBe(8.44);
+    expect(state.night.at).toBe(END);
   });
 });

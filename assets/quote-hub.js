@@ -27,13 +27,13 @@ export const hub = {
 };
 
 /**
- * Hora (ms) que vale para o preço da noite: agora, durante a sessão noturna; no pré (4h–9h30 de NY), 3:59:59 = o
- * fim dela, então qualquer negócio do pré vence e quem ainda não negociou no pré segue com o último da noite
+ * Hora (ms) que vale para o preço da noite: agora, durante a sessão noturna; no pré e no pregão, 3:59:59 de NY =
+ * o fim dela, então qualquer negócio do dia vence e quem ainda não negociou segue com o último da noite
  * (22/12/2026: às 4h a CRWU voltava de 8.44 para o pós da véspera, 9.30). Fora disso, null. Pura.
  */
 export function nightStamp(ms = Date.now()) {
   if (overnightOpen(ms)) return ms;
-  if (usSession(ms) !== "pre") return null;
+  if (!["pre", "open"].includes(usSession(ms))) return null;
   return Math.floor(ms / 60000) * 60000 - (nyClock(ms).min - 240) * 60000 - 1000;
 }
 
