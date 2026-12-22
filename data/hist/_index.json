@@ -4986,13 +4986,13 @@
    "currency": "USD"
   },
   "XLPX": {
-   "last": "2026-12-18",
-   "n": 139,
+   "last": "2026-12-21",
+   "n": 140,
    "currency": "USD"
   },
   "XLYX": {
-   "last": "2026-12-18",
-   "n": 139,
+   "last": "2026-12-21",
+   "n": 140,
    "currency": "USD"
   },
   "AMDL": {
@@ -5251,8 +5251,8 @@
    "currency": "USD"
   },
   "RB": {
-   "last": "2026-12-18",
-   "n": 374,
+   "last": "2026-12-21",
+   "n": 375,
    "currency": "USD"
   },
   "SAA": {
@@ -5311,13 +5311,13 @@
    "currency": "USD"
   },
   "UPAL": {
-   "last": "2026-12-18",
-   "n": 169,
+   "last": "2026-12-21",
+   "n": 170,
    "currency": "USD"
   },
   "UPLT": {
-   "last": "2026-12-18",
-   "n": 169,
+   "last": "2026-12-21",
+   "n": 170,
    "currency": "USD"
   },
   "URSP": {
@@ -5341,7 +5341,7 @@
    "currency": "USD"
   }
  },
- "updated_at": "2026-12-21T21:24:50.081Z",
+ "updated_at": "2026-12-22T07:30:51.253Z",
  "n": 1068,
  "errors": [
   "AIL: histórico curto",

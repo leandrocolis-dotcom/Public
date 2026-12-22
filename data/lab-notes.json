@@ -1,6 +1,6 @@
 {
  "v": 1,
- "updated": "2026-12-21",
+ "updated": "2026-12-22",
  "n": 57,
  "from": "2026-09-30",
  "to": "2026-12-21",
@@ -23,7 +23,7 @@
    "id": "H3",
    "title": "Troca de faixa do pêndulo só vale depois de se manter 30 min",
    "st": "up",
-   "now": "76 trocas confirmadas no pregão; o SPY andou 0.21σ a favor na hora seguinte",
+   "now": "78 trocas confirmadas no pregão; o SPY andou 0.19σ a favor na hora seguinte",
    "guide": "Não reaja ao aviso de troca na hora: espere ele se manter 30 min."
   },
   {
