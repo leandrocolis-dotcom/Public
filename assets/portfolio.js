@@ -241,6 +241,7 @@ export function withNight(quotes = {}, night = null) {
   for (const [sym, n] of Object.entries(night.q)) {
     const q = out[sym];
     if (!q || !(n.xp > 0)) continue;
+    if (Math.max(q.xt ?? 0, q.t ?? 0) > night.at / 1000) continue; // já há negócio mais novo (pré, pregão)
     const reg = q.regP > 0 ? q.regP : n.regP > 0 ? n.regP : q.p;
     // negócio noturno é fino: print a mais de 25% do fechamento é erro de fonte, não preço (não distorce a carteira)
     if (reg > 0 && Math.abs(n.xp / reg - 1) > 0.25) continue;

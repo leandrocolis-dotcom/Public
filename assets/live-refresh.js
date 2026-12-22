@@ -9,7 +9,7 @@ import { fmtTime } from "./format.js";
 import { mergeQuotes, quoteTime, staleHeld } from "./live-feed.js";
 import { fetchJSON } from "./net.js";
 import { noteNight } from "./night-trail.js";
-import { absorb, demandSyms, hub } from "./quote-hub.js";
+import { absorb, demandSyms, hub, nightStamp } from "./quote-hub.js";
 import { REGIME_SYMS } from "./regime-history.js";
 import { overnightOpen, symOpen } from "./sessions.js";
 import { state } from "./state.js";
@@ -68,15 +68,19 @@ export function makeLiveRefresh({ rebuild, render, scheduleRender, toast }) {
 
   // Sessão noturna (corretoras 24h): o canal não tem esse preço (o Yahoo só o expõe por ativo, no gráfico);
   // a carteira pede a cada minuto em api/quotes?night= e aplica por cima do pós.
+  // No pré segue valendo para quem ainda não negociou (nightStamp): só busca, uma vez, o que falta.
   let nightBusy = false;
+  let preTried = { at: 0, syms: new Set() };
   async function refreshNight() {
     // carteira + ativos das telas abertas (Watchlist, IFR...), até 50 em lotes de 25 (limite da API)
     const ok = (x) => /^[A-Z]{1,5}(-[A-Z])?$/.test(x);
     const held = heldSyms().filter(ok);
-    const syms = [...new Set([...demandSyms(Date.now(), held), ...NIGHT_ALWAYS])]
+    const stamp = nightStamp();
+    const inNight = overnightOpen();
+    let syms = [...new Set([...demandSyms(Date.now(), held), ...NIGHT_ALWAYS])]
       .filter(ok)
       .slice(0, 50);
-    if (!overnightOpen() || !syms.length) {
+    if (!stamp || !syms.length) {
       hub.night = null;
       if (state.night) {
         state.night = null;
@@ -85,14 +89,24 @@ export function makeLiveRefresh({ rebuild, render, scheduleRender, toast }) {
       return;
     }
     if (nightBusy || document.hidden) return;
+    if (!inNight) {
+      if (!state.liveRaw) return; // sem cotação ainda: não dá para saber quem já negociou no pré
+      if (preTried.at !== stamp) preTried = { at: stamp, syms: new Set() };
+      const has = (x) => hub.night?.q?.[x] || preTried.syms.has(x);
+      const last = (x) => Math.max(quoteTime(state.liveRaw.quotes[x]), quoteTime(hub.quotes[x]));
+      syms = syms.filter((x) => !has(x) && last(x) * 1000 < stamp);
+      if (!syms.length) return;
+    }
     nightBusy = true;
     try {
       const lots = [syms.slice(0, 25), syms.slice(25)].filter((l) => l.length);
       const rs = await Promise.all(lots.map((l) => fetchJSON(`api/quotes?night=${encodeURIComponent(l.join(","))}`))); // prettier-ignore
-      const q = Object.assign({}, ...rs.map((r) => r.night ?? {}));
-      const at = Date.parse(rs[0]?.fetched_at) || Date.now();
+      // no pré: o que já se sabia da noite fica, e a hora é a do fim dela
+      const q = Object.assign({}, inNight ? null : hub.night?.q, ...rs.map((r) => r.night ?? {}));
+      const at = inNight ? Date.parse(rs[0]?.fetched_at) || Date.now() : stamp;
+      if (!inNight) for (const x of syms) preTried.syms.add(x);
       hub.night = { at, q };
-      noteNight(q, at); // trilha da noite: o gráfico da janela do ativo passa por esses negócios
+      if (inNight) noteNight(q, at); // trilha da noite: o gráfico da janela do ativo passa por esses negócios
       state.night = { at, q: Object.fromEntries(held.filter((s) => q[s]).map((s) => [s, q[s]])) };
       if (state.base) {
         rebuild();

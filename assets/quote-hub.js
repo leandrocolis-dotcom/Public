@@ -8,6 +8,7 @@
 // Variação do dia continua p / pc da MESMA cotação (docs/COERENCIA.md): a central só guarda o que o
 // /api/quotes devolveu, sem recalcular nada.
 import { fetchJSON, stableLots } from "./net.js";
+import { nyClock, overnightOpen, usSession } from "./sessions.js";
 import { state } from "./state.js";
 
 export const LOT = 60;
@@ -26,6 +27,17 @@ export const hub = {
 };
 
 /**
+ * Hora (ms) que vale para o preço da noite: agora, durante a sessão noturna; no pré (4h–9h30 de NY), 3:59:59 = o
+ * fim dela, então qualquer negócio do pré vence e quem ainda não negociou no pré segue com o último da noite
+ * (22/12/2026: às 4h a CRWU voltava de 8.44 para o pós da véspera, 9.30). Fora disso, null. Pura.
+ */
+export function nightStamp(ms = Date.now()) {
+  if (overnightOpen(ms)) return ms;
+  if (usSession(ms) !== "pre") return null;
+  return Math.floor(ms / 60000) * 60000 - (nyClock(ms).min - 240) * 60000 - 1000;
+}
+
+/**
  * Sessão noturna 20h–4h de NY (api/quotes?night=): entra como estendido "night" (xp/xt/xk) por cima da
  * cotação, se mais novo que ela. night = { at: ms, q: { SYM: { xp, regP } } }. Pura.
  */
@@ -33,7 +45,7 @@ export function overlayNight(q, sym, night = hub.night) {
   const n = night?.q?.[sym];
   if (!q || !(n?.xp > 0) || !(night.at > 0)) return q;
   const xt = Math.floor(night.at / 1000);
-  if (Number.isFinite(q.xt) && q.xt >= xt) return q;
+  if (Math.max(q.xt ?? 0, q.t ?? 0) >= xt) return q;
   const reg = n.regP > 0 ? n.regP : q.p; // regP = último fechamento regular oficial (o p do canal à noite pode ser outro)
   return {
     ...q,
