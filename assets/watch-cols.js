@@ -86,7 +86,7 @@ export function colNeeds(shown, f = {}) {
     acc: any("acc") || !!f.acc, // win=hour
     sess: any("sess"), // win=short
     rsi: any("rsi"), // win=rsix (motor do IFR inteligente, com pré/pós)
-    esc: any("esc") || !!f.esc, // win=rsix (escadinha, mesma regra da aba IFR)
+    esc: any("esc") || !!f.esc, // win=m1 (escadinha, mesma regra da aba IFR)
     // análise por ativo (api/analyze): decisão, nota, setor, IFR diário, contexto do Surf, beta da nota 0–10
     analysis: any("surf", "needle", "rsid", "dec", "score", "conf", "sector", "corr") || !!f.corr,
   };

@@ -17,7 +17,7 @@ import { strongTrend } from "./strong-trend.js";
 import { slopeOf } from "./slope.js";
 import { rsiDaily } from "./watch-rsi.js";
 import { rsiFramesOf } from "./rsi-calc.js";
-import { escRead } from "./escadinha.js";
+import { escCellData, escRead, escSort } from "./escadinha.js";
 import { RSI_GROUPS, listGroups, rsiListApply } from "./rsi-watch.js";
 import { usSession } from "./sessions.js";
 import { nyClock } from "./sessions.js";
@@ -187,22 +187,15 @@ function strongFor(syms) {
   return out;
 }
 const ESC_TIP =
-  "Escadinha: sobe em 1, 5, 15 e 30 min nas barras de 1 min fechadas (pré, pregão e pós); desliga com 15 e 30 min caindo. 🪜 + hora (Brasília) em que ligou; N★ = janelas da escada (1 min a 5 h) subindo agora. Mesma regra da aba IFR (que avisa 1 vez por sessão, com o QQQ a favor). Só descreve o movimento: não é sinal de compra aprovado.";
-/** Célula da escadinha: 🪜 HH:MM (Brasília) ligada, N★ apagada, – sem barras. */
+  "Escadinha: 🪜 = subiu quase sem parar na última hora (≥ 5 dos 6 degraus de 10 min, em linha quase reta, recuo pequeno) e ainda tem força (15 min no ritmo, perto do topo); ao lado, a alta da hora. Sem ela, N/6 = degraus que subiram. Barras de 1 min fechadas (pré, pregão e pós). Mesma regra da aba IFR (que avisa 1 vez por sessão, com o QQQ a favor). Só descreve o movimento: não é sinal de compra aprovado.";
+/** Célula da escadinha: mesma leitura da aba IFR (🪜 +alta da hora, N/6 apagada, – sem uma hora de barras). */
 function escCell(e, sym) {
   if (/\.SA$|^\^/.test(sym)) return `<td class="dim" title="Escadinha: só ativos dos EUA">–</td>`;
-  if (!e || (e.stars == null && !e.on)) return `<td class="dim">–</td>`;
-  if (e.on) {
-    const hm = e.onAt ? new Date(e.onAt * 1000).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" }) : ""; // prettier-ignore
-    const why =
-      e.mkt === true
-        ? "com o QQQ a favor"
-        : e.mkt === false
-          ? "com o QQQ contra (a aba IFR não avisa)"
-          : "sem barra do QQQ naquele minuto";
-    return `<td class="wl-esc on"><span class="tt" role="button" tabindex="0" title="Subindo em escadinha desde ${hm}, ${why}.">🪜 <small>${hm}</small></span></td>`;
-  }
-  return `<td class="dim wl-esc">${e.stars ?? "–"}★</td>`;
+  const x = escCellData(e);
+  if (!x)
+    return `<td class="dim" title="Sem leitura agora: precisa de 60 min seguidos de negócios e do último há menos de 15 min">–</td>`;
+  const at = `class="tt" role="button" tabindex="0" title="${esc(x.tip)}"`;
+  return `<td class="wl-esc ${x.on ? "on" : "dim"}" data-sort="${escSort(e).toFixed(2)}"><span ${at}>${x.main}${x.small ? ` <small>${x.small}</small>` : ""}</span></td>`; // prettier-ignore
 }
 /** Barras (win=rsix de 5 min ou m1 de 1 min) dos ativos dos EUA; reaproveita o que outra tela já baixou. */
 function rsixFor(syms, win = "rsix") {
@@ -392,25 +385,14 @@ export function viewWatch() {
   const acc = need.acc ? accelFor(usSyms) : {};
   const trd = need.trend && usSyms.length ? strongFor([...new Set([...usSyms, "SPY"])]) : {};
   const stk = need.streak && items.length ? streaksFor(items) : {};
-  const rx = need.rsi || need.esc ? rsixFor(usSyms) : {};
+  const rx = need.rsi ? rsixFor(usSyms) : {};
   const r5 = need.rsi ? rsi5For(rx) : {};
-  // escadinha: mesma regra da aba IFR (barras de 1 min fechadas + QQQ; estrelas nas de 5 min + preço de agora)
+  // escadinha: mesma regra da aba IFR (barras de 1 min fechadas + QQQ)
   const nowS = Math.floor(Date.now() / 1000);
   const m1 = need.esc && usSyms.length ? rsixFor([...new Set([...usSyms, "QQQ"])], "m1") : {};
   const escR = !need.esc
     ? {}
-    : Object.fromEntries(
-        usSyms.map((s) => {
-          const q = latestQuote(quoteFor(s));
-          const live = q?.p > 0 ? { px: q.p, at: q.t ?? null } : null;
-          return [
-            s,
-            rx[s] || m1[s]
-              ? escRead(rx[s] ?? null, nowS, live, m1[s] ?? null, m1.QQQ ?? null)
-              : null,
-          ];
-        }),
-      );
+    : Object.fromEntries(usSyms.map((s) => [s, m1[s] ? escRead(m1[s], m1.QQQ ?? null, nowS) : null])); // prettier-ignore
   const cur = currentSession(Date.now() / 1000, sessionInfo);
   const SESS_TIP = { pre: "pré-mercado (4h–9h30 de NY)", reg: "pregão regular (9h30–16h de NY)", post: "pós-mercado (16h–20h de NY)" }; // prettier-ignore
   const sessHead = `<th class="num" data-col="sess" title="Velocidade no ${SESS_TIP[cur.id]}${cur.live ? ", até agora" : ", última sessão encerrada"}, contra o benchmark">${cur.live ? "● " : ""}${SESS_LABEL[cur.id]} ${isoBR(ss.iso[cur.id])}</th>`; // prettier-ignore

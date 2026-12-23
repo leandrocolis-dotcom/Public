@@ -1,30 +1,34 @@
-// Escadinha (15/12/2026, pedido do usuário: "que a watchlist persiga a escada de alta nos ativos listados durante o
-// dia e crie uma sinalização"). Puro.
-// v2 (15/12/2026, pedido do usuário: "identifica quase no final do ciclo e não posso entrar; reduzir o tempo de aviso
-// otimizando ao máximo os falsos positivos"). Estudo scripts/escadinha-study.mjs → docs/ESTUDO-ESCADINHA-LATENCIA.md:
-// a regra v1 (≥ 7 de 9 janelas de 1 min a 5 h + 5 min a 1 h, lida no fechamento da barra de 5 min) avisava ~50 min
-// depois do fundo, com ~20% da perna de alta restando (56% dos avisos com ≤ 25%). A regra E1+Fm (abaixo) avisou com
-// ~1/3 da perna restando, menos avisos tardios e acerto/falso positivo (taxa) iguais ou melhores no desenvolvimento E
-// na validação, mas com até 3 avisos por sessão o NÚMERO de falsos positivos quase dobrava (QA de 15/12/2026).
-// Publicada a política E1F1 (1 aviso por ativo por sessão): aviso ~21 min mais perto do fundo com quase o mesmo
-// ruído — NÃO passa no critério registrado (acerto no desenvolvimento 24,5% × 25,0%; falsos positivos em número +2% na
-// validação, +9% no desenvolvimento; ~1 erro-padrão). Troca explícita, sujeita ao aval do usuário.
-// REGRA REGISTRADA v2 (não reajustar pelo resultado):
-//   barras de 1 min FECHADAS (pré, pregão e pós; relógio de negócio igual ao streak.js: vão > 30 min vale 1 barra)
-//   liga    = 1, 5, 15 e 30 min subindo
-//   desliga = 15 e 30 min caindo (entre os dois mantém o estado)
-//   aviso   = quando liga E o QQQ sobe em 30 min no mesmo minuto (mercado a favor; nasceu sem o QQQ = sem aviso);
-//             1 aviso por ativo por sessão (pré, pregão, pós); nascimento sem o QQQ a favor não gasta o aviso.
-// É DESCRIÇÃO, não sinal de compra: nenhuma variante passou do custo no estudo (acerto ~26–28% com alvo 2 ATR × stop
-// 1 ATR; empate ≈ 33% + custo). Não entra na Nota nem no "O que fazer" (ifr-decide.js).
-import { streakOf } from "./streak.js";
+// Escadinha = ativo subindo de forma QUASE CONTÍNUA na última hora e AINDA com momentum. Puro.
+// v3 (23/12/2026, pedido do usuário: "há muitos falsos positivos; reestruture para refletir ativos subindo de forma
+// quase que contínua na última hora e que ainda tenham momentum"). Por que a v2 errava: ligava com QUALQUER alta (> 0)
+// em 1, 5, 15 e 30 min, nunca olhava a hora inteira, o tamanho nem a regularidade, e só desligava com 15 E 30 min
+// caindo (ativo de lado ou já virado seguia com 🪜). A v2 ganhava ~20 min de antecedência; a v3 troca isso por
+// qualidade: exige a hora feita, então avisa DEPOIS. Estudo scripts/escadinha-hora-study.mjs →
+// docs/ESTUDO-ESCADINHA-HORA.md.
+// REGRA REGISTRADA v3 em 23/12/2026, ANTES do estudo (não reajustar pelo resultado). Barras de 1 min FECHADAS (pré,
+// pregão e pós), janela = últimos 60 min SEGUIDOS (vão > 30 min dentro dela = sem leitura: salto da noite não é
+// subida) com ≥ 20 barras:
+//   continuidade: alta da hora ≥ 0,2% (custo de ida e volta no BTG); R² da reta do log do preço ≥ 0,80; ≥ 5 dos 6
+//                 degraus de 10 min subindo; maior recuo no caminho ≤ 35% da alta da hora
+//   momentum:     15 min subindo a ≥ metade do ritmo da hora; 5 min sem cair; devolveu ≤ 20% da alta desde o topo
+//   desliga:      15 min parou de subir, OU devolveu > 35% da alta, OU a hora perdeu a forma (R² < 0,65, < 4 degraus
+//                 ou alta < 0,1%), OU sem leitura
+//   adendo (mesmo dia): eram 40 barras; ETF alavancado pouco negociado (LABU, ~34 por hora no pregão) ficava sem
+//                 leitura. Mudou pela cobertura, não pelo resultado do estudo.
+//   aviso:        quando liga E o QQQ sobe em 30 min no mesmo minuto; 1 por ativo por sessão (pré, pregão, pós);
+//                 nascimento sem o QQQ a favor não gasta o aviso.
+// É DESCRIÇÃO, não sinal de compra. Não entra na Nota nem no "O que fazer" (ifr-decide.js).
 import { nyClock, usSession } from "./sessions.js";
 
-/** Regra v1 (até 15/12/2026), mantida para o estudo reproduzir a produção antiga. */
+/** Regra v1 (até 15/12/2026), mantida para o estudo de latência reproduzir a produção antiga. */
 export const ESC_V1 = Object.freeze({ onMin: 7, offMax: 4, core: ["m5", "m15", "m30", "h1"] });
 export const ESC_CFG = Object.freeze({
-  on: [1, 5, 15, 30], // minutos que precisam estar subindo
-  off: [15, 30], // os dois caindo = desliga
+  win: 60, // minutos da janela
+  minBars: 20, // barras de 1 min com negócio na janela (ralo demais não tem forma para ler)
+  slack: 5, // a barra de 60 min atrás pode ter até 65 min
+  steps: 6, // degraus de 10 min
+  on: { gain: 0.002, r2: 0.8, ups: 5, dd: 0.35, give: 0.2, pace: 0.5 },
+  off: { gain: 0.001, r2: 0.65, ups: 4, give: 0.35 },
   mkt: "QQQ",
   mktMin: 30,
   maxSes: 1, // 1 aviso por ativo por sessão (contando só nascimentos com o QQQ a favor)
@@ -102,15 +106,89 @@ export function escSesKey(endS) {
 }
 
 /**
- * Estado minuto a minuto nas barras de 1 min fechadas (histerese desde a 1ª). q1 = barras de 1 min do QQQ.
- * Devolve { rows: [{ end, on, born, mkt, ok, ch }], births } — mkt = QQQ subindo em 30 min (null = sem barra do QQQ
- * naquele minuto); ok = ainda há aviso na sessão. Aviso = born && mkt && ok (igual a E1F1 no estudo).
+ * Forma da última hora no índice i. Devolve null sem 60 min seguidos de negócio ou com barras de menos; senão
+ * { r60, r15, r5, r2, ups, dd, give }: dd = maior recuo no caminho e give = devolução desde o topo, os dois em fração
+ * da alta da hora (Infinity se a hora não subiu).
  */
-export function escTrack(s1, q1, nowS, asOf = null) {
+export function hourShape(t, c, tau, i, cfg = ESC_CFG) {
+  const j = idxAt(tau, tau[i] - cfg.win * 60, i);
+  if (j < 0 || i - j < cfg.minBars) return null;
+  // ativo ralo: sem barra perto de 60 min atrás, a "hora" seria outra coisa
+  if (tau[i] - tau[j] > (cfg.win + cfg.slack) * 60) return null;
+  // o relógio de negócio encolhe vãos > 30 min (noite, fim de semana): janela que atravessa um deles não vale
+  if (t[i] - t[j] - (tau[i] - tau[j]) > 1) return null;
+  const n = i - j + 1;
+  let mx = 0;
+  let my = 0;
+  for (let k = j; k <= i; k++) {
+    mx += tau[k] - tau[j];
+    my += Math.log(c[k] / c[j]);
+  }
+  mx /= n;
+  my /= n;
+  let sxy = 0;
+  let sxx = 0;
+  let syy = 0;
+  let peak = c[j];
+  let drop = 0;
+  for (let k = j; k <= i; k++) {
+    const x = tau[k] - tau[j] - mx;
+    const y = Math.log(c[k] / c[j]) - my;
+    sxy += x * y;
+    sxx += x * x;
+    syy += y * y;
+    if (c[k] > peak) peak = c[k];
+    drop = Math.max(drop, peak - c[k]);
+  }
+  const step = (cfg.win * 60) / cfg.steps;
+  let ups = 0;
+  let prev = c[j];
+  for (let k = cfg.steps - 1; k >= 0; k--) {
+    const p = c[idxAt(tau, tau[i] - k * step, i)];
+    if (p > prev) ups++;
+    prev = p;
+  }
+  const gain = c[i] - c[j];
+  return {
+    r60: c[i] / c[j] - 1,
+    r15: chAt(c, tau, i, 15),
+    r5: chAt(c, tau, i, 5),
+    r2: syy > 0 && sxx > 0 ? (sxy * sxy) / (sxx * syy) : 0,
+    ups,
+    dd: gain > 0 ? drop / gain : Infinity,
+    give: gain > 0 ? (peak - c[i]) / gain : Infinity,
+  };
+}
+
+/** Exigências da regra para LIGAR, na ordem em que a tela explica o que falta: { chave: cumpriu? }. */
+export function escChecks(h, cfg = ESC_CFG) {
+  const o = cfg.on;
+  return {
+    gain: h.r60 >= o.gain,
+    ups: h.ups >= o.ups,
+    r2: h.r2 >= o.r2,
+    dd: h.dd <= o.dd,
+    mom: h.r15 > 0 && h.r15 / 15 >= (o.pace * h.r60) / cfg.win && h.r5 >= 0,
+    give: h.give <= o.give,
+  };
+}
+const isOnAt = (h, cfg) => !!h && Object.values(escChecks(h, cfg)).every(Boolean);
+/** Continua ligada? (histerese: a forma pode piorar um pouco; perder o momentum desliga na hora) */
+function staysOn(h, cfg) {
+  const o = cfg.off;
+  return !!h && h.r15 > 0 && h.give <= o.give && h.r60 >= o.gain && h.r2 >= o.r2 && h.ups >= o.ups;
+}
+
+/**
+ * Estado minuto a minuto nas barras de 1 min fechadas (histerese desde a 1ª). q1 = barras de 1 min do QQQ.
+ * Devolve { rows: [{ end, on, born, mkt, ok, h }], births } — h = hourShape; mkt = QQQ subindo em 30 min (null = sem
+ * barra do QQQ naquele minuto); ok = ainda há aviso na sessão. Aviso = born && mkt && ok. `cfg` só muda no estudo.
+ */
+export function escTrack(s1, q1, nowS, asOf = null, cfg = ESC_CFG) {
   const s = closed1m(s1, nowS, asOf);
   if (!s.t.length) return { rows: [], births: [] };
   const key = `${s.t.at(-1)}|${s.t.length}|${q1?.t?.length ?? 0}|${q1?.t?.at(-1) ?? 0}`;
-  const m = s1 ? memo.get(s1) : null;
+  const m = s1 && cfg === ESC_CFG ? memo.get(s1) : null;
   if (m && m.key === key) return m.tr;
   const q = closed1m(q1, nowS, asOf);
   const tau = bizClock(s.t);
@@ -120,69 +198,87 @@ export function escTrack(s1, q1, nowS, asOf = null) {
   const nSes = {};
   let on = false;
   for (let i = 0; i < s.t.length; i++) {
-    const ch = {};
-    for (const w of new Set([...ESC_CFG.on, ...ESC_CFG.off])) ch[w] = chAt(s.c, tau, i, w);
-    const isOn = ESC_CFG.on.every((w) => ch[w] > 0);
-    const isOff = ESC_CFG.off.every((w) => !(ch[w] > 0)); // sem histórico conta como "não sobe" (igual ao estudo)
+    const h = hourShape(s.t, s.c, tau, i, cfg);
     const was = on;
-    on = was ? !isOff : isOn;
+    on = was ? staysOn(h, cfg) : isOnAt(h, cfg);
     const end = s.t[i] + BAR;
-    let born = on && !was;
+    const born = on && !was;
     let mkt = null;
     let ok = false;
     if (born) {
       const j = lastAtOrBefore(q.t, s.t[i]);
-      const qc = j >= 0 && q.t[j] === s.t[i] ? chAt(q.c, qtau, j, ESC_CFG.mktMin) : null;
+      const qc = j >= 0 && q.t[j] === s.t[i] ? chAt(q.c, qtau, j, cfg.mktMin) : null;
       mkt = qc == null ? null : qc > 0;
       const ses = escSesKey(end);
       const n = nSes[ses] ?? 0;
-      ok = !ses.endsWith("|closed") && n < ESC_CFG.maxSes;
+      ok = !ses.endsWith("|closed") && n < cfg.maxSes;
       if (ok && mkt) nSes[ses] = n + 1;
-      births.push({ end, mkt, ok, ses, ch, px: s.c[i] });
-    } else born = false;
-    rows.push({ end, on, born, mkt, ok, ch });
+      // acesa já na 1ª leitura possível: a série começa ali, a hora real em que ligou pode ser antes
+      const cut = !rows.at(-1)?.h;
+      births.push({ end, cut, mkt, ok, ses, h, px: s.c[i], i });
+    }
+    rows.push({ end, on, born, mkt, ok, h });
   }
   const tr = { rows, births };
-  if (s1) memo.set(s1, { key, tr });
+  if (s1 && cfg === ESC_CFG) memo.set(s1, { key, tr });
   return tr;
 }
 
-/**
- * Leitura para a tabela: estado pela regra v2 (barras de 1 min fechadas) + estrelas da Escada de alta (9 janelas,
- * barras de 5 min + preço de agora) só para mostrar. s5 = win=rsix; s1/q1 = win=m1 do ativo e do QQQ.
- */
-export function escRead(s5, nowS, live = null, s1 = null, q1 = null, asOf = null) {
-  const lt = live?.at > 1e11 ? live.at / 1000 : (live?.at ?? nowS); // hora da cotação em segundos
-  const now = s5?.t?.length ? streakOf(s5, live?.px > 0 ? [{ price: live.px, t: lt }] : []) : null; // prettier-ignore
+/** O que falta para ligar, em linguagem direta (mesma ordem de escChecks). */
+const MISS = {
+  gain: "a hora não subiu pelo menos 0,2%",
+  ups: "menos de 5 dos 6 degraus de 10 min subiram",
+  r2: "subida irregular (longe de uma reta)",
+  dd: "recuo grande no caminho",
+  mom: "perdeu ritmo nos últimos 5 a 15 min",
+  give: "já devolveu parte da alta",
+};
+
+/** Leitura para a tabela (barras de 1 min fechadas): estado, desde quando, forma da hora e o que falta. */
+export function escRead(s1, q1, nowS, asOf = null) {
   const tr = s1 ? escTrack(s1, q1, nowS, asOf ?? s1.at ?? null) : { rows: [], births: [] };
   const last = tr.rows.at(-1) ?? null;
   const fresh = !!last && nowS - last.end <= ESC_CFG.fresh;
   const on = !!(fresh && last.on);
+  const h = fresh ? last.h : null;
   const b = on ? tr.births.at(-1) : null;
+  const ck = h ? escChecks(h) : {};
   return {
     on,
-    stars: now?.stars ?? null,
-    live: now?.stars ?? null,
-    res: now?.res ?? null,
-    ch: now?.ch ?? null,
+    h,
     onAt: b?.end ?? null,
+    cut: !!b?.cut, // ligou antes do que a série mostra (hora e aviso do nascimento desconhecidos)
     mkt: b ? b.mkt : null,
     sent: b ? b.mkt && b.ok : null, // nasceu com aviso (QQQ a favor e dentro do limite de reaviso)
-    m30: last?.ch?.[30] ?? null,
+    miss: Object.keys(ck).filter((k) => !ck[k]).map((k) => MISS[k]), // prettier-ignore
   };
+}
+
+/** Valor para ordenar a coluna: ligadas na frente (a que mais subiu na hora primeiro), depois nº de degraus. */
+export const escSort = (e) => (e?.on ? 100 + (e.h?.r60 ?? 0) * 100 : (e?.h?.ups ?? -1));
+
+/** Célula da coluna, igual na aba IFR e na Watchlist: { on, main, small, tip }; null = sem leitura. */
+export function escCellData(e) {
+  if (!e?.h) return null;
+  const { h } = e;
+  const hour = `Última hora: ${pctTxt(h.r60)}, ${h.ups} de 6 degraus de 10 min subindo, regularidade ${Math.round(h.r2 * 100)}%. Últimos 15 min: ${pctTxt(h.r15)}.`; // prettier-ignore
+  if (!e.on) return { on: false, main: `${h.ups}/6`, small: "", tip: `Sem escadinha: ${e.miss.join("; ") || "perdeu a forma há pouco"}. ${hour}` }; // prettier-ignore
+  const why = e.cut ? "" : e.sent ? "Ligou com o QQQ a favor (avisa 1 vez por sessão)." : e.mkt === false ? "Sem aviso: o QQQ não subia em 30 min." : e.mkt == null ? "Sem aviso: sem barra do QQQ naquele minuto." : "Sem aviso: já avisou este ativo nesta sessão."; // prettier-ignore
+  const hm = e.onAt ? new Date(e.onAt * 1000).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" }) : ""; // prettier-ignore
+  return { on: true, main: "🪜", small: `${pctTxt(h.r60)}`, tip: `Subindo quase sem parar na última hora e ainda com força${hm ? `; ${e.cut ? "acesa pelo menos desde" : "ligou às"} ${hm} (Brasília)` : ""}. ${hour}${why ? ` ${why}` : ""} Só descreve; não é sinal de compra.` }; // prettier-ignore
 }
 
 const pctTxt = (x) => `${x >= 0 ? "+" : "−"}${Math.abs(x * 100).toFixed(2)}%`; // prettier-ignore
 
-/** Texto do aviso (ação descritiva, sem "comprar"). b = nascimento ({ ch, px }). */
+/** Texto do aviso (ação descritiva, sem "comprar"). b = nascimento ({ h, px }). */
 export function escAlertText(sym, b, px = null) {
   const p = Number.isFinite(px) ? px : b?.px;
   const pTxt = Number.isFinite(p) ? ` Preço US$ ${p.toFixed(2)}.` : "";
-  const m30 = b?.ch?.[30];
-  const up = Number.isFinite(m30) ? ` Em 30 min: ${pctTxt(m30)}.` : "";
+  const h = b?.h;
+  const up = h ? `Subiu ${pctTxt(h.r60)} na última hora, ${h.ups} de 6 degraus de 10 min para cima, e segue com força (${pctTxt(h.r15)} em 15 min). ` : ""; // prettier-ignore
   return {
     title: `🪜 ${sym} subindo em escadinha`,
-    body: `Sobe em 1, 5, 15 e 30 min, com o Nasdaq (QQQ) a favor.${up} Aviso cedo da subida (1 por sessão): só descreve, não é sinal de compra aprovado (no estudo, ~6 em 10 voltam 1 ATR antes de andar 2).${pTxt}`, // prettier-ignore
+    body: `${up}Nasdaq (QQQ) a favor. 1 aviso por sessão; só descreve, não é sinal de compra aprovado.${pTxt}`, // prettier-ignore
   };
 }
 
@@ -195,14 +291,15 @@ export function escSyms(prefs = {}, held = [], lists = []) {
   return [...new Set(all)].filter((s) => s && !/[.=^]/.test(s));
 }
 
-/** Aviso que nasceu nos 2 últimos minutos fechados. Chave com o minuto do nascimento (1 por sessão). */
+/** Aviso que nasceu nos 2 últimos minutos fechados. Chave por sessão, sem o minuto: a janela de 330 barras
+ * esquece o nascimento da manhã, e só a chave garante 1 aviso por ativo por sessão. */
 export function escAlerts(sym, s1, q1, nowS, px = null, asOf = null) {
   const tr = escTrack(s1, q1, nowS, asOf ?? s1?.at ?? null);
   const out = [];
   for (const b of tr.births) {
     if (!b.mkt || !b.ok || nowS - b.end >= ESC_CFG.born) continue;
     const { title, body } = escAlertText(sym, b, px);
-    out.push({ key: `esc|${sym}|${b.ses}|${b.end}`, ev: "esc", title, body, end: b.end });
+    out.push({ key: `esc|${sym}|${b.ses}`, ev: "esc", title, body, end: b.end });
   }
   return out.slice(-1);
 }

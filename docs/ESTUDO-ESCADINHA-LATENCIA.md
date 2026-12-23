@@ -1,5 +1,7 @@
 # Estudo: latência da escadinha (aviso cedo × falso positivo)
 
+> **Substituída em 23/12/2026** pela v3 (última hora contínua + momentum): ver `ESTUDO-ESCADINHA-HORA.md`. Este estudo fica como registro da v2.
+
 Gerado por `scripts/escadinha-study.mjs` em 2026-12-15. 40 ativos, 20 pregões de barras de 1 min com pré e pós (Yahoo guarda só 30 dias de 1 min). Desenvolvimento 2026-11-17…2026-12-04, validação 2026-12-07…2026-12-15. Custo BTG ida e volta 0.193%. Regras registradas no cabeçalho do script antes de rodar. Material educacional, não é recomendação.
 
 **Como ler.** "Acerto" = depois do aviso o preço bateu +2 ATR de 5 min antes de −1 ATR (prazo 120 min). "Falso positivo" = bateu o stop antes. "Sobra" = quanto da perna de alta (zigue-zague ≥ 2 ATR) ainda faltava quando o aviso saiu: 100% = no fundo, 0% = no topo, negativo = depois do topo. Para empatar com alvo 2 × stop 1 é preciso acerto ≈ 33% + custo.

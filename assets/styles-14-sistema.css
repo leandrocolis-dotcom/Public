@@ -1876,3 +1876,17 @@ html[data-theme] #view .mt-strip {
     min-height: 40px;
   }
 }
+
+/* Velocidade de alta na aba IFR (23/12/2026): posição + ritmo numa linha só; "Mais rápidos agora" quebra por ativo */
+.dg td .ifr-spd,
+.dg td .ifr-spd small,
+.wl-esc .tt {
+  white-space: nowrap;
+}
+.ifr-fast {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 8px;
+}

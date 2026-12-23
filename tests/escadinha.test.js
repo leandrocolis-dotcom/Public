@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { ESC_CFG, closed1m, escAlerts, escPushAlerts, escRead, escSesKey, escSyms, escTrack } from "../assets/escadinha.js"; // prettier-ignore
-import { alertsOf } from "../scripts/escadinha-study.mjs";
+import { ESC_CFG, closed1m, escAlerts, escCellData, escPushAlerts, escRead, escSesKey, escSort, escSyms, escTrack } from "../assets/escadinha.js"; // prettier-ignore
+import { goodHour, trackV2 } from "../scripts/escadinha-hora-study.mjs";
 import { placeNew } from "../assets/data-grid.js";
 import { ifrPass, normIfrF } from "../assets/ifr-filter.js";
 
@@ -16,35 +16,80 @@ const ser = (n, px, t0 = T0) => {
   }
   return { t, c };
 };
-const fall = (i) => 100 - i * 0.02; // cai 60 min
-const vUp = (i) => (i < 60 ? fall(i) : fall(59) + (i - 59) * 0.05); // depois sobe em degraus
-const qUp = ser(200, (i) => 600 + i * 0.05); // QQQ subindo
-const qDn = ser(200, (i) => 600 - i * 0.05); // QQQ caindo
+const at = (n) => T0 + n * 60; // instante em que a barra n − 1 fecha
+const flat = (i) => 100 + (i % 2) * 0.01;
+const stair = (i) => (i < 60 ? flat(i) : 100 + (i - 60) * 0.03 + (i % 3 ? 0.01 : 0)); // de lado, depois degraus
+const qUp = ser(330, (i) => 600 + i * 0.05); // QQQ subindo
+const qDn = ser(330, (i) => 600 - i * 0.05); // QQQ caindo
+const on = (px, n) => escTrack(ser(n, px), qUp, at(n)).rows.at(-1).on;
 
-describe("escadinha v2 (1 min)", () => {
-  it("liga quando 1, 5, 15 e 30 min sobem; avisa só com o QQQ a favor e só nos 2 últimos minutos", () => {
-    const s = ser(140, vUp);
-    const tr = escTrack(s, qUp, T0 + 140 * 60);
+describe("escadinha v3: última hora quase contínua + momentum", () => {
+  it("liga só com a hora feita; avisa com o QQQ a favor e só nos 2 últimos minutos", () => {
+    const s = ser(150, stair);
+    const tr = escTrack(s, qUp, at(150));
     const b = tr.births.filter((x) => x.mkt && x.ok);
     expect(b.length).toBe(1);
-    // 30 min subindo = preço acima do de 30 min antes: com queda lenta e alta rápida liga ~10 min depois do fundo (59)
+    expect(tr.births.length).toBe(1);
     const k = (b[0].end - T0) / 60;
-    expect(k).toBeGreaterThan(62);
-    expect(k).toBeLessThan(80);
+    expect(k).toBeGreaterThan(90); // a v2 ligava ~30 min depois do começo da alta; aqui a hora precisa ter forma
+    expect(k).toBeLessThan(122);
     expect(tr.rows.at(-1).on).toBe(true);
-    expect(escAlerts("SOXL", s, qUp, T0 + 140 * 60)).toEqual([]); // nasceu há muito tempo
+    expect(escAlerts("SOXL", s, qUp, at(150))).toEqual([]); // nasceu há muito tempo
     const a = escAlerts("SOXL", s, qUp, b[0].end + 20, 25.1);
     expect(a.length).toBe(1);
-    expect(a[0].key).toBe(`esc|SOXL|${escSesKey(b[0].end)}|${b[0].end}`);
-    expect(a[0].key).toMatch(/2026-12-15\|open\|/);
+    expect(a[0].key).toBe(`esc|SOXL|${escSesKey(b[0].end)}`);
+    expect(a[0].key).toMatch(/2026-12-15\|open$/);
     expect(a[0].title).toBe("🪜 SOXL subindo em escadinha");
-    expect(a[0].body).toMatch(/1 por sessão/);
+    expect(a[0].body).toMatch(/na última hora/);
+    expect(a[0].body).toMatch(/1 aviso por sessão/);
     expect(a[0].body).toMatch(/QQQ/);
     expect(a[0].body).toMatch(/US\$ 25\.10/);
     // mesmo nascimento com o QQQ caindo: sem aviso
-    const s2 = ser(140, vUp);
+    const s2 = ser(150, stair);
     expect(escAlerts("SOXL", s2, qDn, b[0].end + 20)).toEqual([]);
     expect(escTrack(s2, qDn, b[0].end + 20).births.at(-1).mkt).toBe(false);
+  });
+
+  it("falsos positivos da v2: de lado, salto único, serrote e alta já devolvida não acendem", () => {
+    // Caso 0: a v2 seguia acesa (15 ou 30 min positivos); a v3 não
+    const cases = {
+      lado: (i) => 100 + Math.sin(i / 9) * 0.3,
+      salto: (i) => (i < 110 ? flat(i) : 101 + (i % 2) * 0.01),
+      serrote: (i) => 100 + i * 0.008 + Math.sin(i / 4) * 0.4,
+      devolveu: (i) => (i < 125 ? stair(i) : stair(124) - (i - 124) * 0.07),
+    };
+    const v2on = [];
+    for (const [name, px] of Object.entries(cases)) {
+      const s = ser(140, px);
+      const v2 = trackV2(s, new Map(), s.t.map(() => null)); // prettier-ignore
+      v2on.push(v2.on.slice(60).some(Boolean));
+      expect(on(px, 140), name).toBe(false);
+    }
+    expect(v2on).toEqual([true, true, true, true]);
+  });
+
+  it("perde o momentum = apaga: parar por 15 min basta, mesmo com a hora ainda bem positiva", () => {
+    const stop = (i) => (i < 125 ? stair(i) : stair(124) - 0.001 * (i - 124));
+    expect(on(stop, 125)).toBe(true);
+    expect(on(stop, 130)).toBe(true); // pausa curta não apaga
+    expect(on(stop, 141)).toBe(false);
+    expect(on(stair, 200)).toBe(true); // enquanto sobe, segue acesa
+  });
+
+  it("salto da noite não é escadinha: a janela precisa de 60 min seguidos", () => {
+    const a = ser(60, flat, T0);
+    const b = ser(40, (i) => 103 + i * 0.03, T0 + 15 * 3600);
+    const s = { t: [...a.t, ...b.t], c: [...a.c, ...b.c] };
+    const tr = escTrack(s, null, b.t.at(-1) + 60);
+    expect(tr.rows.slice(60).every((r) => r.h === null && !r.on)).toBe(true);
+    // ETF pouco negociado no pregão (1 barra a cada 2 min): lê normalmente
+    const half = { t: [], c: [] };
+    for (let i = 0; i < 180; i += 2) (half.t.push(T0 + i * 60), half.c.push(100 + i * 0.03));
+    expect(escTrack(half, null, at(180)).rows.at(-1).on).toBe(true);
+    // pré/pós ralo (1 barra a cada 4 min = 15 por hora): sem leitura
+    const thin = { t: [], c: [] };
+    for (let i = 0; i < 180; i += 4) (thin.t.push(T0 + i * 60), thin.c.push(100 + i * 0.03));
+    expect(escTrack(thin, null, at(180)).rows.every((r) => r.h === null)).toBe(true);
   });
 
   it("barra em formação não conta (t + 60 > agora ou > hora da busca)", () => {
@@ -55,48 +100,63 @@ describe("escadinha v2 (1 min)", () => {
     expect(closed1m({ t: [T0, T0 + 61], c: [1, 2] }, T0 + 600).t.length).toBe(1); // fora do minuto redondo
   });
 
-  it("série só caindo: nunca liga", () => {
-    const s = ser(140, fall);
-    expect(escTrack(s, qUp, T0 + 140 * 60).rows.some((x) => x.on)).toBe(false);
-    expect(escRead(null, T0 + 140 * 60, null, s, qUp).on).toBe(false);
-  });
-
-  it("histerese: recuo de minutos mantém; 15 e 30 min caindo desliga", () => {
-    const top = 120;
-    const s1 = ser(top + 4, (i) => (i < top ? vUp(i) : vUp(top - 1) - 0.03 * (i - top + 1)));
-    expect(escTrack(s1, qUp, T0 + (top + 4) * 60).rows.at(-1).on).toBe(true);
-    const s2 = ser(top + 40, (i) => (i < top ? vUp(i) : vUp(top - 1) - 0.08 * (i - top + 1)));
-    expect(escTrack(s2, qUp, T0 + (top + 40) * 60).rows.at(-1).on).toBe(false);
-  });
-
   it("1 aviso por sessão; nascimento com o QQQ contra não gasta o aviso; sem QQQ = desconhecido", () => {
-    // ondas de 40 min: sobe 25, cai 15 → liga/desliga várias vezes no mesmo pregão
-    const px = (i) => 100 + Math.floor(i / 40) * 0.2 + ((i % 40) < 25 ? (i % 40) * 0.05 : 1.25 - ((i % 40) - 25) * 0.12); // prettier-ignore
+    // sobe 100 min, cai 30, sobe de novo: dois nascimentos no mesmo pregão
+    const px = (i) => (i < 100 ? 100 + i * 0.03 : i < 130 ? 103 - (i - 100) * 0.05 : 101.5 + (i - 130) * 0.03); // prettier-ignore
     const s = ser(330, px);
-    const tr = escTrack(s, qUp, T0 + 330 * 60);
+    const tr = escTrack(s, qUp, at(330));
     expect(tr.births.length).toBeGreaterThan(1);
     expect(tr.births.filter((b) => b.mkt && b.ok).length).toBe(ESC_CFG.maxSes);
-    // QQQ caindo no 1º nascimento e subindo depois: o aviso vai para o 2º
     const first = tr.births[0].end;
-    const qMix = ser(330, (i) => (T0 + i * 60 + 60 <= first ? 600 - i * 0.05 : 600 - (first - T0) / 60 * 0.05 + (i - (first - T0) / 60) * 0.5)); // prettier-ignore
-    const tr2 = escTrack(ser(330, px), qMix, T0 + 330 * 60);
+    const qMix = ser(330, (i) => (at(i + 1) <= first ? 600 - i * 0.05 : 500 + i * 0.5));
+    const tr2 = escTrack(ser(330, px), qMix, at(330));
     expect(tr2.births[0].mkt).toBe(false);
     expect(tr2.births.find((b) => b.mkt && b.ok)?.end).toBeGreaterThan(first);
-    // sem barras do QQQ: mkt desconhecido (null), sem aviso
-    const tr3 = escTrack(ser(330, px), null, T0 + 330 * 60);
+    const tr3 = escTrack(ser(330, px), null, at(330));
     expect(tr3.births.every((b) => b.mkt === null)).toBe(true);
   });
 
-  it("leitura da tabela: desatualizada (> 15 min) não liga; estrelas vêm das 5 min + preço de agora", () => {
-    const s = ser(140, vUp);
-    expect(escRead(null, T0 + 140 * 60 + 10, null, s, qUp).on).toBe(true);
-    expect(escRead(null, T0 + 140 * 60 + 3600, null, s, qUp).on).toBe(false);
-    const s5 = { t: [...Array(80).keys()].map((i) => T0 - 80 * 300 + i * 300), c: [...Array(80).keys()].map((i) => 90 + i * 0.3) }; // prettier-ignore
-    const r = escRead(s5, T0 + 140 * 60 + 10, { px: 50, at: (T0 + 140 * 60 + 5) * 1000 }, s, qUp);
-    expect(r.on).toBe(true);
-    expect(r.live).toBe(0);
-    expect(r.mkt).toBe(true);
-    expect(r.sent).toBe(true);
+  it("janela de 330 barras: 2ª escadinha da mesma sessão não repete o aviso; hora de ligar cortada não é inventada", () => {
+    // sobe 65 min, cai, fica de lado e sobe de novo às 14h30 de NY
+    const px = (i) => (i < 65 ? 100 + i * 0.03 : i < 100 ? 102 - (i - 65) * 0.05 : i < 300 ? 100 + (i % 2) * 0.01 : 100 + (i - 300) * 0.03); // prettier-ignore
+    const full = ser(390, px);
+    const q = ser(390, (i) => 600 + i * 0.05);
+    const sent = new Set();
+    let n = 0;
+    for (let k = 61; k <= 390; k++) {
+      const w = (x) => ({ t: x.t.slice(Math.max(0, k - 330), k), c: x.c.slice(Math.max(0, k - 330), k) }); // prettier-ignore
+      const args = { held: ["TSLA"], series1: { TSLA: w(full), QQQ: w(q) }, nowS: at(k) + 5, regular: true, sent }; // prettier-ignore
+      for (const a of escPushAlerts(args)) (sent.add(a.key), n++);
+    }
+    expect(n).toBe(1);
+    // sobe o tempo todo: a 1ª leitura possível já nasce acesa
+    const e = escRead(
+      ser(150, (i) => 100 + i * 0.03),
+      q,
+      at(150) + 5,
+    );
+    expect(e).toMatchObject({ on: true, cut: true });
+    expect(escCellData(e).tip).toMatch(/acesa pelo menos desde/);
+    expect(escCellData(e).tip).not.toMatch(/ligou às|avisa/);
+  });
+
+  it("leitura da tabela: célula ligada, apagada com o que falta, desatualizada e sem barras", () => {
+    const e = escRead(ser(150, stair), qUp, at(150) + 10);
+    expect(e).toMatchObject({ on: true, mkt: true, sent: true, miss: [] });
+    const x = escCellData(e);
+    expect(x.main).toBe("🪜");
+    expect(x.small).toMatch(/^\+1\.\d\d%$/);
+    expect(x.tip).toMatch(/6 de 6 degraus/);
+    const off = escRead(ser(150, flat), qUp, at(150) + 10);
+    expect(off.on).toBe(false);
+    expect(escCellData(off).main).toMatch(/^\d\/6$/);
+    expect(escCellData(off).tip).toMatch(/a hora não subiu pelo menos 0,2%/);
+    expect(escSort(e)).toBeGreaterThan(escSort(off));
+    expect(escSort(off)).toBeGreaterThan(escSort(null));
+    const old = escRead(ser(150, stair), qUp, at(150) + 3600);
+    expect(old.on).toBe(false);
+    expect(escCellData(old)).toBe(null);
+    expect(escCellData(escRead(null, qUp, at(150)))).toBe(null);
   });
 
   it("ativos: carteira + listas, sem B3/índice; desligado = nada", () => {
@@ -106,8 +166,8 @@ describe("escadinha v2 (1 min)", () => {
   });
 
   it("push: não repete o já enviado e usa a tag do app", () => {
-    const s = ser(140, vUp);
-    const end = escTrack(s, qUp, T0 + 140 * 60).births.find((x) => x.mkt && x.ok).end;
+    const s = ser(150, stair);
+    const end = escTrack(s, qUp, at(150)).births.find((x) => x.mkt && x.ok).end;
     const args = { prefs: {}, held: ["SOXL"], series1: { SOXL: s, QQQ: qUp }, quotes: { SOXL: { p: 25 } }, nowS: end + 20, regular: true }; // prettier-ignore
     const a = escPushAlerts(args);
     expect(a.length).toBe(1);
@@ -116,30 +176,14 @@ describe("escadinha v2 (1 min)", () => {
     expect(escPushAlerts({ ...args, series1: { SOXL: s } })).toEqual([]); // sem o QQQ: sem aviso
   });
 
-  it("paridade com o estudo (E1F1 de scripts/escadinha-study.mjs)", () => {
-    // passeio com tendência por trechos, pregão inteiro, mesma série no app e no estudo
-    let x = 100;
-    let q = 600;
-    const n = 390;
-    const b = { t: [], o: [], h: [], l: [], c: [], v: [] };
-    const Q = { t: [], c: [] };
-    for (let i = 0; i < n; i++) {
-      const d = Math.sin(i / 23) * 0.04 + (((i * 7919) % 13) - 6) * 0.01;
-      x = Math.max(1, x + d);
-      q += Math.cos(i / 31) * 0.08 + (((i * 104729) % 7) - 3) * 0.02;
-      b.t.push(T0 + i * 60);
-      b.o.push(x);
-      b.h.push(x * 1.001);
-      b.l.push(x * 0.999);
-      b.c.push(x);
-      b.v.push(1000);
-      Q.t.push(T0 + i * 60);
-      Q.c.push(q);
-    }
-    const study = alertsOf(b, { ...Q, o: Q.c, h: Q.c, l: Q.c, v: Q.c.map(() => 1) }).out.filter((r) => r.rule === "E1F1").map((r) => b.t[r.i] + 60); // prettier-ignore
-    const app = escTrack({ t: b.t, c: b.c }, Q, T0 + n * 60).births.filter((r) => r.mkt && r.ok).map((r) => r.end); // prettier-ignore
-    expect(study.length).toBeGreaterThan(0);
-    expect(app).toEqual(study);
+  it("régua independente do estudo: reta sobe = certa; serrote e alta parada = marca errada", () => {
+    const g = (px) => {
+      const s = ser(150, px);
+      return goodHour(s.t, s.c, 149);
+    };
+    expect(g(stair)).toBe(true);
+    expect(g((i) => 100 + i * 0.008 + Math.sin(i / 4) * 0.4)).toBe(false);
+    expect(g((i) => (i < 125 ? stair(i) : stair(124) - 0.001 * (i - 124)))).toBe(false);
   });
 });
 

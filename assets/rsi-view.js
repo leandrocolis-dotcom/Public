@@ -3,7 +3,7 @@
 // Barras pela central (bars-hub): api/intraday?symbols=…&win=rsi (5 min, 5 pregões) e win=m1 (1 min). Modo sombra:
 // não gera ordem nem bloqueia operação; o filtro LONG/SHORT só informa.
 import { barsKey, useBars } from "./bars-hub.js";
-import { esc } from "./format.js";
+import { esc, signed } from "./format.js";
 import { nameTip } from "./info-tips.js";
 import { frameValues, rsiFramesOf, tailInfo } from "./rsi-calc.js";
 import { rsiRead } from "./rsi-scores.js";
@@ -38,7 +38,8 @@ import { SWING_RANK, SWING_TIP, swingCell, swingFor } from "./ifr-swing-view.js"
 import { pendScore } from "./pend-float.js";
 import { ixLive } from "./ix-view.js";
 import { IX_OPTS, IX_RANK } from "./ix-summary.js";
-import { escAlerts, escRead, escSyms } from "./escadinha.js";
+import { escAlerts, escCellData, escRead, escSort, escSyms } from "./escadinha.js";
+import { speedRank, speedRead } from "./ifr-speed.js";
 import { DIV_OPTS, RNG_VAL, RSI_WINS, SIDE_OPTS, ZONE_OPTS, divKey, ifrPass, matchQ, normIfrF, setRng, sideKey, toggleIn, zoneKey } from "./ifr-filter.js"; // prettier-ignore
 
 const STATE_KEY = "pendulo.rsiState"; // estado dos avisos (só no aparelho: evita gravação a cada cotação na nuvem)
@@ -259,8 +260,9 @@ function readOne(sym, s5, s1, { now, nowS, ses, ext, loading = false, q1 = null 
     hi,
     tail: ext ? tailInfo(s5) : null,
     tr: s5 ? shortTrend(s5) : null,
-    // escadinha v2: regra nas barras de 1 min fechadas (s1) com o QQQ (q1); estrelas das 9 janelas só para mostrar
-    esc: s5 || s1 ? escRead(s5, nowS, live, s1, q1) : null,
+    // escadinha v3 (última hora contínua + momentum) e velocidade dos últimos 30 min: barras de 1 min fechadas (s1)
+    esc: s1 ? escRead(s1, q1, nowS) : null,
+    spd: s1 ? speedRead(s1, nowS) : null,
     escA: s1 && ses !== "closed" ? escAlerts(sym, s1, q1, nowS, live?.px ?? null) : [],
     band: frames ? rsiBand(frames) : null,
     warm60: !!frames?.m60?.warming,
@@ -413,7 +415,8 @@ function divCell(r) {
 
 /** Balões dos cabeçalhos: o que é, como ler e como combina com as outras colunas. */
 const TIP = {
-  esc: "Escadinha (início de subida em degraus): 🪜 = liga quando 1, 5, 15 e 30 min sobem, lido a cada minuto nas barras de 1 min fechadas (pré, pregão e pós); desliga quando 15 e 30 min caem. Avisa (app aberto e push) 1 vez por ativo por sessão, quando liga com o Nasdaq (QQQ) subindo em 30 min. Estudo de 15/12/2026 (docs/ESTUDO-ESCADINHA-LATENCIA.md): avisa ~20 min mais perto do fundo que a regra antiga, com ~1/3 da alta pela frente e o mesmo volume de avisos e de falsos positivos, mas ~6 em 10 avisos voltam 1 ATR antes de andar 2: só DESCREVE, não é sinal de compra aprovado. Ligada mostra 🪜 e a hora (Brasília); desligada, quantas de 9 janelas (1 min a 5 h) sobem agora.",
+  esc: "Escadinha: 🪜 = subiu QUASE SEM PARAR na última hora e AINDA tem força (barras de 1 min fechadas; pré, pregão e pós). Liga quando: a hora subiu ≥ 0,2%, em linha quase reta (regularidade ≥ 80%), com ≥ 5 dos 6 degraus de 10 min para cima e sem recuo maior que 35% da alta; e os últimos 15 min mantêm ao menos metade do ritmo, 5 min sem cair e preço perto do topo. Apaga assim que 15 min param de subir, devolve mais de 35% da alta ou a subida perde a forma. Ao lado da 🪜, quanto subiu na hora; sem ela, quantos dos 6 degraus subiram (N/6; o balão diz o que falta). – = sem 60 min seguidos de negócios. Avisa 1 vez por ativo por sessão, com o Nasdaq (QQQ) subindo. No estudo de 23/12/2026 as marcas erradas caíram de ~85% para ~7%, mas o aviso sai DEPOIS de boa parte da alta e comprar nele não deu vantagem: descreve, não é sinal de compra.",
+  spd: "Velocidade: quem está subindo MAIS RÁPIDO agora. Ritmo de alta dos últimos 30 min em % por hora × regularidade (0 a 100%): subida firme conta inteira, salto único ou zigue-zague perde pontos. 1º, 2º, 3º… = posição entre os que sobem nesta lista. ↑ = acelerando (últimos 10 min mais rápidos), ↓ = perdendo força. Clique no título para pôr os mais rápidos no topo; o ▾ filtra por faixa. ETF alavancado (2x, 3x) anda mais por natureza: o balão do número compara com o normal do próprio ativo. Barras de 1 min fechadas. No estudo de 23/12/2026 os 5 mais rápidos NÃO renderam mais que a média nos 30 min seguintes: serve para achar movimento, não é sinal de compra.",
   tr: "SINAL PRINCIPAL. Tendência das últimas 3 h de pregão de hoje (36 barras de 5 min): ▲ Alta / ▼ Baixa = tendência estatística (t ≥ 2 e razão de variância ≥ 1,1); ↔ vai e volta; – sem tendência. Única leitura que bateu a entrada sorteada no teste de 55 pregões (+0,2% por operação, melhor deixando correr até ~2% sem stop curto), mas ainda sem pagar o custo com folga: use como filtro, não como garantia. Lê só a partir de ~12h30 de NY.",
   todo: "JANELA: AGORA, minutos a algumas horas (day trade). A decisão do motor, já juntando TODAS as colunas: fase do movimento, tendência curta, faixa do IFR, nota de entrada, preço ao vivo (não compra caindo nem esticado) e, como dado secundário, o pêndulo do mercado. Compra só aparece com nota ≥ 55; em faixa de baixa só com nota ≥ 70. Verde = comprar, rosado = proteger (só para quem tem o ativo: subir stop, realizar ou reduzir), âmbar = aguardar, cinza = manter. Troca só após 2 barras de 5 min confirmando (⋯ = mudando). Passe o mouse na pílula para ver o porquê. Para operações de 2 a 5 dias, use a coluna Swing.",
   rank: "0 a 100: quão boa é a COMPRA agora (50 = neutro; janela de minutos a horas). Junta tudo: tendência curta 12, tendência 5/15/60 min 16, momento 12, faixa do IFR 9, exaustão baixa 10, movimento comprador 8, correção baixa 8, IFR 5 min com espaço 6, fase 6, divergência 4, pêndulo do mercado 4 (secundário), ✅ 3, preço agora 2. ≥ 70 = forte (linha realçada), 55–69 = compra possível, < 55 = o O que fazer não compra. A tabela vem ordenada por tendência curta e depois por ela. Passe o mouse no número: mostra o que ajuda e o que trava. Pesos pela teoria, sem estudo que os aprove.",
@@ -471,7 +474,8 @@ export const IFR_COLS = [
   { id: "ix", th: "Motor intraday", tip: TIP.ix, val: (r) => IX_RANK[r.ix?.key] ?? 9, td: ixCell }, // prettier-ignore
   { id: "rank", th: "Nota de entrada", num: true, tip: TIP.rank, val: (r) => r.rank?.score ?? null, td: rankCell }, // prettier-ignore
   { id: "tr", th: "Tendência curta", tip: TIP.tr, val: (r) => TR_RANK[r.tr?.key] ?? 4, td: trCell }, // prettier-ignore
-  { id: "esc", th: "Escadinha", tip: TIP.esc, val: (r) => (r.esc?.on ? 100 : 0) + (r.esc?.stars ?? -1), td: escCell }, // prettier-ignore
+  { id: "esc", th: "Escadinha", tip: TIP.esc, val: (r) => escSort(r.esc), td: escCell }, // prettier-ignore
+  { id: "spd", th: "Velocidade", num: true, tip: TIP.spd, val: (r) => r.spd?.v ?? null, td: spdCell }, // prettier-ignore
   { id: "entry", th: "Entrada", tip: TIP.entry, val: (r) => (r.entry ? 1 : 0), td: (r) => (r.entry ? "✅" : '<span class="dim">–</span>') }, // prettier-ignore
   { id: "div", th: "Divergência", tip: TIP.div, val: (r) => r.div?.score ?? null, td: divCell }, // prettier-ignore
   { id: "px", th: "Preço", num: true, val: (r) => r.live?.px ?? r.read.price ?? null, td: pxCell }, // prettier-ignore
@@ -532,25 +536,34 @@ function trCell(r) {
   if (x.key === "down") return `<b class="dg-todo down">▼ Baixa</b>${t}`;
   return `<span class="dim">${x.key === "rev" ? "↔ Vai e volta" : "– Sem tendência"}</span>`;
 }
-/** Escadinha v2: 🪜 + hora em que ligou (1, 5, 15 e 30 min subindo, barras de 1 min fechadas); fora dela, as estrelas. */
+/** Escadinha: 🪜 + alta da última hora; apagada, degraus de 10 min subindo (N/6). */
 function escCell(r) {
-  const x = r.esc;
-  if (!x || (x.stars == null && !x.on)) return '<span class="dim">–</span>';
-  const hm = (t) => new Date(t * 1000).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" }); // prettier-ignore
-  const stars = x.stars != null ? ` ${x.stars} de 9 janelas (1 min a 5 h) sobem agora.` : "";
-  if (x.on) {
-    const why = x.sent ? "Avisou (QQQ a favor)." : x.mkt === false ? "Sem aviso: o QQQ não subia em 30 min." : x.mkt == null ? "Sem aviso: sem barra do QQQ naquele minuto." : "Sem aviso: já avisou este ativo nesta sessão."; // prettier-ignore
-    const tip = `Subindo em 1, 5, 15 e 30 min${x.onAt ? ` desde ${hm(x.onAt)} (Brasília)` : ""}. ${why}${stars} Só descreve; não é sinal de compra.`; // prettier-ignore
-    return `<b class="dg-todo up tt" role="button" tabindex="0" title="${esc(tip)}" aria-label="${esc(tip)}">🪜${x.onAt ? ` <small>${hm(x.onAt)}</small>` : ""}</b>`; // prettier-ignore
-  }
-  const tip = `${x.stars} de 9 janelas subindo agora. A escadinha liga quando 1, 5, 15 e 30 min sobem (barra de 1 min fechada).`; // prettier-ignore
-  return `<span class="dim tt" role="button" tabindex="0" title="${esc(tip)}" aria-label="${esc(tip)}">${x.stars}★</span>`; // prettier-ignore
+  const x = escCellData(r.esc);
+  if (!x)
+    return '<span class="dim" title="Sem leitura agora: precisa de 60 min seguidos de negócios e do último há menos de 15 min">–</span>';
+  const at = `role="button" tabindex="0" title="${esc(x.tip)}" aria-label="${esc(x.tip)}"`;
+  return x.on
+    ? `<b class="dg-todo up tt" ${at}>${x.main} <small>${x.small}</small></b>`
+    : `<span class="dim tt" ${at}>${x.main}</span>`;
+}
+/** Velocidade: posição entre os que sobem na lista + ritmo × regularidade (%/h); ↑ acelerando, ↓ perdendo força. */
+function spdCell(r) {
+  const x = r.spd;
+  if (!x)
+    return '<span class="dim" title="Sem leitura agora: precisa de 30 min seguidos de negócios e do último há menos de 15 min">–</span>';
+  const n = r.spdPos;
+  const norm = x.x != null ? ` É ${Math.abs(x.x).toFixed(1)}x o sobe e desce normal de 1 h deste ativo.` : ""; // prettier-ignore
+  const acc = x.acc > 0 ? " Acelerando: os últimos 10 min estão mais rápidos." : x.acc < 0 ? " Perdendo força: os últimos 10 min estão bem mais lentos." : ""; // prettier-ignore
+  const tip = `${n ? `${n}º mais rápido desta lista. ` : x.v > -0.05 ? "Praticamente parado. " : "Caindo. "}Últimos 30 min: ritmo de ${signed(x.pctH, 2)}% por hora × regularidade ${Math.round(x.r2 * 100)}% = ${signed(x.v, 2)}.${acc}${norm} Só descreve; não é sinal de compra.`; // prettier-ignore
+  const at = `tabindex="0" role="button" title="${esc(tip)}" aria-label="${esc(tip)}"`;
+  if (!n) return `<span class="dim tt" ${at}>${signed(x.v, 1)}</span>`;
+  return `<span class="ifr-spd tt" ${at}><b class="dg-n${n <= 3 ? " up" : ""}">${n}º</b> <small>${signed(x.v, 1)}%/h${x.acc > 0 ? " ↑" : x.acc < 0 ? " ↓" : ""}</small></span>`; // prettier-ignore
 }
 const ESC_OPTS = [["on", "🪜 Subindo em escadinha"], ["off", "Sem escadinha"]]; // prettier-ignore
 const FLT_COLS = { ix: "ix", esc: "esc", tr: "tr", todo: "tone", entry: "entry", div: "div", st: "st", side: "side", m1: "m1", m5: "m5", m15: "m15", m60: "m60" }; // prettier-ignore
 const WIN_TITLE = { m1: "IFR 1m", m5: "IFR 5m", m15: "IFR 15m", m60: "IFR 60m" };
 const ZONE_CLS = { lo: "up", ob: "down", na: "dim" };
-const RNG_TITLE = { rank: "Nota de entrada", px: "Preço", mom: "Momento", reg: "Tendência", exh: "Exaustão", corr: "Correção", comp: "Composto" }; // prettier-ignore
+const RNG_TITLE = { spd: "Velocidade", rank: "Nota de entrada", px: "Preço", mom: "Momento", reg: "Tendência", exh: "Exaustão", corr: "Correção", comp: "Composto" }; // prettier-ignore
 function fltBtn(f, id) {
   const k = FLT_COLS[id];
   if (!k && !RNG_VAL[id]) return "";
@@ -654,8 +667,15 @@ function filtersHtml(f, all = []) {
 
 /** "Como ler" recolhido: as mesmas explicações dos balões, para o celular (sem mouse). */
 function legendHtml() {
-  const it = [["Motor intraday", TIP.ix], ["O que fazer (agora)", TIP.todo], ["Nota de entrada", TIP.rank], ["Swing 2–5 dias", TIP.swing], ["Faixa do IFR", TIP.band], ["Divergência", TIP.div], ["Estado", TIP.st], ["Movimento", TIP.side], ["Momento", TIP.mom], ["Tendência", TIP.reg], ["Exaustão", TIP.exh], ["Correção", TIP.corr], ["IFR 5m", TIP.m5]]; // prettier-ignore
+  const it = [["Motor intraday", TIP.ix], ["Escadinha", TIP.esc], ["Velocidade", TIP.spd], ["O que fazer (agora)", TIP.todo], ["Nota de entrada", TIP.rank], ["Swing 2–5 dias", TIP.swing], ["Faixa do IFR", TIP.band], ["Divergência", TIP.div], ["Estado", TIP.st], ["Movimento", TIP.side], ["Momento", TIP.mom], ["Tendência", TIP.reg], ["Exaustão", TIP.exh], ["Correção", TIP.corr], ["IFR 5m", TIP.m5]]; // prettier-ignore
   return `<details class="ifr-leg" data-no-swipe><summary class="dim">ⓘ Como ler as colunas (passe o mouse no título)</summary><dl>${it.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join("")}</dl><p class="dim">Não precisa cruzar as colunas: o O que fazer e a Nota já juntam tudo (as demais explicam o porquê). Duas janelas: O que fazer/Nota = agora, minutos a horas; Swing = decide no fechamento e fica 2 a 5 pregões.</p></details>`; // prettier-ignore
+}
+
+/** Linha acima da tabela: os 5 que sobem mais rápido na lista aberta (no celular a coluna fica fora da tela). */
+export function fastHtml(rows) {
+  const top = rows.filter((r) => r.spdPos && r.spdPos <= 5).sort((a, b) => a.spdPos - b.spdPos);
+  if (!top.length) return rows.some((r) => r.spd) ? '<p class="ifr-fast dim">Mais rápidos agora: nenhum ativo desta lista está subindo.</p>' : ""; // prettier-ignore
+  return `<p class="ifr-fast" title="${esc(TIP.spd)}"><span class="dim">Mais rápidos agora:</span> ${top.map((r) => `<button type="button" class="dg-chip" data-sym="${esc(r.sym)}" title="Abrir o gráfico">${r.spdPos}º ${esc(r.sym)} <small>${signed(r.spd.v, 1)}%/h${r.spd.acc > 0 ? " ↑" : r.spd.acc < 0 ? " ↓" : ""}</small>${r.esc?.on ? " 🪜" : ""}</button>`).join(" ")}</p>`; // prettier-ignore
 }
 
 /** Tabela "IFR inteligente": Acompanhados ou uma lista da Watchlist; filtros por coluna. */
@@ -669,7 +689,10 @@ export function rsiTableHtml(now = Date.now()) {
   const inList = L ? new Set(upSyms(L)) : null;
   const nTrack = o.rows.filter((r) => r.tracked).length;
   const mkt = pendScore(state.flow, state.live?.quotes, o.ses); // pêndulo: dado secundário da decisão
-  const all = o.rows.filter((r) => (inList ? inList.has(r.sym) : r.tracked)).map(({ sym, read, tail, live, tr, band, warm60, esc }) => ({ ...ifrRow(sym, read, tail, live, { tr, band, warm60, mkt }), tr, esc })); // prettier-ignore
+  const all = o.rows.filter((r) => (inList ? inList.has(r.sym) : r.tracked)).map(({ sym, read, tail, live, tr, band, warm60, esc, spd }) => ({ ...ifrRow(sym, read, tail, live, { tr, band, warm60, mkt }), tr, esc, spd })); // prettier-ignore
+  // posição da velocidade na lista aberta inteira (antes dos filtros: filtrar não muda quem é o 1º)
+  const pos = speedRank(all);
+  for (const r of all) r.spdPos = pos.get(r.sym) ?? null;
   // motor intraday (1 min) só nos ativos da lista mostrada (mesmo motor do push; docs/MOTOR-INTRADAY.md)
   const ix = ixLive(
     all.map((r) => r.sym),
@@ -685,12 +708,13 @@ export function rsiTableHtml(now = Date.now()) {
   const rows = all.filter((r) => ifrPass(r, f));
   const cut = inList && inList.size > all.length ? ` · ${all.length} de ${inList.size} (limite de ${MAX_SYMS} ativos calculados)` : ""; // prettier-ignore
   const escOn = state.prefs?.escAlert !== false;
-  const tools = `<input type="search" class="dg-q" data-ifr-q placeholder="Buscar ticker" value="${esc(f.q)}" aria-label="Buscar ticker" autocapitalize="characters"><button type="button" class="btn small ghost${escOn ? " on" : ""}" data-ifr-escal aria-pressed="${escOn}" title="Avisar quando um ativo da carteira ou das listas começa a subir em escadinha (1 vez por sessão, app aberto e fechado)">🪜 Avisos ${escOn ? "ligados" : "desligados"}</button>`; // prettier-ignore
+  const tools = `<input type="search" class="dg-q" data-ifr-q placeholder="Buscar ticker" value="${esc(f.q)}" aria-label="Buscar ticker" autocapitalize="characters"><button type="button" class="btn small ghost${escOn ? " on" : ""}" data-ifr-escal aria-pressed="${escOn}" title="Avisar quando um ativo da carteira ou das listas sobe quase sem parar há 1 hora e ainda com força (1 vez por sessão, com o QQQ subindo; app aberto e fechado)">🪜 Avisos ${escOn ? "ligados" : "desligados"}</button>`; // prettier-ignore
   const when = o.at ? new Date(o.at).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" }) : "–"; // prettier-ignore
   const empty = all.length ? "Nenhum ativo com esse filtro." : o.loading ? "Carregando as barras…" : L ? "Lista sem ativos dos EUA." : "Nenhum ativo ligado: use Escolher ativos."; // prettier-ignore
   return `<section class="card ifr-sec" data-keep><header class="ifr-h"><h3>IFR inteligente</h3><span class="dim">${HDR_SES[o.ses] ?? "pregão fechado: última leitura com o pós"} · barras de ${when}${cut}</span><span class="ifr-wins" title="${esc(TIP.todo)}"><b>O que fazer e Nota</b> = agora (minutos a horas) · <b>Swing</b> = decide no fechamento, fica 2–5 pregões</span></header>
     ${listTabsHtml(f, lists.filter((l) => l.id !== "trig"), nTrack, f.list === "trig" ? all : [])}
     ${filtersHtml(f, all)}
+    ${fastHtml(all)}
     ${legendHtml()}
     ${gridHtml({ key: "ifr", ver: IFR_LAY_V, cols: IFR_COLS, rows, tools, empty, thExtra: (id) => fltBtn(f, id), after: fltMenu(f, all) })}
   </section>`; // prettier-ignore

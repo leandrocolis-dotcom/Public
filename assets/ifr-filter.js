@@ -38,6 +38,7 @@ export const RSI_WINS = ["m1", "m5", "m15", "m60"];
 const ifrV = (k) => (r) => r.read?.values?.[k]?.v;
 export const RNG_VAL = {
   rank: (r) => r.rank?.score,
+  spd: (r) => r.spd?.v, // velocidade de alta, %/h × regularidade (23/12/2026)
   px: (r) => r.live?.px ?? r.read?.price,
   m1: ifrV("m1"),
   m5: ifrV("m5"),
