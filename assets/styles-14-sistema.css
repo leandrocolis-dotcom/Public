@@ -1890,3 +1890,27 @@ html[data-theme] #view .mt-strip {
   gap: 6px;
   margin: 0 0 8px;
 }
+
+/* Incluir/tirar do Raio X com o mouse em cima do ativo (assets/raiox-hover.js) */
+.rx-hov {
+  position: fixed;
+  z-index: 1001;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  font: 600 0.78rem/1 var(--sans, inherit);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.rx-hov.on {
+  border-color: var(--line-2);
+  color: var(--text-2);
+}
+.rx-hov:hover,
+.rx-hov:focus-visible {
+  background: var(--surface-2, var(--surface));
+  color: var(--text);
+}

@@ -19,6 +19,7 @@ import { fetchQuotes, hubQuote, overlayNight, want } from "./quote-hub.js";
 import { meanOrNull as mean } from "./num-util.js";
 import { chartRsi } from "./rsi-calc.js";
 import { MARK as RX_MARK, rsiMarks } from "./raiox.js";
+import { rxButton } from "./raiox-hover.js";
 import { ifrWindows, ifrWinsHtml, markLegendHtml } from "./ifr-windows.js";
 import { shortTrend } from "./ifr-trend.js";
 import { PROXY } from "./offmarket.js";
@@ -215,6 +216,7 @@ export function assetPanelHtml(sym, local, fb = null, head = "") {
           <div class="ap-ta-h">Ferramentas</div><div class="ap-tools" role="toolbar" aria-label="Ferramentas de análise técnica">${tools}<button class="ap-tool" data-ap-clear title="Apagar os desenhos deste ativo" aria-label="Apagar desenhos">${GLYPH.x}</button></div>
         </div></div>
       <button type="button" class="ap-ctl-btn" data-ap-cmp-tg aria-expanded="${cmpOpen}" title="Comparar com até ${CMP_MAX} ativos (todos partem do mesmo ponto da janela)">＋<span>Comparar</span></button>
+      ${rxButton(sym)}
     </div><span class="ap-legend" id="apLegend"></span></div>
     <div class="ap-cmp" id="apCmpBox"${cmpOpen || cmpList(state.prefs, sym).length ? "" : " hidden"}><div class="ap-cmp-chips" id="apCmpChips">${cmpChipsHtml(sym)}</div>
       <form class="ap-cmp-form" data-ap-cmp-form${cmpOpen ? "" : " hidden"}><input name="t" type="text" placeholder="Tickers: QQQ, SMH, NVDA" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Tickers para comparar"><button type="submit" class="btn">Adicionar</button><small class="muted" data-ap-cmp-msg>até ${CMP_MAX} · todos partem do 1º ponto da janela</small></form></div>
