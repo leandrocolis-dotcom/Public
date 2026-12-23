@@ -39,7 +39,7 @@ import { pendScore } from "./pend-float.js";
 import { ixLive } from "./ix-view.js";
 import { IX_OPTS, IX_RANK } from "./ix-summary.js";
 import { escAlerts, escCellData, escRead, escSort, escSyms } from "./escadinha.js";
-import { speedRank, speedRead, speedTip } from "./ifr-speed.js";
+import { speedRank, speedRead, speedTip, speedTxt } from "./ifr-speed.js";
 import { DIV_OPTS, RNG_VAL, RSI_WINS, SIDE_OPTS, ZONE_OPTS, divKey, ifrPass, matchQ, normIfrF, setRng, sideKey, toggleIn, zoneKey } from "./ifr-filter.js"; // prettier-ignore
 
 const STATE_KEY = "pendulo.rsiState"; // estado dos avisos (só no aparelho: evita gravação a cada cotação na nuvem)
@@ -260,7 +260,7 @@ function readOne(sym, s5, s1, { now, nowS, ses, ext, loading = false, q1 = null 
     hi,
     tail: ext ? tailInfo(s5) : null,
     tr: s5 ? shortTrend(s5) : null,
-    // escadinha v4 (30 min contínuos + momentum) e velocidade dos últimos 30 min: barras de 1 min fechadas (s1)
+    // escadinha v4 (30 min contínuos + momentum) e velocidade dos últimos 10 min: barras de 1 min fechadas (s1)
     esc: s1 ? escRead(s1, q1, nowS) : null,
     spd: s1 ? speedRead(s1, nowS) : null,
     escA: s1 && ses !== "closed" ? escAlerts(sym, s1, q1, nowS, live?.px ?? null) : [],
@@ -416,7 +416,7 @@ function divCell(r) {
 /** Balões dos cabeçalhos: o que é, como ler e como combina com as outras colunas. */
 const TIP = {
   esc: "Escadinha: 🪜 = subiu QUASE SEM PARAR nos últimos 30 min e AINDA tem força (barras de 1 min fechadas; pré, pregão e pós). Liga quando: subiu ≥ 0,2% em 30 min, em linha quase reta (regularidade ≥ 80%), com ≥ 5 dos 6 degraus de 5 min para cima e sem recuo maior que 35% da alta; e os últimos 15 min mantêm ao menos metade do ritmo, 5 min sem cair e preço perto do topo. Apaga assim que 15 min param de subir, devolve mais de 35% da alta ou a subida perde a forma. Ao lado da 🪜, quanto subiu em 30 min; sem ela, quantos dos 6 degraus subiram (N/6; o balão diz o que falta). – = sem 30 min seguidos de negócios. Avisa 1 vez por ativo por sessão, com o Nasdaq (QQQ) subindo. No estudo de 23/12/2026 a janela de 30 min avisou ~17 min antes da de 1 hora, com ~80% mais avisos e um pouco mais de falsos positivos (62% contra 58%); o aviso sai DEPOIS de boa parte da alta e comprar nele não deu vantagem: descreve, não é sinal de compra.",
-  spd: "Velocidade: quem está subindo MAIS RÁPIDO agora. Ritmo de alta dos últimos 30 min em % por hora × regularidade (0 a 100%): subida firme conta inteira, salto único ou zigue-zague perde pontos. 1º, 2º, 3º… = posição entre os que sobem nesta lista. ↑ = acelerando (últimos 10 min mais rápidos), ↓ = perdendo força. Clique no título para pôr os mais rápidos no topo; o ▾ filtra por faixa. ETF alavancado (2x, 3x) anda mais por natureza: o balão do número compara com o normal do próprio ativo. Barras de 1 min fechadas. No estudo de 23/12/2026 os 5 mais rápidos NÃO renderam mais que a média nos 30 min seguintes: serve para achar movimento, não é sinal de compra.",
+  spd: "Velocidade: quem está subindo MAIS RÁPIDO agora, em % por MINUTO. Ritmo de alta dos últimos 10 min × regularidade (0 a 100%): subida firme conta inteira, salto único ou zigue-zague perde pontos. Ex.: +0.050%/min = meio por cento a cada 10 min. 1º, 2º, 3º… = posição entre os que sobem nesta lista. ↑ = acelerando (últimos 3 min mais rápidos), ↓ = perdendo força. Clique no título para pôr os mais rápidos no topo; o ▾ filtra por faixa. ETF alavancado (2x, 3x) anda mais por natureza: o balão do número compara com o normal do próprio ativo. Barras de 1 min fechadas. No estudo de 23/12/2026 o ativo apareceu entre os 5 primeiros ~10 min depois do fundo (com 30 min eram ~25), mas a lista muda mais: só 1 em cada 3 segue nela 5 min depois, e os 5 mais rápidos NÃO renderam mais que a média: serve para achar movimento, não é sinal de compra.",
   tr: "SINAL PRINCIPAL. Tendência das últimas 3 h de pregão de hoje (36 barras de 5 min): ▲ Alta / ▼ Baixa = tendência estatística (t ≥ 2 e razão de variância ≥ 1,1); ↔ vai e volta; – sem tendência. Única leitura que bateu a entrada sorteada no teste de 55 pregões (+0,2% por operação, melhor deixando correr até ~2% sem stop curto), mas ainda sem pagar o custo com folga: use como filtro, não como garantia. Lê só a partir de ~12h30 de NY.",
   todo: "JANELA: AGORA, minutos a algumas horas (day trade). A decisão do motor, já juntando TODAS as colunas: fase do movimento, tendência curta, faixa do IFR, nota de entrada, preço ao vivo (não compra caindo nem esticado) e, como dado secundário, o pêndulo do mercado. Compra só aparece com nota ≥ 55; em faixa de baixa só com nota ≥ 70. Verde = comprar, rosado = proteger (só para quem tem o ativo: subir stop, realizar ou reduzir), âmbar = aguardar, cinza = manter. Troca só após 2 barras de 5 min confirmando (⋯ = mudando). Passe o mouse na pílula para ver o porquê. Para operações de 2 a 5 dias, use a coluna Swing.",
   rank: "0 a 100: quão boa é a COMPRA agora (50 = neutro; janela de minutos a horas). Junta tudo: tendência curta 12, tendência 5/15/60 min 16, momento 12, faixa do IFR 9, exaustão baixa 10, movimento comprador 8, correção baixa 8, IFR 5 min com espaço 6, fase 6, divergência 4, pêndulo do mercado 4 (secundário), ✅ 3, preço agora 2. ≥ 70 = forte (linha realçada), 55–69 = compra possível, < 55 = o O que fazer não compra. A tabela vem ordenada por tendência curta e depois por ela. Passe o mouse no número: mostra o que ajuda e o que trava. Pesos pela teoria, sem estudo que os aprove.",
@@ -546,16 +546,16 @@ function escCell(r) {
     ? `<b class="dg-todo up tt" ${at}>${x.main} <small>${x.small}</small></b>`
     : `<span class="dim tt" ${at}>${x.main}</span>`;
 }
-/** Velocidade: posição entre os que sobem na lista + ritmo × regularidade (%/h); ↑ acelerando, ↓ perdendo força. */
+/** Velocidade: posição entre os que sobem na lista + ritmo × regularidade (%/min); ↑ acelerando, ↓ perdendo força. */
 function spdCell(r) {
   const x = r.spd;
   if (!x)
-    return '<span class="dim" title="Sem leitura agora: precisa de 30 min seguidos de negócios e do último há menos de 15 min">–</span>';
+    return '<span class="dim" title="Sem leitura agora: precisa de 10 min seguidos de negócios e do último há menos de 15 min">–</span>';
   const n = r.spdPos;
   const tip = speedTip(x, n);
   const at = `tabindex="0" role="button" title="${esc(tip)}" aria-label="${esc(tip)}"`;
-  if (!n) return `<span class="dim tt" ${at}>${signed(x.v, 1)}</span>`;
-  return `<span class="ifr-spd tt" ${at}><b class="dg-n${n <= 3 ? " up" : ""}">${n}º</b> <small>${signed(x.v, 1)}%/h${x.acc > 0 ? " ↑" : x.acc < 0 ? " ↓" : ""}</small></span>`; // prettier-ignore
+  if (!n) return `<span class="dim tt" ${at}>${signed(x.v, 3)}</span>`;
+  return `<span class="ifr-spd tt" ${at}><b class="dg-n${n <= 3 ? " up" : ""}">${n}º</b> <small>${speedTxt(x.v)}${x.acc > 0 ? " ↑" : x.acc < 0 ? " ↓" : ""}</small></span>`; // prettier-ignore
 }
 const ESC_OPTS = [["on", "🪜 Subindo em escadinha"], ["off", "Sem escadinha"]]; // prettier-ignore
 const FLT_COLS = { ix: "ix", esc: "esc", tr: "tr", todo: "tone", entry: "entry", div: "div", st: "st", side: "side", m1: "m1", m5: "m5", m15: "m15", m60: "m60" }; // prettier-ignore
@@ -673,7 +673,7 @@ function legendHtml() {
 export function fastHtml(rows) {
   const top = rows.filter((r) => r.spdPos && r.spdPos <= 5).sort((a, b) => a.spdPos - b.spdPos);
   if (!top.length) return rows.some((r) => r.spd) ? '<p class="ifr-fast dim">Mais rápidos agora: nenhum ativo desta lista está subindo.</p>' : ""; // prettier-ignore
-  return `<p class="ifr-fast" title="${esc(TIP.spd)}"><span class="dim">Mais rápidos agora:</span> ${top.map((r) => `<button type="button" class="dg-chip" data-sym="${esc(r.sym)}" title="Abrir o gráfico">${r.spdPos}º ${esc(r.sym)} <small>${signed(r.spd.v, 1)}%/h${r.spd.acc > 0 ? " ↑" : r.spd.acc < 0 ? " ↓" : ""}</small>${r.esc?.on ? " 🪜" : ""}</button>`).join(" ")}</p>`; // prettier-ignore
+  return `<p class="ifr-fast" title="${esc(TIP.spd)}"><span class="dim">Mais rápidos agora:</span> ${top.map((r) => `<button type="button" class="dg-chip" data-sym="${esc(r.sym)}" title="Abrir o gráfico">${r.spdPos}º ${esc(r.sym)} <small>${speedTxt(r.spd.v)}${r.spd.acc > 0 ? " ↑" : r.spd.acc < 0 ? " ↓" : ""}</small>${r.esc?.on ? " 🪜" : ""}</button>`).join(" ")}</p>`; // prettier-ignore
 }
 
 /** Tabela "IFR inteligente": Acompanhados ou uma lista da Watchlist; filtros por coluna. */

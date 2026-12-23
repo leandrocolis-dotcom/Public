@@ -28,7 +28,8 @@ export function normIfrF(f) {
     m5: arr(x.m5),
     m15: arr(x.m15),
     m60: arr(x.m60),
-    rng: normRng(x.rng), // faixas numéricas por coluna (11/12/2026): { coluna: [mín, máx] }, null = sem limite
+    rng: normRng(x.spdU === "min" ? x.rng : spdToMin(x.rng)), // faixas numéricas por coluna (11/12/2026): { coluna: [mín, máx] }, null = sem limite
+    spdU: "min", // unidade gravada da faixa da Velocidade; sem ela = %/h (formato antigo)
   };
 }
 
@@ -38,7 +39,7 @@ export const RSI_WINS = ["m1", "m5", "m15", "m60"];
 const ifrV = (k) => (r) => r.read?.values?.[k]?.v;
 export const RNG_VAL = {
   rank: (r) => r.rank?.score,
-  spd: (r) => r.spd?.v, // velocidade de alta, %/h × regularidade (23/12/2026)
+  spd: (r) => r.spd?.v, // velocidade de alta, %/min × regularidade (23/12/2026)
   px: (r) => r.live?.px ?? r.read?.price,
   m1: ifrV("m1"),
   m5: ifrV("m5"),
@@ -51,6 +52,12 @@ export const RNG_VAL = {
   comp: (r) => r.read?.comp?.score,
 };
 const numOrNull = (v) => (v === "" || v == null || !Number.isFinite(Number(v)) ? null : Number(v));
+/** Faixa da Velocidade gravada em %/h (até 23/12/2026) → %/min. */
+function spdToMin(rng) {
+  if (!Array.isArray(rng?.spd)) return rng;
+  const f = (v) => (numOrNull(v) == null ? null : +(Number(v) / 60).toFixed(4));
+  return { ...rng, spd: rng.spd.map(f) };
+}
 function normRng(x) {
   const o = {};
   if (!x || typeof x !== "object") return o;

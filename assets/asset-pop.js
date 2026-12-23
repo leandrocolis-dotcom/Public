@@ -207,7 +207,7 @@ export function assetPanelHtml(sym, local, fb = null, head = "") {
   ].join("");
   return `<div class="card ap" data-ap="${esc(sym)}">
     <div class="ap-top"><div class="ap-price" id="apPrice" data-sym="${esc(sym)}">${priceHtml(price, q.pc ?? (c.length > 1 ? c.at(-2) : null))}</div><span id="apLive">${liveHtml(st)}</span></div>
-    <div class="ap-chips ap-spd"><span class="ap-chip tipc" id="apSpeed" role="button" tabindex="0" aria-haspopup="dialog" data-tip="${esc(speedChip(null, "loading").tip)}"><span>Velocidade (30 min${isBr(sym) ? " · atraso de ~15 min" : ""})</span><b>calculando…</b></span></div>
+    <div class="ap-chips ap-spd"><span class="ap-chip tipc" id="apSpeed" role="button" tabindex="0" aria-haspopup="dialog" data-tip="${esc(speedChip(null, "loading").tip)}"><span>Velocidade (10 min${isBr(sym) ? " · atraso de ~15 min" : ""})</span><b>calculando…</b></span></div>
     ${head ? `<div class="ap-head">${head}</div>` : ""}
     <div class="ap-bar"><div class="ap-ctl">
       <div class="ap-ta"><button type="button" class="ap-ctl-btn" data-ap-tamenu="curves" aria-expanded="false" aria-haspopup="true">${CANDLE_SVG}<span>Curvas</span> ▾</button>

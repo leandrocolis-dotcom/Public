@@ -22,7 +22,7 @@
 // Uso: node scripts/escadinha-hora-study.mjs [--cache pasta] → data/escadinha-hora-study.json + docs/ESTUDO-ESCADINHA-HORA.md
 import { writeFile } from "node:fs/promises";
 import { ESC_V3 as ESC_CFG, escTrack } from "../assets/escadinha.js";
-import { speedAt } from "../assets/ifr-speed.js";
+import { SPD_V1, speedAt } from "../assets/ifr-speed.js";
 import { atr5, bizClock, bracket, fetch1m, segOf, stairAt, to5m, zigzag } from "./escadinha-study.mjs"; // prettier-ignore
 import { SYMS as UNI } from "./intraday-tp-study.mjs";
 import { COST } from "./rsi-silent-study.mjs";
@@ -201,7 +201,7 @@ function speedStudy(data) {
       const k30 = at[sym].get(t + 1800);
       const k60 = at[sym].get(t + 3600);
       if (i == null || k30 == null) continue;
-      const v = speedAt(b.t, b.c, i);
+      const v = speedAt(b.t, b.c, i, SPD_V1);
       if (v) rows.push({ v: v.v, f30: b.c[k30] / b.c[i] - 1, f60: k60 != null ? b.c[k60] / b.c[i] - 1 : null }); // prettier-ignore
     }
     if (rows.length < 20) continue;

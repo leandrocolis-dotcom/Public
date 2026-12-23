@@ -181,3 +181,9 @@
 - `ESC_CFG` em `assets/escadinha.js`: janela 60 → 30 min, 6 degraus de 10 → 5 min, mínimo de barras 20 → 10. Os outros cortes são os da v3 (`ESC_V3`, guardada só para os estudos). Vale o que está aqui onde a entrada da v3 acima diz "última hora".
 - Estudo `scripts/escadinha-meia-hora-study.mjs` (regras no cabeçalho) → `data/escadinha-meia-hora-study.json` + `docs/ESTUDO-ESCADINHA-MEIA-HORA.md`: marca errada em 30 min 2%; aviso ~17 min mais cedo (47 contra 64 min desde o fundo), mas com a mesma perna pela frente (22%); avisos 601 → 1.077 e falso positivo por aviso 58% → 62%. Comprar no aviso segue sem vantagem. Não reajustar cortes pelo resultado.
 - Voltar para 1 hora = `win: 60, minBars: 20` em `ESC_CFG`, os textos da tela e `npm run build:push`.
+
+## Velocidade em %/min, janela de 10 min (23/12/2026, pedido do usuário: "%/minuto… ver quais estão andando minutos antes")
+
+- `SPD` em `assets/ifr-speed.js`: unidade %/min com 3 casas (`speedTxt`), reta de 30 → 10 min, seta dos últimos 3 min, parado < 0,005%/min. Trocar só a unidade não mudaria a ordem; a janela é que antecipa. `SPD_V1` = regra de 30 min, só para estudos. Vale o que está aqui onde as entradas acima dizem %/h ou 30 min.
+- Estudo `scripts/velocidade-janela-study.mjs` → `docs/ESTUDO-VELOCIDADE-JANELA.md`: entra nos 5 primeiros 10 min depois do fundo (30 min: 25), resta 63% da perna (47%), mesmo acerto (66%), mas só 33% seguem na lista 5 min depois (68%). O critério registrado escolhia 30 min pela estabilidade; publicada a de 10 pelo pedido. Sem vantagem para comprar.
+- Faixa do filtro: `prefs.ifrF.spdU = "min"`; sem esse campo o valor gravado é %/h e `normIfrF` divide por 60.

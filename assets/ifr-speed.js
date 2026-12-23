@@ -1,34 +1,39 @@
-// Velocidade de alta na aba IFR (23/12/2026, pedido do usuário: "uma métrica para reconhecer e ranquear os que estão
-// subindo mais rápido que outros"). Puro.
-// Velocidade = ritmo × regularidade nos últimos 30 min SEGUIDOS (barras de 1 min fechadas; pré, pregão e pós):
-//   ritmo        = inclinação da reta do log do preço, em % por hora (não depende só do primeiro e do último preço)
+// Velocidade de alta na aba IFR e na janela do ativo. Puro. Pedidos do usuário em 23/12/2026: "uma métrica para
+// reconhecer e ranquear os que estão subindo mais rápido" e, depois, "troque a velocidade de %/h por %/minuto de forma
+// que eu consiga ver mais claramente quais estão andando minutos antes".
+// Velocidade = ritmo × regularidade nos últimos 10 min SEGUIDOS (barras de 1 min fechadas; pré, pregão e pós):
+//   ritmo        = inclinação da reta do log do preço, em % por minuto (não depende só do primeiro e do último preço)
 //   regularidade = R² da reta (0 a 1): salto único ou zigue-zague perde pontos, subida firme mantém
-// Mesma ideia da inclinação ajustada de Clenow (inclinação × R²), aqui em 30 min. Negativa = caindo.
-// Posição (1º, 2º…) só entre os que sobem de fato (velocidade ≥ 0,05%/h) na lista aberta. ETF alavancado anda mais por construção: `x` compara o
-// ritmo com o sobe e desce normal de 1 h do PRÓPRIO ativo (desvio dos retornos de 1 min ANTES da janela × √60), para
-// separar "rápido para ele" de "rápido porque é 3x". Só no balão; o ranking é pela velocidade.
-// Regra registrada antes do estudo (scripts/escadinha-hora-study.mjs); descreve, não é sinal de compra.
+// Mesma ideia da inclinação ajustada de Clenow (inclinação × R²). Negativa = caindo. A janela era de 30 min: trocar só a
+// unidade não mudaria a ordem. Com 10 min o ativo entra nos 5 primeiros ~15 min antes, com o mesmo acerto, mas a lista
+// muda mais (scripts/velocidade-janela-study.mjs → docs/ESTUDO-VELOCIDADE-JANELA.md).
+// Posição (1º, 2º…) só entre os que sobem de fato (≥ 0,005%/min) na lista aberta. ETF alavancado anda mais por
+// construção: `x` compara o movimento com o sobe e desce normal de 10 min do PRÓPRIO ativo (desvio dos retornos de 1 min
+// ANTES da janela), para separar "rápido para ele" de "rápido porque é 3x". Só no balão; o ranking é pela velocidade.
+// Descreve, não é sinal de compra.
 import { closed1m } from "./escadinha.js";
 import { signed } from "./format.js";
 
+/** Regra da manhã de 23/12/2026 (30 min), mantida para os estudos compararem. */
+export const SPD_V1 = Object.freeze({ win: 30, minBars: 10, fast: 10, up: 1.3, slow: 0.5 });
 export const SPD = Object.freeze({
-  win: 30, // minutos da reta
-  minBars: 10, // barras com negócio na janela
-  fast: 10, // ritmo recente (min) para dizer se acelera ou perde força
+  win: 10, // minutos da reta
+  minBars: 4, // barras com negócio na janela
+  fast: 3, // ritmo recente (min) para dizer se acelera ou perde força
   up: 1.3,
   slow: 0.5,
   fresh: 900, // leitura vale até 15 min depois da última barra
   freshBr: 1500, // B3: a fonte chega com ~15 min de atraso (a ficha do ativo avisa)
-  min: 0.05, // abaixo disso aparece 0.0: parado, não ganha posição
+  min: 0.005, // %/min; abaixo disso é parado, não ganha posição
 });
 
-/** Reta do log do preço nos índices j..i: { pctH, r2 }. */
+/** Reta do log do preço nos índices j..i: { pctM (% por minuto), r2 }. */
 function fit(t, c, j, i) {
   const n = i - j + 1;
   let mx = 0;
   let my = 0;
   for (let k = j; k <= i; k++) {
-    mx += (t[k] - t[j]) / 3600;
+    mx += (t[k] - t[j]) / 60;
     my += Math.log(c[k] / c[j]);
   }
   mx /= n;
@@ -37,18 +42,18 @@ function fit(t, c, j, i) {
   let sxx = 0;
   let syy = 0;
   for (let k = j; k <= i; k++) {
-    const x = (t[k] - t[j]) / 3600 - mx;
+    const x = (t[k] - t[j]) / 60 - mx;
     const y = Math.log(c[k] / c[j]) - my;
     sxy += x * y;
     sxx += x * x;
     syy += y * y;
   }
   if (!(sxx > 0)) return null;
-  return { pctH: Math.expm1(sxy / sxx) * 100, r2: syy > 0 ? (sxy * sxy) / (sxx * syy) : 0 };
+  return { pctM: Math.expm1(sxy / sxx) * 100, r2: syy > 0 ? (sxy * sxy) / (sxx * syy) : 0 };
 }
 
-/** Sobe e desce normal de 1 h (%): desvio dos retornos de 1 min nas até 240 barras antes de j; null com < 60. */
-function normalHour(t, c, j) {
+/** Sobe e desce normal de `min` minutos (%): desvio dos retornos de 1 min nas até 240 barras antes de j; null com < 60. */
+function normalMove(t, c, j, min) {
   let n = 0;
   let q = 0;
   for (let k = j; k > Math.max(0, j - 240); k--)
@@ -56,7 +61,7 @@ function normalHour(t, c, j) {
       q += Math.log(c[k] / c[k - 1]) ** 2;
       n++;
     }
-  return n >= 60 && q > 0 ? Math.sqrt((q / n) * 60) * 100 : null;
+  return n >= 60 && q > 0 ? Math.sqrt((q / n) * min) * 100 : null;
 }
 
 /** Velocidade no índice i de { t, c } (barras de 1 min fechadas); null sem barras bastantes na janela. */
@@ -72,10 +77,10 @@ export function speedAt(t, c, i, p = SPD) {
   if (!f) return null;
   const k = from(p.fast);
   const g = i - k >= p.fast / 2 ? fit(t, c, k, i) : null;
-  // acelerando/freando só faz sentido em alta: ritmo dos últimos 10 min contra o dos 30
-  const acc = !g || !(f.pctH > 0) ? 0 : g.pctH >= p.up * f.pctH ? 1 : g.pctH <= p.slow * f.pctH ? -1 : 0; // prettier-ignore
-  const nh = normalHour(t, c, j);
-  return { v: f.pctH * f.r2, pctH: f.pctH, r2: f.r2, fast: g?.pctH ?? null, acc, x: nh ? f.pctH / nh : null }; // prettier-ignore
+  // acelerando/freando só faz sentido em alta: ritmo dos últimos `fast` min contra o da janela
+  const acc = !g || !(f.pctM > 0) ? 0 : g.pctM >= p.up * f.pctM ? 1 : g.pctM <= p.slow * f.pctM ? -1 : 0; // prettier-ignore
+  const nm = normalMove(t, c, j, p.win);
+  return { v: f.pctM * f.r2, pctM: f.pctM, r2: f.r2, fast: g?.pctM ?? null, acc, x: nm ? (f.pctM * p.win) / nm : null }; // prettier-ignore
 }
 
 /** Leitura de agora de um ativo (s1 = win=m1); null = sem barras ou parada há > 15 min. */
@@ -86,12 +91,15 @@ export function speedRead(s1, nowS, asOf = null, fresh = SPD.fresh) {
   return speedAt(s.t, s.c, i);
 }
 
+/** Velocidade como a tela mostra: "+0.042%/min" (3 casas: em 2 os ETFs de índice empatariam). */
+export const speedTxt = (v) => `${signed(v, 3)}%/min`;
+
 /** Explicação do balão, igual na tabela do IFR e na janela do ativo. n = posição na lista (só na tabela). */
 export function speedTip(x, n = null) {
-  const norm = x.x != null ? ` É ${Math.abs(x.x).toFixed(1)}x o sobe e desce normal de 1 h deste ativo.` : ""; // prettier-ignore
-  const acc = x.acc > 0 ? " Acelerando: os últimos 10 min estão mais rápidos." : x.acc < 0 ? " Perdendo força: os últimos 10 min estão bem mais lentos." : ""; // prettier-ignore
+  const norm = x.x != null ? ` É ${Math.abs(x.x).toFixed(1)}x o sobe e desce normal de ${SPD.win} min deste ativo.` : ""; // prettier-ignore
+  const acc = x.acc > 0 ? ` Acelerando: os últimos ${SPD.fast} min estão mais rápidos.` : x.acc < 0 ? ` Perdendo força: os últimos ${SPD.fast} min estão bem mais lentos.` : ""; // prettier-ignore
   const head = n ? `${n}º mais rápido desta lista. ` : x.v >= SPD.min ? "Subindo. " : x.v > -SPD.min ? "Praticamente parado. " : "Caindo. "; // prettier-ignore
-  return `${head}Últimos 30 min: ritmo de ${signed(x.pctH, 2)}% por hora × regularidade ${Math.round(x.r2 * 100)}% = ${signed(x.v, 2)}.${acc}${norm} Só descreve; não é sinal de compra.`;
+  return `${head}Últimos ${SPD.win} min: ritmo de ${signed(x.pctM, 3)}% por minuto × regularidade ${Math.round(x.r2 * 100)}% = ${signed(x.v, 3)}.${acc}${norm} Só descreve; não é sinal de compra.`;
 }
 
 /** Ficha "Velocidade" da janela do ativo: { text, tone, tip }. x = speedRead; st = "loading" | "error" | null. */
@@ -100,11 +108,11 @@ export function speedChip(x, st = null) {
     return {
       text: st === "loading" ? "calculando…" : "sem leitura",
       tone: "",
-      tip: st === "loading" ? "Buscando as barras de 1 min para calcular." : st === "error" ? "As barras de 1 min não chegaram. Nova tentativa em até 1 min." : "Precisa de 30 min seguidos de negócios e do último há menos de 15 min. Mercado fechado, ativo pouco negociado ou fonte atrasada ficam sem leitura.", // prettier-ignore
+      tip: st === "loading" ? "Buscando as barras de 1 min para calcular." : st === "error" ? "As barras de 1 min não chegaram. Nova tentativa em até 1 min." : "Precisa de 10 min seguidos de negócios e do último há menos de 15 min. Mercado fechado, ativo pouco negociado ou fonte atrasada ficam sem leitura.", // prettier-ignore
     };
   const word = x.v >= SPD.min ? (x.acc > 0 ? " ↑ acelerando" : x.acc < 0 ? " ↓ perdendo força" : "") : x.v > -SPD.min ? " parado" : " caindo"; // prettier-ignore
   return {
-    text: `${signed(x.v, 2)}%/h${word}`,
+    text: `${speedTxt(x.v)}${word}`,
     tone: x.v >= SPD.min ? "pos" : x.v > -SPD.min ? "" : "neg",
     tip: speedTip(x),
   };
