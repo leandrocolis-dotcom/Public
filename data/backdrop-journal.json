@@ -1,7 +1,7 @@
 {
- "geradoEm": "2026-12-23T07:12:22.212Z",
+ "geradoEm": "2026-12-23T21:24:37.113Z",
  "inicio": "2026-11-19",
- "dias": 18,
+ "dias": 19,
  "comResultado": 0,
  "porEstado": {
   "favorável": {
@@ -303,6 +303,22 @@
     "state": "defesa",
     "trend": -0.004920908034808935,
     "credit": -0.025320127308629092
+   },
+   "drop63": null
+  },
+  {
+   "date": "2026-12-23",
+   "spy": 734.44,
+   "notes": {
+    "1d": 23,
+    "5d": 38,
+    "1m": 29,
+    "3m": -20
+   },
+   "backdrop": {
+    "state": "defesa",
+    "trend": 0.0030615940813172315,
+    "credit": -0.02418696597222003
    },
    "drop63": null
   }

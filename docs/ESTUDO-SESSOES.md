@@ -28,7 +28,7 @@ Gerado em 2026-12-23 por `scripts/session-study.mjs` a partir de `data/pend-accu
 | Sessão | Correlação | Pontos |
 |---|---|---|
 | Pós (16h–20h) | 0.57 | 2742 |
-| Noite (20h–4h, futuros) | 0.74 | 5760 |
+| Noite (20h–4h, futuros) | 0.75 | 5760 |
 | Pré (4h–9h30) | 0.79 | 3828 |
 | Pregão (9h30–16h) | 0.84 | 4524 |
 
@@ -38,11 +38,11 @@ Nota na abertura × fechamento→abertura: correlação 0.79 (a nota já incorpo
 
 | Leitura → o que vem | Correlação | t | Acerto de sinal (|nota| ≥ 20) | n |
 |---|---|---|---|---|
-| Nota às 9h30 → pregão | 0.20 | 1.50 | 66% | 35 |
+| Nota às 9h30 → pregão | 0.20 | 1.51 | 66% | 35 |
 | Nota às 10h30 → 10h30–16h | 0.20 | 1.54 | 59% | 34 |
 | Nota no fechamento → fechamento→abertura seguinte | -0.17 | -1.25 | 36% | 36 |
 
-Pregão ~ fechamento→abertura + nota às 9h30 (a nota agrega além do próprio SPY?): coef. do SPY -0.359 (t -1.36), coef. da nota 0.0194 por ponto (t 2.00), R² 0.07, n 58.
+Pregão ~ fechamento→abertura + nota às 9h30 (a nota agrega além do próprio SPY?): coef. do SPY -0.360 (t -1.36), coef. da nota 0.0194 por ponto (t 2.00), R² 0.07, n 58.
 
 ## 4. Por cenário
 
@@ -76,8 +76,8 @@ Troca de faixa da nota (5 faixas) e o SPY depois, no sentido da troca (σ; posit
 |---|---|---|---|---|---|---|---|---|
 | Pós (16h–20h) | 25 | 0.4 | 36% | 0.03 | 0.00 | 0.02 | 0.14 | 52% |
 | Noite (20h–4h, futuros) | 147 | 2.5 | 39% | 0.00 | 0.05 | 0.18 | 0.09 | 54% |
-| Pré (4h–9h30) | 92 | 1.6 | 50% | 0.00 | 0.00 | 0.02 | 0.03 | 49% |
-| Pregão (9h30–16h) | 231 | 4.0 | 35% | -0.03 | -0.02 | 0.18 | 0.01 | 48% |
+| Pré (4h–9h30) | 90 | 1.6 | 51% | 0.00 | 0.00 | 0.02 | 0.03 | 49% |
+| Pregão (9h30–16h) | 227 | 3.9 | 36% | -0.03 | -0.02 | 0.18 | 0.01 | 48% |
 
 **Virada de lado entre fechamento e abertura** (nota no fechamento de D em um lado do neutro ±20 e na abertura de D+1 no outro lado): 23 casos; o pregão seguiu o lado novo em 61%.
 
@@ -125,7 +125,7 @@ Soma no período: fechamento→abertura 5.81 σ × pregão -11.37 σ. Nota médi
 | 2026-11-30 | 5 | -0.49 | 0.36 | 9 |
 | 2026-12-07 | 5 | -0.53 | -2.78 | -13 |
 | 2026-12-14 | 5 | 4.25 | 0.60 | 11 |
-| 2026-12-21 | 2 | 0.18 | 0.01 | 17 |
+| 2026-12-21 | 2 | 0.18 | 0.01 | 18 |
 
 | Dia | n | Fech.→abertura (σ) | Pregão (σ) | Tamanho fech.→abertura | Tamanho pregão |
 |---|---|---|---|---|---|

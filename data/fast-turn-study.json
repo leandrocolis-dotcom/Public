@@ -1,7 +1,7 @@
 {
  "meta": {
-  "generated": "2026-12-23 07:12 UTC",
-  "n": 17382,
+  "generated": "2026-12-23 21:24 UTC",
+  "n": 17387,
   "params": {
    "SIG_N": 36,
    "LEG_SIG": 4,
@@ -13,9 +13,9 @@
   }
  },
  "cut": "2026-11-24",
- "days": 60,
+ "days": 61,
  "trainN": 11712,
- "testN": 5670,
+ "testN": 5675,
  "train": {
   "band": {
    "n": 68,
@@ -268,29 +268,29 @@
   "band": {
    "n": 44,
    "whipsawPct": 13.6,
-   "confirm30": 39,
-   "meanFwd30": -0.03,
+   "confirm30": 36.6,
+   "meanFwd30": -0.04,
    "confirm60": 47.5,
    "meanFwd60": 0.01,
    "medLateMin": 85,
-   "medLeftPct": 18.5
+   "medLeftPct": 17
   },
   "radarWatch": {
-   "n": 138,
+   "n": 139,
    "whipsawPct": null,
-   "confirm30": 38.7,
+   "confirm30": 39.1,
    "meanFwd30": -0.05,
-   "confirm60": 40.5,
-   "meanFwd60": -0.05,
+   "confirm60": 40.6,
+   "meanFwd60": -0.04,
    "medLateMin": 60,
-   "medLeftPct": 21.5
+   "medLeftPct": 22
   },
   "radarConf": {
    "n": 55,
    "whipsawPct": null,
    "confirm30": 43.4,
-   "meanFwd30": -0.04,
-   "confirm60": 45.1,
+   "meanFwd30": -0.03,
+   "confirm60": 43.1,
    "meanFwd60": -0.02,
    "medLateMin": 65,
    "medLeftPct": 18
@@ -311,7 +311,7 @@
    "confirm30": 36,
    "meanFwd30": -0.03,
    "confirm60": 38.8,
-   "meanFwd60": -0.1,
+   "meanFwd60": -0.11,
    "medLateMin": 17.5,
    "medLeftPct": 32.5
   },
@@ -331,7 +331,7 @@
    "confirm30": 60,
    "meanFwd30": 0.03,
    "confirm60": 57.1,
-   "meanFwd60": 0.1,
+   "meanFwd60": 0.11,
    "medLateMin": 87.5,
    "medLeftPct": 37
   },
@@ -353,7 +353,7 @@
     "confirm30": 50,
     "meanFwd30": 0.01,
     "confirm60": 50,
-    "meanFwd60": -0.03,
+    "meanFwd60": -0.04,
     "medLateMin": 25,
     "medLeftPct": 35
    },
@@ -510,13 +510,13 @@
     "fwd30": -0.017999999999999905
    }
   ],
-  "nDays": 20
+  "nDays": 21
  },
  "all": {
   "band": {
    "n": 112,
    "whipsawPct": 8.9,
-   "confirm30": 41.3,
+   "confirm30": 40.4,
    "meanFwd30": -0.01,
    "confirm60": 56.1,
    "meanFwd60": 0.06,
@@ -524,21 +524,21 @@
    "medLeftPct": 22
   },
   "radarWatch": {
-   "n": 473,
+   "n": 474,
    "whipsawPct": null,
-   "confirm30": 44,
+   "confirm30": 44.1,
    "meanFwd30": -0.03,
    "confirm60": 45.7,
    "meanFwd60": -0.02,
    "medLateMin": 60,
-   "medLeftPct": 23
+   "medLeftPct": 23.5
   },
   "radarConf": {
    "n": 176,
    "whipsawPct": null,
    "confirm30": 47.4,
    "meanFwd30": 0.01,
-   "confirm60": 50,
+   "confirm60": 49.4,
    "meanFwd60": 0.04,
    "medLateMin": 62.5,
    "medLeftPct": 22
@@ -758,7 +758,7 @@
     "fwd30": -0.017999999999999905
    }
   ],
-  "nDays": 60
+  "nDays": 61
  },
  "hv1": {
   "rules": {
