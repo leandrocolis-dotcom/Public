@@ -260,7 +260,7 @@ function readOne(sym, s5, s1, { now, nowS, ses, ext, loading = false, q1 = null 
     hi,
     tail: ext ? tailInfo(s5) : null,
     tr: s5 ? shortTrend(s5) : null,
-    // escadinha v3 (última hora contínua + momentum) e velocidade dos últimos 30 min: barras de 1 min fechadas (s1)
+    // escadinha v4 (30 min contínuos + momentum) e velocidade dos últimos 30 min: barras de 1 min fechadas (s1)
     esc: s1 ? escRead(s1, q1, nowS) : null,
     spd: s1 ? speedRead(s1, nowS) : null,
     escA: s1 && ses !== "closed" ? escAlerts(sym, s1, q1, nowS, live?.px ?? null) : [],
@@ -415,7 +415,7 @@ function divCell(r) {
 
 /** Balões dos cabeçalhos: o que é, como ler e como combina com as outras colunas. */
 const TIP = {
-  esc: "Escadinha: 🪜 = subiu QUASE SEM PARAR na última hora e AINDA tem força (barras de 1 min fechadas; pré, pregão e pós). Liga quando: a hora subiu ≥ 0,2%, em linha quase reta (regularidade ≥ 80%), com ≥ 5 dos 6 degraus de 10 min para cima e sem recuo maior que 35% da alta; e os últimos 15 min mantêm ao menos metade do ritmo, 5 min sem cair e preço perto do topo. Apaga assim que 15 min param de subir, devolve mais de 35% da alta ou a subida perde a forma. Ao lado da 🪜, quanto subiu na hora; sem ela, quantos dos 6 degraus subiram (N/6; o balão diz o que falta). – = sem 60 min seguidos de negócios. Avisa 1 vez por ativo por sessão, com o Nasdaq (QQQ) subindo. No estudo de 23/12/2026 as marcas erradas caíram de ~85% para ~7%, mas o aviso sai DEPOIS de boa parte da alta e comprar nele não deu vantagem: descreve, não é sinal de compra.",
+  esc: "Escadinha: 🪜 = subiu QUASE SEM PARAR nos últimos 30 min e AINDA tem força (barras de 1 min fechadas; pré, pregão e pós). Liga quando: subiu ≥ 0,2% em 30 min, em linha quase reta (regularidade ≥ 80%), com ≥ 5 dos 6 degraus de 5 min para cima e sem recuo maior que 35% da alta; e os últimos 15 min mantêm ao menos metade do ritmo, 5 min sem cair e preço perto do topo. Apaga assim que 15 min param de subir, devolve mais de 35% da alta ou a subida perde a forma. Ao lado da 🪜, quanto subiu em 30 min; sem ela, quantos dos 6 degraus subiram (N/6; o balão diz o que falta). – = sem 30 min seguidos de negócios. Avisa 1 vez por ativo por sessão, com o Nasdaq (QQQ) subindo. No estudo de 23/12/2026 a janela de 30 min avisou ~17 min antes da de 1 hora, com ~80% mais avisos e um pouco mais de falsos positivos (62% contra 58%); o aviso sai DEPOIS de boa parte da alta e comprar nele não deu vantagem: descreve, não é sinal de compra.",
   spd: "Velocidade: quem está subindo MAIS RÁPIDO agora. Ritmo de alta dos últimos 30 min em % por hora × regularidade (0 a 100%): subida firme conta inteira, salto único ou zigue-zague perde pontos. 1º, 2º, 3º… = posição entre os que sobem nesta lista. ↑ = acelerando (últimos 10 min mais rápidos), ↓ = perdendo força. Clique no título para pôr os mais rápidos no topo; o ▾ filtra por faixa. ETF alavancado (2x, 3x) anda mais por natureza: o balão do número compara com o normal do próprio ativo. Barras de 1 min fechadas. No estudo de 23/12/2026 os 5 mais rápidos NÃO renderam mais que a média nos 30 min seguintes: serve para achar movimento, não é sinal de compra.",
   tr: "SINAL PRINCIPAL. Tendência das últimas 3 h de pregão de hoje (36 barras de 5 min): ▲ Alta / ▼ Baixa = tendência estatística (t ≥ 2 e razão de variância ≥ 1,1); ↔ vai e volta; – sem tendência. Única leitura que bateu a entrada sorteada no teste de 55 pregões (+0,2% por operação, melhor deixando correr até ~2% sem stop curto), mas ainda sem pagar o custo com folga: use como filtro, não como garantia. Lê só a partir de ~12h30 de NY.",
   todo: "JANELA: AGORA, minutos a algumas horas (day trade). A decisão do motor, já juntando TODAS as colunas: fase do movimento, tendência curta, faixa do IFR, nota de entrada, preço ao vivo (não compra caindo nem esticado) e, como dado secundário, o pêndulo do mercado. Compra só aparece com nota ≥ 55; em faixa de baixa só com nota ≥ 70. Verde = comprar, rosado = proteger (só para quem tem o ativo: subir stop, realizar ou reduzir), âmbar = aguardar, cinza = manter. Troca só após 2 barras de 5 min confirmando (⋯ = mudando). Passe o mouse na pílula para ver o porquê. Para operações de 2 a 5 dias, use a coluna Swing.",
@@ -536,7 +536,7 @@ function trCell(r) {
   if (x.key === "down") return `<b class="dg-todo down">▼ Baixa</b>${t}`;
   return `<span class="dim">${x.key === "rev" ? "↔ Vai e volta" : "– Sem tendência"}</span>`;
 }
-/** Escadinha: 🪜 + alta da última hora; apagada, degraus de 10 min subindo (N/6). */
+/** Escadinha: 🪜 + alta dos últimos 30 min; apagada, degraus de 5 min subindo (N/6). */
 function escCell(r) {
   const x = escCellData(r.esc);
   if (!x)
@@ -706,7 +706,7 @@ export function rsiTableHtml(now = Date.now()) {
   const rows = all.filter((r) => ifrPass(r, f));
   const cut = inList && inList.size > all.length ? ` · ${all.length} de ${inList.size} (limite de ${MAX_SYMS} ativos calculados)` : ""; // prettier-ignore
   const escOn = state.prefs?.escAlert !== false;
-  const tools = `<input type="search" class="dg-q" data-ifr-q placeholder="Buscar ticker" value="${esc(f.q)}" aria-label="Buscar ticker" autocapitalize="characters"><button type="button" class="btn small ghost${escOn ? " on" : ""}" data-ifr-escal aria-pressed="${escOn}" title="Avisar quando um ativo da carteira ou das listas sobe quase sem parar há 1 hora e ainda com força (1 vez por sessão, com o QQQ subindo; app aberto e fechado)">🪜 Avisos ${escOn ? "ligados" : "desligados"}</button>`; // prettier-ignore
+  const tools = `<input type="search" class="dg-q" data-ifr-q placeholder="Buscar ticker" value="${esc(f.q)}" aria-label="Buscar ticker" autocapitalize="characters"><button type="button" class="btn small ghost${escOn ? " on" : ""}" data-ifr-escal aria-pressed="${escOn}" title="Avisar quando um ativo da carteira ou das listas sobe quase sem parar há 30 min e ainda com força (1 vez por sessão, com o QQQ subindo; app aberto e fechado)">🪜 Avisos ${escOn ? "ligados" : "desligados"}</button>`; // prettier-ignore
   const when = o.at ? new Date(o.at).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" }) : "–"; // prettier-ignore
   const empty = all.length ? "Nenhum ativo com esse filtro." : o.loading ? "Carregando as barras…" : L ? "Lista sem ativos dos EUA." : "Nenhum ativo ligado: use Escolher ativos."; // prettier-ignore
   return `<section class="card ifr-sec" data-keep><header class="ifr-h"><h3>IFR inteligente</h3><span class="dim">${HDR_SES[o.ses] ?? "pregão fechado: última leitura com o pós"} · barras de ${when}${cut}</span><span class="ifr-wins" title="${esc(TIP.todo)}"><b>O que fazer e Nota</b> = agora (minutos a horas) · <b>Swing</b> = decide no fechamento, fica 2–5 pregões</span></header>

@@ -187,8 +187,8 @@ function strongFor(syms) {
   return out;
 }
 const ESC_TIP =
-  "Escadinha: 🪜 = subiu quase sem parar na última hora (≥ 5 dos 6 degraus de 10 min, em linha quase reta, recuo pequeno) e ainda tem força (15 min no ritmo, perto do topo); ao lado, a alta da hora. Sem ela, N/6 = degraus que subiram. Barras de 1 min fechadas (pré, pregão e pós). Mesma regra da aba IFR (que avisa 1 vez por sessão, com o QQQ a favor). Só descreve o movimento: não é sinal de compra aprovado.";
-/** Célula da escadinha: mesma leitura da aba IFR (🪜 +alta da hora, N/6 apagada, – sem uma hora de barras). */
+  "Escadinha: 🪜 = subiu quase sem parar nos últimos 30 min (≥ 5 dos 6 degraus de 5 min, em linha quase reta, recuo pequeno) e ainda tem força (15 min no ritmo, perto do topo); ao lado, a alta em 30 min. Sem ela, N/6 = degraus que subiram. Barras de 1 min fechadas (pré, pregão e pós). Mesma regra da aba IFR (que avisa 1 vez por sessão, com o QQQ a favor). Só descreve o movimento: não é sinal de compra aprovado.";
+/** Célula da escadinha: mesma leitura da aba IFR (🪜 +alta em 30 min, N/6 apagada, – sem 30 min de barras). */
 function escCell(e, sym) {
   if (/\.SA$|^\^/.test(sym)) return `<td class="dim" title="Escadinha: só ativos dos EUA">–</td>`;
   const x = escCellData(e);

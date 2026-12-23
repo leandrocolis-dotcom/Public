@@ -21,7 +21,7 @@
 //   Sensibilidade: cada corte da v3 um passo para cada lado (informativo; a regra NÃO muda por ela).
 // Uso: node scripts/escadinha-hora-study.mjs [--cache pasta] → data/escadinha-hora-study.json + docs/ESTUDO-ESCADINHA-HORA.md
 import { writeFile } from "node:fs/promises";
-import { ESC_CFG, escTrack } from "../assets/escadinha.js";
+import { ESC_V3 as ESC_CFG, escTrack } from "../assets/escadinha.js";
 import { speedAt } from "../assets/ifr-speed.js";
 import { atr5, bizClock, bracket, fetch1m, segOf, stairAt, to5m, zigzag } from "./escadinha-study.mjs"; // prettier-ignore
 import { SYMS as UNI } from "./intraday-tp-study.mjs";
@@ -51,18 +51,18 @@ const back = (t, i, x) => {
   return j;
 };
 
-/** Régua independente da regra (H1): a hora até i foi subida contínua com momentum? null sem hora cheia seguida. */
-export function goodHour(t, c, i) {
+/** Régua independente da regra (H1): a janela (min) até i foi subida contínua com momentum? null sem ela cheia e seguida. */
+export function goodHour(t, c, i, win = 60) {
   const p = [];
-  for (let k = 12; k >= 0; k--) {
+  for (let k = win / 5; k >= 0; k--) {
     const j = back(t, i, t[i] - k * 300);
     if (j < 0 || t[i] - k * 300 - t[j] > 600) return null;
     p.push(c[j]);
   }
   let path = 0;
   for (let k = 1; k < p.length; k++) path += Math.abs(p[k] - p[k - 1]);
-  const net = p[12] - p[0];
-  return path > 0 && net / path >= 0.5 && p[12] / p[0] - 1 > COST && p[12] > p[9];
+  const net = p.at(-1) - p[0];
+  return path > 0 && net / path >= 0.5 && p.at(-1) / p[0] - 1 > COST && p.at(-1) > p.at(-4);
 }
 
 /** v2 (produção 15–23/12) minuto a minuto: { on[], births: [i] } com 1 aviso por sessão e QQQ a favor. */
@@ -86,14 +86,14 @@ export function trackV2(b, qUp, segs) {
   return { on, alerts };
 }
 
-function trackV3(b, q, cfg = ESC_CFG) {
+export function trackV3(b, q, cfg = ESC_CFG) {
   const end = b.t.at(-1) + 60;
   const tr = escTrack({ t: b.t, c: b.c }, { t: q.t, c: q.c }, end, null, cfg);
   return { on: tr.rows.map((r) => r.on), alerts: tr.births.filter((x) => x.mkt && x.ok).map((x) => x.i) }; // prettier-ignore
 }
 
 /** Mede um aviso no índice i. */
-function measureAlert(b, i, ctx) {
+export function measureAlert(b, i, ctx, win = 60) {
   const { atr, j5, segs, zz, base } = ctx;
   const a = atr[j5[i]];
   const s = segs[i];
@@ -106,7 +106,7 @@ function measureAlert(b, i, ctx) {
   }
   const hi = lo && zz.find((z) => z.type === "hi" && z.i > lo.i);
   const leg = hi && !hi.open && b.c[hi.i] > b.c[lo.i] ? { sobra: (b.c[hi.i] - b.c[i]) / (b.c[hi.i] - b.c[lo.i]) - (hi.i < i ? 1 : 0), min: (b.t[i] - b.t[lo.i]) / 60 } : null; // prettier-ignore
-  const j0 = back(b.t, i, b.t[i] - 3600);
+  const j0 = back(b.t, i, b.t[i] - win * 60);
   const j30 = back(b.t, b.t.length - 1, b.t[i] + 1800);
   const gain = j0 >= 0 ? b.c[i] - b.c[j0] : 0;
   return {
@@ -116,13 +116,13 @@ function measureAlert(b, i, ctx) {
     ex: br.ret - (base[`${s.date}|${s.seg}`] ?? br.ret),
     ret: br.ret,
     keep: gain > 0 ? b.c[j30] - b.c[j0] >= (2 / 3) * gain : false,
-    good: goodHour(b.t, b.c, i),
+    good: goodHour(b.t, b.c, i, win),
     sobra: leg?.sobra ?? null,
     minLo: leg?.min ?? null,
   };
 }
 
-function context(b) {
+export function context(b) {
   const b5 = to5m(b);
   const atr = atr5(b5);
   const segs = b.t.map(segOf);
@@ -145,9 +145,9 @@ function context(b) {
   return { atr, j5, segs, zz, base };
 }
 
-const inP = { visto: (d) => d < NEW_FROM, novo: (d) => d >= NEW_FROM };
+export const inP = { visto: (d) => d < NEW_FROM, novo: (d) => d >= NEW_FROM };
 
-function sumAlerts(xs) {
+export function sumAlerts(xs) {
   const n = xs.length;
   if (!n) return { n: 0 };
   const g = xs.filter((x) => x.good != null);

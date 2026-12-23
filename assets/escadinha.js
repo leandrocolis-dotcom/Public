@@ -1,32 +1,29 @@
-// Escadinha = ativo subindo de forma QUASE CONTÍNUA na última hora e AINDA com momentum. Puro.
-// v3 (23/12/2026, pedido do usuário: "há muitos falsos positivos; reestruture para refletir ativos subindo de forma
-// quase que contínua na última hora e que ainda tenham momentum"). Por que a v2 errava: ligava com QUALQUER alta (> 0)
-// em 1, 5, 15 e 30 min, nunca olhava a hora inteira, o tamanho nem a regularidade, e só desligava com 15 E 30 min
-// caindo (ativo de lado ou já virado seguia com 🪜). A v2 ganhava ~20 min de antecedência; a v3 troca isso por
-// qualidade: exige a hora feita, então avisa DEPOIS. Estudo scripts/escadinha-hora-study.mjs →
-// docs/ESTUDO-ESCADINHA-HORA.md.
-// REGRA REGISTRADA v3 em 23/12/2026, ANTES do estudo (não reajustar pelo resultado). Barras de 1 min FECHADAS (pré,
-// pregão e pós), janela = últimos 60 min SEGUIDOS (vão > 30 min dentro dela = sem leitura: salto da noite não é
-// subida) com ≥ 20 barras:
-//   continuidade: alta da hora ≥ 0,2% (custo de ida e volta no BTG); R² da reta do log do preço ≥ 0,80; ≥ 5 dos 6
-//                 degraus de 10 min subindo; maior recuo no caminho ≤ 35% da alta da hora
-//   momentum:     15 min subindo a ≥ metade do ritmo da hora; 5 min sem cair; devolveu ≤ 20% da alta desde o topo
-//   desliga:      15 min parou de subir, OU devolveu > 35% da alta, OU a hora perdeu a forma (R² < 0,65, < 4 degraus
-//                 ou alta < 0,1%), OU sem leitura
-//   adendo (mesmo dia): eram 40 barras; ETF alavancado pouco negociado (LABU, ~34 por hora no pregão) ficava sem
-//                 leitura. Mudou pela cobertura, não pelo resultado do estudo.
+// Escadinha = ativo subindo de forma QUASE CONTÍNUA nos últimos 30 min e AINDA com momentum. Puro.
+// v4 (23/12/2026, pedido do usuário: "reduza o tempo de alta consistente da escadinha para meia hora"): a mesma regra da
+// v3 com a janela de 60 → 30 min e os 6 degraus de 10 → 5 min; nenhum outro corte mudou.
+// REGRA REGISTRADA v4 em 23/12/2026, ANTES do estudo (não reajustar pelo resultado). Barras de 1 min FECHADAS (pré,
+// pregão e pós), janela = últimos 30 min SEGUIDOS (vão > 30 min dentro dela = sem leitura: salto da noite não é
+// subida) com ≥ 10 barras (mesma densidade da v3: ETF alavancado pouco negociado tem ~34 por hora):
+//   continuidade: alta da janela ≥ 0,2% (custo de ida e volta no BTG); R² da reta do log do preço ≥ 0,80; ≥ 5 dos 6
+//                 degraus de 5 min subindo; maior recuo no caminho ≤ 35% da alta
+//   momentum:     15 min subindo a ≥ metade do ritmo da janela; 5 min sem cair; devolveu ≤ 20% da alta desde o topo
+//   desliga:      15 min parou de subir, OU devolveu > 35% da alta, OU perdeu a forma (R² < 0,65, < 4 degraus ou alta
+//                 < 0,1%), OU sem leitura
 //   aviso:        quando liga E o QQQ sobe em 30 min no mesmo minuto; 1 por ativo por sessão (pré, pregão, pós);
 //                 nascimento sem o QQQ a favor não gasta o aviso.
+// História: a v2 ligava com QUALQUER alta em 1, 5, 15 e 30 min (muitos falsos positivos); a v3 (mesmo dia) exigiu 60 min
+// contínuos (docs/ESTUDO-ESCADINHA-HORA.md). Comparação v3 × v4: scripts/escadinha-meia-hora-study.mjs →
+// docs/ESTUDO-ESCADINHA-MEIA-HORA.md.
 // É DESCRIÇÃO, não sinal de compra. Não entra na Nota nem no "O que fazer" (ifr-decide.js).
 import { nyClock, usSession } from "./sessions.js";
 
 /** Regra v1 (até 15/12/2026), mantida para o estudo de latência reproduzir a produção antiga. */
 export const ESC_V1 = Object.freeze({ onMin: 7, offMax: 4, core: ["m5", "m15", "m30", "h1"] });
 export const ESC_CFG = Object.freeze({
-  win: 60, // minutos da janela
-  minBars: 20, // barras de 1 min com negócio na janela (ralo demais não tem forma para ler)
-  slack: 5, // a barra de 60 min atrás pode ter até 65 min
-  steps: 6, // degraus de 10 min
+  win: 30, // minutos da janela
+  minBars: 10, // barras de 1 min com negócio na janela (ralo demais não tem forma para ler)
+  slack: 5, // a barra de 30 min atrás pode ter até 35 min
+  steps: 6, // degraus de 5 min
   on: { gain: 0.002, r2: 0.8, ups: 5, dd: 0.35, give: 0.2, pace: 0.5 },
   off: { gain: 0.001, r2: 0.65, ups: 4, give: 0.35 },
   mkt: "QQQ",
@@ -35,6 +32,8 @@ export const ESC_CFG = Object.freeze({
   fresh: 900, // leitura vale até 15 min depois da última barra (pré/pós têm minutos sem negócio)
   born: 150, // aviso só nasce nos 2 últimos minutos fechados (o cron pode pular 1 minuto)
 });
+/** Regra v3 (janela de 60 min, 23/12/2026), mantida para os estudos compararem. */
+export const ESC_V3 = Object.freeze({ ...ESC_CFG, win: 60, minBars: 20 });
 const BAR = 60;
 const GAP = 1800;
 const memo = new WeakMap(); // série de 1 min → { key, tr }
@@ -106,14 +105,14 @@ export function escSesKey(endS) {
 }
 
 /**
- * Forma da última hora no índice i. Devolve null sem 60 min seguidos de negócio ou com barras de menos; senão
- * { r60, r15, r5, r2, ups, dd, give }: dd = maior recuo no caminho e give = devolução desde o topo, os dois em fração
- * da alta da hora (Infinity se a hora não subiu).
+ * Forma da janela (30 min) no índice i. Devolve null sem a janela inteira seguida de negócio ou com barras de menos; senão
+ * { rWin, r15, r5, r2, ups, dd, give }: dd = maior recuo no caminho e give = devolução desde o topo, os dois em fração
+ * da alta da janela (Infinity se ela não subiu).
  */
 export function hourShape(t, c, tau, i, cfg = ESC_CFG) {
   const j = idxAt(tau, tau[i] - cfg.win * 60, i);
   if (j < 0 || i - j < cfg.minBars) return null;
-  // ativo ralo: sem barra perto de 60 min atrás, a "hora" seria outra coisa
+  // ativo ralo: sem barra perto do começo da janela, ela seria outra coisa
   if (tau[i] - tau[j] > (cfg.win + cfg.slack) * 60) return null;
   // o relógio de negócio encolhe vãos > 30 min (noite, fim de semana): janela que atravessa um deles não vale
   if (t[i] - t[j] - (tau[i] - tau[j]) > 1) return null;
@@ -150,7 +149,7 @@ export function hourShape(t, c, tau, i, cfg = ESC_CFG) {
   }
   const gain = c[i] - c[j];
   return {
-    r60: c[i] / c[j] - 1,
+    rWin: c[i] / c[j] - 1,
     r15: chAt(c, tau, i, 15),
     r5: chAt(c, tau, i, 5),
     r2: syy > 0 && sxx > 0 ? (sxy * sxy) / (sxx * syy) : 0,
@@ -164,11 +163,11 @@ export function hourShape(t, c, tau, i, cfg = ESC_CFG) {
 export function escChecks(h, cfg = ESC_CFG) {
   const o = cfg.on;
   return {
-    gain: h.r60 >= o.gain,
+    gain: h.rWin >= o.gain,
     ups: h.ups >= o.ups,
     r2: h.r2 >= o.r2,
     dd: h.dd <= o.dd,
-    mom: h.r15 > 0 && h.r15 / 15 >= (o.pace * h.r60) / cfg.win && h.r5 >= 0,
+    mom: h.r15 > 0 && h.r15 / 15 >= (o.pace * h.rWin) / cfg.win && h.r5 >= 0,
     give: h.give <= o.give,
   };
 }
@@ -176,7 +175,7 @@ const isOnAt = (h, cfg) => !!h && Object.values(escChecks(h, cfg)).every(Boolean
 /** Continua ligada? (histerese: a forma pode piorar um pouco; perder o momentum desliga na hora) */
 function staysOn(h, cfg) {
   const o = cfg.off;
-  return !!h && h.r15 > 0 && h.give <= o.give && h.r60 >= o.gain && h.r2 >= o.r2 && h.ups >= o.ups;
+  return !!h && h.r15 > 0 && h.give <= o.give && h.rWin >= o.gain && h.r2 >= o.r2 && h.ups >= o.ups;
 }
 
 /**
@@ -226,15 +225,15 @@ export function escTrack(s1, q1, nowS, asOf = null, cfg = ESC_CFG) {
 
 /** O que falta para ligar, em linguagem direta (mesma ordem de escChecks). */
 const MISS = {
-  gain: "a hora não subiu pelo menos 0,2%",
-  ups: "menos de 5 dos 6 degraus de 10 min subiram",
+  gain: "não subiu pelo menos 0,2% em 30 min",
+  ups: "menos de 5 dos 6 degraus de 5 min subiram",
   r2: "subida irregular (longe de uma reta)",
   dd: "recuo grande no caminho",
   mom: "perdeu ritmo nos últimos 5 a 15 min",
   give: "já devolveu parte da alta",
 };
 
-/** Leitura para a tabela (barras de 1 min fechadas): estado, desde quando, forma da hora e o que falta. */
+/** Leitura para a tabela (barras de 1 min fechadas): estado, desde quando, forma da janela e o que falta. */
 export function escRead(s1, q1, nowS, asOf = null) {
   const tr = s1 ? escTrack(s1, q1, nowS, asOf ?? s1.at ?? null) : { rows: [], births: [] };
   const last = tr.rows.at(-1) ?? null;
@@ -254,18 +253,18 @@ export function escRead(s1, q1, nowS, asOf = null) {
   };
 }
 
-/** Valor para ordenar a coluna: ligadas na frente (a que mais subiu na hora primeiro), depois nº de degraus. */
-export const escSort = (e) => (e?.on ? 100 + (e.h?.r60 ?? 0) * 100 : (e?.h?.ups ?? -1));
+/** Valor para ordenar a coluna: ligadas na frente (a que mais subiu em 30 min primeiro), depois nº de degraus. */
+export const escSort = (e) => (e?.on ? 100 + (e.h?.rWin ?? 0) * 100 : (e?.h?.ups ?? -1));
 
 /** Célula da coluna, igual na aba IFR e na Watchlist: { on, main, small, tip }; null = sem leitura. */
 export function escCellData(e) {
   if (!e?.h) return null;
   const { h } = e;
-  const hour = `Última hora: ${pctTxt(h.r60)}, ${h.ups} de 6 degraus de 10 min subindo, regularidade ${Math.round(h.r2 * 100)}%. Últimos 15 min: ${pctTxt(h.r15)}.`; // prettier-ignore
-  if (!e.on) return { on: false, main: `${h.ups}/6`, small: "", tip: `Sem escadinha: ${e.miss.join("; ") || "perdeu a forma há pouco"}. ${hour}` }; // prettier-ignore
+  const half = `Últimos 30 min: ${pctTxt(h.rWin)}, ${h.ups} de 6 degraus de 5 min subindo, regularidade ${Math.round(h.r2 * 100)}%. Últimos 15 min: ${pctTxt(h.r15)}.`; // prettier-ignore
+  if (!e.on) return { on: false, main: `${h.ups}/6`, small: "", tip: `Sem escadinha: ${e.miss.join("; ") || "perdeu a forma há pouco"}. ${half}` }; // prettier-ignore
   const why = e.cut ? "" : e.sent ? "Ligou com o QQQ a favor (avisa 1 vez por sessão)." : e.mkt === false ? "Sem aviso: o QQQ não subia em 30 min." : e.mkt == null ? "Sem aviso: sem barra do QQQ naquele minuto." : "Sem aviso: já avisou este ativo nesta sessão."; // prettier-ignore
   const hm = e.onAt ? new Date(e.onAt * 1000).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" }) : ""; // prettier-ignore
-  return { on: true, main: "🪜", small: `${pctTxt(h.r60)}`, tip: `Subindo quase sem parar na última hora e ainda com força${hm ? `; ${e.cut ? "acesa pelo menos desde" : "ligou às"} ${hm} (Brasília)` : ""}. ${hour}${why ? ` ${why}` : ""} Só descreve; não é sinal de compra.` }; // prettier-ignore
+  return { on: true, main: "🪜", small: `${pctTxt(h.rWin)}`, tip: `Subindo quase sem parar nos últimos 30 min e ainda com força${hm ? `; ${e.cut ? "acesa pelo menos desde" : "ligou às"} ${hm} (Brasília)` : ""}. ${half}${why ? ` ${why}` : ""} Só descreve; não é sinal de compra.` }; // prettier-ignore
 }
 
 const pctTxt = (x) => `${x >= 0 ? "+" : "−"}${Math.abs(x * 100).toFixed(2)}%`; // prettier-ignore
@@ -275,7 +274,7 @@ export function escAlertText(sym, b, px = null) {
   const p = Number.isFinite(px) ? px : b?.px;
   const pTxt = Number.isFinite(p) ? ` Preço US$ ${p.toFixed(2)}.` : "";
   const h = b?.h;
-  const up = h ? `Subiu ${pctTxt(h.r60)} na última hora, ${h.ups} de 6 degraus de 10 min para cima, e segue com força (${pctTxt(h.r15)} em 15 min). ` : ""; // prettier-ignore
+  const up = h ? `Subiu ${pctTxt(h.rWin)} nos últimos 30 min, ${h.ups} de 6 degraus de 5 min para cima, e segue com força (${pctTxt(h.r15)} em 15 min). ` : ""; // prettier-ignore
   return {
     title: `🪜 ${sym} subindo em escadinha`,
     body: `${up}Nasdaq (QQQ) a favor. 1 aviso por sessão; só descreve, não é sinal de compra aprovado.${pTxt}`, // prettier-ignore

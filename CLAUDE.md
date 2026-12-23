@@ -175,3 +175,9 @@
 
 - Ficha "Velocidade (30 min)" embaixo do preço em toda janela de ativo (`#apSpeed`, `paintSpeed` em `assets/asset-pop.js`): calcula ao abrir e refaz a cada 15 s, em qualquer janela do gráfico. Mesma conta, mesmas barras e mesmo balão da coluna do IFR (`speedRead`, `speedTip`); `speedChip` dá texto e cor. Sem posição 1º/2º, que depende da lista.
 - Sem leitura diz o motivo (mercado parado, fonte fora) e nunca inventa número. B3: a fonte atrasa ~15 min, então vale até 25 min (`SPD.freshBr`) e a ficha escreve o atraso; a tabela do IFR segue em 15 min.
+
+## Escadinha v4: meia hora (23/12/2026, pedido do usuário: "reduza o tempo de alta consistente para meia hora")
+
+- `ESC_CFG` em `assets/escadinha.js`: janela 60 → 30 min, 6 degraus de 10 → 5 min, mínimo de barras 20 → 10. Os outros cortes são os da v3 (`ESC_V3`, guardada só para os estudos). Vale o que está aqui onde a entrada da v3 acima diz "última hora".
+- Estudo `scripts/escadinha-meia-hora-study.mjs` (regras no cabeçalho) → `data/escadinha-meia-hora-study.json` + `docs/ESTUDO-ESCADINHA-MEIA-HORA.md`: marca errada em 30 min 2%; aviso ~17 min mais cedo (47 contra 64 min desde o fundo), mas com a mesma perna pela frente (22%); avisos 601 → 1.077 e falso positivo por aviso 58% → 62%. Comprar no aviso segue sem vantagem. Não reajustar cortes pelo resultado.
+- Voltar para 1 hora = `win: 60, minBars: 20` em `ESC_CFG`, os textos da tela e `npm run build:push`.

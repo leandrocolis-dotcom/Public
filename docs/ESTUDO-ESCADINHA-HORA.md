@@ -1,5 +1,7 @@
 # Estudo: escadinha v3 (hora contínua + momentum) e Velocidade
 
+> **Janela trocada no mesmo dia** para 30 min (v4), a pedido do usuário: ver `docs/ESTUDO-ESCADINHA-MEIA-HORA.md`.
+
 Gerado por `scripts/escadinha-hora-study.mjs` em 2026-12-23. 40 ativos, 19 pregões de barras de 1 min com pré e pós (2026-11-25 a 2026-12-22). "Visto" = até 15/12 (já usado no estudo de latência); "novo" = de 2026-12-16 em diante. Custo BTG ida e volta 0,193%. Regras registradas no cabeçalho do script antes de rodar. Material educacional, não é recomendação.
 
 ## v2 (até 23/12) × v3
