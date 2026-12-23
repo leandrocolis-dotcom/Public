@@ -1008,7 +1008,7 @@ body {
   margin: 0 0 0 auto;
 }
 .ap .ap-wins {
-  grid-template-columns: repeat(12, minmax(0, 1fr)); /* 12 janelas desde a 15min (19/12/2026) */
+  grid-template-columns: repeat(13, minmax(0, 1fr)); /* 13 janelas desde a 5min (23/12/2026) */
   margin-top: 8px;
 }
 .ap .ap-sess:not([hidden]) {
@@ -1021,9 +1021,14 @@ body {
 .ap-charts:not(.ap-full) .ap-candle {
   display: none;
 }
-@media (max-width: 640px) {
+@media (max-width: 820px) {
   .ap .ap-wins {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-columns: repeat(7, minmax(0, 1fr)); /* 7 + 6: duas fileiras */
+    gap: 2px;
+  }
+  .ap .ap-wins button,
+  .ap .ap-wins button b {
+    font-size: 0.74rem;
   }
 }
 @media (max-width: 640px) {

@@ -4,7 +4,7 @@
 // para ler ao longo do dia. Só barras FECHADAS (o diário leva o preço de agora no lugar do fechamento de hoje,
 // como a coluna "IFR diário" da Watchlist). Descrição, não sinal. Puro.
 import { rsi } from "./chart-ta.js";
-import { RSI_CFG, regPart, rsiFrame, rsiFramesOf, withTail } from "./rsi-calc.js";
+import { chartFrame, rsiFramesOf } from "./rsi-calc.js";
 import { MARK } from "./raiox.js";
 
 const fin = (x) => Number.isFinite(x);
@@ -51,7 +51,6 @@ export const IFR_WINS = [
   { id: "m60", short: "60m", label: "60 min", n: 14, src: "IFR · RX" },
   { id: "d1", short: "D", label: "Diário", n: 14, src: "RX" },
 ];
-const CFG30 = Object.freeze({ ...RSI_CFG, tf: Object.freeze({ ...RSI_CFG.tf, m30: Object.freeze({ min: 30, n: 14 }) }) }); // prettier-ignore
 
 /** Zona curta da faixa (mesmas fronteiras 30/50/70 do Raio X). */
 export function winZone(v) {
@@ -91,12 +90,7 @@ const fromFrame = (w, f) => {
  */
 export function ifrWindows(s5, s1, daily, nowS, { regular = true, ext = false } = {}) {
   const fr = s5 ? rsiFramesOf(s5, s1, nowS, { regular, ext }) : null;
-  let f30 = null;
-  if (s5?.t?.length) {
-    const b5 = ext ? withTail(s5) : regPart(s5);
-    const asOf = fin(s5.at) ? Math.floor(s5.at / 1000) : null;
-    f30 = rsiFrame(b5, "m30", nowS, { regular, asOf, cfg: CFG30 });
-  }
+  const f30 = s5?.t?.length ? chartFrame(s5, 30, nowS, { regular, ext }) : null;
   return IFR_WINS.map((w) => {
     if (w.id === "d1") {
       const c = (daily ?? []).filter((x) => fin(x) && x > 0);

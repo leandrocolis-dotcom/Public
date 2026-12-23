@@ -146,7 +146,7 @@ export function rsiLine(v, tf, ctx = null) {
   const rd = rsiReading(v);
   if (!rd.zone) return rd;
   const r = Math.round(v);
-  const hz = tf === "diário" ? "" : " no curto prazo";
+  const hz = /^(diário|semanal|mensal)$/.test(tf) ? "" : " no curto prazo";
   const short = { sobrecompra: "sobrecompra, alta esticada", sobrevenda: "sobrevenda, queda esticada", alta: `compradores${hz}`, baixa: `vendedores${hz}` }[rd.zone]; // prettier-ignore
   let text = `IFR 14 (${tf}) = ${num(r, 0)}: ${short}`;
   const up = r >= 50;

@@ -37,23 +37,24 @@ export function nyMinute(t, g) {
  * Agrupa barras de 5 min em barras de `span` min. Regular alinhado à abertura (9h30, corta no fechamento); com marca
  * de sessão `s`, pré alinhado para trás a partir das 9h30 e pós a partir do fechamento (16h, ou 13h no meio pregão),
  * sem nunca juntar barra de sessões diferentes. Sem marca, só o horário regular entra (como antes).
+ * `allDay` (futuros, moedas, cripto, bolsas de fora: `isAllDay`) = o dia todo, alinhado à hora cheia, sem corte.
  * Devolve { t (início, s), h, l, c, v, end (s, fim previsto), parts }.
  */
-export function resample(b, span, g = b?.g ?? 0) {
+export function resample(b, span, g = b?.g ?? 0, allDay = false) {
   const out = { t: [], o: [], h: [], l: [], c: [], v: [], end: [], parts: [] };
   if (!b?.t?.length) return out;
   let key = null;
   for (let i = 0; i < b.t.length; i++) {
     const { day, min } = nyMinute(b.t[i], g);
     const ses = b.s ? b.s[i] : "reg";
-    if (ses === "reg" && (min < OPEN_MIN || min >= CLOSE_MIN)) continue;
-    const anchor = ses === "post" ? (min >= CLOSE_MIN ? CLOSE_MIN : EARLY_CLOSE) : OPEN_MIN;
+    if (!allDay && ses === "reg" && (min < OPEN_MIN || min >= CLOSE_MIN)) continue;
+    const anchor = allDay ? 0 : ses === "post" ? (min >= CLOSE_MIN ? CLOSE_MIN : EARLY_CLOSE) : OPEN_MIN; // prettier-ignore
     const slot = Math.floor((min - anchor) / span);
     const k = `${day}|${ses}|${slot}`;
     if (k !== key) {
       key = k;
       const startMin = anchor + slot * span;
-      const endMin = Math.min(startMin + span, ses === "reg" ? CLOSE_MIN : ses === "pre" ? OPEN_MIN : POST_END); // prettier-ignore
+      const endMin = allDay ? startMin + span : Math.min(startMin + span, ses === "reg" ? CLOSE_MIN : ses === "pre" ? OPEN_MIN : POST_END); // prettier-ignore
       out.t.push(day * 86400 + startMin * 60 - g);
       out.o.push(b.o?.[i] ?? null);
       out.end.push(day * 86400 + endMin * 60 - g);
@@ -84,9 +85,14 @@ export function withEnds(b, span) {
  * IFR de um tempo gráfico. nowS = agora (s). Separa o valor intrabar do confirmado (última barra FECHADA).
  * Devolve { ok, reason, tf, n, closed: {t,h,l,c,v,r} (só fechadas), live, value, last (t da última fechada), stale }.
  */
-export function rsiFrame(bars, tfKey, nowS, { regular = true, cfg = RSI_CFG, asOf = null } = {}) {
+export function rsiFrame(
+  bars,
+  tfKey,
+  nowS,
+  { regular = true, cfg = RSI_CFG, asOf = null, allDay = false } = {},
+) {
   const { min, n } = cfg.tf[tfKey];
-  let full = tfKey === "m1" || tfKey === "m5" ? withEnds(bars, min) : resample(bars, min);
+  let full = tfKey === "m1" || tfKey === "m5" ? withEnds(bars, min) : resample(bars, min, bars?.g ?? 0, allDay); // prettier-ignore
   if (tfKey === "m60") full = withOlderHours(full, bars?.h60);
   let k = full.t.length;
   // fechada = terminou ANTES de os dados serem buscados (asOf), não só antes do relógio: barra que fechou depois da
@@ -213,7 +219,7 @@ export function rsiFramesOf(s5, s1, nowS, { regular = true, ext = false } = {}) 
   const r1 = s1 ? (ext ? withTail(s1) : regOnly(s1)) : null;
   // `at` (ms) = hora da busca, gravada pela central de barras; sem ela vale o relógio
   const asOf = (x) => (Number.isFinite(x?.at) ? Math.floor(x.at / 1000) : null);
-  const o5 = { regular, asOf: asOf(s5) };
+  const o5 = { regular, asOf: asOf(s5), allDay: isAllDay(s5) };
   return {
     m1: r1?.t?.length ? rsiFrame(r1, "m1", nowS, { regular, asOf: asOf(s1) }) : null,
     m5: rsiFrame(b5, "m5", nowS, o5),
@@ -234,20 +240,70 @@ export function alignM5(frame, times) {
   return times.map((t) => m.get(t) ?? null);
 }
 
+/** Tempos só do gráfico (IFR 14), além dos do motor: 30 min (também no Raio X), 2 h e 4 h (velas agrupadas). */
+export const CHART_CFG = Object.freeze({
+  ...RSI_CFG,
+  tf: Object.freeze({
+    ...RSI_CFG.tf,
+    m30: Object.freeze({ min: 30, n: 14 }),
+    m120: Object.freeze({ min: 120, n: 14 }),
+    m240: Object.freeze({ min: 240, n: 14 }),
+  }),
+});
+
 /**
- * IFR de 5 min para o gráfico do dia INTEIRO, sem buraco no pré/pós: barras do regular com a conta do motor e
- * cada trecho de pré/pós antes do último pregão com o valor que o motor mostrava naquela hora (regular anterior +
- * a cauda estendida até ali, `withTail` do recorte). `ext` = fora do pregão (cauda depois do último regular já
- * entra). Mesmos números do IFR inteligente em cada barra. Puro.
+ * Ativo sem pré/pós que negocia fora de 9h30–16h do próprio fuso (futuros, moedas, cripto, índice da B3): 15 min ou
+ * mais montados do dia todo, como as velas do gráfico; o corte de 9h30–16h é das ações dos EUA. Pede > 5% das barras
+ * fora (uma barra solta depois do fechamento de um índice dos EUA não conta).
  */
-export function chartM5(s5, times, nowS, { regular = true, ext = false } = {}) {
+export function isAllDay(b) {
+  if (!b?.s?.length || b.s.some((x) => x !== "reg")) return false;
+  const out = b.t.filter((t) => {
+    const { min } = nyMinute(t, b.g ?? 0);
+    return min < OPEN_MIN || min >= CLOSE_MIN;
+  }).length;
+  return out > b.t.length * 0.05;
+}
+
+/** 2 h e 4 h: 5 pregões não aquecem o Wilder; entram antes as barras de 60 min dos dias anteriores (`h60`). */
+function withOlder(b, min) {
+  const h = b?.h60;
+  if (min <= 60 || !h?.t?.length || !b.t.length) return b;
+  const ix = h.t.map((_, i) => i).filter((i) => h.t[i] < b.t[0] && h.c[i] > 0);
+  const o = { g: b.g };
+  for (const f of ["t", "o", "h", "l", "c", "v"]) o[f] = [...ix.map((i) => h[f]?.[i] ?? null), ...(b[f] ?? b.t.map(() => null))]; // prettier-ignore
+  if (b.s) o.s = [...ix.map(() => "reg"), ...b.s];
+  return o;
+}
+
+/** IFR 14 de um tempo do gráfico (5, 15, 30, 60, 120 ou 240 min) nas barras `win=rsix`, regra de sessão do motor. */
+export function chartFrame(s5, min, nowS, { regular = true, ext = false } = {}) {
+  if (!s5?.t?.length || !CHART_CFG.tf[`m${min}`]) return null;
+  const b = ext ? withTail(s5) : regPart(s5);
+  const asOf = Number.isFinite(s5.at) ? Math.floor(s5.at / 1000) : null;
+  return rsiFrame(withOlder(b, min), `m${min}`, nowS, { regular, asOf, cfg: CHART_CFG, allDay: isAllDay(s5) }); // prettier-ignore
+}
+
+/**
+ * IFR do gráfico no TEMPO DAS VELAS da janela aberta (`min`; 23/12/2026, pedido do usuário: cada janela com o seu
+ * IFR), dia INTEIRO, sem buraco no pré/pós: barras do regular com a conta do motor e cada trecho de pré/pós antes do
+ * último pregão com o valor que o motor mostrava naquela hora (regular anterior + a cauda estendida até ali,
+ * `withTail` do recorte). `ext` = fora do pregão (cauda depois do último regular já entra). Mesmos números do IFR
+ * inteligente e da faixa em cada barra. `times` = início de cada vela; vela que não começa junto com a barra do motor
+ * (60 min no pré) leva a última barra fechada dentro dela. Puro.
+ */
+export function chartRsi(s5, times, nowS, { regular = true, ext = false, min = 5 } = {}) {
   if (!s5?.t?.length || !times?.length) return null;
+  const span = min * 60;
   const out = new Map();
-  const put = (fr) => {
+  const put = (fr, from = -Infinity) => {
     const r = fr?.closed?.r;
-    if (fr?.ok && r?.length) fr.closed.t.forEach((t, i) => out.set(t, r[i]));
+    if (!fr?.ok || !r?.length) return;
+    fr.closed.t.forEach((t, i) => {
+      if (t + span > from && !out.has(t)) out.set(t, r[i]);
+    });
   };
-  const base = rsiFramesOf(s5, null, nowS, { regular, ext })?.m5;
+  const base = chartFrame(s5, min, nowS, { regular, ext });
   put(base);
   if (s5.s) {
     const lastReg = s5.s.lastIndexOf("reg");
@@ -256,29 +312,34 @@ export function chartM5(s5, times, nowS, { regular = true, ext = false } = {}) {
       // fim de um trecho de pré/pós (a barra seguinte é do regular) que aparece no gráfico
       if (s5.s[i] === "reg" || s5.s[i + 1] !== "reg" || s5.t[i] < first) continue;
       const idx = Array.from({ length: i + 1 }, (_, k) => k);
-      const cut = { ...pick(s5, idx), at: s5.at };
-      const fr = rsiFramesOf(cut, null, nowS, { regular: false, ext: true })?.m5;
-      const r = fr?.closed?.r;
-      if (!fr?.ok || !r?.length) continue;
-      fr.closed.t.forEach((t, k) => {
-        if (!out.has(t) && t >= first) out.set(t, r[k]);
-      });
+      put(chartFrame({ ...pick(s5, idx), at: s5.at }, min, nowS, { regular: false, ext: true }), first); // prettier-ignore
     }
   }
-  const v = times.map((t) => out.get(t) ?? null);
+  const keys = [...out.keys()].sort((a, b) => a - b);
+  let j = -1;
+  const v = times.map((t) => {
+    if (out.has(t)) return out.get(t);
+    if (min <= 30) return null; // 5, 15 e 30 min: velas e barras do motor começam sempre juntas
+    while (j + 1 < keys.length && keys[j + 1] + span <= t + span) j++;
+    return j >= 0 && keys[j] + span > t ? out.get(keys[j]) : null;
+  });
   if (!v.some((x) => x != null)) return null;
   // barra em formação + preço de agora: IFR com o último preço real (`live`), PROVISÓRIO (muda até a barra
   // fechar); linha separada a partir do último ponto fechado, para o gráfico chegar ao último minuto
-  const lastT = base?.ok ? base.closed.t.at(-1) : null;
   const live = base?.ok ? base.live : null;
+  let k = -1;
+  if (base?.ok) times.forEach((t, i) => t <= base.closed.t.at(-1) + span - 1 && v[i] != null && (k = i)); // prettier-ignore
   v.prov =
-    lastT != null && Number.isFinite(live) && times.at(-1) > lastT
+    k >= 0 && Number.isFinite(live) && k < times.length - 1
       ? times.map((t, i) => {
-          if (t === lastT) return v[i];
-          if (t < lastT) return null;
-          const j = base.open.t.indexOf(t);
-          return j >= 0 ? base.open.r[j] : live; // ponto do preço ao vivo (fora da grade de 5 min) = último
+          if (i < k) return null;
+          if (i === k) return v[i];
+          const o = base.open.t.indexOf(t);
+          return o >= 0 ? base.open.r[o] : live; // ponto do preço ao vivo (fora da grade) = último
         })
       : null;
   return v;
 }
+
+/** IFR de 5 min do gráfico do dia inteiro (ver `chartRsi`). */
+export const chartM5 = (s5, times, nowS, opt = {}) => chartRsi(s5, times, nowS, { ...opt, min: 5 });

@@ -17,7 +17,7 @@ import { CMP_COLORS, CMP_MAX, addCmp, buildCompare, cmpList, commonStart, rebase
 import { mkt } from "./market.js";
 import { fetchQuotes, hubQuote, overlayNight, want } from "./quote-hub.js";
 import { meanOrNull as mean } from "./num-util.js";
-import { chartM5 } from "./rsi-calc.js";
+import { chartRsi } from "./rsi-calc.js";
 import { MARK as RX_MARK, rsiMarks } from "./raiox.js";
 import { ifrWindows, ifrWinsHtml, markLegendHtml } from "./ifr-windows.js";
 import { shortTrend } from "./ifr-trend.js";
@@ -29,17 +29,18 @@ import { aggregate, barsToCandles, candlePlugin, candleTip, candleTone, dailyCan
 
 // 1min: o dia em barras de 1 min (day trade); 1D (janela padrão ao abrir, pedido do usuário em 09/12/2026) e 5D: barras de 5 min (intraday), com o
 // último preço ao vivo; o resto: fechamentos diários
-export const INTRA = { "1min": 1, "1h": 1, "5h": 1, "15min": 5, "1D": 1, "5D": 5 };
+export const INTRA = { "1min": 1, "1h": 1, "5h": 1, "5min": 5, "15min": 5, "1D": 1, "5D": 5 };
 // 15min (19/12/2026, pedido do usuário): sempre velas de 15 min, montadas das barras de 5 min dos últimos 5 pregões
-// (a EMA50 já começa aquecida no dia de hoje); abre nas últimas velas que cabem, a pinça mostra o resto
-export const FIXED_SPAN = { "15min": 900 };
+// (a EMA50 já começa aquecida no dia de hoje); abre nas últimas velas que cabem, a pinça mostra o resto.
+// 5min (23/12/2026, pedido do usuário): idem, com as próprias barras de 5 min
+export const FIXED_SPAN = { "5min": 300, "15min": 900 };
 // 1h e 5h (15/12/2026, pedido do usuário: ver só os últimos momentos): barras de 1 min das últimas N horas
 export const HOURS = { "1h": 1, "5h": 5 };
 const ONE_MIN = (w) => w === "1min" || !!HOURS[w];
 // janelas de vela fixa que abrem nas últimas velas que cabem (px por vela)
-const FIT_SLOT = { "1min": 6, "15min": 8 };
+const FIT_SLOT = { "1min": 6, "5min": 8, "15min": 8 };
 export const DEFAULT_WIN = "1D";
-export const WINDOWS = [["1min", 1], ["15min", 0], ["1h", 0], ["5h", 0], ["1D", 1], ["5D", 5], ["1M", 21], ["3M", 63], ["6M", 126], ["1A", 252], ["2A", 504], ["5A", 1260]]; // prettier-ignore
+export const WINDOWS = [["1min", 1], ["5min", 0], ["15min", 0], ["1h", 0], ["5h", 0], ["1D", 1], ["5D", 5], ["1M", 21], ["3M", 63], ["6M", 126], ["1A", 252], ["2A", 504], ["5A", 1260]]; // prettier-ignore
 let current = null; // painel aberto agora (ignora respostas de um painel já fechado)
 let bound = false;
 let tick = null; // atualização automática do 1D/5D enquanto o painel está aberto
@@ -661,22 +662,34 @@ function marksAt(mk, i) {
   return out;
 }
 
-/** Tempo gráfico das barras da janela aberta (o IFR 14 é calculado nelas). */
-const tfOf = (win) => (ONE_MIN(win) ? "1 min" : INTRA[win] ? "5 min" : "diário");
+/** Nome do tempo gráfico (s). O IFR 14 é calculado nas velas/barras da janela aberta (`current.tf`). */
+const spanTf = (s) => (s >= 7200 ? `${s / 3600} h` : `${s / 60} min`);
 
 /** Linha única do último IFR embaixo do painel (índice, tempo gráfico, valor e contexto do IFR inteligente). */
-function paintRsiRead(r, on) {
+function paintRsiRead(r, on, { est = null, partial = false } = {}) {
   const el = document.getElementById("apRsiRead");
   if (!el) return;
   let last = null;
-  for (let i = r.length - 1; i >= 0 && last == null; i--) if (Number.isFinite(r[i])) last = r[i];
-  const tf = tfOf(current?.win);
+  let seenEst = false;
+  // o número é o da última barra REAL fechada (igual à faixa de janelas); a noite estimada fica só na curva
+  for (let i = r.length - 1; i >= 0 && last == null; i--)
+    if (Number.isFinite(r[i])) {
+      if (est?.[i]) seenEst = true;
+      else last = r[i];
+    }
+  // só barras estimadas na janela (índice de madrugada no 1D): mostra o valor delas e diz que é estimado
+  const onlyEst = seenEst && last == null;
+  if (onlyEst) last = r.findLast(Number.isFinite);
+  const more = `${onlyEst ? " Estimado pelo futuro: mercado fechado." : seenEst ? " O fim da curva é estimado pelo futuro e fica fora deste número." : ""}${partial && !onlyEst ? " Cálculo parcial, aguardando as barras do IFR." : ""}`; // prettier-ignore
+  const tf = current?.tf ?? "5 min";
   const b = state.rsiBrief?.[current?.sym]; // IFR inteligente (Carteira › Alocação), se o ativo é acompanhado
-  const rd = on ? rsiLine(last, tf, tf === "diário" ? null : b) : { zone: null, text: "" };
+  const rd = on
+    ? rsiLine(last, tf, / min$/.test(tf) && tf !== "60 min" ? b : null)
+    : { zone: null, text: "" };
   el.hidden = !rd.zone;
   if (!rd.zone) return;
   el.dataset.z = rd.zone;
-  el.innerHTML = `<span class="ap-rsi-dot" aria-hidden="true"></span><span>${esc(rd.text)}</span>${it(`IFR 14 (índice de força relativa, 0 a 100) nas barras de ${tf} da janela: força das altas contra as quedas nas últimas 14 barras. Acima de 70 = sobrecompra; abaixo de 30 = sobrevenda; acima de 50 os compradores dominam. A tendência de 60 min vem do IFR inteligente (Carteira › Alocação), quando o ativo é acompanhado; "a confirmar" = ainda sem 2 barras de confirmação. Marcas na curva (as do Raio X, só barras fechadas): ↑/↓ cruzou 50, ▲ saiu da sobrevenda, ▽ entrou em sobrevenda, △ entrou em sobrecompra, ▼ saiu da sobrecompra, ★ recuo na faixa de alta virou para cima, ✕ repique na faixa de baixa virou para baixo, FS failure swing, tracejado = divergência. Não é sinal de compra ou venda.`)}`; // prettier-ignore
+  el.innerHTML = `<span class="ap-rsi-dot" aria-hidden="true"></span><span>${esc(rd.text + more)}</span>${it(`IFR 14 (índice de força relativa, 0 a 100) no tempo desta janela (${tf}): cada janela calcula o seu, nas velas ou barras que mostra. Força das altas contra as quedas nas últimas 14 barras.${tf === "1 min" ? " (A faixa abaixo mostra o IFR 9 no 1m, o mesmo da aba IFR; por isso o número difere.)" : ""} Acima de 70 = sobrecompra; abaixo de 30 = sobrevenda; acima de 50 os compradores dominam. A tendência de 60 min vem do IFR inteligente (Carteira › Alocação), quando o ativo é acompanhado; "a confirmar" = ainda sem 2 barras de confirmação. Marcas na curva (as do Raio X, só barras fechadas): ↑/↓ cruzou 50, ▲ saiu da sobrevenda, ▽ entrou em sobrevenda, △ entrou em sobrecompra, ▼ saiu da sobrecompra, ★ recuo na faixa de alta virou para cima, ✕ repique na faixa de baixa virou para baixo, FS failure swing, tracejado = divergência. Não é sinal de compra ou venda.`)}`; // prettier-ignore
 }
 
 /** Barras da central para a faixa de janelas: válidas ou de outro lote; vencidas = busca e redesenha a faixa. */
@@ -765,16 +778,15 @@ function touchTip(ch) {
 }
 
 /** Painel do IFR 14 embaixo do gráfico (mesmos rótulos). */
+// redesenha o IFR do gráfico aberto quando as barras do motor chegam (definido em drawIntra; diário/comparação: null)
+let rsiRepaint = null;
 /**
- * IFR de 5 min do gráfico = o MESMO motor do IFR inteligente e da Watchlist (barras fechadas do pregão regular,
- * 5 pregões de aquecimento, `win=rsix`); no pregão o pré/pós fica sem ponto, fora dele o pós/pré depois do último
- * fechamento entra na conta (10/12/2026); a barra em formação fica sem ponto. Sem as barras do motor
- * ainda, desenha o cálculo local e troca quando chegam.
+ * IFR do gráfico no tempo das velas mostradas (`span` s, 5 min ou mais) = o MESMO motor do IFR inteligente e da
+ * Watchlist (barras fechadas, 5 pregões de aquecimento, `win=rsix`; pré/pós pela regra do motor, `chartRsi`); a barra
+ * em formação sai tracejada. Sem as barras do motor ainda, desenha o cálculo local e troca quando chegam.
  */
-// completa o IFR do motor nas barras estimadas do gráfico aberto (definido a cada desenho em drawIntra)
-let rsiFill = (e) => e;
-function engineRsi(sym, win, s) {
-  if (ONE_MIN(win) || !s?.t) return null;
+function engineRsi(sym, win, times, span) {
+  if (span < 300 || !times?.length) return null;
   const key = barsKey({ symbols: [sym], win: "rsix" });
   const now = Date.now();
   const own = peekBars(key);
@@ -785,21 +797,72 @@ function engineRsi(sym, win, s) {
     getBars(key, { bg: true })
       .then(() => {
         if (current?.sym === sym && current?.win === win && peekBars(key)?.data?.series?.[sym])
-          paintRsi(s.labels, s.close, 0, rsiFill(engineRsi(sym, win, s)));
-      }) // prettier-ignore
+          rsiRepaint?.();
+      })
       .catch(() => {});
   }
   const use = ser ?? own?.data?.series?.[sym];
   if (!use) return null;
   const ses = usSession(now);
   // dia inteiro: regular pelo motor + pré/pós com o valor que o motor mostrava naquela hora (sem buraco no pré)
-  return chartM5(use, s.t, Math.floor(now / 1000), { regular: ses !== "closed", ext: ses !== "open" }); // prettier-ignore
+  return chartRsi(use, times, Math.floor(now / 1000), { regular: ses !== "closed", ext: ses !== "open", min: span / 60 }); // prettier-ignore
+}
+
+/**
+ * IFR 14 na própria série do gráfico, com TODAS as barras baixadas (as de antes da janela aquecem a conta: a 1h
+ * começava sem 14 barras). Usado no 1 min, sem as barras do motor e nas barras estimadas. `v` = { t, close } da
+ * janela; `est[i]` = barra estimada. Barra aberta e preço de agora = `prov` (tracejado). `raw` = gráfico em linha nas
+ * próprias barras: sem agrupar (as leituras da noite gravadas pelo app têm horário fora da grade).
+ */
+export function localRsi(j, v, span, { now = Date.now() / 1000, raw = false } = {}) {
+  const b = j?.bars;
+  if (!b?.t?.length || !v?.t?.length) return null;
+  const gmt = j.gmtoffset ?? 0;
+  const anchor = b.s?.some((x) => x && x !== "reg") ? 570 * 60 : 0;
+  const cd = barsToCandles(b, b.t.map((_, i) => i)); // prettier-ignore
+  const all = raw ? cd : aggregate(cd, span, gmt, anchor);
+  const t = [...all.t];
+  const c = [...all.c];
+  // a última vela com o preço ao vivo e o ponto ao vivo da linha entram no fim da série
+  const vt = v.t.at(-1);
+  if (vt === t.at(-1)) c[c.length - 1] = v.close.at(-1);
+  else if (vt > t.at(-1)) {
+    t.push(vt);
+    c.push(v.close.at(-1));
+  }
+  const at = new Map(rsi(c).map((x, i) => [t[i], x]));
+  const r = v.t.map((x) => at.get(x) ?? null);
+  const open = v.t.findIndex((x, i) => i >= v.t.length - 2 && (x + span > now || !all.t.includes(x))); // prettier-ignore
+  const out = open < 0 ? r : r.map((x, i) => (i < open ? x : null));
+  out.prov = open > 0 ? r.map((x, i) => (i >= open - 1 ? x : null)) : null;
+  if (!b.e?.some(Boolean)) out.est = null;
+  else {
+    // vela com qualquer barra estimada dentro = estimada (all.t crescente: a barra cai na última vela que já começou)
+    const flag = new Map();
+    let k = 0;
+    b.t.forEach((x, i) => {
+      while (k + 1 < all.t.length && all.t[k + 1] <= x) k++;
+      if (b.e[i]) flag.set(all.t[k], 1);
+    });
+    // o ponto ao vivo segue a última barra
+    const tail = b.e.at(-1) ? 1 : 0;
+    out.est = v.t.map((x) => flag.get(x) ?? (x > all.t.at(-1) ? tail : 0));
+  }
+  return out;
 }
 
 /** Ponto diário de hoje (NY) = preço ao vivo, ainda não fechado: sem marca do IFR. */
 function todaySkip(labels) {
   const today = nyDate(Math.floor(Date.now() / 1000));
   return labels.map((l, i) => i === labels.length - 1 && String(l).slice(0, 10) >= today);
+}
+
+/** Vela da semana/mês de hoje (NY), ainda não fechada: sem marca do IFR (semana acabada no sábado conta fechada). */
+export function periodSkip(k, now = Date.now() / 1000) {
+  const today = nyDate(Math.floor(now));
+  const key = k.tf === "w" ? weekOf : monthOf;
+  const wkEnd = k.tf === "w" && [0, 6].includes(new Date(`${today}T12:00:00Z`).getUTCDay());
+  return k.labels.map((l, i) => i === k.labels.length - 1 && !wkEnd && key(l) === key(today));
 }
 
 /** Barras do intraday sem marca do IFR: vela em formação, ponto ao vivo, barra aberta e noite estimada. */
@@ -818,7 +881,13 @@ function intraSkip(j, s, k, win) {
   });
 }
 
-function paintRsi(labels, close, from = 0, eng = null, { hl = null, skip = null } = {}) {
+function paintRsi(
+  labels,
+  close,
+  from = 0,
+  eng = null,
+  { hl = null, skip = null, est = null, partial = false } = {},
+) {
   const box = document.getElementById("apRsiBox");
   if (!box) return;
   const on = indOn(state.prefs).rsi;
@@ -827,7 +896,7 @@ function paintRsi(labels, close, from = 0, eng = null, { hl = null, skip = null 
   if (x) x.hidden = !on;
   if (!on) return paintRsiRead([], false);
   const r = eng ?? rsi(close).slice(from);
-  paintRsiRead(r, true);
+  paintRsiRead(r, true, { est, partial });
   paintIfrWins();
   const p = pal();
   const cc = close.length > r.length ? close.slice(close.length - r.length) : close;
@@ -1131,9 +1200,11 @@ function intraCandles(j, s, win, all = false, sel = null) {
     cd = markForming(aggregate(cd, fixed, gmt, anchor), fixed, now);
   } else if (win !== "1min" || all || sel?.length) {
     // 1min com "↺ Tudo" ou uma sessão inteira: não cabe em 1 min; o tempo da vela sobe como nas outras janelas.
-    // Com sessão escolhida, conta só as velas dela (são as que ficam na tela)
-    const vis = (c) =>
-      sel?.length ? c.s.filter((x) => sel.includes(nightToPost(x))).length : c.t.length;
+    // Com sessão escolhida, conta só as velas do trecho que fica na tela (o mais recente)
+    const vis = (c) => {
+      const sp = sel?.length ? sessSpan(c.s, sel) : null;
+      return sp ? sp.max - sp.min + 1 : c.t.length;
+    };
     const opts = [...new Set([step, 300, 900, 1800, 3600, 7200, 14400])].filter((sp) => sp >= (fixed ?? 0)).map((sp) => [sp, vis(sp === step ? cd : aggregate(cd, sp, gmt, anchor))]); // prettier-ignore
     span = pickFrame(opts, plotWidth(), MIN_SLOT);
     if (span !== step) cd = markForming(aggregate(cd, span, gmt, anchor), span, now);
@@ -1161,12 +1232,12 @@ function dayCandles(sym, raw, n) {
   const tf = pickFrame([["d", dc.c.length - from], ["w", per.w.dates.length - p0("w")], ["m", per.m.dates.length - p0("m")]], plotWidth(), MIN_SLOT); // prettier-ignore
   if (tf === "d") {
     const cut = (a) => a.slice(from);
-    return { tf, weekly: false, dc, from, at: (a) => cut(a), labels: cut(dc.dates), o: cut(dc.o), h: cut(dc.h), l: cut(dc.l), c: cut(dc.c), prov: cut(dc.prov) }; // prettier-ignore
+    return { tf, weekly: false, rsi: cut(rsi(dc.c)), dc, from, at: (a) => cut(a), labels: cut(dc.dates), o: cut(dc.o), h: cut(dc.h), l: cut(dc.l), c: cut(dc.c), prov: cut(dc.prov) }; // prettier-ignore
   }
   const pc = per[tf];
   const cut = (a) => a.slice(p0(tf));
   const idx = cut(pc.lastIdx);
-  return { tf, weekly: true, dc, from, at: (a) => idx.map((i) => a[i] ?? null), labels: cut(pc.dates), o: cut(pc.o), h: cut(pc.h), l: cut(pc.l), c: cut(pc.c), prov: cut(pc.prov) }; // prettier-ignore
+  return { tf, weekly: true, rsi: cut(rsi(pc.c)), dc, from, at: (a) => idx.map((i) => a[i] ?? null), labels: cut(pc.dates), o: cut(pc.o), h: cut(pc.h), l: cut(pc.l), c: cut(pc.c), prov: cut(pc.prov) }; // prettier-ignore
 }
 
 /** Abertura do pregão de hoje pelas barras de 5 min já baixadas (sem pedido novo); null se não houver. */
@@ -1320,29 +1391,37 @@ function drawIntra(sym, j, win) {
     }),
   );
   if (ch) ch.$ySeries = ys;
-  rsiFill = (e) => e;
-  if (!k && j.bars?.e) {
-    // barras estimadas (noite/índice fora do pregão): IFR na série inteira do gráfico (5 pregões de aquecimento)
-    const all = rsi(j.bars.c);
-    const loc = s.idx.map((i) => all[i]).concat(s.live ? [rsi(s.close).at(-1)] : []);
-    const est = s.idx.map((i) => j.bars.e[i]).concat(s.live ? [0] : []);
-    rsiFill = (e) => fillEstRsi(e, loc, est);
-  }
-  const eng = rsiFill(engineRsi(sym, win, v));
-  paintRsi(v.labels, v.close, 0, eng ?? (kv && kv.span !== kv.step ? sampled(rsi(s.close)) : null), { skip: intraSkip(j, s, kv, win) }); // prettier-ignore
+  // IFR no tempo das velas/barras mostradas: motor único a partir de 5 min; 1 min e barras estimadas na série do gráfico
+  const span = kv ? kv.span : ONE_MIN(win) ? 60 : 300;
+  const rv = { t: kv ? kv.t : s.t, close: v.close };
+  current.tf = spanTf(span);
+  rsiRepaint = () => {
+    const loc = localRsi(full, rv, span, { raw: !kv });
+    const eng = engineRsi(sym, win, rv.t, span);
+    const est = loc?.est ?? null;
+    const r = (est ? fillEstRsi(eng, loc, est) : eng) ?? loc;
+    if (eng && est) {
+      // a curva termina em barras estimadas: o provisório sai dela, não do último valor do motor (reta sobre a noite)
+      const i0 = eng.findLastIndex((x) => x != null);
+      if (est.some((e, i) => e && i > i0)) r.prov = loc.prov;
+    }
+    const skip = intraSkip(j, s, kv, win).map((x, i) => x || !!est?.[i]);
+    paintRsi(v.labels, v.close, 0, r, { skip, est, partial: !eng && span >= 300 });
+  };
+  rsiRepaint();
   if (zoom?.win !== win) zoom = { win, min: 0, max: n - 1, n, sess: null, fk: k ? `i${k.span}` : k0 ? `l${k0.span}` : "line", all }; // prettier-ignore
   if (z) applyZoom({ min: z.min, max: z.max });
   paintSess(list, rets);
   pinch();
-  const emaTf = `${(kv ? kv.span : ONE_MIN(win) ? 60 : 300) / 60} min`;
+  const emaTf = `${span / 60} min`;
   paintLegend([[refLabel(win), pal().text, null, null, true], ...maLegend(emaTf), ...emaLegend(emaTf), ...vwapLegend(full, s)]); // prettier-ignore
   paintLive(sym, s.labels.at(-1));
   if (INTRA[win] === 1 && s.close?.length) paintPrice(sym, s.close.at(-1), s.ref);
   if (note) {
     const open = state.live?.market_state === "REGULAR";
-    const bars = !k && kv ? `Linha nos fechamentos de ${kv.span / 60} min (barras de ${kv.step / 60} min agrupadas)` : k ? `Velas de ${k.span / 60} min${k.span !== k.step ? ` (barras de ${k.step / 60} min agrupadas${FIXED_SPAN[win] && k.span === FIXED_SPAN[win] ? "" : " para caber na tela"}; IFR e Bollinger de ${k.step / 60} min no fechamento de cada vela)` : ""}` : `Barras de ${ONE_MIN(win) ? "1 min" : "5 min"}${HOURS[win] ? ` · últimas ${HOURS[win]} h` : ""}`; // prettier-ignore
+    const bars = !k && kv ? `Linha nos fechamentos de ${kv.span / 60} min${kv.span === kv.step ? "" : ` (barras de ${kv.step / 60} min agrupadas)`}` : k ? `Velas de ${k.span / 60} min${k.span !== k.step ? ` (barras de ${k.step / 60} min agrupadas${FIXED_SPAN[win] && k.span === FIXED_SPAN[win] ? "" : " para caber na tela"}; Bollinger de ${k.step / 60} min no fechamento de cada vela)` : ""}` : `Barras de ${ONE_MIN(win) ? "1 min" : "5 min"}${HOURS[win] ? ` · últimas ${HOURS[win]} h` : ""}`; // prettier-ignore
     const ext = s.sess?.some((x) => x !== "reg") ? (k ? " · pré e pós-mercado mais claros" : ` · pré-mercado em azul, pós em violeta (tracejado)`) + (INTRA[win] === 1 ? ", desde o pós da véspera" : "") + (j.est ? ` · fora do pregão o índice é estimado pelo futuro (${j.est})` : "") + (j.nightEst ? ` · noite (20h–4h) pelos negócios noturnos vistos pelo app${j.nightFut ? `, caminho entre eles estimado pelo futuro (${j.nightFut})` : ""}` : "") : ""; // prettier-ignore
-    note.textContent = `${bars}${ext}${win === "5D" || FIXED_SPAN[win] ? ` (${s.days} pregões)` : ""}${emaNote(emaTf)}${vwapNote(full, s)}${s.live ? " + preço ao vivo" : ""}${k?.prov?.at(-1) ? " · última vela em formação (vazada)" : ""}${open ? (ONE_MIN(win) ? " · atualiza a cada 15 s" : " · atualiza a cada minuto") : ""}. Horário da bolsa.`; // prettier-ignore
+    note.textContent = `${bars}${ext}${win === "5D" || FIXED_SPAN[win] ? ` (${s.days} pregões)` : ""}${indOn(state.prefs).rsi ? ` · IFR 14 de ${spanTf(span)}` : ""}${emaNote(emaTf)}${vwapNote(full, s)}${s.live ? " + preço ao vivo" : ""}${k?.prov?.at(-1) ? " · última vela em formação (vazada)" : ""}${open ? (ONE_MIN(win) ? " · atualiza a cada 15 s" : " · atualiza a cada minuto") : ""}. Horário da bolsa.`; // prettier-ignore
   }
 }
 
@@ -1553,6 +1632,7 @@ function drawCompare(sym, win, labels, main, others) {
     ch.$ySeries = pctv;
     ch.$cmp = cmp;
   }
+  rsiRepaint = null;
   const rb = document.getElementById("apRsiBox");
   if (rb) rb.hidden = true;
   paintRsiRead([], false);
@@ -1634,6 +1714,8 @@ function draw(sym, raw, win, extra) {
       },
     }),
   );
+  rsiRepaint = null;
+  if (current) current.tf = "diário";
   paintRsi(labels, c, from, null, { skip: todaySkip(labels) });
   if (zoom?.win !== win)
     zoom = { win, min: 0, max: close.length - 1, n: close.length, sess: null, fk: "line" }; // prettier-ignore
@@ -1693,8 +1775,10 @@ function drawDayCandles(sym, k, win, n, extra) {
     }),
   );
   if (ch) ch.$ySeries = ys;
-  // IFR 14 diário, lido no fechamento de cada vela (na semanal/mensal, o do último pregão do período)
-  paintRsi(k.labels, k.c, 0, k.at(rsi(c)), { hl: { h: k.h, l: k.l }, skip: k.prov?.length === k.c.length ? k.prov : todaySkip(k.labels) }); // prettier-ignore
+  // IFR 14 no tempo das velas: diário, semanal ou mensal (fechamentos de cada período, 5 anos de aquecimento)
+  rsiRepaint = null;
+  if (current) current.tf = { d: "diário", w: "semanal", m: "mensal" }[k.tf];
+  paintRsi(k.labels, k.c, 0, k.rsi, { hl: { h: k.h, l: k.l }, skip: k.weekly ? periodSkip(k) : k.prov?.length === k.c.length ? k.prov : todaySkip(k.labels) }); // prettier-ignore
   if (zoom?.win !== win)
     zoom = { win, min: 0, max: k.c.length - 1, n: k.c.length, sess: null, fk: k.tf }; // prettier-ignore
   else if (zoomFor(win, k.c.length)) applyZoom({ min: zoom.min, max: zoom.max });
@@ -1713,7 +1797,7 @@ function drawDayCandles(sym, k, win, n, extra) {
   const days = c.length - k.from;
   const note = document.getElementById("apNote");
   if (note)
-    note.textContent = `${k.weekly ? `${k.c.length} velas ${k.tf === "w" ? "semanais" : "mensais"} (${days} pregões; as diárias não cabem na tela; médias, Bollinger e IFR diários no último pregão de cada ${k.tf === "w" ? "semana" : "mês"})` : `${days} velas diárias`}${c.length < n ? ` (histórico disponível: ${c.length})` : ""}${k.prov.at(-1) ? " · vela de hoje em formação (vazada)" : ""}. Rentabilidade da janela = último preço ÷ preço no início.${indOn(state.prefs).vwap ? " VWAP só nas janelas intraday (1min a 5D)." : ""}`; // prettier-ignore
+    note.textContent = `${k.weekly ? `${k.c.length} velas ${k.tf === "w" ? "semanais" : "mensais"} (${days} pregões; as diárias não cabem na tela; médias e Bollinger diários no último pregão de cada ${k.tf === "w" ? "semana" : "mês"}; IFR 14 ${k.tf === "w" ? "semanal" : "mensal"})` : `${days} velas diárias`}${c.length < n ? ` (histórico disponível: ${c.length})` : ""}${k.prov.at(-1) ? " · vela de hoje em formação (vazada)" : ""}. Rentabilidade da janela = último preço ÷ preço no início.${indOn(state.prefs).vwap ? " VWAP só nas janelas intraday (1min a 5D)." : ""}`; // prettier-ignore
 }
 
 /** 5 anos com abertura/máxima/mínima (velas diárias), uma vez por ativo; null se a fonte não der. */
