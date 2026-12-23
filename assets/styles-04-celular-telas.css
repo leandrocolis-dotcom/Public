@@ -1872,6 +1872,12 @@ button.desk-m {
 .ap-chip.liq-lo b {
   color: var(--sell);
 }
+.ap-chip b.pos {
+  color: var(--buy);
+}
+.ap-chip b.neg {
+  color: var(--sell);
+}
 .ap-an {
   align-self: center;
   margin-left: auto;

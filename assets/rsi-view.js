@@ -39,7 +39,7 @@ import { pendScore } from "./pend-float.js";
 import { ixLive } from "./ix-view.js";
 import { IX_OPTS, IX_RANK } from "./ix-summary.js";
 import { escAlerts, escCellData, escRead, escSort, escSyms } from "./escadinha.js";
-import { speedRank, speedRead } from "./ifr-speed.js";
+import { speedRank, speedRead, speedTip } from "./ifr-speed.js";
 import { DIV_OPTS, RNG_VAL, RSI_WINS, SIDE_OPTS, ZONE_OPTS, divKey, ifrPass, matchQ, normIfrF, setRng, sideKey, toggleIn, zoneKey } from "./ifr-filter.js"; // prettier-ignore
 
 const STATE_KEY = "pendulo.rsiState"; // estado dos avisos (só no aparelho: evita gravação a cada cotação na nuvem)
@@ -552,9 +552,7 @@ function spdCell(r) {
   if (!x)
     return '<span class="dim" title="Sem leitura agora: precisa de 30 min seguidos de negócios e do último há menos de 15 min">–</span>';
   const n = r.spdPos;
-  const norm = x.x != null ? ` É ${Math.abs(x.x).toFixed(1)}x o sobe e desce normal de 1 h deste ativo.` : ""; // prettier-ignore
-  const acc = x.acc > 0 ? " Acelerando: os últimos 10 min estão mais rápidos." : x.acc < 0 ? " Perdendo força: os últimos 10 min estão bem mais lentos." : ""; // prettier-ignore
-  const tip = `${n ? `${n}º mais rápido desta lista. ` : x.v > -0.05 ? "Praticamente parado. " : "Caindo. "}Últimos 30 min: ritmo de ${signed(x.pctH, 2)}% por hora × regularidade ${Math.round(x.r2 * 100)}% = ${signed(x.v, 2)}.${acc}${norm} Só descreve; não é sinal de compra.`; // prettier-ignore
+  const tip = speedTip(x, n);
   const at = `tabindex="0" role="button" title="${esc(tip)}" aria-label="${esc(tip)}"`;
   if (!n) return `<span class="dim tt" ${at}>${signed(x.v, 1)}</span>`;
   return `<span class="ifr-spd tt" ${at}><b class="dg-n${n <= 3 ? " up" : ""}">${n}º</b> <small>${signed(x.v, 1)}%/h${x.acc > 0 ? " ↑" : x.acc < 0 ? " ↓" : ""}</small></span>`; // prettier-ignore

@@ -170,3 +170,8 @@
 - No toque não existe passar o mouse: o mesmo botão fica na janela do ativo (`rxButton`, ao lado de Comparar), no PC e no celular.
 - Lista única: `prefs.raiox.syms` (a da aba Raio X, máx. `RX_MAX` 20; cheia = aviso, nada muda). Só ações e ETFs dos EUA (`rxAble`): índices, futuros, cripto e B3 não mostram o botão.
 - O ticker vai no texto do botão e ele segue a linha quando a tabela se redesenha (`follow`), para não incluir o ativo errado. Posição dividida pelo zoom da tela.
+
+## Velocidade na janela do ativo (23/12/2026, pedido do usuário)
+
+- Ficha "Velocidade (30 min)" embaixo do preço em toda janela de ativo (`#apSpeed`, `paintSpeed` em `assets/asset-pop.js`): calcula ao abrir e refaz a cada 15 s, em qualquer janela do gráfico. Mesma conta, mesmas barras e mesmo balão da coluna do IFR (`speedRead`, `speedTip`); `speedChip` dá texto e cor. Sem posição 1º/2º, que depende da lista.
+- Sem leitura diz o motivo (mercado parado, fonte fora) e nunca inventa número. B3: a fonte atrasa ~15 min, então vale até 25 min (`SPD.freshBr`) e a ficha escreve o atraso; a tabela do IFR segue em 15 min.

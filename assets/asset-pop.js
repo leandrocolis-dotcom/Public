@@ -21,6 +21,7 @@ import { chartRsi } from "./rsi-calc.js";
 import { MARK as RX_MARK, rsiMarks } from "./raiox.js";
 import { rxButton } from "./raiox-hover.js";
 import { ifrWindows, ifrWinsHtml, markLegendHtml } from "./ifr-windows.js";
+import { SPD, speedChip, speedRead } from "./ifr-speed.js";
 import { shortTrend } from "./ifr-trend.js";
 import { PROXY } from "./offmarket.js";
 import { barBeta, fillEstRsi, withFutureNight, withNightEstimate } from "./index-night.js";
@@ -72,6 +73,8 @@ const big = (x) =>
           : x >= 1e3
             ? `${num(x / 1e3, 1)} mil`
             : num(x, 0);
+
+const isBr = (sym) => /\.SA$/.test(sym);
 
 /** Ficha curta com balão (texto puro; linhas separadas por \n). */
 export const apChip = (label, value, tip = "", cls = "") =>
@@ -204,6 +207,7 @@ export function assetPanelHtml(sym, local, fb = null, head = "") {
   ].join("");
   return `<div class="card ap" data-ap="${esc(sym)}">
     <div class="ap-top"><div class="ap-price" id="apPrice" data-sym="${esc(sym)}">${priceHtml(price, q.pc ?? (c.length > 1 ? c.at(-2) : null))}</div><span id="apLive">${liveHtml(st)}</span></div>
+    <div class="ap-chips ap-spd"><span class="ap-chip tipc" id="apSpeed" role="button" tabindex="0" aria-haspopup="dialog" data-tip="${esc(speedChip(null, "loading").tip)}"><span>Velocidade (30 min${isBr(sym) ? " · atraso de ~15 min" : ""})</span><b>calculando…</b></span></div>
     ${head ? `<div class="ap-head">${head}</div>` : ""}
     <div class="ap-bar"><div class="ap-ctl">
       <div class="ap-ta"><button type="button" class="ap-ctl-btn" data-ap-tamenu="curves" aria-expanded="false" aria-haspopup="true">${CANDLE_SVG}<span>Curvas</span> ▾</button>
@@ -705,7 +709,8 @@ function winBars(sym, win, now) {
   if (!ser && (!own || (now >= own.exp && !own.loading)))
     getBars(key, { bg: true })
       .then(() => current?.sym === sym && peekBars(key)?.data?.series?.[sym] && paintIfrWins())
-      .catch(() => {});
+      .catch(() => {}) // erro fica na entrada da central: a ficha Velocidade mostra, a faixa segue "carregando"
+      .finally(() => win === "m1" && setTimeout(() => paintSpeed(sym)));
   return ser ?? own?.data?.series?.[sym] ?? null;
 }
 
@@ -737,6 +742,25 @@ function paintIfrWins() {
   const ses = usSession(now);
   const rows = ifrWindows(s5, s1, daily, Math.floor(now / 1000), { regular: ses !== "closed", ext: ses !== "open" }); // prettier-ignore
   el.innerHTML = ifrWinsHtml(rows, nyHm, s5 ? shortTrend(s5) : { key: "wait" });
+}
+
+/** Velocidade do ativo aberto: a mesma conta da coluna da aba IFR, com qualquer janela do gráfico. */
+function paintSpeed(sym) {
+  const el = document.getElementById("apSpeed");
+  if (!el || current?.sym !== sym) return;
+  const now = Date.now();
+  const s1 = winBars(sym, "m1", now);
+  const e = peekBars(barsKey({ symbols: [sym], win: "m1" }));
+  const st = s1 || !e ? null : e.loading ? "loading" : e.err ? "error" : null;
+  const c = speedChip(
+    s1 ? speedRead(s1, Math.floor(now / 1000), null, isBr(sym) ? SPD.freshBr : SPD.fresh) : null,
+    st,
+  );
+  // só troca o conteúdo: o balão aberto não perde o ponto de apoio
+  const b = el.querySelector("b");
+  if (b.textContent !== c.text) b.textContent = c.text;
+  b.className = c.tone;
+  el.dataset.tip = c.tip;
 }
 
 /** Balão do IFR: a linha confirmada; onde ela não tem ponto (barra em formação/agora), a provisória. */
@@ -2098,7 +2122,9 @@ export function mountAssetPanel(sym, local, extra = {}) {
     want("panel", [sym]); // ativo aberto = 1º da fila das fontes rápidas (Yahoo direto + Webull) e camada quente
     if (!has && n++ % 4 === 0) await fetchQuotes([sym], { id: "panel", bg: false });
     paintPrice(sym);
+    paintSpeed(sym);
   };
+  paintSpeed(sym); // calcula já na abertura, sem esperar a cotação
   pt();
   priceTick = setInterval(pt, 15_000);
   // preço grande segue o preço do app a cada 1 s (18/12/2026: esperava 15 s e ficava atrás do preço de tela)

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { speedAt, speedRank, speedRead } from "../assets/ifr-speed.js";
+import { SPD, speedAt, speedChip, speedRank, speedRead, speedTip } from "../assets/ifr-speed.js";
 import { ifrPass, normIfrF, setRng } from "../assets/ifr-filter.js";
 
 const T0 = Date.UTC(2026, 11, 15, 14, 30) / 1000;
@@ -63,5 +63,43 @@ describe("Velocidade (ranking de quem sobe mais rápido)", () => {
     expect(ifrPass({ sym: "A", spd: { v: 2 } }, f)).toBe(true);
     expect(ifrPass({ sym: "B", spd: { v: 1 } }, f)).toBe(false);
     expect(ifrPass({ sym: "C", spd: null }, f)).toBe(false);
+  });
+});
+
+describe("Ficha Velocidade na janela do ativo", () => {
+  // vírgula ou ponto conforme a preferência de números: o teste aceita os dois
+  const dot = (c) => ({
+    ...c,
+    text: c.text.replace(",", "."),
+    tip: c.tip.replace(/(\d),(\d)/g, "$1.$2"),
+  });
+  const chip = (x, st) => dot(speedChip(x, st));
+  const base = { v: 0.6, pctH: 0.8, r2: 0.75, acc: 0, x: 1.2 };
+  it("texto e cor de quem sobe, cai e está parado", () => {
+    expect(chip(base)).toMatchObject({ text: "+0.60%/h", tone: "pos" });
+    expect(chip({ ...base, acc: 1 }).text).toBe("+0.60%/h ↑ acelerando");
+    expect(chip({ ...base, acc: -1 }).text).toBe("+0.60%/h ↓ perdendo força");
+    expect(chip({ ...base, v: 0.01 })).toMatchObject({ text: "+0.01%/h parado", tone: "" });
+    expect(chip({ ...base, v: -0.6 }).tone).toBe("neg");
+    expect(chip({ ...base, v: -0.6 }).text).toMatch(/caindo$/);
+  });
+  it("sem leitura diz o motivo e nunca inventa número", () => {
+    expect(chip(null, "loading").text).toBe("calculando…");
+    expect(chip(null, "error").tip).toMatch(/não chegaram/);
+    expect(chip(null)).toMatchObject({ text: "sem leitura", tone: "" });
+  });
+  it("o balão é o mesmo da tabela, só sem a posição na lista", () => {
+    expect(speedTip(base, 2)).toMatch(/^2º mais rápido desta lista\. Últimos 30 min/);
+    expect(speedChip(base).tip).toBe(speedTip(base));
+    expect(chip(base).tip).toMatch(
+      /^Subindo\. Últimos 30 min: ritmo de \+0\.80% por hora × regularidade 75% = \+0\.60\. É 1\.2x/,
+    );
+  });
+  it("B3 (~15 min de atraso) tem prazo próprio; o padrão continua 15 min", () => {
+    const s = ser(100, exp(2));
+    const late = now(100) + 16 * 60;
+    expect(speedRead(s, late)).toBeNull();
+    expect(speedRead(s, late, null, SPD.freshBr).v).toBeCloseTo(2, 6);
+    expect(speedRead(s, now(100) + 30 * 60, null, SPD.freshBr)).toBeNull();
   });
 });
