@@ -1,7 +1,7 @@
 # Estudo: pesos do pêndulo e radar de virada (backtest no diário de assertividade)
 
-> `node scripts/pend-backtest-study.mjs` → `data/pend-backtest.json` (cron diário, depois de `pend-accuracy-study.mjs`). Gerado em 2026-12-22 21:25 UTC.
-> Amostra: 17339 pontos de 5 min, 60 pregões de referência; treino até 2026-11-24 (exclusive, 11712 pontos), teste depois (5627 pontos).
+> `node scripts/pend-backtest-study.mjs` → `data/pend-backtest.json` (cron diário, depois de `pend-accuracy-study.mjs`). Gerado em 2026-12-23 07:12 UTC.
+> Amostra: 17382 pontos de 5 min, 60 pregões de referência; treino até 2026-11-24 (exclusive, 11712 pontos), teste depois (5670 pontos).
 > Regras registradas em 26/11/2026, antes de rodar (cabeçalho de `assets/pend-backtest.js`). Modo sombra: aprovar não muda a nota; mudar pesos só por ordem do usuário.
 > Material educacional; não é recomendação de investimento.
 
@@ -9,20 +9,20 @@
 
 Atual 40/40/20. Melhor do treino (acerto 60 min): **50/30/20**. 66 combinações testadas (contam para superajuste).
 
-- (a) ganho no teste ≥ 2 p.p.: **não** (0.9 p.p.)
-- (b) bootstrap por pregão p < 0,05: **sim** (p = 0.022)
+- (a) ganho no teste ≥ 2 p.p.: **não** (0.8 p.p.)
+- (b) bootstrap por pregão p < 0,05: **não** (p = 0.054)
 - (c) coerência no teste sem piorar > 0,05: **sim**
 - (d) confirmação das trocas de faixa no teste sem piorar: **não**
 
 | Pesos (teste) | Acerto 60 min | ρ nota × SPY | Trocas de faixa | Confirma 30 min | Tarde à virada | Sobrava |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Atual 40/40/20 | 55.8% | 0.85 | 44 | 39% | 85 min | 17% |
-| Melhor do treino 50/30/20 | 56.7% | 0.85 | 38 | 36.1% | 77.5 min | 22% |
-| Só Bolsas | 55.6% | 0.81 | 53 | 50% | 75 min | 22.5% |
-| Só Classes | 55.2% | 0.8 | 57 | 58.2% | 75 min | 29% |
-| Só VIX e vol | 52.8% | 0.39 | 90 | 42% | 55 min | 23% |
+| Atual 40/40/20 | 55.9% | 0.85 | 44 | 41.5% | 85 min | 17% |
+| Melhor do treino 50/30/20 | 56.7% | 0.86 | 38 | 38.9% | 77.5 min | 22% |
+| Só Bolsas | 55.6% | 0.82 | 51 | 52% | 75 min | 23% |
+| Só Classes | 54.9% | 0.8 | 57 | 60% | 90 min | 28% |
+| Só VIX e vol | 53.1% | 0.39 | 90 | 42% | 55 min | 23% |
 
-Referência "só o preço" (lado do SPY nos 30 min anteriores → 60 min seguintes, amostra toda): 50.5% em 14036 pontos.
+Referência "só o preço" (lado do SPY nos 30 min anteriores → 60 min seguintes, amostra toda): 50.5% em 13957 pontos.
 
 Dez melhores no treino:
 
@@ -48,8 +48,8 @@ Dez melhores no treino:
 | Gatilho | Eventos | Confirma 30 min | Confirma 60 min | SPY 30 min no sentido (z médio) | Vai e volta | Tarde à virada | Sobrava |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | Troca de faixa | 112 | 41.3% | 56.1% | -0.01 | 8.9% | 90 min | 22% |
-| Radar ⚠ tendência | 472 | 44.7% | 46.4% | -0.03 | — | 60 min | 25% |
-| Radar ‼ confirmada | 180 | 47.4% | 49.4% | 0.01 | — | 62.5 min | 22% |
+| Radar ⚠ tendência | 473 | 44% | 45.7% | -0.03 | — | 60 min | 23% |
+| Radar ‼ confirmada | 176 | 47.4% | 50% | 0.01 | — | 62.5 min | 22% |
 
 ## Como ler
 

@@ -1,13 +1,13 @@
 {
  "meta": {
-  "generated": "2026-12-22 21:25 UTC",
-  "n": 17339
+  "generated": "2026-12-23 07:12 UTC",
+  "n": 17382
  },
  "weights": {
   "cut": "2026-11-24",
   "days": 60,
   "trainN": 11712,
-  "testN": 5627,
+  "testN": 5670,
   "variants": 66,
   "best": {
    "w": {
@@ -25,9 +25,9 @@
    },
    "test": {
     "hit60": 56.7,
-    "rho": 0.85,
+    "rho": 0.86,
     "bandN": 38,
-    "confirm30": 36.1,
+    "confirm30": 38.9,
     "late": 77.5,
     "left": 22
    }
@@ -47,19 +47,19 @@
     "left": 25
    },
    "test": {
-    "hit60": 55.8,
+    "hit60": 55.9,
     "rho": 0.85,
     "bandN": 44,
-    "confirm30": 39,
+    "confirm30": 41.5,
     "late": 85,
     "left": 17
    }
   },
-  "gain": 0.9,
-  "p": 0.022,
+  "gain": 0.8,
+  "p": 0.054,
   "rules": {
    "a": false,
-   "b": true,
+   "b": false,
    "c": true,
    "d": false
   },
@@ -220,24 +220,24 @@
    {
     "id": "eq",
     "hit60": 55.6,
-    "rho": 0.81,
-    "bandN": 53,
-    "confirm30": 50,
+    "rho": 0.82,
+    "bandN": 51,
+    "confirm30": 52,
     "late": 75,
-    "left": 22.5
+    "left": 23
    },
    {
     "id": "cls",
-    "hit60": 55.2,
+    "hit60": 54.9,
     "rho": 0.8,
     "bandN": 57,
-    "confirm30": 58.2,
-    "late": 75,
-    "left": 29
+    "confirm30": 60,
+    "late": 90,
+    "left": 28
    },
    {
     "id": "vol",
-    "hit60": 52.8,
+    "hit60": 53.1,
     "rho": 0.39,
     "bandN": 90,
     "confirm30": 42,
@@ -258,24 +258,24 @@
    "medLeftPct": 22
   },
   "confirmed": {
-   "n": 180,
+   "n": 176,
    "whipsawPct": null,
    "confirm30": 47.4,
    "meanFwd30": 0.01,
-   "confirm60": 49.4,
+   "confirm60": 50,
    "meanFwd60": 0.04,
    "medLateMin": 62.5,
    "medLeftPct": 22
   },
   "watch": {
-   "n": 472,
+   "n": 473,
    "whipsawPct": null,
-   "confirm30": 44.7,
+   "confirm30": 44,
    "meanFwd30": -0.03,
-   "confirm60": 46.4,
+   "confirm60": 45.7,
    "meanFwd60": -0.02,
    "medLateMin": 60,
-   "medLeftPct": 25
+   "medLeftPct": 23
   },
   "rules": {
    "a": true,
@@ -284,6 +284,58 @@
   },
   "approved": false,
   "lastConfirmed": [
+   {
+    "t": 1797279000,
+    "ses": "reg",
+    "d": -1,
+    "fwd": {
+     "6": 0.03799999999999998,
+     "12": null
+    },
+    "lateMin": 90,
+    "leftPct": 47,
+    "strength": 71,
+    "kind": "turn"
+   },
+   {
+    "t": 1797347100,
+    "ses": "reg",
+    "d": -1,
+    "fwd": {
+     "6": 0.26,
+     "12": 0.141
+    },
+    "lateMin": 115,
+    "leftPct": 31,
+    "strength": 89,
+    "kind": "turn"
+   },
+   {
+    "t": 1797351600,
+    "ses": "reg",
+    "d": 1,
+    "fwd": {
+     "6": -0.197,
+     "12": -0.47
+    },
+    "lateMin": 25,
+    "leftPct": 0,
+    "strength": 74,
+    "kind": "turn"
+   },
+   {
+    "t": 1797357900,
+    "ses": "reg",
+    "d": 1,
+    "fwd": {
+     "6": -0.426,
+     "12": -0.433
+    },
+    "lateMin": 15,
+    "leftPct": 0,
+    "strength": 75,
+    "kind": "turn"
+   },
    {
     "t": 1797362400,
     "ses": "reg",
@@ -320,47 +372,8 @@
     },
     "lateMin": 95,
     "leftPct": 12,
-    "strength": 76,
+    "strength": 73,
     "kind": "turn"
-   },
-   {
-    "t": 1797432600,
-    "ses": "reg",
-    "d": -1,
-    "fwd": {
-     "6": -0.42100000000000004,
-     "12": -0.28500000000000003
-    },
-    "lateMin": 110,
-    "leftPct": 0,
-    "strength": 85,
-    "kind": "turn"
-   },
-   {
-    "t": 1797439800,
-    "ses": "reg",
-    "d": 1,
-    "fwd": {
-     "6": 0.050000000000000044,
-     "12": 0.2600000000000001
-    },
-    "lateMin": 25,
-    "leftPct": 35,
-    "strength": 83,
-    "kind": "turn"
-   },
-   {
-    "t": 1797499800,
-    "ses": "pre",
-    "d": 1,
-    "fwd": {
-     "6": 0.07200000000000006,
-     "12": 0.038000000000000034
-    },
-    "lateMin": 120,
-    "leftPct": 10,
-    "strength": 95,
-    "kind": "burst"
    },
    {
     "t": 1797864900,
@@ -415,16 +428,16 @@
     "kind": "turn"
    },
    {
-    "t": 1797894600,
-    "ses": "post",
-    "d": 1,
+    "t": 1797901500,
+    "ses": "night",
+    "d": -1,
     "fwd": {
-     "6": -0.06100000000000001,
-     "12": -0.015000000000000013
+     "6": -0.152,
+     "12": -0.176
     },
-    "lateMin": 30,
-    "leftPct": 0,
-    "strength": 70,
+    "lateMin": 120,
+    "leftPct": 6,
+    "strength": 79,
     "kind": "turn"
    },
    {
@@ -437,7 +450,7 @@
     },
     "lateMin": 25,
     "leftPct": 36,
-    "strength": 81,
+    "strength": 82,
     "kind": "turn"
    },
    {
@@ -454,35 +467,22 @@
     "kind": "turn"
    },
    {
-    "t": 1797959700,
-    "ses": "reg",
-    "d": -1,
-    "fwd": {
-     "6": -0.10699999999999998,
-     "12": -0.16800000000000004
-    },
-    "lateMin": 110,
-    "leftPct": 11,
-    "strength": 89,
-    "kind": "turn"
-   },
-   {
-    "t": 1797963900,
+    "t": 1797963600,
     "ses": "reg",
     "d": 1,
     "fwd": {
-     "6": 0.14099999999999996,
-     "12": 0
+     "6": 0.20700000000000002,
+     "12": 0.09299999999999997
     },
-    "lateMin": 60,
-    "leftPct": 34,
-    "strength": 80,
+    "lateMin": 55,
+    "leftPct": 46,
+    "strength": 77,
     "kind": "turn"
    }
   ]
  },
  "priceMomentum": {
-  "n": 14036,
+  "n": 13957,
   "hitPct": 50.5
  }
 }
