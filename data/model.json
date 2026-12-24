@@ -2,7 +2,7 @@
  "v": 2,
  "startDate": "2026-07-14",
  "lastRun": "2026-12-23",
- "sessions": 114,
+ "sessions": 115,
  "final": false,
  "finalAt": null,
  "weights": {
@@ -1543,7 +1543,7 @@
    {
     "key": "sessions",
     "ok": true,
-    "text": "114 de 60 pregões de diário (60 reconstruídos + 54 ao vivo)"
+    "text": "115 de 60 pregões de diário (60 reconstruídos + 55 ao vivo)"
    },
    {
     "key": "approved",
@@ -1592,49 +1592,49 @@
  "degraded": [],
  "preview": {
   "dec:buy-part:buy": {
-   "n": 97,
-   "raw": 1310,
-   "score": 0.5103
+   "n": 99,
+   "raw": 1311,
+   "score": 0.4849
   },
   "level:res:buy": {
-   "n": 168,
-   "raw": 513,
-   "score": 0.4514
+   "n": 166,
+   "raw": 510,
+   "score": 0.4423
   },
   "dec:buy:buy": {
-   "n": 90,
-   "raw": 1384,
-   "score": 0.4842
+   "n": 91,
+   "raw": 1385,
+   "score": 0.4734
   },
   "level:sup:wait": {
-   "n": 242,
-   "raw": 2273,
-   "score": 0.7615
+   "n": 241,
+   "raw": 2283,
+   "score": 0.7696
   },
   "level:stop:sell": {
-   "n": 173,
-   "raw": 1068,
-   "score": 0.4067
+   "n": 174,
+   "raw": 1074,
+   "score": 0.4077
   },
   "dec:wait:wait": {
-   "n": 90,
-   "raw": 1419,
-   "score": 0.8046
+   "n": 84,
+   "raw": 1413,
+   "score": 0.7907
   },
   "level:res:wait": {
    "n": 244,
-   "raw": 2307,
-   "score": 0.7828
+   "raw": 2310,
+   "score": 0.7782
   },
   "sig:pullback10:buy": {
-   "n": 208,
-   "raw": 1391,
-   "score": 0.4268
+   "n": 209,
+   "raw": 1397,
+   "score": 0.4286
   },
   "sig:breakdown:sell": {
-   "n": 232,
-   "raw": 1248,
-   "score": 0.5036
+   "n": 233,
+   "raw": 1251,
+   "score": 0.5015
   },
   "sig:lost200:sell": {
    "n": 175,
@@ -1642,39 +1642,39 @@
    "score": 0.5276
   },
   "dec:sell:sell": {
-   "n": 72,
-   "raw": 1200,
-   "score": 0.5039
+   "n": 74,
+   "raw": 1202,
+   "score": 0.5037
   },
   "dec:reduce:sell": {
-   "n": 83,
-   "raw": 1327,
-   "score": 0.4682
+   "n": 88,
+   "raw": 1330,
+   "score": 0.4548
   },
   "sig:stretched:sell": {
-   "n": 76,
-   "raw": 146,
-   "score": 0.458
+   "n": 77,
+   "raw": 147,
+   "score": 0.465
   },
   "sig:dip:buy": {
-   "n": 50,
-   "raw": 144,
-   "score": 0.4776
+   "n": 51,
+   "raw": 147,
+   "score": 0.4879
   },
   "sig:reversal:buy": {
-   "n": 100,
-   "raw": 319,
-   "score": 0.3474
+   "n": 101,
+   "raw": 326,
+   "score": 0.3557
   },
   "sig:rally_down:sell": {
-   "n": 192,
-   "raw": 591,
-   "score": 0.493
+   "n": 193,
+   "raw": 592,
+   "score": 0.4904
   },
   "level:sup:buy": {
-   "n": 63,
-   "raw": 87,
-   "score": 0.3981
+   "n": 66,
+   "raw": 91,
+   "score": 0.4407
   },
   "level:res:sell": {
    "n": 21,
@@ -1774,10 +1774,10 @@
  },
  "weightMethod": "correlação",
  "universe": {
-  "n": 147,
+  "n": 148,
   "held": 1,
   "lists": 249,
   "note": null
  },
- "updatedAt": "2026-12-23T21:24:29.071Z"
+ "updatedAt": "2026-12-24T07:23:09.228Z"
 }
