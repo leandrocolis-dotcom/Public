@@ -1,7 +1,7 @@
 {
  "meta": {
-  "generated": "2026-12-24 21:24 UTC",
-  "n": 17915,
+  "generated": "2026-12-25 07:40 UTC",
+  "n": 17922,
   "params": {
    "SIG_N": 36,
    "LEG_SIG": 4,
@@ -15,7 +15,7 @@
  "cut": "2026-11-25",
  "days": 62,
  "trainN": 12000,
- "testN": 5915,
+ "testN": 5922,
  "train": {
   "band": {
    "n": 70,
@@ -268,32 +268,32 @@
   "band": {
    "n": 44,
    "whipsawPct": 13.6,
-   "confirm30": 41.5,
+   "confirm30": 39,
    "meanFwd30": -0.04,
    "confirm60": 50,
    "meanFwd60": 0.01,
-   "medLateMin": 87.5,
-   "medLeftPct": 17
+   "medLateMin": 90,
+   "medLeftPct": 18.5
   },
   "radarWatch": {
-   "n": 138,
+   "n": 141,
    "whipsawPct": null,
-   "confirm30": 39.4,
+   "confirm30": 38.6,
    "meanFwd30": -0.06,
-   "confirm60": 41.2,
+   "confirm60": 40,
    "meanFwd60": -0.05,
    "medLateMin": 60,
-   "medLeftPct": 22.5
+   "medLeftPct": 22
   },
   "radarConf": {
-   "n": 58,
+   "n": 59,
    "whipsawPct": null,
-   "confirm30": 46.4,
+   "confirm30": 45.6,
    "meanFwd30": -0.03,
-   "confirm60": 46.3,
-   "meanFwd60": 0,
-   "medLateMin": 62.5,
-   "medLeftPct": 18.5
+   "confirm60": 45.5,
+   "meanFwd60": -0.01,
+   "medLateMin": 65,
+   "medLeftPct": 18
   },
   "fast": {
    "n": 92,
@@ -336,9 +336,9 @@
    "medLeftPct": 37
   },
   "random": {
-   "n": 767,
+   "n": 768,
    "whipsawPct": null,
-   "confirm30": 33.6,
+   "confirm30": 33.7,
    "meanFwd30": 0,
    "confirm60": 36.6,
    "meanFwd60": -0.01,
@@ -457,7 +457,7 @@
     "leg": 17,
     "late": 40,
     "left": 29,
-    "fwd30": -0.189
+    "fwd30": -0.19
    },
    {
     "t": 1797966900,
@@ -504,7 +504,7 @@
     "ses": "reg",
     "d": -1,
     "big": true,
-    "leg": 33,
+    "leg": 23,
     "late": 40,
     "left": 0,
     "fwd30": null
@@ -516,31 +516,31 @@
   "band": {
    "n": 114,
    "whipsawPct": 8.8,
-   "confirm30": 42.3,
+   "confirm30": 41.4,
    "meanFwd30": -0.01,
    "confirm60": 56.9,
    "meanFwd60": 0.06,
-   "medLateMin": 90,
+   "medLateMin": 92.5,
    "medLeftPct": 22
   },
   "radarWatch": {
-   "n": 477,
+   "n": 480,
    "whipsawPct": null,
-   "confirm30": 44.5,
+   "confirm30": 44.2,
    "meanFwd30": -0.03,
-   "confirm60": 46,
+   "confirm60": 45.6,
    "meanFwd60": -0.02,
    "medLateMin": 60,
-   "medLeftPct": 25
+   "medLeftPct": 24.5
   },
   "radarConf": {
-   "n": 179,
+   "n": 180,
    "whipsawPct": null,
-   "confirm30": 48.3,
+   "confirm30": 48,
    "meanFwd30": 0.01,
-   "confirm60": 50.3,
+   "confirm60": 50,
    "meanFwd60": 0.04,
-   "medLateMin": 60,
+   "medLateMin": 62.5,
    "medLeftPct": 22
   },
   "fast": {
@@ -584,7 +584,7 @@
    "medLeftPct": 34
   },
   "random": {
-   "n": 2333,
+   "n": 2334,
    "whipsawPct": null,
    "confirm30": 42.6,
    "meanFwd30": -0.01,
@@ -611,7 +611,7 @@
     "confirm30": 41.9,
     "meanFwd30": -0.06,
     "confirm60": 41.4,
-    "meanFwd60": -0.07,
+    "meanFwd60": -0.08,
     "medLateMin": 20,
     "medLeftPct": 33
    },
@@ -705,7 +705,7 @@
     "leg": 17,
     "late": 40,
     "left": 29,
-    "fwd30": -0.189
+    "fwd30": -0.19
    },
    {
     "t": 1797966900,
@@ -752,7 +752,7 @@
     "ses": "reg",
     "d": -1,
     "big": true,
-    "leg": 33,
+    "leg": 23,
     "late": 40,
     "left": 0,
     "fwd30": null

@@ -1,7 +1,7 @@
 # Estudo: virada rápida do pêndulo (avisar a virada mais cedo)
 
-> `node scripts/fast-turn-study.mjs` → `data/fast-turn-study.json` (cron diário, depois do backtest do pêndulo). Gerado em 2026-12-24 21:24 UTC.
-> Amostra: 17915 pontos de 5 min do diário de assertividade, 62 pregões de referência; treino até 2026-11-25 (exclusive, 12000 pontos), teste depois (5915 pontos).
+> `node scripts/fast-turn-study.mjs` → `data/fast-turn-study.json` (cron diário, depois do backtest do pêndulo). Gerado em 2026-12-25 07:40 UTC.
+> Amostra: 17922 pontos de 5 min do diário de assertividade, 62 pregões de referência; treino até 2026-11-25 (exclusive, 12000 pontos), teste depois (5922 pontos).
 > Regras registradas em 08/12/2026, antes de rodar no teste (cabeçalho de `assets/fast-turn.js`). O treino serviu para explorar 33 combinações de parâmetros. Modo sombra. Material educacional; não é recomendação de investimento.
 
 ## Por que o aviso chega tarde
@@ -14,19 +14,19 @@
 
 | Gatilho | Eventos | Tarde à virada (mediana) | Sobrava | SPY segue em 30 min | em 60 min | SPY 30 min no sentido (z médio) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Troca de faixa (aviso 🧭) | 44 | 87.5 min | 17% | 41.5% | 50% | -0.04 |
-| Radar ⚠ tendência | 138 | 60 min | 22.5% | 39.4% | 41.2% | -0.06 |
-| Radar ‼ confirmada | 58 | 62.5 min | 18.5% | 46.4% | 46.3% | -0.03 |
+| Troca de faixa (aviso 🧭) | 44 | 90 min | 18.5% | 39% | 50% | -0.04 |
+| Radar ⚠ tendência | 141 | 60 min | 22% | 38.6% | 40% | -0.06 |
+| Radar ‼ confirmada | 59 | 65 min | 18% | 45.6% | 45.5% | -0.03 |
 | **⚡ Virada rápida** | 92 | 17.5 min | 29% | 40% | 41.6% | -0.03 |
 | ⚡ depois de perna < 20 | 40 | 17.5 min | 28% | 45% | 45% | -0.03 |
 | ⚡ depois de perna ≥ 20 | 52 | 17.5 min | 32.5% | 36% | 38.8% | -0.04 |
 | Recuo em perna ≥ 20, sentido da PERNA (HV2) | 52 | 87.5 min | 37% | 62% | 57.1% | 0.04 |
-| Horário e sentido sorteados | 767 | 35 min | 34% | 33.6% | 36.6% | 0 |
+| Horário e sentido sorteados | 768 | 35 min | 34% | 33.7% | 36.6% | 0 |
 
 ### HV1: virada rápida como gatilho de virada — **reprovada**
 
 - (a) chega ≥ 15 min antes do radar ⚠: **sim** (17.5 min × 60 min)
-- (b) sobra ≥ 5 p.p. a mais que o radar ⚠: **sim** (29% × 22.5%)
+- (b) sobra ≥ 5 p.p. a mais que o radar ⚠: **sim** (29% × 22%)
 - (c) SPY segue o sentido em 30 min em ≥ 55%, ≥ 20 eventos: **não** (40% de 92)
 
 ### HV2: recuo em perna grande = continuação — **aprovada**

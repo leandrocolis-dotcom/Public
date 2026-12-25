@@ -1196,7 +1196,7 @@
    "currency": "USD"
   },
   "EFO": {
-   "last": "2026-12-23",
+   "last": "2026-12-24",
    "n": 508,
    "currency": "USD"
   },
@@ -2851,7 +2851,7 @@
    "currency": "USD"
   },
   "ONLN": {
-   "last": "2026-12-23",
+   "last": "2026-12-24",
    "n": 508,
    "currency": "USD"
   },
@@ -3271,7 +3271,7 @@
    "currency": "USD"
   },
   "RXL": {
-   "last": "2026-12-23",
+   "last": "2026-12-24",
    "n": 508,
    "currency": "USD"
   },
@@ -4706,7 +4706,7 @@
    "currency": "USD"
   },
   "BZQ": {
-   "last": "2026-12-23",
+   "last": "2026-12-24",
    "n": 508,
    "currency": "USD"
   },
@@ -4991,8 +4991,8 @@
    "currency": "USD"
   },
   "XLYX": {
-   "last": "2026-12-23",
-   "n": 142,
+   "last": "2026-12-24",
+   "n": 143,
    "currency": "USD"
   },
   "AMDL": {
@@ -5116,7 +5116,7 @@
    "currency": "USD"
   },
   "EUDV": {
-   "last": "2026-12-23",
+   "last": "2026-12-24",
    "n": 508,
    "currency": "USD"
   },
@@ -5136,8 +5136,8 @@
    "currency": "USD"
   },
   "FB": {
-   "last": "2026-12-23",
-   "n": 377,
+   "last": "2026-12-24",
+   "n": 378,
    "currency": "USD"
   },
   "FXP": {
@@ -5236,13 +5236,13 @@
    "currency": "USD"
   },
   "QCMD": {
-   "last": "2026-12-23",
-   "n": 378,
+   "last": "2026-12-24",
+   "n": 379,
    "currency": "USD"
   },
   "QQDN": {
-   "last": "2026-12-23",
-   "n": 386,
+   "last": "2026-12-24",
+   "n": 387,
    "currency": "USD"
   },
   "QQUP": {
@@ -5276,12 +5276,12 @@
    "currency": "USD"
   },
   "TBXU": {
-   "last": "2026-12-23",
-   "n": 309,
+   "last": "2026-12-24",
+   "n": 310,
    "currency": "USD"
   },
   "TMDV": {
-   "last": "2026-12-23",
+   "last": "2026-12-24",
    "n": 508,
    "currency": "USD"
   },
@@ -5306,8 +5306,8 @@
    "currency": "USD"
   },
   "UCOP": {
-   "last": "2026-12-23",
-   "n": 172,
+   "last": "2026-12-24",
+   "n": 173,
    "currency": "USD"
   },
   "UPAL": {
@@ -5316,8 +5316,8 @@
    "currency": "USD"
   },
   "UPLT": {
-   "last": "2026-12-23",
-   "n": 172,
+   "last": "2026-12-24",
+   "n": 173,
    "currency": "USD"
   },
   "URSP": {
@@ -5351,7 +5351,7 @@
    "currency": "USD"
   }
  },
- "updated_at": "2026-12-24T21:24:07.886Z",
+ "updated_at": "2026-12-25T07:39:17.056Z",
  "n": 1070,
  "errors": [
   "AIL: histórico curto",

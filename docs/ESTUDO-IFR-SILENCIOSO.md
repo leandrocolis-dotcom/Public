@@ -1,6 +1,6 @@
 # Estudo silencioso do IFR inteligente (modo sombra)
 
-Gerado em 2026-12-24 por `scripts/rsi-silent-study.mjs` (resumo em `data/rsi-silent-study.json`, registros em `data/rsi-silent-journal.json`). Não muda tela, aviso nem regra.
+Gerado em 2026-12-25 por `scripts/rsi-silent-study.mjs` (resumo em `data/rsi-silent-study.json`, registros em `data/rsi-silent-journal.json`). Não muda tela, aviso nem regra.
 
 ## Conclusão
 
