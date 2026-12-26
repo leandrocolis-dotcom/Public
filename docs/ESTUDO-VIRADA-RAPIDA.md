@@ -1,6 +1,6 @@
 # Estudo: virada rápida do pêndulo (avisar a virada mais cedo)
 
-> `node scripts/fast-turn-study.mjs` → `data/fast-turn-study.json` (cron diário, depois do backtest do pêndulo). Gerado em 2026-12-25 21:24 UTC.
+> `node scripts/fast-turn-study.mjs` → `data/fast-turn-study.json` (cron diário, depois do backtest do pêndulo). Gerado em 2026-12-26 07:14 UTC.
 > Amostra: 17922 pontos de 5 min do diário de assertividade, 62 pregões de referência; treino até 2026-11-25 (exclusive, 12000 pontos), teste depois (5922 pontos).
 > Regras registradas em 08/12/2026, antes de rodar no teste (cabeçalho de `assets/fast-turn.js`). O treino serviu para explorar 33 combinações de parâmetros. Modo sombra. Material educacional; não é recomendação de investimento.
 
@@ -14,9 +14,9 @@
 
 | Gatilho | Eventos | Tarde à virada (mediana) | Sobrava | SPY segue em 30 min | em 60 min | SPY 30 min no sentido (z médio) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Troca de faixa (aviso 🧭) | 44 | 90 min | 17% | 41.5% | 50% | -0.05 |
-| Radar ⚠ tendência | 137 | 60 min | 22% | 39% | 40.5% | -0.06 |
-| Radar ‼ confirmada | 57 | 65 min | 18% | 45.5% | 45.3% | -0.03 |
+| Troca de faixa (aviso 🧭) | 44 | 90 min | 18.5% | 39% | 50% | -0.05 |
+| Radar ⚠ tendência | 140 | 60 min | 21.5% | 38.1% | 39.6% | -0.06 |
+| Radar ‼ confirmada | 58 | 67.5 min | 18% | 44.6% | 44.4% | -0.03 |
 | **⚡ Virada rápida** | 91 | 20 min | 29.5% | 40.4% | 43.2% | -0.03 |
 | ⚡ depois de perna < 20 | 38 | 17.5 min | 29% | 47.4% | 47.4% | -0.01 |
 | ⚡ depois de perna ≥ 20 | 53 | 20 min | 31% | 35.3% | 40% | -0.04 |
@@ -26,7 +26,7 @@
 ### HV1: virada rápida como gatilho de virada — **reprovada**
 
 - (a) chega ≥ 15 min antes do radar ⚠: **sim** (20 min × 60 min)
-- (b) sobra ≥ 5 p.p. a mais que o radar ⚠: **sim** (29.5% × 22%)
+- (b) sobra ≥ 5 p.p. a mais que o radar ⚠: **sim** (29.5% × 21.5%)
 - (c) SPY segue o sentido em 30 min em ≥ 55%, ≥ 20 eventos: **não** (40.4% de 91)
 
 ### HV2: recuo em perna grande = continuação — **aprovada**

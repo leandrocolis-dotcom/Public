@@ -1,6 +1,6 @@
 # Estudo: pesos do pêndulo e radar de virada (backtest no diário de assertividade)
 
-> `node scripts/pend-backtest-study.mjs` → `data/pend-backtest.json` (cron diário, depois de `pend-accuracy-study.mjs`). Gerado em 2026-12-25 21:24 UTC.
+> `node scripts/pend-backtest-study.mjs` → `data/pend-backtest.json` (cron diário, depois de `pend-accuracy-study.mjs`). Gerado em 2026-12-26 07:14 UTC.
 > Amostra: 17922 pontos de 5 min, 62 pregões de referência; treino até 2026-11-25 (exclusive, 12000 pontos), teste depois (5922 pontos).
 > Regras registradas em 26/11/2026, antes de rodar (cabeçalho de `assets/pend-backtest.js`). Modo sombra: aprovar não muda a nota; mudar pesos só por ordem do usuário.
 > Material educacional; não é recomendação de investimento.
@@ -19,8 +19,8 @@ Atual 40/40/20. Melhor do treino (acerto 60 min): **50/30/20**. 66 combinações
 | Atual 40/40/20 | 55.9% | 0.82 | 44 | 41.5% | 90 min | 17% |
 | Melhor do treino 50/30/20 | 57% | 0.82 | 40 | 39.5% | 75 min | 20% |
 | Só Bolsas | 55.7% | 0.81 | 50 | 53.1% | 77.5 min | 23% |
-| Só Classes | 53.8% | 0.79 | 57 | 56.4% | 75 min | 23% |
-| Só VIX e vol | 52.7% | 0.27 | 85 | 42.2% | 60 min | 22.5% |
+| Só Classes | 53.9% | 0.79 | 57 | 56.4% | 75 min | 23% |
+| Só VIX e vol | 52.6% | 0.27 | 85 | 42.2% | 60 min | 22.5% |
 
 Referência "só o preço" (lado do SPY nos 30 min anteriores → 60 min seguintes, amostra toda): 50.6% em 14288 pontos.
 
@@ -47,9 +47,9 @@ Dez melhores no treino:
 
 | Gatilho | Eventos | Confirma 30 min | Confirma 60 min | SPY 30 min no sentido (z médio) | Vai e volta | Tarde à virada | Sobrava |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Troca de faixa | 114 | 42.3% | 56.9% | -0.01 | 8.8% | 92.5 min | 22% |
-| Radar ⚠ tendência | 476 | 44.3% | 45.8% | -0.03 | — | 60 min | 25% |
-| Radar ‼ confirmada | 178 | 48% | 50% | 0.01 | — | 62.5 min | 22% |
+| Troca de faixa | 114 | 41.4% | 56.9% | -0.01 | 8.8% | 92.5 min | 22% |
+| Radar ⚠ tendência | 479 | 44.1% | 45.5% | -0.03 | — | 60 min | 24% |
+| Radar ‼ confirmada | 179 | 47.7% | 49.7% | 0.01 | — | 65 min | 22% |
 
 ## Como ler
 

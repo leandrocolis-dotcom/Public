@@ -1,6 +1,6 @@
 {
  "meta": {
-  "generated": "2026-12-25 21:24 UTC",
+  "generated": "2026-12-26 07:14 UTC",
   "n": 17922,
   "params": {
    "SIG_N": 36,
@@ -268,31 +268,31 @@
   "band": {
    "n": 44,
    "whipsawPct": 13.6,
-   "confirm30": 41.5,
+   "confirm30": 39,
    "meanFwd30": -0.05,
    "confirm60": 50,
    "meanFwd60": 0,
    "medLateMin": 90,
-   "medLeftPct": 17
+   "medLeftPct": 18.5
   },
   "radarWatch": {
-   "n": 137,
+   "n": 140,
    "whipsawPct": null,
-   "confirm30": 39,
+   "confirm30": 38.1,
    "meanFwd30": -0.06,
-   "confirm60": 40.5,
-   "meanFwd60": -0.05,
+   "confirm60": 39.6,
+   "meanFwd60": -0.06,
    "medLateMin": 60,
-   "medLeftPct": 22
+   "medLeftPct": 21.5
   },
   "radarConf": {
-   "n": 57,
+   "n": 58,
    "whipsawPct": null,
-   "confirm30": 45.5,
+   "confirm30": 44.6,
    "meanFwd30": -0.03,
-   "confirm60": 45.3,
+   "confirm60": 44.4,
    "meanFwd60": -0.02,
-   "medLateMin": 65,
+   "medLateMin": 67.5,
    "medLeftPct": 18
   },
   "fast": {
@@ -457,7 +457,7 @@
     "leg": 17,
     "late": 40,
     "left": 29,
-    "fwd30": -0.189
+    "fwd30": -0.19
    },
    {
     "t": 1797966900,
@@ -516,7 +516,7 @@
   "band": {
    "n": 114,
    "whipsawPct": 8.8,
-   "confirm30": 42.3,
+   "confirm30": 41.4,
    "meanFwd30": -0.01,
    "confirm60": 56.9,
    "meanFwd60": 0.06,
@@ -524,23 +524,23 @@
    "medLeftPct": 22
   },
   "radarWatch": {
-   "n": 476,
+   "n": 479,
    "whipsawPct": null,
-   "confirm30": 44.3,
+   "confirm30": 44.1,
    "meanFwd30": -0.03,
-   "confirm60": 45.8,
+   "confirm60": 45.5,
    "meanFwd60": -0.02,
    "medLateMin": 60,
-   "medLeftPct": 25
+   "medLeftPct": 24
   },
   "radarConf": {
-   "n": 178,
+   "n": 179,
    "whipsawPct": null,
-   "confirm30": 48,
+   "confirm30": 47.7,
    "meanFwd30": 0.01,
-   "confirm60": 50,
+   "confirm60": 49.7,
    "meanFwd60": 0.04,
-   "medLateMin": 62.5,
+   "medLateMin": 65,
    "medLeftPct": 22
   },
   "fast": {
@@ -705,7 +705,7 @@
     "leg": 17,
     "late": 40,
     "left": 29,
-    "fwd30": -0.189
+    "fwd30": -0.19
    },
    {
     "t": 1797966900,

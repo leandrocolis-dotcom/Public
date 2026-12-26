@@ -1,6 +1,6 @@
 {
  "meta": {
-  "generated": "2026-12-25 21:24 UTC",
+  "generated": "2026-12-26 07:14 UTC",
   "n": 17922
  },
  "weights": {
@@ -228,7 +228,7 @@
    },
    {
     "id": "cls",
-    "hit60": 53.8,
+    "hit60": 53.9,
     "rho": 0.79,
     "bandN": 57,
     "confirm30": 56.4,
@@ -237,7 +237,7 @@
    },
    {
     "id": "vol",
-    "hit60": 52.7,
+    "hit60": 52.6,
     "rho": 0.27,
     "bandN": 85,
     "confirm30": 42.2,
@@ -250,7 +250,7 @@
   "band": {
    "n": 114,
    "whipsawPct": 8.8,
-   "confirm30": 42.3,
+   "confirm30": 41.4,
    "meanFwd30": -0.01,
    "confirm60": 56.9,
    "meanFwd60": 0.06,
@@ -258,24 +258,24 @@
    "medLeftPct": 22
   },
   "confirmed": {
-   "n": 178,
+   "n": 179,
    "whipsawPct": null,
-   "confirm30": 48,
+   "confirm30": 47.7,
    "meanFwd30": 0.01,
-   "confirm60": 50,
+   "confirm60": 49.7,
    "meanFwd60": 0.04,
-   "medLateMin": 62.5,
+   "medLateMin": 65,
    "medLeftPct": 22
   },
   "watch": {
-   "n": 476,
+   "n": 479,
    "whipsawPct": null,
-   "confirm30": 44.3,
+   "confirm30": 44.1,
    "meanFwd30": -0.03,
-   "confirm60": 45.8,
+   "confirm60": 45.5,
    "meanFwd60": -0.02,
    "medLateMin": 60,
-   "medLeftPct": 25
+   "medLeftPct": 24
   },
   "rules": {
    "a": true,
@@ -284,19 +284,6 @@
   },
   "approved": false,
   "lastConfirmed": [
-   {
-    "t": 1797351600,
-    "ses": "reg",
-    "d": 1,
-    "fwd": {
-     "6": -0.197,
-     "12": -0.47
-    },
-    "lateMin": 25,
-    "leftPct": 0,
-    "strength": 74,
-    "kind": "turn"
-   },
    {
     "t": 1797357900,
     "ses": "reg",
@@ -411,7 +398,20 @@
     },
     "lateMin": 30,
     "leftPct": 0,
-    "strength": 72,
+    "strength": 70,
+    "kind": "turn"
+   },
+   {
+    "t": 1797901200,
+    "ses": "night",
+    "d": -1,
+    "fwd": {
+     "6": -0.10200000000000001,
+     "12": -0.176
+    },
+    "lateMin": 115,
+    "leftPct": 10,
+    "strength": 74,
     "kind": "turn"
    },
    {
@@ -424,7 +424,7 @@
     },
     "lateMin": 25,
     "leftPct": 36,
-    "strength": 81,
+    "strength": 82,
     "kind": "turn"
    },
    {
@@ -437,7 +437,7 @@
     },
     "lateMin": 60,
     "leftPct": 34,
-    "strength": 81,
+    "strength": 79,
     "kind": "turn"
    },
    {
