@@ -53,7 +53,7 @@ describe("conferência da foto do BTG", () => {
 
 // Montador (01/12/2026): respostas cruas da MCP do BTG → foto completa → SQL. Valores sintéticos (repositório público).
 import { readFileSync } from "node:fs";
-import { buildSnapshot, snapshotSql } from "../scripts/btg-snapshot.mjs";
+import { buildSnapshot, fillPensionCost, snapshotSql } from "../scripts/btg-snapshot.mjs";
 const fx = (f) => readFileSync(new URL(`./fixtures/btg/${f}.json`, import.meta.url), "utf8");
 const UID = "00000000-0000-0000-0000-000000000001";
 const NOW = Date.parse("2026-12-01T17:40:00Z");
@@ -123,5 +123,61 @@ describe("montador da foto do BTG", () => {
     pos.marketSummary.markets[0].detail[0].asset.offShoreEquities.equityPositions.etf.assets[0].side =
       "S";
     expect(snapshotSql(UID, pos, fx("rf"), fx("fn"), NOW).why).toMatch(/não suportada/);
+  });
+});
+
+// 28/12/2026: no dia do aporte o BTG manda assetCostPrice 0 e o app mostrava o saldo inteiro como rendimento.
+describe("custo da previdência no dia do aporte", () => {
+  const P = "PGBL · Prev A";
+  const prev = [{ name: P, value: 1010, cost: 1000, qty: 500, date: "2026-12-01" }];
+  const fill = (now, old = prev) => fillPensionCost([{ name: P, date: "2026-12-02", ...now }], old)[0]; // prettier-ignore
+
+  it("aporte: soma ao aplicado as cotas novas × valor da cota, e só a valorização vira rendimento", () => {
+    // cota 2,03; aporte de 203 = 100 cotas novas; valorização das 500 antigas = 15
+    const r = fill({ value: 1218, qty: 600 });
+    expect([r.cost, r.costEst]).toEqual([1203, true]);
+    expect(r.value - r.cost).toBeCloseTo(15, 2);
+    expect(fill({ value: 1218, qty: 600, cost: 0 }).cost).toBe(1203); // zero cru também
+  });
+  it("sem cota nova mantém o aplicado; resgate reduz na proporção", () => {
+    expect(fill({ value: 1020, qty: 500 }).cost).toBe(1000);
+    expect(fill({ value: 510, qty: 250 }).cost).toBe(500);
+  });
+  it("custo informado pelo BTG sempre vence", () => {
+    expect(fill({ value: 1218, qty: 600, cost: 1200 })).toMatchObject({ cost: 1200 });
+    expect(fill({ value: 1218, qty: 600, cost: 1200 }).costEst).toBeUndefined();
+  });
+  it("cotas novas com o custo antigo repetido: o aporte também não vira rendimento", () => {
+    const a = fill({ value: 1218, qty: 600, cost: 1000 });
+    expect(a).toMatchObject({ cost: 1203, costEst: true });
+    expect(fill({ value: 1224, qty: 600, cost: 1000 }, [a]).cost).toBe(1203); // segue repetindo na leitura seguinte
+    expect(fill({ value: 1224, qty: 600, cost: 1200 }, [a])).toMatchObject({ cost: 1200 }); // informou: vale o dele
+    expect(fill({ value: 1020, qty: 500, cost: 1000 }).costEst).toBeUndefined(); // sem cota nova: vale o do BTG
+  });
+  it("sem base para a conta (foto antiga sem cotas, sem foto) fica sem custo, nunca zero", () => {
+    for (const old of [
+      [{ name: P, value: 1010, cost: 1000 }],
+      [{ name: P, value: 1010, qty: 500 }],
+      [],
+      null,
+    ]) {
+      const r = fill({ value: 1218, qty: 600, cost: 0 }, old);
+      expect("cost" in r).toBe(false);
+    }
+  });
+  it("fundo novo num plano que já existia: tudo é aporte", () => {
+    const r = fillPensionCost([{ name: "PGBL · Prev B", value: 300, qty: 10 }], prev)[0];
+    expect([r.cost, r.costEst]).toEqual([300, true]);
+  });
+  it("o mesmo fundo em dois certificados não é adivinhado; outros produtos passam iguais", () => {
+    const two = [{ name: P, value: 1, qty: 1 }, { name: P, value: 2, qty: 2 }]; // prettier-ignore
+    expect(fillPensionCost(two, prev)).toEqual(two);
+    const cdb = [{ name: "CDB X", value: 5 }];
+    expect(fillPensionCost(cdb, prev)).toEqual(cdb);
+  });
+  it("a foto grava as cotas e descarta custo zero com saldo", () => {
+    const raw = base();
+    raw.onshore.items = [{ name: P, value: 100, cost: 0, qty: 50, date: "2026-11-19" }];
+    expect(checkSnapshot(raw, now).snap.onshore.items).toEqual([{ name: P, value: 100, date: "2026-11-19", qty: 50 }]); // prettier-ignore
   });
 });

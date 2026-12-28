@@ -259,3 +259,11 @@ Venda da única posição do exterior (SNDQ): o `get_offshore_position` passou a
 MANTINHA a carteira antiga. Agora lista vazia com investido ≤ US$ 1 é foto completa (carteira do exterior zerada) em
 `scripts/btg-snapshot.mjs` (cópia em `supabase/functions/btg-build/snapshot.mjs`, função v10) e em
 `pendulo_btg_apply` (migração `btg_apply_all_cash`). Teste `tests/btg-all-cash.test.js`.
+
+## Previdência sem custo no dia do aporte (28/12/2026)
+
+O BTG devolve `assetCostPrice: 0` no fundo que acabou de receber aporte (o custo volta depois). A `btg-build` refaz o
+valor aplicado pelas cotas (`numberOfShares`, guardado como `qty` em `summary.onshore.items`) com `fillPensionCost`:
+aplicado da foto anterior + cotas novas × valor da cota de agora. Se passarem vários dias entre duas fotos, a cota usada
+é a da foto nova, não a do dia do aporte: diferença de centavos num fundo de renda fixa, corrigida quando o BTG informar
+o custo. Sem foto anterior com cotas e custo, o rendimento aparece como "–".

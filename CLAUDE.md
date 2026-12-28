@@ -187,3 +187,9 @@
 - `SPD` em `assets/ifr-speed.js`: unidade %/min com 3 casas (`speedTxt`), reta de 30 → 10 min, seta dos últimos 3 min, parado < 0,005%/min. Trocar só a unidade não mudaria a ordem; a janela é que antecipa. `SPD_V1` = regra de 30 min, só para estudos. Vale o que está aqui onde as entradas acima dizem %/h ou 30 min.
 - Estudo `scripts/velocidade-janela-study.mjs` → `docs/ESTUDO-VELOCIDADE-JANELA.md`: entra nos 5 primeiros 10 min depois do fundo (30 min: 25), resta 63% da perna (47%), mesmo acerto (66%), mas só 33% seguem na lista 5 min depois (68%). O critério registrado escolhia 30 min pela estabilidade; publicada a de 10 pelo pedido. Sem vantagem para comprar.
 - Faixa do filtro: `prefs.ifrF.spdU = "min"`; sem esse campo o valor gravado é %/h e `normIfrF` divide por 60.
+
+## Previdência: aporte não é rendimento (28/12/2026, pedido do usuário)
+
+- Causa: no dia em que um aporte vira cota, o BTG manda `assetCostPrice: 0` naquele fundo; o app fazia valor − 0 e mostrava o saldo inteiro como rendimento. Custo 0 com saldo > 0 agora é "custo não informado" (`checkSnapshot` descarta; `brokerView` ignora também nas fotos antigas), nunca "nada aplicado".
+- `fillPensionCost` (`scripts/btg-snapshot.mjs`, copiado na `btg-build`) refaz o custo pelas cotas da foto anterior: aplicado anterior + cotas novas × valor da cota; resgate reduz na proporção; fundo novo num plano que já existia = tudo é aporte. Marca `costEst` (balão "i" na tabela do Brasil). Quando o BTG informa o custo, vale o dele. Sem base = "–".
+- Os itens de previdência da foto levam `qty` (número de cotas): sem ele a conta do próximo aporte não existe. Não remover.

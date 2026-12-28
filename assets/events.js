@@ -863,7 +863,8 @@ export function initEvents(h) {
     if (cost != null && !(cost >= 0)) return fail("Aplicado inválido.");
     const items = [...btgItems()];
     const idx = f.dataset.idx == null ? -1 : +f.dataset.idx;
-    const row = { ...(items[idx] ?? {}), name, value, cost };
+    const old = items[idx] ?? {};
+    const row = { ...old, name, value, cost, costEst: old.costEst === true && old.cost === cost };
     if (idx >= 0 && items[idx]) items[idx] = row;
     else items.push(row);
     closeDrawer();

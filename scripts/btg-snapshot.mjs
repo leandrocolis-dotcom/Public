@@ -30,7 +30,9 @@ export function checkSnapshot(raw, now = Date.now()) {
       return bad("item da conta Brasil inválido");
     const cost = i.cost == null ? null : n(i.cost);
     if (i.cost != null && !(cost >= 0)) return bad("valor aplicado inválido no Brasil");
-    items.push({ name: i.name.trim().slice(0, 120), value: i.value, date: i.date.slice(0, 10), ...(cost != null ? { cost } : {}) }); // prettier-ignore
+    // custo 0 com saldo = o BTG ainda não processou o custo (24/12/2026, dia do aporte na previdência), não "nada aplicado"
+    const okCost = cost > 0 || (cost === 0 && i.value === 0);
+    items.push({ name: i.name.trim().slice(0, 120), value: i.value, date: i.date.slice(0, 10), ...(okCost ? { cost } : {}), ...(okCost && i.costEst === true ? { costEst: true } : {}), ...(n(i.qty) > 0 ? { qty: i.qty } : {}) }); // prettier-ignore
   }
   if (!near(items.reduce((a, i) => a + i.value, 0), onTotal, 1)) return bad("itens do Brasil não fecham com o total"); // prettier-ignore
 
@@ -171,7 +173,7 @@ export function buildSnapshot(posIn, rfIn, fnIn, balIn = null) {
   for (const k of ["pensionInformations", "corporatePensionInformations", "externalPensionInformations"])
     for (const c of pen?.[k] ?? [])
       for (const p of c?.pensionPositions ?? [])
-        items.push({ name: `${c.fundType ?? "Previdência"} · ${p.fundName}`, value: p.grossAssetValue, date: day(p.positionDate) ?? day(fn?.positionDate), ...(n(p.assetCostPrice) != null ? { cost: p.assetCostPrice } : {}) }); // prettier-ignore
+        items.push({ name: `${c.fundType ?? "Previdência"} · ${p.fundName}`, value: p.grossAssetValue, date: day(p.positionDate) ?? day(fn?.positionDate), ...(n(p.assetCostPrice) != null ? { cost: p.assetCostPrice } : {}), ...(n(p.numberOfShares) > 0 ? { qty: p.numberOfShares } : {}) }); // prettier-ignore
   const total = n(rf?.totalAmount) ?? n(fn?.totalAmount);
   // Sobra = total da conta − produtos: valores em trânsito + saldo parado em conta. Com get_balances (4º arquivo,
   // opcional), separa as duas linhas pelo transitAmount; sem ele, uma linha com o nome honesto (01/12/2026: a sobra
@@ -219,6 +221,39 @@ export function buildSnapshot(posIn, rfIn, fnIn, balIn = null) {
       positions,
     },
   };
+}
+
+const PLAN = /^(PGBL|VGBL|Previdência) · /;
+/**
+ * Previdência sem custo informado (28/12/2026): no dia em que um aporte vira cota, o BTG manda assetCostPrice 0 e o app
+ * mostrava o saldo inteiro como rendimento. Refaz o custo pelas COTAS, a partir da foto anterior: cota nova = aporte
+ * (cotas novas × valor da cota de agora); cota a menos = resgate (custo proporcional). Quando o BTG informa o custo,
+ * vale o dele. Fundo novo num plano que já estava na foto = tudo é aporte. Sem base para a conta, fica sem custo
+ * (a tela mostra "–"). `costEst` marca o custo refeito. items/prev = onshore.items da foto nova e da anterior.
+ */
+export function fillPensionCost(items, prev) {
+  const old = Array.isArray(prev) ? prev : [];
+  const only = (xs, name) => {
+    const m = xs.filter((x) => x?.name === name);
+    return m.length === 1 ? m[0] : null;
+  };
+  return (items ?? []).map((i) => {
+    const plan = PLAN.exec(i?.name ?? "")?.[0];
+    if (!plan || !(i.value > 0) || !(n(i.qty) > 0) || !only(items, i.name)) return i;
+    const p = only(old, i.name);
+    // entraram cotas e o custo não subiu = o BTG repetiu o custo de antes do aporte (costOld lembra dele na leitura seguinte)
+    const base = n(p?.cost) > 0 && n(p.qty) > 0;
+    const late = base && i.cost > 0 && ((i.qty > p.qty * 1.000001 && i.cost <= p.cost) || (i.qty >= p.qty && i.cost === p.costOld)); // prettier-ignore
+    if (i.cost > 0 && !late) return i;
+    const rest = { ...i };
+    delete rest.cost;
+    if (!old.some((x) => x?.name === i.name))
+      return old.some((x) => x?.name?.startsWith(plan)) ? { ...rest, cost: r2(i.value), costEst: true } : rest; // prettier-ignore
+    if (!base) return rest;
+    const more = i.qty - p.qty;
+    const cost = more >= 0 ? p.cost + more * (i.value / i.qty) : p.cost * (i.qty / p.qty);
+    return { ...rest, cost: r2(cost), costEst: true, ...(late ? { costOld: i.cost } : {}) };
+  });
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

@@ -64,6 +64,8 @@ Deno.serve(async (req) => {
       const fx = await m.fetchPtax().catch(() => null);
       if (fx) r = buildRobust({ ...args, fx });
     }
+    // previdência com aporte recente vem sem custo do BTG: refaz pelas cotas da foto anterior (28/12/2026)
+    if (r.ok) r.snap.onshore.items = m.fillPensionCost(r.snap.onshore.items, prevSnap?.onshore?.items); // prettier-ignore
     const cur = r.ok ? (brokerRows[0] ?? null) : null;
     if (r.ok && cur?.as_of && Date.parse(r.snap.asOf) < Date.parse(cur.as_of)) {
       // o app já tem foto mais nova: não chama o apply (ele anotaria uma recusa à toa)
