@@ -6,6 +6,7 @@ import { usSession } from "./sessions.js";
 import { CONNECTORS_URL } from "./btg-login.js";
 import { currencyMix, offshoreExposure, onshoreIndexers } from "./exposure.js";
 import { toNum as fin } from "./num-util.js";
+import { it } from "./info-tips.js";
 
 /** Sem foto nova há mais que isso (cobre o fim de semana) = aviso de dado velho. */
 export const BTG_STALE_MS = 96 * 3600 * 1000;
@@ -122,7 +123,7 @@ export function brokerView(row, now = Date.now(), live = {}, fxq = null) {
   const items = (s.onshore.items ?? [])
     .map((i, idx) => {
       const value = fin(i.value);
-      const cost = fin(i.cost);
+      const cost = fin(i.cost) > 0 ? fin(i.cost) : null; // 0 = o BTG ainda não informou o custo, não "tudo é rendimento"
       const pl = value != null && cost != null ? value - cost : null;
       const due = String(i.name ?? "").match(/(\d{4})-(\d{2})-(\d{2})/);
       return {
@@ -131,6 +132,7 @@ export function brokerView(row, now = Date.now(), live = {}, fxq = null) {
         kind: onshoreClass(i.name),
         value,
         cost,
+        costEst: cost != null && i.costEst === true,
         pl,
         plPct: pl != null && cost > 0 ? pl / cost : null,
         due: due ? `${due[3]}/${due[2]}/${due[1]}` : null,
@@ -420,6 +422,14 @@ export function btgParts(
   return { v, kpis, card };
 }
 
+/** "i" do aplicado refeito ou ausente na previdência (28/12/2026: aporte aparecia como rendimento). */
+const costTip = (i) =>
+  i.costEst
+    ? it("Aplicado calculado pelas cotas: o BTG ainda não informou o custo depois do último aporte. Conta: aplicado anterior + cotas novas × valor da cota. Quando o BTG informar, vale o dele.") // prettier-ignore
+    : i.cost == null && /^(PGBL|VGBL|Previdência)$/.test(i.kind)
+      ? it("O BTG ainda não informou o valor aplicado, então o rendimento não é calculado (aporte não é rendimento).") // prettier-ignore
+      : "";
+
 const two = (top, bottom, tone = "") =>
   `<span class="c2 ${tone}">${top}</span><small class="c2s ${tone}">${bottom}</small>`;
 
@@ -454,6 +464,7 @@ export function onshoreGroups(items) {
     g.value = sum("value");
     g.wLocal = sum("wLocal");
     g.cost = withCost.length === g.kids.length ? sum("cost") : null;
+    g.costEst = g.cost != null && g.kids.some((x) => x.costEst);
     g.pl = g.cost != null ? g.value - g.cost : null;
     g.plPct = g.pl != null && g.cost > 0 ? g.pl / g.cost : null;
     g.date =
@@ -474,7 +485,7 @@ export function brazilTable(v, hide = []) {
   const mCols = ["val", "tot"].filter((k) => !off.has(k)).length;
   const mGrid = `minmax(64px, 1fr)${" auto".repeat(mCols)}`;
   const row = (i, sub = "") => `<tr${sub}>
-      <td class="c-sym"><span class="tk pf-prod">${esc(i.name)}</span> <button class="pf-edit" data-action="btg-item-edit" data-idx="${i.idx}" title="Editar produto" aria-label="Editar ${esc(i.name)}">✎</button><small class="c2s nm">${esc(i.kind)}${i.due ? ` · vence ${esc(i.due)}` : ""}</small></td>
+      <td class="c-sym"><span class="tk pf-prod">${esc(i.name)}</span> <button class="pf-edit" data-action="btg-item-edit" data-idx="${i.idx}" title="Editar produto" aria-label="Editar ${esc(i.name)}">✎</button>${costTip(i)}<small class="c2s nm">${esc(i.kind)}${i.due ? ` · vence ${esc(i.due)}` : ""}</small></td>
       <td class="num c-qty">${two(i.cost != null ? brl(i.cost) : "–", i.due ?? "–")}</td>
       <td class="num c-px">${two(esc(i.kind), brDate(i.date))}</td>
       <td class="num c-val">${two(brl(i.value), pctTxt(i.wLocal))}</td>
@@ -484,7 +495,7 @@ export function brazilTable(v, hide = []) {
       if (!g.kids) return row(g);
       const open = BR_OPEN.has(g.key);
       const head = `<tr class="pf-grp${open ? " open" : ""}">
-      <td class="c-sym"><button class="pf-grp-t" data-action="btg-grp" data-key="${esc(g.key)}" aria-expanded="${open}"><span class="pf-grp-c" aria-hidden="true">${open ? "▾" : "▸"}</span> <span class="tk pf-prod">${esc(g.name)}</span></button><small class="c2s nm">${esc(g.kind)} · ${g.kids.length} fundos</small></td>
+      <td class="c-sym"><button class="pf-grp-t" data-action="btg-grp" data-key="${esc(g.key)}" aria-expanded="${open}"><span class="pf-grp-c" aria-hidden="true">${open ? "▾" : "▸"}</span> <span class="tk pf-prod">${esc(g.name)}</span></button>${costTip(g)}<small class="c2s nm">${esc(g.kind)} · ${g.kids.length} fundos</small></td>
       <td class="num c-qty">${two(g.cost != null ? brl(g.cost) : "–", "–")}</td>
       <td class="num c-px">${two(esc(g.kind), brDate(g.date))}</td>
       <td class="num c-val">${two(brl(g.value), pctTxt(g.wLocal))}</td>
