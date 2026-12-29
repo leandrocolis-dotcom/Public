@@ -1,15 +1,15 @@
 {
  "v": 1,
- "updated": "2026-12-26",
- "n": 59,
+ "updated": "2026-12-29",
+ "n": 60,
  "from": "2026-09-30",
- "to": "2026-12-23",
+ "to": "2026-12-28",
  "hyps": [
   {
    "id": "H1",
    "title": "Nota do pêndulo às 9h30 com convicção indica o lado do pregão",
    "st": "up",
-   "now": "acertou o lado em 66% de 35 dias com nota ≥ +20 ou ≤ −20",
+   "now": "acertou o lado em 64% de 36 dias com nota ≥ +20 ou ≤ −20",
    "guide": "Dá para dar um leve viés a favor da nota de abertura, com posição menor. Ainda não é regra."
   },
   {
@@ -23,29 +23,29 @@
    "id": "H3",
    "title": "Troca de faixa do pêndulo só vale depois de se manter 30 min",
    "st": "up",
-   "now": "84 trocas confirmadas no pregão; o SPY andou 0.18σ a favor na hora seguinte",
+   "now": "88 trocas confirmadas no pregão; o SPY andou 0.18σ a favor na hora seguinte",
    "guide": "Não reaja ao aviso de troca na hora: espere ele se manter 30 min."
   },
   {
    "id": "H4",
    "title": "Depois de um pregão forte, o mercado devolve até a abertura seguinte",
    "st": "up",
-   "now": "correlação pregão → fechamento-abertura seguinte -0.28 em 58 noites",
+   "now": "correlação pregão → fechamento-abertura seguinte -0.28 em 59 noites",
    "guide": "Depois de um pregão muito forte, segurar alavancado à noite tem viés contra: considere realizar parte."
   },
   {
    "id": "H5",
    "title": "Pré-mercado não indica o pregão",
-   "st": "up",
-   "now": "correlação fechamento→abertura × pregão 0.05; mesmo sentido em 51% de 59 dias",
-   "guide": "Não confie no pré para a direção do dia: até agora foi cara ou coroa."
+   "st": "ok",
+   "now": "correlação fechamento→abertura × pregão 0.04; mesmo sentido em 50% de 60 dias",
+   "guide": "Não decida a direção do dia pelo pré: use o pré só para ajustar preço de ordem limitada."
   },
   {
    "id": "H6",
    "title": "No pós-mercado o pêndulo é menos confiável",
-   "st": "up",
-   "now": "nota × SPY: 0.57 no pós contra 0.84 no pregão",
-   "guide": "No pós, dê menos peso ao pêndulo: ele descola mais do preço."
+   "st": "ok",
+   "now": "nota × SPY: 0.56 no pós contra 0.84 no pregão",
+   "guide": "Decisão tomada no pós com base no pêndulo merece desconto: confirme no pré ou no pregão."
   }
  ],
  "notes": [
@@ -118,6 +118,27 @@
    "kind": "registro",
    "t": "H6 registrada: No pós-mercado o pêndulo é menos confiável",
    "x": "Se confirmando (nota × SPY: 0.57 no pós contra 0.83 no pregão). No pós, dê menos peso ao pêndulo: ele descola mais do preço."
+  },
+  {
+   "d": "2026-12-29",
+   "k": "H5-2026-12-29-ok",
+   "kind": "confirmou",
+   "t": "H5: Se confirmando → Confirmada",
+   "x": "Pré-mercado não indica o pregão. Hoje: correlação fechamento→abertura × pregão 0.04; mesmo sentido em 50% de 60 dias. O que fazer: Não decida a direção do dia pelo pré: use o pré só para ajustar preço de ordem limitada."
+  },
+  {
+   "d": "2026-12-29",
+   "k": "H6-2026-12-29-ok",
+   "kind": "confirmou",
+   "t": "H6: Se confirmando → Confirmada",
+   "x": "No pós-mercado o pêndulo é menos confiável. Hoje: nota × SPY: 0.56 no pós contra 0.84 no pregão. O que fazer: Decisão tomada no pós com base no pêndulo merece desconto: confirme no pré ou no pregão."
+  },
+  {
+   "d": "2026-12-29",
+   "k": "n60",
+   "kind": "marco",
+   "t": "Amostra chegou a 60 pregões",
+   "x": "Primeira leitura formal: as hipóteses agora podem ser confirmadas ou reprovadas pelas regras registradas."
   }
  ]
 }
