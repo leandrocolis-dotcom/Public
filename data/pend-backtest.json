@@ -1,13 +1,13 @@
 {
  "meta": {
-  "generated": "2026-12-29 08:17 UTC",
-  "n": 18234
+  "generated": "2026-12-29 21:24 UTC",
+  "n": 18479
  },
  "weights": {
   "cut": "2026-11-27",
-  "days": 63,
+  "days": 64,
   "trainN": 12480,
-  "testN": 5754,
+  "testN": 5999,
   "variants": 66,
   "best": {
    "w": {
@@ -24,8 +24,8 @@
     "left": 24
    },
    "test": {
-    "hit60": 56.6,
-    "rho": 0.83,
+    "hit60": 56.1,
+    "rho": 0.8,
     "bandN": 39,
     "confirm30": 43.2,
     "late": 75,
@@ -47,21 +47,21 @@
     "left": 25
    },
    "test": {
-    "hit60": 55.6,
-    "rho": 0.83,
-    "bandN": 44,
-    "confirm30": 43.9,
-    "late": 90,
-    "left": 17
+    "hit60": 55.2,
+    "rho": 0.79,
+    "bandN": 46,
+    "confirm30": 41.9,
+    "late": 87.5,
+    "left": 17.5
    }
   },
-  "gain": 1,
-  "p": 0.065,
+  "gain": 0.9,
+  "p": 0.122,
   "rules": {
    "a": false,
    "b": false,
    "c": true,
-   "d": false
+   "d": true
   },
   "approved": false,
   "top": [
@@ -219,8 +219,8 @@
   "single": [
    {
     "id": "eq",
-    "hit60": 53.7,
-    "rho": 0.82,
+    "hit60": 53.5,
+    "rho": 0.81,
     "bandN": 51,
     "confirm30": 48,
     "late": 65,
@@ -228,33 +228,33 @@
    },
    {
     "id": "cls",
-    "hit60": 53,
-    "rho": 0.79,
+    "hit60": 52.5,
+    "rho": 0.76,
     "bandN": 59,
     "confirm30": 56.1,
     "late": 75,
-    "left": 23
+    "left": 26
    },
    {
     "id": "vol",
-    "hit60": 53.8,
-    "rho": 0.26,
-    "bandN": 79,
-    "confirm30": 40.3,
-    "late": 60,
+    "hit60": 52.9,
+    "rho": 0.25,
+    "bandN": 83,
+    "confirm30": 39.5,
+    "late": 65,
     "left": 22
    }
   ]
  },
  "radar": {
   "band": {
-   "n": 114,
-   "whipsawPct": 8.8,
-   "confirm30": 43.2,
+   "n": 116,
+   "whipsawPct": 8.6,
+   "confirm30": 42.5,
    "meanFwd30": -0.01,
-   "confirm60": 56,
+   "confirm60": 55.9,
    "meanFwd60": 0.06,
-   "medLateMin": 92.5,
+   "medLateMin": 90,
    "medLeftPct": 22
   },
   "confirmed": {
@@ -268,11 +268,11 @@
    "medLeftPct": 22
   },
   "watch": {
-   "n": 474,
+   "n": 479,
    "whipsawPct": null,
-   "confirm30": 43.8,
+   "confirm30": 43.7,
    "meanFwd30": -0.03,
-   "confirm60": 46.1,
+   "confirm60": 46,
    "meanFwd60": -0.03,
    "medLateMin": 60,
    "medLeftPct": 23
@@ -482,7 +482,7 @@
   ]
  },
  "priceMomentum": {
-  "n": 14360,
-  "hitPct": 50.4
+  "n": 14585,
+  "hitPct": 50.5
  }
 }
