@@ -1,4 +1,5 @@
 // Pêndulo: orquestra carga de dados, renderização e atualização automática. Os cálculos ficam nos motores (engine.js etc.).
+import { applyCurveVars } from "./curve-colors.js";
 import { initWatch } from "./watch-view.js";
 import { lagChip, lagNow, noteLag } from "./latency.js";
 import { initPnl, pnlHead, trackPnl } from "./pnl-view.js";
@@ -324,6 +325,7 @@ function render(opts) {
     return;
   }
   setNav(state.prefs.navMove); // hierarquia escolhida (pode ter vindo da nuvem)
+  applyCurveVars(state.prefs); // cor do IFR escolhida (pode ter vindo da nuvem)
   const grp = groupOf(state.prefs.tab);
   const side = marketOf(state.prefs.tab);
   const sideKey = side ? `${grp.id}:${side.id}` : null;

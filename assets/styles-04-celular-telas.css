@@ -1928,37 +1928,6 @@ button.desk-m {
   background: var(--surface);
   color: var(--text);
 }
-.ap-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  border: 1.5px solid currentColor;
-}
-.ap-dot.ma20 {
-  color: #8c9bff;
-}
-.ap-dot.ma50 {
-  color: var(--info);
-}
-.ap-dot.ma200 {
-  color: var(--wait);
-}
-.ap-dot.ema20 {
-  color: #ec4899;
-}
-.ap-dot.ema50 {
-  color: #06b6d4;
-}
-.ap-dot.vwap {
-  color: #f97316;
-}
-.ap-dot.bb,
-.ap-dot.rsi {
-  color: var(--text-2);
-}
-.ap-ind[aria-pressed="true"] .ap-dot {
-  background: currentColor;
-}
 .ap-plot {
   display: flex;
   gap: 8px;

@@ -193,3 +193,9 @@
 - Causa: no dia em que um aporte vira cota, o BTG manda `assetCostPrice: 0` naquele fundo; o app fazia valor − 0 e mostrava o saldo inteiro como rendimento. Custo 0 com saldo > 0 agora é "custo não informado" (`checkSnapshot` descarta; `brokerView` ignora também nas fotos antigas), nunca "nada aplicado".
 - `fillPensionCost` (`scripts/btg-snapshot.mjs`, copiado na `btg-build`) refaz o custo pelas cotas da foto anterior: aplicado anterior + cotas novas × valor da cota; resgate reduz na proporção; fundo novo num plano que já existia = tudo é aporte. Marca `costEst` (balão "i" na tabela do Brasil). Quando o BTG informa o custo, vale o dele. Sem base = "–".
 - Os itens de previdência da foto levam `qty` (número de cotas): sem ele a conta do próximo aporte não existe. Não remover.
+
+## Cor das curvas escolhida pelo usuário (29/12/2026, pedido do usuário)
+
+- Janela do ativo › Curvas: a bolinha ao lado de cada curva (MM20/50/200, EMA20/50, VWAP, Bollinger, IFR 14, linha do preço) abre a paleta (12 cores, cor livre, voltar ao padrão); na comparação, a bolinha da etiqueta de cada ativo (cor por ticker, chave `s:TICKER`). `prefs.apCol`, nuvem com as prefs.
+- `assets/curve-colors.js`: curva nova = chave em `KEY` + cor em `defaultColor`; no gráfico use `colOf(chave)`, nunca cor fixa. O IFR do Raio X segue o IFR 14 (`--cv-rsi`). Pré/pós seguem azul/violeta; P&L, Performance, Rotação e Juros não têm escolha de cor.
+- `node scripts/build.mjs` reescreve o `index.html` local: depois de rodar, `git checkout index.html` + `npm run preload`.

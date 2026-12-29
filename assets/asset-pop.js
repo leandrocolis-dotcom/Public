@@ -14,6 +14,7 @@ import { INDICATORS, TOOLS, addDrawing, bollinger, drawingsFor, indOn, rsi, rsiL
 import { ema } from "./ta.js";
 import { it, nameTip } from "./info-tips.js";
 import { CMP_COLORS, CMP_MAX, addCmp, buildCompare, cmpList, commonStart, rebaseAt, withCmp } from "./compare.js"; // prettier-ignore
+import { applyCurveVars, colorBtn, curveColor, paletteHtml, pickedColor, withColor } from "./curve-colors.js"; // prettier-ignore
 import { mkt } from "./market.js";
 import { fetchQuotes, hubQuote, overlayNight, want } from "./quote-hub.js";
 import { meanOrNull as mean } from "./num-util.js";
@@ -186,7 +187,7 @@ export function assetPanelHtml(sym, local, fb = null, head = "") {
   const on = indOn(state.prefs);
   const inds = INDICATORS.map(
     ([k, l]) =>
-      `<button class="ap-ind" data-ap-ind="${k}" aria-pressed="${!!on[k]}"><i class="ap-dot ${k}"></i>${l}</button>`,
+      `<span class="ap-indw"><button class="ap-ind" data-ap-ind="${k}" aria-pressed="${!!on[k]}">${l}</button>${colorBtn(k, l, colOf(k))}</span>`,
   ).join("");
   const tools = TOOLS.map(
     ([k, l, t]) =>
@@ -212,8 +213,8 @@ export function assetPanelHtml(sym, local, fb = null, head = "") {
     <div class="ap-bar"><div class="ap-ctl">
       <div class="ap-ta"><button type="button" class="ap-ctl-btn" data-ap-tamenu="curves" aria-expanded="false" aria-haspopup="true">${CANDLE_SVG}<span>Curvas</span> ▾</button>
         <div class="ap-ta-menu" data-menu="curves" hidden>
-          <div class="ap-ta-h">Preço</div><div class="ap-inds" role="radiogroup" aria-label="Tipo do gráfico de preço"><button class="ap-ind" data-ap-ptype="line" aria-pressed="${!candleOn()}">Linha</button><button class="ap-ind" data-ap-ptype="candle" aria-pressed="${candleOn()}">Velas</button></div>
-          <div class="ap-ta-h">Curvas (toque para mostrar ou esconder)</div><div class="ap-inds" role="group" aria-label="Curvas">${inds}</div>
+          <div class="ap-ta-h">Preço</div><div class="ap-inds" role="radiogroup" aria-label="Tipo do gráfico de preço"><span class="ap-indw"><button class="ap-ind" data-ap-ptype="line" aria-pressed="${!candleOn()}">Linha</button>${colorBtn("price", "Linha do preço", priceDot())}</span><button class="ap-ind" data-ap-ptype="candle" aria-pressed="${candleOn()}">Velas</button></div>
+          <div class="ap-ta-h">Curvas (nome mostra ou esconde; bolinha troca a cor)</div><div class="ap-inds" role="group" aria-label="Curvas">${inds}</div><div class="cv-pal" data-cv-pal="curves" hidden></div>
         </div></div>
       <div class="ap-ta"><button type="button" class="ap-ctl-btn" data-ap-tamenu="tools" aria-expanded="false" aria-haspopup="true">${GLYPH.t}<span>Ferramentas</span> ▾</button>
         <div class="ap-ta-menu" data-menu="tools" hidden>
@@ -222,7 +223,7 @@ export function assetPanelHtml(sym, local, fb = null, head = "") {
       <button type="button" class="ap-ctl-btn" data-ap-cmp-tg aria-expanded="${cmpOpen}" title="Comparar com até ${CMP_MAX} ativos (todos partem do mesmo ponto da janela)">＋<span>Comparar</span></button>
       ${rxButton(sym)}
     </div><span class="ap-legend" id="apLegend"></span></div>
-    <div class="ap-cmp" id="apCmpBox"${cmpOpen || cmpList(state.prefs, sym).length ? "" : " hidden"}><div class="ap-cmp-chips" id="apCmpChips">${cmpChipsHtml(sym)}</div>
+    <div class="ap-cmp" id="apCmpBox"${cmpOpen || cmpList(state.prefs, sym).length ? "" : " hidden"}><div class="ap-cmp-chips" id="apCmpChips">${cmpChipsHtml(sym)}</div><div class="cv-pal" data-cv-pal="cmp" hidden></div>
       <form class="ap-cmp-form" data-ap-cmp-form${cmpOpen ? "" : " hidden"}><input name="t" type="text" placeholder="Tickers: QQQ, SMH, NVDA" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Tickers para comparar"><button type="submit" class="btn">Adicionar</button><small class="muted" data-ap-cmp-msg>até ${CMP_MAX} · todos partem do 1º ponto da janela</small></form></div>
     <div class="ap-wins" role="group" aria-label="Janela e rentabilidade">${wins}</div>
     <div class="ap-sess" id="apSess" role="group" aria-label="Sessão e zoom" hidden></div>
@@ -505,6 +506,8 @@ const EXT_COLOR = (k) =>
   k === "pre" ? pal().info : k === "post" || k === "night" ? pal().violet : undefined;
 
 const TOUCH = "#8c9bff"; // periwinkle: a mão (desenhos do usuário), como no pêndulo
+/** Cor da curva: a escolhida pelo usuário (prefs.apCol) ou a padrão do tema. */
+const colOf = (k) => curveColor(state.prefs, k);
 
 /** Plugin de análise técnica do gráfico aberto (mira, régua lateral, desenhos). */
 function taFor(sym, mode, labels, close, ref, d) {
@@ -933,9 +936,9 @@ function paintRsi(
     drawerChart("apRsi", {
       type: "line",
       data: { labels, datasets: [
-      { label: "IFR 14", data: r, borderColor: TOUCH, borderWidth: 1.3, pointRadius: 0 },
+      { label: "IFR 14", data: r, borderColor: colOf("rsi"), borderWidth: 1.3, pointRadius: 0 },
       // barra em formação + agora: IFR com o último preço, provisório até a barra fechar (tracejado)
-      { label: "IFR 14 (provisório)", data: r.prov ?? r.map(() => null), borderColor: TOUCH, borderWidth: 1.3, borderDash: [3, 3], pointRadius: 0 },
+      { label: "IFR 14 (provisório)", data: r.prov ?? r.map(() => null), borderColor: colOf("rsi"), borderWidth: 1.3, borderDash: [3, 3], pointRadius: 0 },
       { label: "70", data: r.map(() => 70), borderColor: p.sell, borderWidth: 1, borderDash: [3, 4], pointRadius: 0 },
       { label: "50", data: r.map(() => 50), borderColor: p.text3, borderWidth: 1, borderDash: [3, 4], pointRadius: 0 },
       { label: "30", data: r.map(() => 30), borderColor: p.buy, borderWidth: 1, borderDash: [3, 4], pointRadius: 0 },
@@ -1383,7 +1386,9 @@ function drawIntra(sym, j, win) {
     };
   }
   const z = zoomFor(win, n);
-  const base = (i) => EXT_COLOR(v.sess[i]) ?? (up ? pal().buy : pal().sell);
+  // linha do preço: a cor escolhida ou verde/vermelho pela variação; pré e pós seguem em azul e violeta
+  const lineCol = pickedColor(state.prefs, "price") ?? (up ? pal().buy : pal().sell);
+  const base = (i) => EXT_COLOR(v.sess[i]) ?? lineCol;
   const ys = k ? [k.h, k.l] : [v.close];
   const d = s.close.at(-1) < 10 ? 4 : 2;
   const cs = k ? candleSets(sym, k) : null;
@@ -1394,7 +1399,7 @@ function drawIntra(sym, j, win) {
     drawerChart("apChart", {
       type: "line",
       data: { labels: v.labels, datasets: [
-      cs ? cs.main : { label: sym, data: v.close, borderColor: up ? pal().buy : pal().sell, borderWidth: 1.6, pointRadius: 0,
+      cs ? cs.main : { label: sym, data: v.close, borderColor: lineCol, borderWidth: 1.6, pointRadius: 0,
         // pré-mercado em azul, pós-mercado em violeta (tracejados); pregão regular na cor da variação
         segment: v.sess ? { borderColor: (x) => (pick() && !pick().includes(nightToPost(v.sess[x.p1DataIndex])) ? fade(base(x.p1DataIndex)) : EXT_COLOR(v.sess[x.p1DataIndex])), borderDash: (x) => (v.sess[x.p1DataIndex] !== "reg" ? [3, 2] : undefined) } : undefined },
       { label: refLabel(win), data: v.close.map(() => s.ref), borderColor: pal().text, borderWidth: 1, borderDash: [4, 4], pointRadius: 0 },
@@ -1455,10 +1460,11 @@ function drawIntra(sym, j, win) {
 function bandSets(c, from, cut = (a) => a.slice(from)) {
   if (!indOn(state.prefs).bb) return [];
   const b = bollinger(c);
-  const col = pal().text2;
+  const col = colOf("bb");
+  const ln = `${col}${pickedColor(state.prefs, "bb") ? "dd" : "88"}`; // cor escolhida: linha cheia, igual à bolinha
   return [
-    { label: "Bollinger sup.", data: cut(b.up), borderColor: `${col}88`, borderWidth: 1, borderDash: [4, 4], pointRadius: 0 },
-    { label: "Bollinger inf.", data: cut(b.dn), borderColor: `${col}88`, borderWidth: 1, borderDash: [4, 4], pointRadius: 0, fill: "-1", backgroundColor: `${col}14` },
+    { label: "Bollinger sup.", data: cut(b.up), borderColor: ln, borderWidth: 1, borderDash: [4, 4], pointRadius: 0 },
+    { label: "Bollinger inf.", data: cut(b.dn), borderColor: ln, borderWidth: 1, borderDash: [4, 4], pointRadius: 0, fill: "-1", backgroundColor: `${col}14` },
   ]; // prettier-ignore
 }
 
@@ -1467,18 +1473,18 @@ function bandSets(c, from, cut = (a) => a.slice(from)) {
  * diário, nos fechamentos diários lidos no fechamento de cada vela semanal/mensal (`cut`), como as MMs.
  * Semente = média simples das n primeiras, alfa = 2/(n+1) (`ema` de ta.js, a mesma do MACD).
  */
-const EMAS = [["ema20", 20, "#ec4899"], ["ema50", 50, "#06b6d4"]]; // prettier-ignore
+const EMAS = () => [["ema20", 20, colOf("ema20")], ["ema50", 50, colOf("ema50")]]; // prettier-ignore
 function emaSets(c, cut = (a) => a) {
   const on = indOn(state.prefs);
-  return EMAS.filter(([k]) => on[k]).map(([, n, color]) => ({ label: `EMA${n}`, data: cut(ema(c, n)), borderColor: color, borderWidth: 1.2, pointRadius: 0 })); // prettier-ignore
+  return EMAS().filter(([k]) => on[k]).map(([, n, color]) => ({ label: `EMA${n}`, data: cut(ema(c, n)), borderColor: color, borderWidth: 1.2, pointRadius: 0 })); // prettier-ignore
 }
 const emaLegend = (tf = null) =>
-  EMAS.filter(([k]) => indOn(state.prefs)[k]).map(([, n, color]) => [`EMA${n}${tf ? ` (${tf})` : ""}`, color]); // prettier-ignore
+  EMAS().filter(([k]) => indOn(state.prefs)[k]).map(([, n, color]) => [`EMA${n}${tf ? ` (${tf})` : ""}`, color]); // prettier-ignore
 const emaNote = (tf) =>
   emaLegend().length || maLegend().length ? ` · médias nas velas/barras de ${tf}` : "";
 
 // MM20/50/200 também no intraday (19/12/2026: toda opção do menu Análise técnica aparece/some em qualquer janela)
-const MAS = () => [["ma20", 20, TOUCH], ["ma50", 50, pal().info], ["ma200", 200, pal().wait]]; // prettier-ignore
+const MAS = () => [["ma20", 20, colOf("ma20")], ["ma50", 50, colOf("ma50")], ["ma200", 200, colOf("ma200")]]; // prettier-ignore
 function maSets(c) {
   const on = indOn(state.prefs);
   return MAS().filter(([k]) => on[k]).map(([, n, color]) => ({ label: `MM${n}`, data: smaOf(c, n), borderColor: color, borderWidth: 1.1, pointRadius: 0 })); // prettier-ignore
@@ -1491,7 +1497,6 @@ const maLegend = (tf = null) =>
  * vivo repete a última. Reinicia a cada dia de NY (pré + pregão + pós). Sem volume na fonte (índice, futuro
  * estimado): não desenha.
  */
-const VWAP_COLOR = "#f97316";
 function vwapOf(j, s) {
   const b = j?.bars;
   if (!indOn(state.prefs).vwap || !b?.v || !s?.t?.length) return null;
@@ -1506,10 +1511,10 @@ function vwapOf(j, s) {
 }
 function vwapSets(j, s, cut) {
   const vw = vwapOf(j, s);
-  return vw ? [{ label: "VWAP", data: cut(vw), borderColor: VWAP_COLOR, borderWidth: 1.3, borderDash: [6, 3], pointRadius: 0 }] : []; // prettier-ignore
+  return vw ? [{ label: "VWAP", data: cut(vw), borderColor: colOf("vwap"), borderWidth: 1.3, borderDash: [6, 3], pointRadius: 0 }] : []; // prettier-ignore
 }
 const vwapLegend = (j, s) =>
-  vwapOf(j, s) ? [["VWAP (do dia)", VWAP_COLOR, null, null, true]] : [];
+  vwapOf(j, s) ? [["VWAP (do dia)", colOf("vwap"), null, null, true]] : [];
 const vwapNote = (j, s) =>
   !indOn(state.prefs).vwap ? "" : vwapOf(j, s) ? " · VWAP do dia (pré + pregão + pós), reinicia a cada dia" : " · VWAP indisponível (fonte sem volume)"; // prettier-ignore
 
@@ -1527,7 +1532,8 @@ export function withLatestDay(data, q) {
 let cmpOpen = false; // campo de tickers aberto
 let cmpLast = null; // { ATIVO: % no último ponto visível } para as etiquetas
 
-const cmpColor = (list, s) => CMP_COLORS[list.indexOf(s)] ?? CMP_COLORS[0];
+const cmpColor = (list, s) =>
+  pickedColor(state.prefs, `s:${s}`) ?? CMP_COLORS[list.indexOf(s)] ?? CMP_COLORS[0];
 
 /** Etiquetas: ativo aberto + cada comparado (cor, ticker, nome no "i", % desde a base, ×). */
 function cmpChipsHtml(sym, info = cmpLast, missing = []) {
@@ -1539,10 +1545,10 @@ function cmpChipsHtml(sym, info = cmpLast, missing = []) {
     return Number.isFinite(v) ? `<em class="${v > 0 ? "pos" : v < 0 ? "neg" : ""}">${pct(v / 100, 2)}</em>` : `<em class="muted">–</em>`; // prettier-ignore
   };
   const chip = (s, color, del) =>
-    `<span class="ap-cmp-chip"><i style="background:${color}"></i><b>${esc(s)}</b>${nameTip(quoteOf(s)?.n)}${val(s)}${del ? `<button type="button" data-ap-cmp-del="${esc(s)}" aria-label="Tirar ${esc(s)} da comparação" title="Tirar da comparação">×</button>` : ""}</span>`; // prettier-ignore
+    `<span class="ap-cmp-chip">${colorBtn(del ? `s:${s}` : "price", del ? s : `${s} (linha do preço)`, color)}<b>${esc(s)}</b>${nameTip(quoteOf(s)?.n)}${val(s)}${del ? `<button type="button" data-ap-cmp-del="${esc(s)}" aria-label="Tirar ${esc(s)} da comparação" title="Tirar da comparação">×</button>` : ""}</span>`; // prettier-ignore
   const clear = `<button type="button" class="ap-cmp-clear" data-ap-cmp-clear title="Tirar todos os ativos da comparação">Limpar tudo</button>`; // prettier-ignore
   return (
-    chip(sym, pal().text, false) +
+    chip(sym, colOf("price"), false) +
     list.map((s) => chip(s, cmpColor(list, s), true)).join("") +
     clear
   );
@@ -1556,7 +1562,68 @@ function paintCmpBar(sym, missing = []) {
   if (ch) ch.innerHTML = cmpChipsHtml(sym, cmpLast, missing);
   const f = box.querySelector("[data-ap-cmp-form]");
   if (f) f.hidden = !cmpOpen;
+  // paleta aberta de um ativo que saiu da comparação: fecha
+  const ph = box.querySelector("[data-cv-pal]");
+  if (ph && !ph.hidden && ![...(ch?.querySelectorAll("[data-cv]") ?? [])].some((x) => x.dataset.cv === ph.dataset.key)) ph.hidden = true; // prettier-ignore
   document.querySelector("#drawerBody [data-ap-cmp-tg]")?.setAttribute("aria-expanded", String(cmpOpen)); // prettier-ignore
+}
+
+// ---------- cor das curvas (paleta aberta pela bolinha; curve-colors.js) ----------
+
+/** Bolinha da linha do preço no menu: sem escolha, metade verde e metade vermelha (cor automática pela variação). */
+const priceDot = () =>
+  pickedColor(state.prefs, "price") ?? "linear-gradient(90deg, var(--buy) 50%, var(--sell) 50%)";
+
+/** Abre/fecha a paleta da curva tocada, no menu Curvas ou embaixo das etiquetas da comparação. */
+function togglePalette(btn) {
+  const host = btn.closest(".ap-ta-menu, .ap-cmp")?.querySelector("[data-cv-pal]");
+  if (!host) return;
+  const key = btn.dataset.cv;
+  if (!host.hidden && host.dataset.key === key) {
+    host.hidden = true;
+    return;
+  }
+  const color = drawnColor(key);
+  host.dataset.key = key;
+  host.innerHTML = paletteHtml(key, btn.dataset.cvL, pickedColor(state.prefs, key), color, document.documentElement.dataset.mode === "light"); // prettier-ignore
+  host.hidden = false;
+  host.scrollIntoView?.({ block: "nearest" });
+}
+
+/** Fecha as paletas abertas (menos `keep`); devolve se fechou alguma. */
+function closePalettes(keep) {
+  let n = 0;
+  for (const h of document.querySelectorAll("#drawerBody [data-cv-pal]:not([hidden])"))
+    if (h !== keep) {
+      h.hidden = true;
+      n++;
+    }
+  return n > 0;
+}
+
+/** Cor com que a curva aparece agora (na comparação, a da posição se o ticker não tem cor própria). */
+const drawnColor = (key) =>
+  key.startsWith("s:") ? cmpColor(cmpList(state.prefs, current?.sym), key.slice(2)) : colOf(key);
+
+/** Grava a cor (null = padrão) e redesenha. Só mexe em atributos: a paleta e o seletor do sistema seguem abertos. */
+function setCurveColor(key, color) {
+  state.prefs.apCol = withColor(state.prefs, key, color);
+  savePrefs();
+  applyCurveVars(state.prefs);
+  const picked = pickedColor(state.prefs, key);
+  const now = drawnColor(key);
+  for (const b of document.querySelectorAll("#drawerBody [data-cv]"))
+    if (b.dataset.cv === key)
+      b.firstElementChild.style.background =
+        key === "price" && b.closest(".ap-ta-menu") ? priceDot() : now;
+  for (const h of document.querySelectorAll("#drawerBody [data-cv-pal]")) {
+    if (h.dataset.key !== key) continue;
+    h.querySelectorAll("[data-cv-set]").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.cvSet === picked))); // prettier-ignore
+    h.querySelector("[data-cv-reset]").disabled = !picked;
+    const free = h.querySelector("[data-cv-free]");
+    if (free.value !== now) free.value = now;
+  }
+  current?.go?.(current.win);
 }
 
 /** Série crua (t, c) das barras + preço ao vivo no fim, se mais novo que a última barra. */
@@ -1630,7 +1697,7 @@ function drawCompare(sym, win, labels, main, others) {
       data: {
         labels,
         datasets: [
-          ...cmp.syms.map((s, i) => ({ label: s, data: pctv[i], borderColor: i ? cmpColor(list, s) : p.text, borderWidth: i ? 1.4 : 1.8, pointRadius: 0 })), // prettier-ignore
+          ...cmp.syms.map((s, i) => ({ label: s, data: pctv[i], borderColor: i ? cmpColor(list, s) : colOf("price"), borderWidth: i ? 1.4 : 1.8, pointRadius: 0 })), // prettier-ignore
           { label: "0%", data: labels.map(() => 0), borderColor: p.text3, borderWidth: 1, borderDash: [4, 4], pointRadius: 0 }, // prettier-ignore
         ],
       },
@@ -1713,9 +1780,9 @@ function draw(sym, raw, win, extra) {
   const on = indOn(state.prefs);
   const p = pal();
   const MA = [
-    ["ma20", 20, TOUCH],
-    ["ma50", 50, p.info],
-    ["ma200", 200, p.wait],
+    ["ma20", 20, colOf("ma20")],
+    ["ma50", 50, colOf("ma50")],
+    ["ma200", 200, colOf("ma200")],
   ].map(([k, len, color]) => ({ k, len, color, s: smaOf(c, len).slice(from) }));
   const labels = data.dates.slice(from);
   const close = c.slice(from);
@@ -1725,7 +1792,7 @@ function draw(sym, raw, win, extra) {
     drawerChart("apChart", {
       type: "line",
       data: { labels, datasets: [
-      { label: sym, data: close, borderColor: p.text, borderWidth: 1.6, pointRadius: 0 },
+      { label: sym, data: close, borderColor: colOf("price"), borderWidth: 1.6, pointRadius: 0 },
       ...MA.filter((m) => on[m.k]).map((m) => ({ label: `MM${m.len}`, data: m.s, borderColor: m.color, borderWidth: 1.1, pointRadius: 0 })),
       ...bandSets(c, from),
       ...emaSets(c, (a) => a.slice(from)),
@@ -1752,8 +1819,8 @@ function draw(sym, raw, win, extra) {
   const ma50 = MA[1].s.at(-1);
   const ma200 = MA[2].s.at(-1);
   paintLegend([
-    ...(on.ma50 ? [["MM50", p.info, "ma50", { sym, price, ma50, ma200 }]] : []),
-    ...(on.ma200 ? [["MM200", p.wait, "ma200", { sym, price, ma50, ma200 }]] : []),
+    ...(on.ma50 ? [["MM50", colOf("ma50"), "ma50", { sym, price, ma50, ma200 }]] : []),
+    ...(on.ma200 ? [["MM200", colOf("ma200"), "ma200", { sym, price, ma50, ma200 }]] : []),
     ...emaLegend(),
     ...(extra?.avg ? [["Preço médio", p.sell, null, null, true]] : []),
   ]);
@@ -1770,9 +1837,9 @@ function drawDayCandles(sym, k, win, n, extra) {
   const p = pal();
   const c = k.dc.c;
   const MA = [
-    ["ma20", 20, TOUCH],
-    ["ma50", 50, p.info],
-    ["ma200", 200, p.wait],
+    ["ma20", 20, colOf("ma20")],
+    ["ma50", 50, colOf("ma50")],
+    ["ma200", 200, colOf("ma200")],
   ].map(([key, len, color]) => ({ k: key, len, color, s: k.at(smaOf(c, len)) }));
   const d = k.c.at(-1) < 10 ? 4 : 2;
   const cs = candleSets(sym, k);
@@ -1814,8 +1881,8 @@ function drawDayCandles(sym, k, win, n, extra) {
   const ma50 = smaOf(c, 50).at(-1);
   const ma200 = smaOf(c, 200).at(-1);
   paintLegend([
-    ...(on.ma50 ? [["MM50", p.info, "ma50", { sym, price, ma50, ma200 }]] : []),
-    ...(on.ma200 ? [["MM200", p.wait, "ma200", { sym, price, ma50, ma200 }]] : []),
+    ...(on.ma50 ? [["MM50", colOf("ma50"), "ma50", { sym, price, ma50, ma200 }]] : []),
+    ...(on.ma200 ? [["MM200", colOf("ma200"), "ma200", { sym, price, ma50, ma200 }]] : []),
     ...emaLegend(),
     ...(extra?.avg ? [["Preço médio", p.sell, null, null, true]] : []),
   ]);
@@ -1966,6 +2033,7 @@ export function mountAssetPanel(sym, local, extra = {}) {
         const menu = menuBtn.parentElement?.querySelector(".ap-ta-menu");
         if (menu) {
           closeMenus(menu);
+          closePalettes(null);
           menu.hidden = !menu.hidden;
           menuBtn.setAttribute("aria-expanded", String(!menu.hidden));
           return;
@@ -1974,6 +2042,16 @@ export function mountAssetPanel(sym, local, extra = {}) {
       // fora do menu (ou escolheu uma ferramenta de desenho): fecha
       const inMenu = e.target.closest(".ap-ta");
       if (!inMenu || e.target.closest("[data-ap-tool]")) closeMenus(null);
+      closePalettes(e.target.closest("[data-cv-pal]") ?? (e.target.closest("[data-cv]") && e.target.closest(".ap-ta-menu, .ap-cmp")?.querySelector("[data-cv-pal]"))); // prettier-ignore
+      const cv = e.target.closest("#drawerBody [data-cv]");
+      if (cv) return togglePalette(cv);
+      const cvHost = e.target.closest("#drawerBody [data-cv-pal]");
+      if (cvHost) {
+        const set = e.target.closest("[data-cv-set]");
+        if (set) setCurveColor(cvHost.dataset.key, set.dataset.cvSet);
+        else if (e.target.closest("[data-cv-reset]")) setCurveColor(cvHost.dataset.key, null);
+        return;
+      }
       const pt = e.target.closest("[data-ap-ptype]");
       if (pt) {
         const want = pt.dataset.apPtype === "candle";
@@ -2062,6 +2140,16 @@ export function mountAssetPanel(sym, local, extra = {}) {
         current?.go?.(current.win);
       }
     });
+    // cor livre: o seletor do sistema dispara a cada movimento; grava 150 ms depois do último
+    let cvT = null;
+    document.addEventListener("input", (e) => {
+      const free = e.target.closest?.("#drawerBody [data-cv-free]");
+      if (!free) return;
+      const key = free.closest("[data-cv-pal]").dataset.key;
+      const v = free.value;
+      clearTimeout(cvT);
+      cvT = setTimeout(() => setCurveColor(key, v), 150);
+    });
     document.addEventListener("submit", (e) => {
       const f = e.target.closest?.("[data-ap-cmp-form]");
       if (!f || !current?.sym) return;
@@ -2095,6 +2183,8 @@ export function mountAssetPanel(sym, local, extra = {}) {
           e.stopImmediatePropagation();
           return;
         }
+        // Esc com a paleta da comparação aberta fecha só a paleta
+        if (e.key === "Escape" && closePalettes(null)) return e.stopImmediatePropagation();
         if (e.key !== "Escape" || !ta.plugin || ta.tool === "cross") return;
         // Esc com ferramenta ativa: cancela o desenho e volta à mira (não fecha a janela)
         ta.plugin.reset();

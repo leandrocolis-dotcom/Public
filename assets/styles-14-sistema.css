@@ -797,7 +797,7 @@ body {
 }
 .rx-rsi {
   fill: none;
-  stroke: var(--accent, var(--text));
+  stroke: var(--cv-rsi, var(--accent, var(--text)));
   stroke-width: 1.6;
 }
 .rx-rsi.p {
@@ -1387,17 +1387,11 @@ body {
   gap: 6px;
   min-height: 32px;
   max-width: 100%;
-  padding: 0 4px 0 10px;
+  padding: 0 4px;
   border: 1px solid var(--line);
   border-radius: 999px;
   font-size: 13px;
   white-space: nowrap;
-}
-.ap-cmp-chip > i {
-  flex: none;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
 }
 .ap-cmp-chip em {
   font-style: normal;
@@ -1409,7 +1403,7 @@ body {
 .ap-cmp-chip em.neg {
   color: var(--sell, #f85149);
 }
-.ap-cmp-chip button {
+.ap-cmp-chip [data-ap-cmp-del] {
   position: relative;
   width: 28px;
   height: 28px;
@@ -1423,16 +1417,16 @@ body {
   line-height: 1;
   cursor: pointer;
 }
-.ap-cmp-chip button:hover {
+.ap-cmp-chip [data-ap-cmp-del]:hover {
   color: var(--sell, #f85149);
   border-color: currentColor;
 }
-.ap-cmp-chip button::after {
+.ap-cmp-chip [data-ap-cmp-del]::after {
   content: "";
   position: absolute;
   inset: -6px;
 }
-.ap-cmp-chip button:hover {
+.ap-cmp-chip [data-ap-cmp-del]:hover {
   color: var(--text);
 }
 .ap-cmp-chip:first-child {
@@ -1913,4 +1907,112 @@ html[data-theme] #view .mt-strip {
 .rx-hov:focus-visible {
   background: var(--surface-2, var(--surface));
   color: var(--text);
+}
+
+/* Cor de cada curva dos gráficos (assets/curve-colors.js): bolinha ao lado do nome abre a paleta */
+.ap-indw {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.ap-indw .ap-ind {
+  border: 0;
+}
+.cv-btn,
+.cv-sw {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  cursor: pointer;
+}
+/* em velas não há linha do preço para colorir */
+.ap-ind[data-ap-ptype][aria-pressed="false"] + .cv-btn {
+  display: none;
+}
+.cv-btn i,
+.cv-sw i {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--line-2);
+}
+.cv-sw i {
+  width: 22px;
+  height: 22px;
+}
+.cv-btn:hover,
+.cv-sw:hover {
+  background: var(--surface-2);
+}
+.cv-sw[aria-pressed="true"] i {
+  box-shadow:
+    0 0 0 2px var(--surface),
+    0 0 0 4px var(--text);
+}
+.cv-pal {
+  margin-bottom: 10px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  max-width: 340px;
+}
+.cv-pal[hidden] {
+  display: none;
+}
+.cv-pal-h {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 8px;
+  font-size: 13px;
+}
+.cv-reset {
+  min-height: 32px;
+  padding: 0 8px;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+}
+.cv-reset:disabled {
+  color: var(--text-3);
+  cursor: default;
+}
+.cv-sws {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  justify-items: center;
+  gap: 4px;
+  margin: 4px 0;
+}
+.cv-free {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.cv-free input {
+  width: 48px;
+  height: 32px;
+  padding: 2px;
+  cursor: pointer;
+}
+@media (pointer: coarse) {
+  .cv-btn,
+  .cv-sw,
+  .cv-reset {
+    min-width: 40px;
+    min-height: 40px;
+  }
 }
