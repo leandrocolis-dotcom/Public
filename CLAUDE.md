@@ -199,3 +199,9 @@
 - Janela do ativo › Curvas: a bolinha ao lado de cada curva (MM20/50/200, EMA20/50, VWAP, Bollinger, IFR 14, linha do preço) abre a paleta (12 cores, cor livre, voltar ao padrão); na comparação, a bolinha da etiqueta de cada ativo (cor por ticker, chave `s:TICKER`). `prefs.apCol`, nuvem com as prefs.
 - `assets/curve-colors.js`: curva nova = chave em `KEY` + cor em `defaultColor`; no gráfico use `colOf(chave)`, nunca cor fixa. O IFR do Raio X segue o IFR 14 (`--cv-rsi`). Pré/pós seguem azul/violeta; P&L, Performance, Rotação e Juros não têm escolha de cor.
 - `node scripts/build.mjs` reescreve o `index.html` local: depois de rodar, `git checkout index.html` + `npm run preload`.
+
+## Marca do cruzamento EMA20 × EMA50 no gráfico (29/12/2026, pedido do usuário, como no Investing)
+
+- `assets/ema-cross.js` (puro + plugin `emaCross`), ligado em `assets/asset-pop.js` (`emaX`, `emaXPlug`, `emaXNote`): "＋" na interseção das curvas MOSTRADAS e seta ▲ (virou alta) ou ▼ (virou baixa), em todas as janelas, linha e velas, só com as duas EMAs ligadas. Balão na barra que confirma; `ch.$crosses` = o que foi desenhado.
+- Só barra fechada: a aberta, a ao vivo e a estimada pelo futuro não marcam (mesmos `intraSkip`/`todaySkip`/`periodSkip` do IFR). Todo cruzamento visível fica com "＋"; setas a menos de 12 px, só a mais recente; perto da borda a seta passa para o outro lado.
+- Descrição, não sinal: sem aviso, nota nem peso em `decide`. Teste `tests/ema-cross.test.js`.

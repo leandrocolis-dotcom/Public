@@ -12,6 +12,7 @@ import { savePrefs, state } from "./state.js";
 import { bindChartFull } from "./chart-full.js";
 import { INDICATORS, TOOLS, addDrawing, bollinger, drawingsFor, indOn, rsi, rsiLine, shortLab, smaOf, taPlugin, vwapDay } from "./chart-ta.js"; // prettier-ignore
 import { ema } from "./ta.js";
+import { crossPlugin, crossText, emaCrosses } from "./ema-cross.js";
 import { it, nameTip } from "./info-tips.js";
 import { CMP_COLORS, CMP_MAX, addCmp, buildCompare, cmpList, commonStart, rebaseAt, withCmp } from "./compare.js"; // prettier-ignore
 import { applyCurveVars, colorBtn, curveColor, paletteHtml, pickedColor, withColor } from "./curve-colors.js"; // prettier-ignore
@@ -968,7 +969,7 @@ const xTicks = {
   },
 };
 // a dica de valores some enquanto uma ferramenta de desenho está ativa (não cobre o que se desenha)
-const tipOpt = () => ({ enabled: ta.tool === "cross" });
+const tipOpt = (xs = []) => ({ enabled: ta.tool === "cross", callbacks: { afterBody: (it) => crossText(xs, it?.[0]?.dataIndex) } }); // prettier-ignore
 
 // régua de preço: 64 px no computador; no celular 50 px e fonte 10, para o gráfico ir até a borda (GRAFICO-CHEIO.md)
 const narrow = () =>
@@ -1292,12 +1293,13 @@ function candleSets(sym, k) {
 }
 
 /** Balão das velas: abertura/máxima/mínima/fechamento na 1ª linha; as outras linhas como antes. */
-function candleTipOpt(k, d, tf = null) {
+function candleTipOpt(k, d, tf = null, xs = []) {
   const per = tf === "w" ? "Semana de" : tf === "m" ? "Mês de" : null;
   return {
     ...tipOpt(),
     filter: (it) => !String(it.dataset?.label ?? "").startsWith("_"),
     callbacks: {
+      ...tipOpt(xs).callbacks,
       ...(per ? { title: (items) => `${per} ${shortLab(items?.[0]?.label)}` } : {}),
       label: (it) => {
         if (it.datasetIndex !== 0) return `${it.dataset.label}: ${num(it.parsed?.y, d)}`;
@@ -1395,6 +1397,11 @@ function drawIntra(sym, j, win) {
   const plug = taFor(sym, kv && kv.span !== kv.step ? `${win}@${kv.span / 60}m` : win, v.labels, v.close, s.ref, d); // prettier-ignore
   ta.ctx.veil = !k;
   xOff = !!k;
+  const span = kv ? kv.span : ONE_MIN(win) ? 60 : 300;
+  const rv = { t: kv ? kv.t : s.t, close: v.close };
+  // barra aberta, ao vivo ou estimada pelo futuro não marca cruzamento (a mesma regra das marcas do IFR)
+  const est0 = full.bars?.e?.some(Boolean) ? localRsi(full, rv, span, { raw: !kv })?.est : null;
+  const xs = emaX(v.close, undefined, intraSkip(j, s, kv, win).map((x, i) => x || !!est0?.[i])); // prettier-ignore
   const ch = touchTip(
     drawerChart("apChart", {
       type: "line",
@@ -1412,19 +1419,21 @@ function drawIntra(sym, j, win) {
       plugins: [
         ...(k ? [candlePlugin(() => ({ ...k, fade: (i) => !!pick() && !pick().includes(nightToPost(k.s[i])) }), candleColors)] : []), // prettier-ignore
         plug,
+        emaXPlug(xs),
       ],
       options: {
         interaction: { mode: "index", intersect: false },
         layout: { padding: { top: padTop() } },
-        plugins: { legend: { display: false }, tooltip: k ? candleTipOpt(k, d) : tipOpt() },
+        plugins: {
+          legend: { display: false },
+          tooltip: k ? candleTipOpt(k, d, null, xs) : tipOpt(xs),
+        },
         scales: zoomScales(z, ys),
       },
     }),
   );
   if (ch) ch.$ySeries = ys;
   // IFR no tempo das velas/barras mostradas: motor único a partir de 5 min; 1 min e barras estimadas na série do gráfico
-  const span = kv ? kv.span : ONE_MIN(win) ? 60 : 300;
-  const rv = { t: kv ? kv.t : s.t, close: v.close };
   current.tf = spanTf(span);
   rsiRepaint = () => {
     const loc = localRsi(full, rv, span, { raw: !kv });
@@ -1452,7 +1461,7 @@ function drawIntra(sym, j, win) {
     const open = state.live?.market_state === "REGULAR";
     const bars = !k && kv ? `Linha nos fechamentos de ${kv.span / 60} min${kv.span === kv.step ? "" : ` (barras de ${kv.step / 60} min agrupadas)`}` : k ? `Velas de ${k.span / 60} min${k.span !== k.step ? ` (barras de ${k.step / 60} min agrupadas${FIXED_SPAN[win] && k.span === FIXED_SPAN[win] ? "" : " para caber na tela"}; Bollinger de ${k.step / 60} min no fechamento de cada vela)` : ""}` : `Barras de ${ONE_MIN(win) ? "1 min" : "5 min"}${HOURS[win] ? ` · últimas ${HOURS[win]} h` : ""}`; // prettier-ignore
     const ext = s.sess?.some((x) => x !== "reg") ? (k ? " · pré e pós-mercado mais claros" : ` · pré-mercado em azul, pós em violeta (tracejado)`) + (INTRA[win] === 1 ? ", desde o pós da véspera" : "") + (j.est ? ` · fora do pregão o índice é estimado pelo futuro (${j.est})` : "") + (j.nightEst ? ` · noite (20h–4h) pelos negócios noturnos vistos pelo app${j.nightFut ? `, caminho entre eles estimado pelo futuro (${j.nightFut})` : ""}` : "") : ""; // prettier-ignore
-    note.textContent = `${bars}${ext}${win === "5D" || FIXED_SPAN[win] ? ` (${s.days} pregões)` : ""}${indOn(state.prefs).rsi ? ` · IFR 14 de ${spanTf(span)}` : ""}${emaNote(emaTf)}${vwapNote(full, s)}${s.live ? " + preço ao vivo" : ""}${k?.prov?.at(-1) ? " · última vela em formação (vazada)" : ""}${open ? (ONE_MIN(win) ? " · atualiza a cada 15 s" : " · atualiza a cada minuto") : ""}. Horário da bolsa.`; // prettier-ignore
+    note.textContent = `${bars}${ext}${win === "5D" || FIXED_SPAN[win] ? ` (${s.days} pregões)` : ""}${indOn(state.prefs).rsi ? ` · IFR 14 de ${spanTf(span)}` : ""}${emaNote(emaTf)}${emaXNote(!!est0?.some(Boolean))}${vwapNote(full, s)}${s.live ? " + preço ao vivo" : ""}${k?.prov?.at(-1) ? " · última vela em formação (vazada)" : ""}${open ? (ONE_MIN(win) ? " · atualiza a cada 15 s" : " · atualiza a cada minuto") : ""}. Horário da bolsa.`; // prettier-ignore
   }
 }
 
@@ -1478,6 +1487,17 @@ function emaSets(c, cut = (a) => a) {
   const on = indOn(state.prefs);
   return EMAS().filter(([k]) => on[k]).map(([, n, color]) => ({ label: `EMA${n}`, data: cut(ema(c, n)), borderColor: color, borderWidth: 1.2, pointRadius: 0 })); // prettier-ignore
 }
+/** Cruzamentos EMA20 × EMA50 (só com as duas ligadas) nas curvas mostradas; `skip` = barras não confirmadas. */
+function emaX(c, cut = (a) => a, skip = null) {
+  const on = indOn(state.prefs);
+  return on.ema20 && on.ema50 ? emaCrosses(cut(ema(c, 20)), cut(ema(c, 50)), skip) : [];
+}
+const emaXPlug = (xs) =>
+  (({ text, buy, sell, bg }) => crossPlugin(xs, { text, buy, sell, bg }))(pal());
+const emaXNote = (est = false) => {
+  const on = indOn(state.prefs);
+  return on.ema20 && on.ema50 ? ` · ＋ = EMA20 cruzou a EMA50 em vela fechada (▲ virou para alta, ▼ para baixa); a média atrasa, não é previsão${est ? "; o trecho estimado pelo futuro não é marcado" : ""}` : ""; // prettier-ignore
+};
 const emaLegend = (tf = null) =>
   EMAS().filter(([k]) => indOn(state.prefs)[k]).map(([, n, color]) => [`EMA${n}${tf ? ` (${tf})` : ""}`, color]); // prettier-ignore
 const emaNote = (tf) =>
@@ -1788,6 +1808,7 @@ function draw(sym, raw, win, extra) {
   const close = c.slice(from);
   xOff = false;
   frameZoom(win, "line");
+  const xs = emaX(c, (a) => a.slice(from), todaySkip(labels));
   touchTip(
     drawerChart("apChart", {
       type: "line",
@@ -1798,11 +1819,11 @@ function draw(sym, raw, win, extra) {
       ...emaSets(c, (a) => a.slice(from)),
       ...(extra?.avg ? [{ label: "Preço médio", data: close.map(() => extra.avg), borderColor: p.sell, borderWidth: 1, borderDash: [4, 4], pointRadius: 0 }] : []),
     ] }, // prettier-ignore
-      plugins: [taFor(sym, "d", labels, close, close[0], close.at(-1) < 10 ? 4 : 2)],
+      plugins: [taFor(sym, "d", labels, close, close[0], close.at(-1) < 10 ? 4 : 2), emaXPlug(xs)], // prettier-ignore
       options: {
         interaction: { mode: "index", intersect: false },
         layout: { padding: { top: padTop() } },
-        plugins: { legend: { display: false }, tooltip: tipOpt() },
+        plugins: { legend: { display: false }, tooltip: tipOpt(xs) },
         scales: zoomScales(zoomFor(win, close.length), [close]),
       },
     }),
@@ -1827,7 +1848,7 @@ function draw(sym, raw, win, extra) {
   paintLive(sym, data.dates.at(-1));
   const note = document.getElementById("apNote");
   if (note)
-    note.textContent = `${c.length - from} pregões${c.length < n ? ` (histórico disponível: ${c.length})` : ""}${candleOn() ? " · velas indisponíveis para este ativo (sem abertura/máxima/mínima na fonte)" : ""}. Rentabilidade da janela = último preço ÷ preço no início.${indOn(state.prefs).vwap ? " VWAP só nas janelas intraday (1min a 5D)." : ""}`; // prettier-ignore
+    note.textContent = `${c.length - from} pregões${c.length < n ? ` (histórico disponível: ${c.length})` : ""}${candleOn() ? " · velas indisponíveis para este ativo (sem abertura/máxima/mínima na fonte)" : ""}. Rentabilidade da janela = último preço ÷ preço no início.${indOn(state.prefs).vwap ? " VWAP só nas janelas intraday (1min a 5D)." : ""}${emaXNote()}`; // prettier-ignore
 }
 
 /** Janelas diárias em velas (diárias, ou semanais quando as diárias não cabem na tela). */
@@ -1847,6 +1868,8 @@ function drawDayCandles(sym, k, win, n, extra) {
   const plug = taFor(sym, k.tf, k.labels, k.c, k.c[0], d);
   ta.ctx.veil = false;
   xOff = true;
+  const skip = k.weekly ? periodSkip(k) : k.prov?.length === k.c.length ? k.prov : todaySkip(k.labels); // prettier-ignore
+  const xs = emaX(c, k.at, skip);
   const ch = touchTip(
     drawerChart("apChart", {
       type: "line",
@@ -1858,11 +1881,11 @@ function drawDayCandles(sym, k, win, n, extra) {
       ...(extra?.avg ? [{ label: "Preço médio", data: k.c.map(() => extra.avg), borderColor: p.sell, borderWidth: 1, borderDash: [4, 4], pointRadius: 0 }] : []),
       ...cs.extra,
     ] }, // prettier-ignore
-      plugins: [candlePlugin(() => k, candleColors), plug],
+      plugins: [candlePlugin(() => k, candleColors), plug, emaXPlug(xs)],
       options: {
         interaction: { mode: "index", intersect: false },
         layout: { padding: { top: padTop() } },
-        plugins: { legend: { display: false }, tooltip: candleTipOpt(k, d, k.tf) },
+        plugins: { legend: { display: false }, tooltip: candleTipOpt(k, d, k.tf, xs) },
         scales: zoomScales(zoomFor(win, k.c.length), ys),
       },
     }),
@@ -1871,7 +1894,7 @@ function drawDayCandles(sym, k, win, n, extra) {
   // IFR 14 no tempo das velas: diário, semanal ou mensal (fechamentos de cada período, 5 anos de aquecimento)
   rsiRepaint = null;
   if (current) current.tf = { d: "diário", w: "semanal", m: "mensal" }[k.tf];
-  paintRsi(k.labels, k.c, 0, k.rsi, { hl: { h: k.h, l: k.l }, skip: k.weekly ? periodSkip(k) : k.prov?.length === k.c.length ? k.prov : todaySkip(k.labels) }); // prettier-ignore
+  paintRsi(k.labels, k.c, 0, k.rsi, { hl: { h: k.h, l: k.l }, skip }); // prettier-ignore
   if (zoom?.win !== win)
     zoom = { win, min: 0, max: k.c.length - 1, n: k.c.length, sess: null, fk: k.tf }; // prettier-ignore
   else if (zoomFor(win, k.c.length)) applyZoom({ min: zoom.min, max: zoom.max });
@@ -1890,7 +1913,7 @@ function drawDayCandles(sym, k, win, n, extra) {
   const days = c.length - k.from;
   const note = document.getElementById("apNote");
   if (note)
-    note.textContent = `${k.weekly ? `${k.c.length} velas ${k.tf === "w" ? "semanais" : "mensais"} (${days} pregões; as diárias não cabem na tela; médias e Bollinger diários no último pregão de cada ${k.tf === "w" ? "semana" : "mês"}; IFR 14 ${k.tf === "w" ? "semanal" : "mensal"})` : `${days} velas diárias`}${c.length < n ? ` (histórico disponível: ${c.length})` : ""}${k.prov.at(-1) ? " · vela de hoje em formação (vazada)" : ""}. Rentabilidade da janela = último preço ÷ preço no início.${indOn(state.prefs).vwap ? " VWAP só nas janelas intraday (1min a 5D)." : ""}`; // prettier-ignore
+    note.textContent = `${k.weekly ? `${k.c.length} velas ${k.tf === "w" ? "semanais" : "mensais"} (${days} pregões; as diárias não cabem na tela; médias e Bollinger diários no último pregão de cada ${k.tf === "w" ? "semana" : "mês"}; IFR 14 ${k.tf === "w" ? "semanal" : "mensal"})` : `${days} velas diárias`}${c.length < n ? ` (histórico disponível: ${c.length})` : ""}${k.prov.at(-1) ? " · vela de hoje em formação (vazada)" : ""}. Rentabilidade da janela = último preço ÷ preço no início.${indOn(state.prefs).vwap ? " VWAP só nas janelas intraday (1min a 5D)." : ""}${emaXNote()}`; // prettier-ignore
 }
 
 /** 5 anos com abertura/máxima/mínima (velas diárias), uma vez por ativo; null se a fonte não der. */
