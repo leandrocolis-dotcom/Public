@@ -39,10 +39,10 @@ Nota na abertura × fechamento→abertura: correlação 0.80 (a nota já incorpo
 | Leitura → o que vem | Correlação | t | Acerto de sinal (|nota| ≥ 20) | n |
 |---|---|---|---|---|
 | Nota às 9h30 → pregão | 0.19 | 1.44 | 64% | 36 |
-| Nota às 10h30 → 10h30–16h | 0.19 | 1.48 | 58% | 33 |
+| Nota às 10h30 → 10h30–16h | 0.19 | 1.49 | 58% | 33 |
 | Nota no fechamento → fechamento→abertura seguinte | -0.18 | -1.37 | 35% | 37 |
 
-Pregão ~ fechamento→abertura + nota às 9h30 (a nota agrega além do próprio SPY?): coef. do SPY -0.354 (t -1.35), coef. da nota 0.0190 por ponto (t 1.95), R² 0.06, n 60.
+Pregão ~ fechamento→abertura + nota às 9h30 (a nota agrega além do próprio SPY?): coef. do SPY -0.356 (t -1.35), coef. da nota 0.0191 por ponto (t 1.96), R² 0.06, n 60.
 
 ## 4. Por cenário
 
@@ -76,8 +76,8 @@ Troca de faixa da nota (5 faixas) e o SPY depois, no sentido da troca (σ; posit
 |---|---|---|---|---|---|---|---|---|
 | Pós (16h–20h) | 25 | 0.4 | 36% | 0.03 | 0.00 | 0.02 | 0.14 | 52% |
 | Noite (20h–4h, futuros) | 140 | 2.3 | 40% | 0.00 | 0.05 | 0.19 | 0.09 | 54% |
-| Pré (4h–9h30) | 92 | 1.5 | 51% | 0.00 | 0.00 | 0.03 | 0.03 | 49% |
-| Pregão (9h30–16h) | 241 | 4.0 | 37% | -0.03 | -0.02 | 0.18 | 0.01 | 49% |
+| Pré (4h–9h30) | 90 | 1.5 | 50% | 0.00 | 0.00 | 0.03 | 0.03 | 49% |
+| Pregão (9h30–16h) | 233 | 3.9 | 36% | -0.03 | -0.02 | 0.18 | 0.01 | 49% |
 
 **Virada de lado entre fechamento e abertura** (nota no fechamento de D em um lado do neutro ±20 e na abertura de D+1 no outro lado): 24 casos; o pregão seguiu o lado novo em 58%.
 
