@@ -20,6 +20,7 @@ const WANT_FOR = 5 * 60_000;
 export const hub = {
   quotes: {},
   at: {},
+  okAt: {}, // hora da última busca que TROUXE a cotação (at também anda quando a busca falha)
   err: {},
   inflight: new Set(),
   wants: new Map(),
@@ -84,6 +85,7 @@ export function absorb(quotes, now = Date.now()) {
     if (q?.p > 0) {
       hub.quotes[s] = q;
       hub.at[s] = now;
+      hub.okAt[s] = now;
       delete hub.err[s];
     }
 }
@@ -166,6 +168,7 @@ export async function fetchQuotes(
         for (const s of lot) {
           if (got[s]) {
             hub.quotes[s] = got[s];
+            hub.okAt[s] = t;
             delete hub.err[s];
           } else hub.err[s] = { at: t, msg: "sem cotação na fonte" };
           hub.at[s] = t;

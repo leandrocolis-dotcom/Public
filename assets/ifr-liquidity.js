@@ -18,7 +18,10 @@ export const LIQ = Object.freeze({
   minMin: 15, // minutos de pregão antes de comparar com o normal
   fake: 10, // barra > 10x a mediana do dia é suspeita (só tirada se a soma do dia passa do oficial)
   over: 1.02, // soma das barras acima disso do volume oficial = tem barra falsa
-  under: 0.6, // abaixo disso faltam barras demais: o dia não serve para a curva
+  under: 0.4, // abaixo disso faltam barras demais (o que falta costuma ser o leilão de fechamento, fora das barras)
+  cum: [0.9, 1.3], // barra suspeita que vale isto x a soma das anteriores = acumulado do dia gravado na barra
+  open: 60, // minutos desde a abertura em que o volume da véspera ainda pode estar na cotação
+  noHist: 10, // primeiros minutos: sem histórico para conferir, ou com mais volume que a véspera inteira, espera
   cuts: [1e9, 1e8, 1e7], // US$ por dia: muito alta, alta, média (100 mi e 10 mi = ficha do ativo)
   hot: 1.2, // volume acima do normal
   cold: 0.7,
@@ -58,12 +61,18 @@ export function liqDay(ms) {
 /** Volume acumulado por minuto (0 a 390) de um pregão cheio ÷ volume oficial; null se as barras não conferem. */
 export function dayCurve(mins, vols, total) {
   if (!(total > 0) || mins.length < 5) return null;
-  let v = vols;
   const sum = (a) => a.reduce((x, y) => x + y, 0);
-  if (sum(v) > LIQ.over * total) {
-    const m = median(v);
-    v = v.map((x, i) => (mins[i] > OPEN && x > LIQ.fake * m ? m : x));
-  }
+  const m = median(vols);
+  const odd = (x, i) => mins[i] > OPEN && x > LIQ.fake * m;
+  // 1) barra que repete o acumulado do dia sai sempre: a soma pode não denunciar (AIG, 28/12/2026)
+  let before = 0;
+  let v = vols.map((x, i) => {
+    const y = odd(x, i) && x >= LIQ.cum[0] * before && x <= LIQ.cum[1] * before ? m : x;
+    before += y;
+    return y;
+  });
+  // 2) soma ainda acima do oficial: saem todas as suspeitas
+  if (sum(v) > LIQ.over * total) v = v.map((x, i) => (odd(x, i) ? m : x));
   const s = sum(v) / total;
   if (s > LIQ.over || s < LIQ.under) return null;
   const add = new Array(FULL + 1).fill(0);
@@ -139,6 +148,12 @@ export function liqRead({ sym, q, hist = null, s5 = null, at }) {
     px = q.dh > 0 && q.dl > 0 && q.dl <= q.dh ? (q.dh + q.dl + p) / 3 : p;
   }
   if (!(vol > 0) || !(px > 0)) return null;
+  // abertura: o streamer já trouxe o preço de hoje, mas o volume da cotação ainda pode ser o da véspera
+  if (today && min < OPEN + LIQ.open) {
+    const prev = hist?.vol?.[hist.dates.findLastIndex((d) => d < day)];
+    const early = min < OPEN + LIQ.noHist;
+    if (prev > 0 ? Math.abs(vol / prev - 1) < 0.03 || (early && vol > prev) : early) return null;
+  }
   const usd = vol * px;
   const info = sessionInfo(day);
   const normal = normalVol(hist, day);
@@ -149,8 +164,10 @@ export function liqRead({ sym, q, hist = null, s5 = null, at }) {
     part = median(curvesOf(s5, hist, day).map((c) => c[min - OPEN]));
   const x =
     normal && part > 0 && !info.early ? Math.round((vol / (normal * part)) * 10) / 10 : null;
-  // nível pelo ritmo de hoje levado ao dia inteiro (não muda só porque é cedo); sem a curva, pelo dia normal
-  const usdDay = part > 0 ? usd / part : Math.max(usd, normal ? normal * px : 0);
+  // nível pelo ritmo de hoje levado ao dia inteiro (não muda só porque é cedo); sem a curva, pelo dia normal ou pelo tempo de pregão
+  const span = Math.max(LIQ.minMin, min - OPEN) / (info.closeMin - OPEN);
+  const usdDay =
+    part > 0 ? usd / part : normal && !info.early ? Math.max(usd, normal * px) : usd / span;
   return { usd, vol, x, key: level(usdDay), day, today, min: today ? Math.min(min, info.closeMin) : null }; // prettier-ignore
 }
 
@@ -198,7 +215,7 @@ export function liqTip(l, n = null) {
   const when = l.today ? `hoje, até ${hhmm(l.min)} de NY` : `no último pregão (${l.day.slice(8)}/${l.day.slice(5, 7)})`; // prettier-ignore
   const part = l.today ? "até este horário" : "do dia";
   const word = l.x >= 2 ? "muito acima do" : l.x >= LIQ.hot ? "acima do" : l.x < LIQ.cold ? "bem abaixo do" : l.x < 0.9 ? "abaixo do" : "perto do"; // prettier-ignore
-  const cmp = l.x == null ? " Sem comparação com o normal: início do pregão, pregão encurtado ou histórico insuficiente." : ` Volume ${num(l.x, 1)}x o normal ${part}: ${word} normal (mediana dos 20 pregões anteriores).`; // prettier-ignore
+  const cmp = l.x == null ? " Sem comparação com o normal agora: início do pregão, pregão encurtado ou histórico deste ativo insuficiente ou com falha na fonte." : ` Volume ${num(l.x, 1)}x o normal ${part}: ${word} normal (mediana dos 20 pregões anteriores).`; // prettier-ignore
   const low = l.key === "lo" ? " Pouco líquido: diferença entre compra e venda tende a ser maior; use ordem limitada." : ""; // prettier-ignore
   return `${n ? `${n}º mais líquido desta lista. ` : ""}Giro de US$ ${usdTxt(l.usd)} ${when} (aprox.: ${num(l.vol / 1e6, l.vol < 1e7 ? 2 : 0)} mi de ações × preço médio). Liquidez ${LEVEL[l.key]}.${cmp}${low} Líquido não é o mesmo que rápido: veja a Velocidade.`; // prettier-ignore
 }

@@ -59,6 +59,31 @@ describe("Liquidez de hoje", () => {
     expect(c.at(-1)).toBeCloseTo(1, 6);
     expect(c[15] - c[10]).toBeCloseTo(50 / 54, 6);
   });
+  it("acumulado gravado no meio do dia sai mesmo quando a soma do dia não passa do oficial (AIG, 28/12/2026)", () => {
+    // oficial 120 mil; barras normais somam 78 mil (o resto é leilão); a falsa das 12h45 = acumulado de 39 mil
+    const hist = histOf("2026-12-29", 120_000);
+    const clean = barsOf(DAYS);
+    const fake = barsOf(DAYS, (d, k, v) => (d !== DAY && k === 39 ? 39_500 : v));
+    const o = { hist, at: at(DAY, 13), q: quote({ v: 42_000, t: at(DAY, 13) / 1000 }) };
+    expect(read({ ...o, s5: clean }).x).toBe(1);
+    expect(read({ ...o, s5: fake }).x).toBe(1);
+  });
+  it("abertura: preço já é de hoje e o volume ainda é o da véspera = sem leitura", () => {
+    const t = at(DAY, 9, 30) / 1000 + 4;
+    const o = { at: t * 1000, q: quote({ v: 78_100, t, st: t }) };
+    expect(read(o)).toBeNull();
+    expect(read({ ...o, q: quote({ v: 160_000, t, st: t }) })).toBeNull(); // dobro da véspera em 1 min não existe
+    expect(read({ ...o, hist: null })).toBeNull(); // sem histórico não dá para conferir: espera 10 min
+    expect(read({ ...o, q: quote({ v: 900, t, st: t }) })).toMatchObject({ today: true, x: null });
+    expect(
+      read({ at: at(DAY, 15), q: quote({ v: 78_100, t: at(DAY, 15) / 1000 }) }).x,
+    ).toBeGreaterThan(1); // à tarde é volume de verdade
+  });
+  it("sem histórico e sem curva, o nível usa o ritmo por tempo de pregão", () => {
+    const l = read({ hist: null, s5: null, at: at(DAY, 11), q: quote({ v: 3e6, t: at(DAY, 11) / 1000 }) }); // prettier-ignore
+    expect(l.usd).toBe(3e8);
+    expect(l.key).toBe("vh"); // 300 mi em 90 min = 1,3 bi no dia
+  });
   it("meio pregão (24/12) e o próprio dia ficam fora do normal e da curva", () => {
     expect(normalVol(histOf(), DAY)).toBe(78_000);
     const s5 = barsOf(["2026-12-24", ...DAYS]);

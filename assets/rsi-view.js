@@ -291,7 +291,7 @@ export function ifrPosition(sym, s5, s1, now = Date.now()) {
 /** Liquidez de hoje: volume oficial da cotação (canal ou central, com a hora dela) + volume diário + curva do horário. */
 function liqOf(sym, s5, now) {
   const lq = liveQuote(sym, now);
-  const at = lq ? Date.parse(state.live.fetched_at) : hub.at[sym];
+  const at = lq ? Date.parse(state.live.fetched_at) : hub.okAt[sym];
   return liqRead({ sym, q: lq ?? hubQuote(sym), hist: dailyOf(sym), s5, at });
 }
 
