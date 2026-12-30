@@ -1,9 +1,9 @@
 {
  "v": 1,
  "updated": "2026-12-30",
- "n": 61,
+ "n": 62,
  "from": "2026-09-30",
- "to": "2026-12-29",
+ "to": "2026-12-30",
  "hyps": [
   {
    "id": "H1",
@@ -16,28 +16,28 @@
    "id": "H2",
    "title": "Abertura neutra (nota entre −20 e +20) é o dia mais traiçoeiro",
    "st": "up",
-   "now": "virou contra a abertura em 68% de 25 aberturas neutras; pregão médio -0.42σ",
+   "now": "virou contra a abertura em 65% de 26 aberturas neutras; pregão médio -0.43σ",
    "guide": "Com abertura neutra, prefira posição menor: é o cenário em que o dia mais vira."
   },
   {
    "id": "H3",
    "title": "Troca de faixa do pêndulo só vale depois de se manter 30 min",
    "st": "up",
-   "now": "87 trocas confirmadas no pregão; o SPY andou 0.17σ a favor na hora seguinte",
+   "now": "87 trocas confirmadas no pregão; o SPY andou 0.18σ a favor na hora seguinte",
    "guide": "Não reaja ao aviso de troca na hora: espere ele se manter 30 min."
   },
   {
    "id": "H4",
    "title": "Depois de um pregão forte, o mercado devolve até a abertura seguinte",
    "st": "ok",
-   "now": "correlação pregão → fechamento-abertura seguinte -0.29 em 60 noites",
+   "now": "correlação pregão → fechamento-abertura seguinte -0.29 em 61 noites",
    "guide": "Depois de um pregão muito forte, realize parte da posição alavancada no fechamento em vez de dormir cheio."
   },
   {
    "id": "H5",
    "title": "Pré-mercado não indica o pregão",
    "st": "ok",
-   "now": "correlação fechamento→abertura × pregão 0.04; mesmo sentido em 51% de 61 dias",
+   "now": "correlação fechamento→abertura × pregão 0.04; mesmo sentido em 52% de 62 dias",
    "guide": "Não decida a direção do dia pelo pré: use o pré só para ajustar preço de ordem limitada."
   },
   {

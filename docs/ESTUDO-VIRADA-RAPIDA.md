@@ -1,7 +1,7 @@
 # Estudo: virada rápida do pêndulo (avisar a virada mais cedo)
 
-> `node scripts/fast-turn-study.mjs` → `data/fast-turn-study.json` (cron diário, depois do backtest do pêndulo). Gerado em 2026-12-30 07:52 UTC.
-> Amostra: 18522 pontos de 5 min do diário de assertividade, 64 pregões de referência; treino até 2026-11-27 (exclusive, 12480 pontos), teste depois (6042 pontos).
+> `node scripts/fast-turn-study.mjs` → `data/fast-turn-study.json` (cron diário, depois do backtest do pêndulo). Gerado em 2026-12-30 23:29 UTC.
+> Amostra: 18792 pontos de 5 min do diário de assertividade, 65 pregões de referência; treino até 2026-11-30 (exclusive, 12792 pontos), teste depois (6000 pontos).
 > Regras registradas em 08/12/2026, antes de rodar no teste (cabeçalho de `assets/fast-turn.js`). O treino serviu para explorar 33 combinações de parâmetros. Modo sombra. Material educacional; não é recomendação de investimento.
 
 ## Por que o aviso chega tarde
@@ -14,33 +14,33 @@
 
 | Gatilho | Eventos | Tarde à virada (mediana) | Sobrava | SPY segue em 30 min | em 60 min | SPY 30 min no sentido (z médio) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Troca de faixa (aviso 🧭) | 48 | 82.5 min | 17.5% | 40% | 45.5% | -0.05 |
-| Radar ⚠ tendência | 133 | 60 min | 20% | 36.6% | 40.5% | -0.08 |
-| Radar ‼ confirmada | 52 | 72.5 min | 17% | 42% | 43.8% | -0.05 |
-| **⚡ Virada rápida** | 85 | 20 min | 30.5% | 40.2% | 42% | -0.03 |
-| ⚡ depois de perna < 20 | 33 | 20 min | 27% | 40.6% | 37.5% | -0.03 |
-| ⚡ depois de perna ≥ 20 | 52 | 17.5 min | 36% | 40% | 44.9% | -0.03 |
-| Recuo em perna ≥ 20, sentido da PERNA (HV2) | 52 | 90 min | 34% | 58% | 51% | 0.03 |
-| Horário e sentido sorteados | 782 | 35 min | 33% | 33.6% | 35.6% | -0.01 |
+| Troca de faixa (aviso 🧭) | 42 | 90 min | 20% | 46.2% | 50% | -0.03 |
+| Radar ⚠ tendência | 127 | 65 min | 22% | 37.6% | 41.7% | -0.08 |
+| Radar ‼ confirmada | 50 | 77.5 min | 15.5% | 45.8% | 45.7% | -0.04 |
+| **⚡ Virada rápida** | 83 | 20 min | 32% | 40.5% | 43.6% | -0.04 |
+| ⚡ depois de perna < 20 | 30 | 20 min | 28% | 48.3% | 41.4% | -0.03 |
+| ⚡ depois de perna ≥ 20 | 53 | 15 min | 35% | 36% | 44.9% | -0.04 |
+| Recuo em perna ≥ 20, sentido da PERNA (HV2) | 53 | 100 min | 35.5% | 62% | 51% | 0.04 |
+| Horário e sentido sorteados | 778 | 30 min | 33% | 33.6% | 34.4% | 0 |
 
 ### HV1: virada rápida como gatilho de virada — **reprovada**
 
-- (a) chega ≥ 15 min antes do radar ⚠: **sim** (20 min × 60 min)
-- (b) sobra ≥ 5 p.p. a mais que o radar ⚠: **sim** (30.5% × 20%)
-- (c) SPY segue o sentido em 30 min em ≥ 55%, ≥ 20 eventos: **não** (40.2% de 85)
+- (a) chega ≥ 15 min antes do radar ⚠: **sim** (20 min × 65 min)
+- (b) sobra ≥ 5 p.p. a mais que o radar ⚠: **sim** (32% × 22%)
+- (c) SPY segue o sentido em 30 min em ≥ 55%, ≥ 20 eventos: **não** (40.5% de 83)
 
-### HV2: recuo em perna grande = continuação — **reprovada**
+### HV2: recuo em perna grande = continuação — **aprovada**
 
-- (a) SPY retoma o sentido da perna em 30 min em ≥ 60%, ≥ 20 eventos: **não** (58% de 52)
-- (b) movimento médio do SPY em 30 min no sentido da perna > 0: **sim** (0.03 z)
-- (c) bootstrap por pregão p < 0,05: **não** (p = 0.117)
+- (a) SPY retoma o sentido da perna em 30 min em ≥ 60%, ≥ 20 eventos: **sim** (62% de 53)
+- (b) movimento médio do SPY em 30 min no sentido da perna > 0: **sim** (0.04 z)
+- (c) bootstrap por pregão p < 0,05: **sim** (p = 0.049)
 
 ### Por sessão (teste, virada rápida)
 
 | Sessão | Eventos | Tarde à virada | Sobrava | SPY segue em 30 min |
 | --- | ---: | ---: | ---: | ---: |
-| Pré (4h–9h30) | 29 | 25 min | 35% | 51.7% |
-| Pregão | 47 | 15 min | 30% | 36.4% |
+| Pré (4h–9h30) | 28 | 25 min | 39% | 53.6% |
+| Pregão | 46 | 15 min | 29% | 35.7% |
 | Pós (16h–20h) | 3 | 20 min | 0.5% | 33.3% |
 | Noite (futuros) | 6 | 27.5 min | 0% | 16.7% |
 
@@ -48,14 +48,14 @@
 
 | Gatilho | Eventos | Tarde à virada (mediana) | Sobrava | SPY segue em 30 min | em 60 min | SPY 30 min no sentido (z médio) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Troca de faixa (aviso 🧭) | 70 | 97.5 min | 23.5% | 42.9% | 60.9% | 0.01 |
-| Radar ⚠ tendência | 343 | 60 min | 25% | 46.6% | 47.9% | -0.01 |
-| Radar ‼ confirmada | 122 | 60 min | 22% | 49.6% | 52.6% | 0.03 |
-| **⚡ Virada rápida** | 207 | 20 min | 34% | 44.8% | 44.9% | -0.03 |
-| ⚡ depois de perna < 20 | 108 | 20 min | 35% | 52.4% | 51.5% | 0 |
-| ⚡ depois de perna ≥ 20 | 99 | 15 min | 30% | 36.5% | 37.9% | -0.06 |
-| Recuo em perna ≥ 20, sentido da PERNA (HV2) | 99 | 105 min | 34% | 60.4% | 62.1% | 0.06 |
-| Horário e sentido sorteados | 1629 | 55 min | 37% | 44.8% | 45.5% | -0.01 |
+| Troca de faixa (aviso 🧭) | 77 | 95 min | 23% | 41.6% | 59.2% | 0 |
+| Radar ⚠ tendência | 350 | 55 min | 25% | 46.5% | 47.8% | -0.01 |
+| Radar ‼ confirmada | 124 | 60 min | 22% | 48.8% | 52.5% | 0.03 |
+| **⚡ Virada rápida** | 211 | 20 min | 34% | 44.9% | 44% | -0.03 |
+| ⚡ depois de perna < 20 | 110 | 20 min | 35% | 52.3% | 50.5% | 0 |
+| ⚡ depois de perna ≥ 20 | 101 | 15 min | 30% | 36.7% | 37.1% | -0.06 |
+| Recuo em perna ≥ 20, sentido da PERNA (HV2) | 101 | 105 min | 34% | 60.2% | 62.9% | 0.06 |
+| Horário e sentido sorteados | 1668 | 55 min | 37% | 44.5% | 45.1% | -0.01 |
 
 ## Como ler
 
