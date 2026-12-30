@@ -1206,7 +1206,7 @@
    "currency": "USD"
   },
   "EFZ": {
-   "last": "2026-12-28",
+   "last": "2026-12-29",
    "n": 507,
    "currency": "USD"
   },
@@ -4706,7 +4706,7 @@
    "currency": "USD"
   },
   "BZQ": {
-   "last": "2026-12-28",
+   "last": "2026-12-29",
    "n": 507,
    "currency": "USD"
   },
@@ -4991,8 +4991,8 @@
    "currency": "USD"
   },
   "XLYX": {
-   "last": "2026-12-28",
-   "n": 144,
+   "last": "2026-12-29",
+   "n": 145,
    "currency": "USD"
   },
   "AMDL": {
@@ -5116,7 +5116,7 @@
    "currency": "USD"
   },
   "EUDV": {
-   "last": "2026-12-28",
+   "last": "2026-12-29",
    "n": 507,
    "currency": "USD"
   },
@@ -5261,7 +5261,7 @@
    "currency": "USD"
   },
   "SBB": {
-   "last": "2026-12-28",
+   "last": "2026-12-29",
    "n": 507,
    "currency": "USD"
   },
@@ -5281,7 +5281,7 @@
    "currency": "USD"
   },
   "TMDV": {
-   "last": "2026-12-28",
+   "last": "2026-12-29",
    "n": 507,
    "currency": "USD"
   },
@@ -5306,8 +5306,8 @@
    "currency": "USD"
   },
   "UCOP": {
-   "last": "2026-12-28",
-   "n": 174,
+   "last": "2026-12-29",
+   "n": 175,
    "currency": "USD"
   },
   "UPAL": {
@@ -5356,7 +5356,7 @@
    "currency": "USD"
   }
  },
- "updated_at": "2026-12-29T21:24:12.631Z",
+ "updated_at": "2026-12-30T07:51:40.788Z",
  "n": 1071,
  "errors": [
   "AIL: histórico curto",
