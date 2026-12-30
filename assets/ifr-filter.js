@@ -2,6 +2,8 @@
 // Cada filtro corresponde a UMA coluna visível: O que fazer (tom da pílula), Entrada (✅), Divergência e Estado.
 // prefs.ifrF = { q, tones: [], list, entry, div: [], st: [] }; formato antigo { q, tone } segue valendo.
 
+import { liqPass } from "./ifr-liquidity.js";
+
 export const TONE_KEYS = ["buy", "sell", "wait", "hold"];
 
 /** Preferência normalizada (campos novos opcionais; lista "track" = ativos acompanhados). */
@@ -23,6 +25,7 @@ export function normIfrF(f) {
     tr: arr(x.tr), // tendência curta (11/12/2026)
     ix: arr(x.ix), // motor intraday (15/12/2026): chaves de IX_OPTS (assets/ix-summary.js)
     esc: arr(x.esc), // escadinha (15/12/2026): on / off
+    liq: arr(x.liq), // liquidez de hoje (30/12/2026): chaves de LIQ_OPTS (assets/ifr-liquidity.js)
     side: arr(x.side), // Movimento: up / down / none (11/12/2026)
     m1: arr(x.m1), // faixas do IFR por janela: lo (< 30), mid (30–50), hi (50–70), ob (> 70), na
     m5: arr(x.m5),
@@ -40,6 +43,7 @@ const ifrV = (k) => (r) => r.read?.values?.[k]?.v;
 export const RNG_VAL = {
   rank: (r) => r.rank?.score,
   spd: (r) => r.spd?.v, // velocidade de alta, %/min × regularidade (23/12/2026)
+  liq: (r) => (r.liq ? r.liq.usd / 1e6 : null), // giro de hoje em US$ milhões
   px: (r) => r.live?.px ?? r.read?.price,
   m1: ifrV("m1"),
   m5: ifrV("m5"),
@@ -126,6 +130,7 @@ export function ifrPass(r, f, skip = null) {
   if (skip !== "ix" && f.ix?.length && !f.ix.includes(r.ix?.key ?? "na")) return false;
   if (skip !== "tr" && f.tr?.length && !f.tr.includes(r.tr?.key ?? "wait")) return false;
   if (skip !== "esc" && f.esc?.length && !f.esc.includes(r.esc?.on ? "on" : "off")) return false;
+  if (skip !== "liq" && f.liq?.length && !liqPass(r, f.liq)) return false;
   if (skip !== "side" && f.side?.length && !f.side.includes(sideKey(r))) return false;
   for (const k of RSI_WINS)
     if (skip !== k && f[k]?.length && !f[k].includes(zoneKey(r, k))) return false;
@@ -151,6 +156,7 @@ export const ifrActive = (f) =>
   (f.tr?.length ?? 0) +
   (f.ix?.length ?? 0) +
   (f.esc?.length ?? 0) +
+  (f.liq?.length ?? 0) +
   (f.side?.length ?? 0) +
   RSI_WINS.reduce((s, k) => s + (f[k]?.length ?? 0), 0) +
   Object.keys(f.rng ?? {}).length;

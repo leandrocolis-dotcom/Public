@@ -3,7 +3,7 @@ import { gridLayout, validLay } from "../assets/data-grid.js";
 import { IFR_COLS, IFR_LAY_V, toneSum } from "../assets/rsi-view.js";
 
 describe("layout padrão da tabela IFR (v2)", () => {
-  it("mostra as 11 colunas principais (com o Motor intraday, Escadinha e Velocidade), na ordem pedida", () => {
+  it("mostra as 12 colunas principais (com o Motor intraday, Escadinha, Velocidade e Liquidez), na ordem pedida", () => {
     const lay = gridLayout(IFR_COLS, validLay({}, IFR_LAY_V));
     const shown = ["sym", ...lay.order.filter((id) => !lay.hide.has(id))];
     expect(shown).toEqual([
@@ -14,6 +14,7 @@ describe("layout padrão da tabela IFR (v2)", () => {
       "tr",
       "esc",
       "spd",
+      "liq",
       "entry",
       "div",
       "px",

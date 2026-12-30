@@ -5,7 +5,7 @@ const row = (o = {}) => ({ sym: "TQQQ", todo: { tone: "buy" }, entry: false, div
 
 describe("filtros da tabela do IFR", () => {
   it("formato antigo { q, tone } vira o novo com padrões (tones = várias escolhas)", () => {
-    expect(normIfrF({ q: "tq", tone: "sell" })).toEqual({ q: "tq", tones: ["sell"], list: "track", entry: false, div: [], st: [], tr: [], ix: [], esc: [], side: [], m1: [], m5: [], m15: [], m60: [], rng: {},
+    expect(normIfrF({ q: "tq", tone: "sell" })).toEqual({ q: "tq", tones: ["sell"], list: "track", entry: false, div: [], st: [], tr: [], ix: [], esc: [], liq: [], side: [], m1: [], m5: [], m15: [], m60: [], rng: {},
       spdU: "min" }); // prettier-ignore
     expect(normIfrF(null).tones).toEqual([]);
     expect(normIfrF({ tone: "xx" }).tones).toEqual([]);

@@ -3,7 +3,7 @@
 // Barras pela central (bars-hub): api/intraday?symbols=…&win=rsi (5 min, 5 pregões) e win=m1 (1 min). Modo sombra:
 // não gera ordem nem bloqueia operação; o filtro LONG/SHORT só informa.
 import { barsKey, useBars } from "./bars-hub.js";
-import { esc, signed } from "./format.js";
+import { esc, num, signed } from "./format.js";
 import { nameTip } from "./info-tips.js";
 import { frameValues, rsiFramesOf, tailInfo } from "./rsi-calc.js";
 import { rsiRead } from "./rsi-scores.js";
@@ -11,7 +11,7 @@ import { STATES, candidateState, stateLabel } from "./rsi-state.js";
 import { divSignal } from "./rsi-divergence.js";
 import { RSI_ALERT_CFG, entryAlert, rsiTransitions } from "./rsi-alerts.js";
 import { liveMove, quotePx, screenTodo, steadyTodo } from "./rsi-live.js";
-import { fetchQuotes, hubQuote, liveQuote } from "./quote-hub.js";
+import { fetchQuotes, hub, hubQuote, liveQuote } from "./quote-hub.js";
 import { gridHtml, initGrid } from "./data-grid.js";
 import { usSession } from "./sessions.js";
 import { osNotify } from "./signal-center.js";
@@ -34,12 +34,13 @@ import { SIDE_LABEL, trigAlert, trigCfg, trigOn, trigSet, trigStep } from "./tri
 import { RANK_LABEL, strongDown } from "./ifr-rank.js";
 import { TR_OPTS, TR_RANK, shortTrend } from "./ifr-trend.js";
 import { BAND_LABEL, decide, rsiBand } from "./ifr-decide.js";
-import { SWING_RANK, SWING_TIP, swingCell, swingFor } from "./ifr-swing-view.js";
+import { SWING_RANK, SWING_TIP, dailyOf, swingCell, swingFor } from "./ifr-swing-view.js";
 import { pendScore } from "./pend-float.js";
 import { ixLive } from "./ix-view.js";
 import { IX_OPTS, IX_RANK } from "./ix-summary.js";
 import { escAlerts, escCellData, escRead, escSort, escSyms } from "./escadinha.js";
 import { speedRank, speedRead, speedTip, speedTxt } from "./ifr-speed.js";
+import { LIQ, LIQ_OPTS, liqArrow, liqIs, liqRank, liqRead, liqTip, usdTxt } from "./ifr-liquidity.js"; // prettier-ignore
 import { DIV_OPTS, RNG_VAL, RSI_WINS, SIDE_OPTS, ZONE_OPTS, divKey, ifrPass, matchQ, normIfrF, setRng, sideKey, toggleIn, zoneKey } from "./ifr-filter.js"; // prettier-ignore
 
 const STATE_KEY = "pendulo.rsiState"; // estado dos avisos (só no aparelho: evita gravação a cada cotação na nuvem)
@@ -287,6 +288,13 @@ export function ifrPosition(sym, s5, s1, now = Date.now()) {
   return { ...row, tr: x.tr, band: x.band, live: x.live, hi: x.hi, st: row.sm?.st ?? null };
 }
 
+/** Liquidez de hoje: volume oficial da cotação (canal ou central, com a hora dela) + volume diário + curva do horário. */
+function liqOf(sym, s5, now) {
+  const lq = liveQuote(sym, now);
+  const at = lq ? Date.parse(state.live.fetched_at) : hub.at[sym];
+  return liqRead({ sym, q: lq ?? hubQuote(sym), hist: dailyOf(sym), s5, at });
+}
+
 /** Leituras de todos os ativos acompanhados (sincrono; barras chegam em segundo plano). */
 export function rsiReads(now = Date.now()) {
   const syms = rsiSymbols();
@@ -302,7 +310,7 @@ export function rsiReads(now = Date.now()) {
   // preço AO VIVO (pregão, pré e pós): canal do app ou central de cotações; o motor segue nas barras fechadas
   if (syms.length && typeof window !== "undefined")
     fetchQuotes(syms, { id: "ifr", ttl: 30_000 }).then((r) => r?.fetched && rerender()).catch(() => {}); // prettier-ignore
-  const rows = syms.map((sym) => ({ ...readOne(sym, b5.series[sym], b1.series[sym], { now, nowS, ses, ext, loading: b5.loading, q1 }), tracked: trackedSet.has(sym) })); // prettier-ignore
+  const rows = syms.map((sym) => ({ ...readOne(sym, b5.series[sym], b1.series[sym], { now, nowS, ses, ext, loading: b5.loading, q1 }), liq: liqOf(sym, b5.series[sym], now), tracked: trackedSet.has(sym) })); // prettier-ignore
   // resumo para a janela do ativo (painel do IFR): sem importar esta tela de lá
   state.rsiBrief = Object.fromEntries(rows.filter((x) => x.read.ok).map(({ sym, read }) => { const sm = shownState(sym, read); return [sym, { label: sm ? stateLabel(sm.st, read.side) : null, prov: !!sm?.prov, m60: read.mtf?.v?.m60 ?? null, mtf: read.mtf?.kind, pr: read.pr?.label }]; })); // prettier-ignore
   return { rows, regular, ses, loading: b5.loading, at: b5.at, src: "Yahoo (api/intraday)" };
@@ -417,6 +425,7 @@ function divCell(r) {
 const TIP = {
   esc: "Escadinha: 🪜 = subiu QUASE SEM PARAR nos últimos 30 min e AINDA tem força (barras de 1 min fechadas; pré, pregão e pós). Liga quando: subiu ≥ 0,2% em 30 min, em linha quase reta (regularidade ≥ 80%), com ≥ 5 dos 6 degraus de 5 min para cima e sem recuo maior que 35% da alta; e os últimos 15 min mantêm ao menos metade do ritmo, 5 min sem cair e preço perto do topo. Apaga assim que 15 min param de subir, devolve mais de 35% da alta ou a subida perde a forma. Ao lado da 🪜, quanto subiu em 30 min; sem ela, quantos dos 6 degraus subiram (N/6; o balão diz o que falta). – = sem 30 min seguidos de negócios. Avisa 1 vez por ativo por sessão, com o Nasdaq (QQQ) subindo. No estudo de 23/12/2026 a janela de 30 min avisou ~17 min antes da de 1 hora, com ~80% mais avisos e um pouco mais de falsos positivos (62% contra 58%); o aviso sai DEPOIS de boa parte da alta e comprar nele não deu vantagem: descreve, não é sinal de compra.",
   spd: "Velocidade: quem está subindo MAIS RÁPIDO agora, em % por MINUTO. Ritmo de alta dos últimos 10 min × regularidade (0 a 100%): subida firme conta inteira, salto único ou zigue-zague perde pontos. Ex.: +0.050%/min = meio por cento a cada 10 min. 1º, 2º, 3º… = posição entre os que sobem nesta lista. ↑ = acelerando (últimos 3 min mais rápidos), ↓ = perdendo força. Clique no título para pôr os mais rápidos no topo; o ▾ filtra por faixa. ETF alavancado (2x, 3x) anda mais por natureza: o balão do número compara com o normal do próprio ativo. Barras de 1 min fechadas. No estudo de 23/12/2026 o ativo apareceu entre os 5 primeiros ~10 min depois do fundo (com 30 min eram ~25), mas a lista muda mais: só 1 em cada 3 segue nela 5 min depois, e os 5 mais rápidos NÃO renderam mais que a média: serve para achar movimento, não é sinal de compra.",
+  liq: "Liquidez de HOJE: quanto dinheiro já girou neste ativo no pregão, em US$ (volume oficial × preço médio do dia). 1º, 2º, 3º… = posição nesta lista. O número com x compara o volume com o normal do próprio ativo ATÉ ESTE HORÁRIO (mediana dos 20 pregões anteriores): 1x = normal, 0.5x = metade, ↑ = acima do normal (≥ 1.2x), ↓ = bem abaixo (< 0.7x). Clique no título para pôr os mais líquidos no topo; o ▾ filtra os 10 mais líquidos, por tamanho, por volume acima do normal ou por faixa em US$ milhões. Níveis pelo ritmo de um dia inteiro: muito alta ≥ 1 bi, alta ≥ 100 mi, média ≥ 10 mi, baixa < 10 mi. Só o pregão: no pré, no pós e à noite a fonte não informa volume, então mostra o último pregão. Mais liquidez = entra e sai mais fácil; NÃO quer dizer que vai andar: em dia parado, combine com a Velocidade. Só descreve; não entra na Nota.",
   tr: "SINAL PRINCIPAL. Tendência das últimas 3 h de pregão de hoje (36 barras de 5 min): ▲ Alta / ▼ Baixa = tendência estatística (t ≥ 2 e razão de variância ≥ 1,1); ↔ vai e volta; – sem tendência. Única leitura que bateu a entrada sorteada no teste de 55 pregões (+0,2% por operação, melhor deixando correr até ~2% sem stop curto), mas ainda sem pagar o custo com folga: use como filtro, não como garantia. Lê só a partir de ~12h30 de NY.",
   todo: "JANELA: AGORA, minutos a algumas horas (day trade). A decisão do motor, já juntando TODAS as colunas: fase do movimento, tendência curta, faixa do IFR, nota de entrada, preço ao vivo (não compra caindo nem esticado) e, como dado secundário, o pêndulo do mercado. Compra só aparece com nota ≥ 55; em faixa de baixa só com nota ≥ 70. Verde = comprar, rosado = proteger (só para quem tem o ativo: subir stop, realizar ou reduzir), âmbar = aguardar, cinza = manter. Troca só após 2 barras de 5 min confirmando (⋯ = mudando). Passe o mouse na pílula para ver o porquê. Para operações de 2 a 5 dias, use a coluna Swing.",
   rank: "0 a 100: quão boa é a COMPRA agora (50 = neutro; janela de minutos a horas). Junta tudo: tendência curta 12, tendência 5/15/60 min 16, momento 12, faixa do IFR 9, exaustão baixa 10, movimento comprador 8, correção baixa 8, IFR 5 min com espaço 6, fase 6, divergência 4, pêndulo do mercado 4 (secundário), ✅ 3, preço agora 2. ≥ 70 = forte (linha realçada), 55–69 = compra possível, < 55 = o O que fazer não compra. A tabela vem ordenada por tendência curta e depois por ela. Passe o mouse no número: mostra o que ajuda e o que trava. Pesos pela teoria, sem estudo que os aprove.",
@@ -476,6 +485,7 @@ export const IFR_COLS = [
   { id: "tr", th: "Tendência curta", tip: TIP.tr, val: (r) => TR_RANK[r.tr?.key] ?? 4, td: trCell }, // prettier-ignore
   { id: "esc", th: "Escadinha", tip: TIP.esc, val: (r) => escSort(r.esc), td: escCell }, // prettier-ignore
   { id: "spd", th: "Velocidade", num: true, tip: TIP.spd, val: (r) => r.spd?.v ?? null, td: spdCell }, // prettier-ignore
+  { id: "liq", th: "Liquidez hoje", num: true, tip: TIP.liq, val: (r) => r.liq?.usd ?? null, td: liqCell }, // prettier-ignore
   { id: "entry", th: "Entrada", tip: TIP.entry, val: (r) => (r.entry ? 1 : 0), td: (r) => (r.entry ? "✅" : '<span class="dim">–</span>') }, // prettier-ignore
   { id: "div", th: "Divergência", tip: TIP.div, val: (r) => r.div?.score ?? null, td: divCell }, // prettier-ignore
   { id: "px", th: "Preço", num: true, val: (r) => r.live?.px ?? r.read.price ?? null, td: pxCell }, // prettier-ignore
@@ -557,11 +567,21 @@ function spdCell(r) {
   if (!n) return `<span class="dim tt" ${at}>${signed(x.v, 3)}</span>`;
   return `<span class="ifr-spd tt" ${at}><b class="dg-n${n <= 3 ? " up" : ""}">${n}º</b> <small>${speedTxt(x.v)}${x.acc > 0 ? " ↑" : x.acc < 0 ? " ↓" : ""}</small></span>`; // prettier-ignore
 }
+/** Liquidez: posição na lista + giro de hoje em US$ + volume contra o normal do horário. */
+function liqCell(r) {
+  const l = r.liq;
+  if (!l) return '<span class="dim" title="Sem volume deste pregão na fonte (ainda não negociou, carregando ou não é ação/ETF dos EUA)">–</span>'; // prettier-ignore
+  const n = r.liqPos;
+  const tip = liqTip(l, n);
+  const c = l.x == null ? "" : l.x >= LIQ.hot ? "up" : "";
+  const x = l.x == null ? "" : ` · <span class="${c}">${num(l.x, 1)}x${liqArrow(l.x)}</span>`;
+  return `<span class="ifr-spd tt" tabindex="0" role="button" title="${esc(tip)}" aria-label="${esc(tip)}">${n ? `<b class="dg-n${n <= 3 ? " up" : ""}">${n}º</b> ` : ""}<small>US$ ${usdTxt(l.usd)}${x}</small></span>`; // prettier-ignore
+}
 const ESC_OPTS = [["on", "🪜 Subindo em escadinha"], ["off", "Sem escadinha"]]; // prettier-ignore
-const FLT_COLS = { ix: "ix", esc: "esc", tr: "tr", todo: "tone", entry: "entry", div: "div", st: "st", side: "side", m1: "m1", m5: "m5", m15: "m15", m60: "m60" }; // prettier-ignore
+const FLT_COLS = { ix: "ix", esc: "esc", liq: "liq", tr: "tr", todo: "tone", entry: "entry", div: "div", st: "st", side: "side", m1: "m1", m5: "m5", m15: "m15", m60: "m60" }; // prettier-ignore
 const WIN_TITLE = { m1: "IFR 1m", m5: "IFR 5m", m15: "IFR 15m", m60: "IFR 60m" };
 const ZONE_CLS = { lo: "up", ob: "down", na: "dim" };
-const RNG_TITLE = { spd: "Velocidade", rank: "Nota de entrada", px: "Preço", mom: "Momento", reg: "Tendência", exh: "Exaustão", corr: "Correção", comp: "Composto" }; // prettier-ignore
+const RNG_TITLE = { liq: "Liquidez (US$ mi)", spd: "Velocidade", rank: "Nota de entrada", px: "Preço", mom: "Momento", reg: "Tendência", exh: "Exaustão", corr: "Correção", comp: "Composto" }; // prettier-ignore
 function fltBtn(f, id) {
   const k = FLT_COLS[id];
   if (!k && !RNG_VAL[id]) return "";
@@ -587,7 +607,10 @@ function fltMenu(f, all) {
   const box = (attr, on, label, n, cls = "") => `<label><input type="checkbox" ${attr}${on ? " checked" : ""}> <span class="${cls}">${label}</span> <small class="dim">${n}</small></label>`; // prettier-ignore
   let opts = "";
   let title = "";
-  if (RNG_TITLE[id]) {
+  if (id === "liq") {
+    title = "Liquidez hoje";
+    opts = LIQ_OPTS.map(([k, l]) => box(`data-ifr-chk="liq" value="${k}"`, f.liq.includes(k), l, cnt("liq", (r) => liqIs(r, k)), k === "lo" ? "dim" : k === "hot" ? "up" : "")).join(""); // prettier-ignore
+  } else if (RNG_TITLE[id]) {
     title = RNG_TITLE[id];
   } else if (id === "todo") {
     title = "O que fazer";
@@ -625,7 +648,7 @@ function fltMenu(f, all) {
     const vs = all.map((r) => RNG_VAL[id](r)).filter(Number.isFinite);
     const span = vs.length ? `<small class="dim">nesta lista: ${Math.round(Math.min(...vs) * 100) / 100} a ${Math.round(Math.max(...vs) * 100) / 100}</small>` : ""; // prettier-ignore
     const inp = (side, v, ph) => `<input type="number" step="any" inputmode="decimal" class="ifr-rng" data-ifr-rng="${id}" data-side="${side}" value="${v ?? ""}" placeholder="${ph}" aria-label="${ph}">`; // prettier-ignore
-    opts += `<span class="ifr-rngrow">Faixa: de ${inp(0, lo, "mín.")} até ${inp(1, hi, "máx.")} <small class="dim">${all.filter((r) => ifrPass(r, f)).length} ficam</small> ${span}</span>`; // prettier-ignore
+    opts += `<span class="ifr-rngrow">Faixa${id === "liq" ? " em US$ milhões" : ""}: de ${inp(0, lo, "mín.")} até ${inp(1, hi, "máx.")} <small class="dim">${all.filter((r) => ifrPass(r, f)).length} ficam</small> ${span}</span>`; // prettier-ignore
   }
   return `<div class="dg-menu ifr-fmenu pop" style="${menuPos ? `left:${menuPos.left};top:${menuPos.top}` : "visibility:hidden"}" role="group" aria-label="Filtrar pela coluna ${title}"><b>${title}</b>${opts}<span class="ifr-fmenu-ft"><button type="button" class="btn small ghost" data-ifr-colclear="${id}">Limpar coluna</button><button type="button" class="btn small" data-ifr-menu="${openMenu}">Fechar</button></span></div>`; // prettier-ignore
 }
@@ -649,6 +672,7 @@ function filtersHtml(f, all = []) {
     ...f.st.map((k) => [`st:${k}`, `Estado: ${STATES[k]?.label ?? k}`]),
     ...f.ix.map((k) => [`ix:${k}`, `Motor: ${IX_OPTS.find(([x]) => x === k)?.[1] ?? k}`]),
     ...f.esc.map((k) => [`esc:${k}`, `Escadinha: ${ESC_OPTS.find(([x]) => x === k)?.[1] ?? k}`]),
+    ...f.liq.map((k) => [`liq:${k}`, `Liquidez: ${LIQ_OPTS.find(([x]) => x === k)?.[1] ?? k}`]),
     ...f.tr.map((k) => [`tr:${k}`, `Tendência: ${TR_OPTS.find(([x]) => x === k)?.[1] ?? k}`]),
     ...f.side.map((k) => [`side:${k}`, `Movimento: ${SIDE_OPTS.find(([x]) => x === k)?.[1] ?? k}`]),
     ...RSI_WINS.flatMap((w) =>
@@ -665,7 +689,7 @@ function filtersHtml(f, all = []) {
 
 /** "Como ler" recolhido: as mesmas explicações dos balões, para o celular (sem mouse). */
 function legendHtml() {
-  const it = [["Motor intraday", TIP.ix], ["Escadinha", TIP.esc], ["Velocidade", TIP.spd], ["O que fazer (agora)", TIP.todo], ["Nota de entrada", TIP.rank], ["Swing 2–5 dias", TIP.swing], ["Faixa do IFR", TIP.band], ["Divergência", TIP.div], ["Estado", TIP.st], ["Movimento", TIP.side], ["Momento", TIP.mom], ["Tendência", TIP.reg], ["Exaustão", TIP.exh], ["Correção", TIP.corr], ["IFR 5m", TIP.m5]]; // prettier-ignore
+  const it = [["Motor intraday", TIP.ix], ["Escadinha", TIP.esc], ["Velocidade", TIP.spd], ["Liquidez hoje", TIP.liq], ["O que fazer (agora)", TIP.todo], ["Nota de entrada", TIP.rank], ["Swing 2–5 dias", TIP.swing], ["Faixa do IFR", TIP.band], ["Divergência", TIP.div], ["Estado", TIP.st], ["Movimento", TIP.side], ["Momento", TIP.mom], ["Tendência", TIP.reg], ["Exaustão", TIP.exh], ["Correção", TIP.corr], ["IFR 5m", TIP.m5]]; // prettier-ignore
   return `<details class="ifr-leg" data-no-swipe><summary class="dim">ⓘ Como ler as colunas (passe o mouse no título)</summary><dl>${it.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join("")}</dl><p class="dim">Não precisa cruzar as colunas: o O que fazer e a Nota já juntam tudo (as demais explicam o porquê). Duas janelas: O que fazer/Nota = agora, minutos a horas; Swing = decide no fechamento e fica 2 a 5 pregões.</p></details>`; // prettier-ignore
 }
 
@@ -674,6 +698,14 @@ export function fastHtml(rows) {
   const top = rows.filter((r) => r.spdPos && r.spdPos <= 5).sort((a, b) => a.spdPos - b.spdPos);
   if (!top.length) return rows.some((r) => r.spd) ? '<p class="ifr-fast dim">Mais rápidos agora: nenhum ativo desta lista está subindo.</p>' : ""; // prettier-ignore
   return `<p class="ifr-fast" title="${esc(TIP.spd)}"><span class="dim">Mais rápidos agora:</span> ${top.map((r) => `<button type="button" class="dg-chip" data-sym="${esc(r.sym)}" title="Abrir o gráfico">${r.spdPos}º ${esc(r.sym)} <small>${speedTxt(r.spd.v)}${r.spd.acc > 0 ? " ↑" : r.spd.acc < 0 ? " ↓" : ""}</small>${r.esc?.on ? " 🪜" : ""}</button>`).join(" ")}</p>`; // prettier-ignore
+}
+
+/** Linha acima da tabela: os 5 com maior giro no pregão, na lista aberta. */
+export function liqHtml(rows) {
+  const top = rows.filter((r) => r.liqPos && r.liqPos <= 5).sort((a, b) => a.liqPos - b.liqPos);
+  if (!top.length) return "";
+  const d = top[0].liq;
+  return `<p class="ifr-fast" title="${esc(TIP.liq)}"><span class="dim">Mais líquidos ${d.today ? "hoje" : `no pregão de ${d.day.slice(8)}/${d.day.slice(5, 7)}`}:</span> ${top.map((r) => `<button type="button" class="dg-chip" data-sym="${esc(r.sym)}" title="Abrir o gráfico">${r.liqPos}º ${esc(r.sym)} <small>US$ ${usdTxt(r.liq.usd)}${r.liq.x == null ? "" : ` · ${num(r.liq.x, 1)}x${liqArrow(r.liq.x)}`}</small></button>`).join(" ")}</p>`; // prettier-ignore
 }
 
 /** Tabela "IFR inteligente": Acompanhados ou uma lista da Watchlist; filtros por coluna. */
@@ -687,10 +719,14 @@ export function rsiTableHtml(now = Date.now()) {
   const inList = L ? new Set(upSyms(L)) : null;
   const nTrack = o.rows.filter((r) => r.tracked).length;
   const mkt = pendScore(state.flow, state.live?.quotes, o.ses); // pêndulo: dado secundário da decisão
-  const all = o.rows.filter((r) => (inList ? inList.has(r.sym) : r.tracked)).map(({ sym, read, tail, live, tr, band, warm60, esc, spd }) => ({ ...ifrRow(sym, read, tail, live, { tr, band, warm60, mkt }), tr, esc, spd })); // prettier-ignore
+  const all = o.rows.filter((r) => (inList ? inList.has(r.sym) : r.tracked)).map(({ sym, read, tail, live, tr, band, warm60, esc, spd, liq }) => ({ ...ifrRow(sym, read, tail, live, { tr, band, warm60, mkt }), tr, esc, spd, liq })); // prettier-ignore
   // posição da velocidade na lista aberta inteira (antes dos filtros: filtrar não muda quem é o 1º)
   const pos = speedRank(all);
-  for (const r of all) r.spdPos = pos.get(r.sym) ?? null;
+  const lpos = liqRank(all);
+  for (const r of all) {
+    r.spdPos = pos.get(r.sym) ?? null;
+    r.liqPos = lpos.get(r.sym) ?? null;
+  }
   // motor intraday (1 min) só nos ativos da lista mostrada (mesmo motor do push; docs/MOTOR-INTRADAY.md)
   const ix = ixLive(
     all.map((r) => r.sym),
@@ -713,6 +749,7 @@ export function rsiTableHtml(now = Date.now()) {
     ${listTabsHtml(f, lists.filter((l) => l.id !== "trig"), nTrack, f.list === "trig" ? all : [])}
     ${filtersHtml(f, all)}
     ${fastHtml(all)}
+    ${liqHtml(all)}
     ${legendHtml()}
     ${gridHtml({ key: "ifr", ver: IFR_LAY_V, cols: IFR_COLS, rows, tools, empty, thExtra: (id) => fltBtn(f, id), after: fltMenu(f, all) })}
   </section>`; // prettier-ignore
@@ -759,7 +796,7 @@ if (typeof document !== "undefined") {
         k === "entry" ? { ...g, entry: false } : { ...g, [k === "tone" ? "tones" : k]: [] },
       );
     }
-    if ("ifrClear" in d) return setF({ ...f, tones: [], entry: false, div: [], st: [], ix: [], tr: [], esc: [], side: [], m1: [], m5: [], m15: [], m60: [], rng: {} }); // prettier-ignore
+    if ("ifrClear" in d) return setF({ ...f, tones: [], entry: false, div: [], st: [], ix: [], tr: [], esc: [], liq: [], side: [], m1: [], m5: [], m15: [], m60: [], rng: {} }); // prettier-ignore
   });
   document.addEventListener("change", (e) => {
     const ixp = e.target.closest?.("input[data-ix-push]");
