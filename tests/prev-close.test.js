@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { fixPrevClose, pcChecked } from "../assets/prev-close.js";
 import { applyPrevClose } from "../api/quotes.js";
 import { offQuote } from "../assets/offmarket.js";
+import { applyLiveToFlow } from "../assets/live.js";
 
 const sec = (iso) => Date.parse(iso) / 1000;
 const NY = "America/New_York";
@@ -86,5 +87,17 @@ describe("pré do próprio ativo × futuro parado", () => {
   });
   it("futuro mais novo segue valendo", () => {
     expect(offQuote("SPY", spy, { "ES=F": es("2026-12-31T12:50Z") }).offSrc).toBe("fut");
+  });
+});
+
+describe("preço de hoje das bolsas do Oriente em dia de meio pregão", () => {
+  it("Hang Seng fechado às 12:08 de lá (23:08 de NY da véspera) entra na linha de hoje", () => {
+    const t = { dates: ["2026-12-29", "2026-12-30"], close: { SPY: [736.27, 729.61], "^HSI": [22496.09, 22723.81] }, last_real: {} }; // prettier-ignore
+    const quotes = {
+      SPY: { p: 727, pc: 736.27, regP: 729.61, regT: sec("2026-12-30T21:00Z"), t: sec("2026-12-31T12:43Z") }, // prettier-ignore
+      "^HSI": { p: 22773.48, pc: 22723.81, t: sec("2026-12-31T04:08Z") },
+    };
+    const s = applyLiveToFlow(t, { quotes }).table.close["^HSI"];
+    expect(s).toEqual([22496.09, 22723.81, 22773.48]);
   });
 });

@@ -7,6 +7,21 @@ const NY_DATE = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" 
 /** Data do pregão (fuso de Nova York) de um horário Unix em segundos. */
 export const nyDate = (unixSec) => NY_DATE.format(new Date(unixSec * 1000));
 
+// Ásia e Oceania: o pregão é o da data LOCAL. Em dia de meio pregão a bolsa fecha antes da meia-noite de NY e a data de
+// NY ainda é a da véspera: a tela mostrava o preço de ontem ao lado da variação de hoje (Hang Seng, 31/12/2026).
+const EAST = {
+  "^HSI": "Asia/Hong_Kong", "^AXJO": "Australia/Sydney", "^N225": "Asia/Tokyo", "^KS11": "Asia/Seoul", "^TWII": "Asia/Taipei",
+  "000001.SS": "Asia/Shanghai", "399001.SZ": "Asia/Shanghai", "^NSEI": "Asia/Kolkata", "^BSESN": "Asia/Kolkata",
+}; // prettier-ignore
+const EAST_FMT = new Map();
+/** Data do pregão de um ativo: local nas bolsas do Oriente, a de NY nos demais. */
+export function tradeDate(sym, unixSec) {
+  const tz = EAST[sym];
+  if (!tz) return nyDate(unixSec);
+  if (!EAST_FMT.has(tz)) EAST_FMT.set(tz, new Intl.DateTimeFormat("en-CA", { timeZone: tz }));
+  return EAST_FMT.get(tz).format(new Date(unixSec * 1000));
+}
+
 /** ISO em horário de Brasília (UTC−3) de um horário Unix em segundos. */
 export function brtISO(unixSec) {
   return new Date(unixSec * 1000 - 3 * 3600 * 1000).toISOString().slice(0, 19) + "-03:00";
@@ -93,7 +108,7 @@ function overlay(table, live, key, symOf) {
       s[regIdx] = rp;
       if (append && regIdx === s.length - 2) s[s.length - 1] = rp; // sem preço agora: repete o fechamento de ontem
     }
-    if (nyDate(q.t) < session) continue;
+    if (tradeDate(symOf(code), q.t) < session) continue;
     const f = splitFactor(q.pc, s[s.length - 2]);
     if (f) {
       s[s.length - 2] = q.pc; // fechamento anterior oficial, já na escala nova
