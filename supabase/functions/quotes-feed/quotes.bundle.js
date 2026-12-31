@@ -440,6 +440,52 @@ function isLeveraged(sym, name) {
   return /\b([23]x|ultra|bull|bear|inverse|-1x|leveraged)\b/i.test(name ?? "");
 }
 
+// assets/prev-close.js
+var FMT = /* @__PURE__ */ new Map();
+function clock(sec, tz) {
+  const zone = tz || "America/New_York";
+  if (!FMT.has(zone))
+    FMT.set(
+      zone,
+      new Intl.DateTimeFormat("en-CA", {
+        timeZone: zone,
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        hourCycle: "h23"
+      })
+    );
+  const p = Object.fromEntries(
+    FMT.get(zone).formatToParts(new Date(sec * 1e3)).map((x) => [x.type, x.value])
+  );
+  return { date: `${p.year}-${p.month}-${p.day}`, hour: Number(p.hour) };
+}
+var isFut = (sym) => /=F$|\.(NYM|CME|CBT|CMX|NYB)$/.test(sym);
+var pcChecked = (sym) => /^\^/.test(sym) || /\.(SS|SZ)$/.test(sym) || isFut(sym);
+var near = (a, b) => Math.abs(a / b - 1) < 1e-4;
+function fixPrevClose(sym, q, bars) {
+  if (!pcChecked(sym) || !(q?.pc > 0) || !(q.t > 0) || !bars?.t?.length) return null;
+  const fut = isFut(sym);
+  const session2 = clock(q.t + (fut ? 6 * 3600 : 0), fut ? null : bars.tz).date;
+  const days = [];
+  let hole = null;
+  bars.t.forEach((t, i) => {
+    const k = clock(t, bars.tz);
+    if (k.date >= session2) return;
+    const eve = fut && k.hour >= 17;
+    if (eve && !sessionInfo(k.date).open) return;
+    hole = eve ? "eve" : bars.c[i] > 0 ? null : "null";
+    if (!hole) days.push({ date: k.date, c: bars.c[i] });
+  });
+  const last = days.at(-1);
+  if (!last || hole === "null") return null;
+  if (hole) return near(q.pc, last.c) ? { pc: null, from: last.date } : null;
+  if (near(q.pc, last.c)) return null;
+  const old = days.slice(0, -1).findLast((d) => near(q.pc, d.c));
+  return old ? { pc: last.c, from: old.date } : null;
+}
+
 // api/quotes.js
 var EXT_TTL = 6e4;
 var extCache = /* @__PURE__ */ new Map();
@@ -494,6 +540,41 @@ async function sparkChunk(symbols, deadline = null) {
   return (j?.spark?.result ?? []).map((x) => ({ symbol: x.symbol, meta: x.response?.[0]?.meta })).filter((x) => x.meta?.regularMarketPrice);
 }
 var chunks = (arr, n) => Array.from({ length: Math.ceil(arr.length / n) }, (_, i) => arr.slice(i * n, i * n + n));
+var BARS_TTL = 15 * 6e4;
+var BARS_RETRY = 6e4;
+var barsCache = /* @__PURE__ */ new Map();
+async function dailyBars(symbols, deadline = null) {
+  const now = Date.now();
+  const need = symbols.filter((x) => !(barsCache.get(x)?.at > now));
+  await Promise.allSettled(
+    chunks(need, 20).map(async (cs) => {
+      const got = {};
+      try {
+        const url = "https://query1.finance.yahoo.com/v7/finance/spark?range=10d&interval=1d&symbols=";
+        const r = await get(url + encodeURIComponent(cs.join(",")), {}, deadline);
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        for (const x of (await r.json())?.spark?.result ?? []) {
+          const y = x.response?.[0];
+          if (y?.timestamp?.length)
+            got[x.symbol] = { tz: y.meta?.exchangeTimezoneName, t: y.timestamp, c: y.indicators?.quote?.[0]?.close ?? [] };
+        }
+      } catch {
+      }
+      for (const x of cs)
+        barsCache.set(x, {
+          at: now + (got[x] ? BARS_TTL : BARS_RETRY),
+          v: got[x] ?? barsCache.get(x)?.v ?? null
+        });
+    })
+  );
+}
+function applyPrevClose(quotes, barsOf) {
+  for (const [sym, q] of Object.entries(quotes)) {
+    const f = fixPrevClose(sym, q, barsOf(sym));
+    if (f) Object.assign(q, { pc: f.pc, pcFix: f.from });
+  }
+  return quotes;
+}
 function extendedHours(q) {
   const cands = [
     ["pre", q.preMarketPrice, q.preMarketTime],
@@ -547,6 +628,7 @@ async function fetchAll(symbols = SYMBOLS, extra = [], { deadline = null } = {})
   const wanted = new Set(symbols);
   const errors = [];
   const calls = { quote: 0, spark: 0, nasdaq: 0 };
+  const bars = dailyBars(symbols.filter(pcChecked), deadline);
   let s = null;
   try {
     s = await getSession(false, deadline);
@@ -662,6 +744,8 @@ async function fetchAll(symbols = SYMBOLS, extra = [], { deadline = null } = {})
       Object.assign(q, { xk: e.k, xp: e.p, xt: e.t, xc, xsrc: "chart" });
     });
   }
+  await bars;
+  applyPrevClose(quotes, (x) => barsCache.get(x)?.v);
   applyFutContracts(quotes, fut, new Set(asked));
   if (quotes["^VIX"] && vixGthWindow(Date.now())) {
     try {

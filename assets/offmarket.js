@@ -1,6 +1,7 @@
 // Modo "Off market": fora do pregão regular, troca o preço de cada ativo pelo melhor dado de horário estendido.
 // Ordem de preferência (ver docs/ON-OFF-MARKET.md):
-//   1. Proxy EXATO por futuro (ex.: SPY ↔ ES=F): futuros negociam quase 24 h e são a referência mais fiel.
+//   0. Pré/pós do próprio ativo quando é mais novo que o último negócio do futuro (31/12/2026).
+//   1. Proxy EXATO por futuro (ex.: SPY ↔ ES=F): futuros negociam quase 24 h.
 //   2. Pré/pós-mercado do próprio ativo (ações, setores, ETFs sem futuro exato), se for da sessão atual:
 //      o pós de ontem não vale contra um futuro que já negocia na sessão seguinte.
 //   3. Proxy APROXIMADO por futuro (ex.: setor ↔ S&P futuro), quando não há pré/pós.
@@ -162,6 +163,9 @@ export function offQuote(sym, q, quotes, nowSec = Date.now() / 1000, proxies = n
   let ext = q.xp > 0 ? { p: q.xp, t: q.xt, kind: q.xk } : null;
   // pré/pós velho (ex.: pós de sexta no domingo à noite) perde para o futuro que já abriu sessão nova
   if (ext && imp?.rolled && f?.t && (!ext.t || f.t - ext.t > 1800)) ext = null;
+  // negócio do próprio ativo mais novo que o do futuro vence (31/12/2026: os futuros do Yahoo pararam por 40 min no
+  // pré e o SPY copiava o futuro velho; o futuro grátis já vem com ~10 min de atraso). O futuro cobre quando não há.
+  if (ext && imp && ext.t > 0 && f?.t > 0 && ext.t >= f.t) imp = null;
   let pick = null;
   if (imp && useP[2]) pick = { src: "fut", p: imp.p, t: imp.t };
   else if (ext) pick = { src: ext.kind, p: ext.p, t: ext.t };

@@ -23,6 +23,7 @@ async function nasdaqExtCached(sym, deadline) {
 import { activeContract, rootOf } from "../assets/futures.js";
 import { nyClock, sessionInfo } from "../assets/sessions.js";
 import { isLeveraged } from "../assets/portfolio.js";
+import { fixPrevClose, pcChecked } from "../assets/prev-close.js";
 
 export const SYMBOLS = [
   ...new Set([
@@ -99,6 +100,48 @@ async function sparkChunk(symbols, deadline = null) {
 
 const chunks = (arr, n) =>
   Array.from({ length: Math.ceil(arr.length / n) }, (_, i) => arr.slice(i * n, i * n + n));
+
+// Barras diárias dos últimos pregões (índices e futuros), para conferir o fechamento anterior do Yahoo
+// (assets/prev-close.js). Guardadas por instância: o robô de cotações chama a cada poucos segundos.
+const BARS_TTL = 15 * 60_000;
+const BARS_RETRY = 60_000;
+const barsCache = new Map(); // SYM -> { at (próxima busca), v }
+async function dailyBars(symbols, deadline = null) {
+  const now = Date.now();
+  const need = symbols.filter((x) => !(barsCache.get(x)?.at > now));
+  await Promise.allSettled(
+    chunks(need, 20).map(async (cs) => {
+      const got = {};
+      try {
+        const url =
+          "https://query1.finance.yahoo.com/v7/finance/spark?range=10d&interval=1d&symbols=";
+        const r = await get(url + encodeURIComponent(cs.join(",")), {}, deadline);
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        for (const x of (await r.json())?.spark?.result ?? []) {
+          const y = x.response?.[0];
+          if (y?.timestamp?.length)
+            got[x.symbol] = { tz: y.meta?.exchangeTimezoneName, t: y.timestamp, c: y.indicators?.quote?.[0]?.close ?? [] }; // prettier-ignore
+        }
+      } catch {
+        // sem as barras: seguem as últimas boas (ou o pc do Yahoo) e tenta de novo em 1 min
+      }
+      for (const x of cs)
+        barsCache.set(x, {
+          at: now + (got[x] ? BARS_TTL : BARS_RETRY),
+          v: got[x] ?? barsCache.get(x)?.v ?? null,
+        });
+    }),
+  );
+}
+
+/** Corrige o fechamento anterior que ficou um pregão atrasado na fonte. Muta quotes (pcFix = data do pc velho). */
+export function applyPrevClose(quotes, barsOf) {
+  for (const [sym, q] of Object.entries(quotes)) {
+    const f = fixPrevClose(sym, q, barsOf(sym));
+    if (f) Object.assign(q, { pc: f.pc, pcFix: f.from });
+  }
+  return quotes;
+}
 
 /**
  * Pré ou pós-mercado (ações/ETFs dos EUA): o preço estendido mais recente, se for posterior ao fechamento
@@ -180,6 +223,7 @@ export async function fetchAll(symbols = SYMBOLS, extra = [], { deadline = null 
   const wanted = new Set(symbols); // o Yahoo às vezes devolve apelidos de símbolos: ficam de fora
   const errors = [];
   const calls = { quote: 0, spark: 0, nasdaq: 0 }; // consultas feitas (contadores do robô de cotações)
+  const bars = dailyBars(symbols.filter(pcChecked), deadline); // em paralelo com as cotações
   let s = null;
   try {
     s = await getSession(false, deadline);
@@ -309,6 +353,8 @@ export async function fetchAll(symbols = SYMBOLS, extra = [], { deadline = null 
       Object.assign(q, { xk: e.k, xp: e.p, xt: e.t, xc, xsrc: "chart" });
     });
   }
+  await bars;
+  applyPrevClose(quotes, (x) => barsCache.get(x)?.v); // antes da troca de nome: barras do próprio contrato
   applyFutContracts(quotes, fut, new Set(asked));
   // VIX real nas horas estendidas da CBOE (3:15–9:30 de NY): o /v7/quote repete o fechamento, mas o gráfico de 5 min
   // tem o índice ao vivo. Medido em 30/11/2026 (60 pregões): a estimativa pelo VIXY errava 1,9% em média; pelo ES, 3,1%.
