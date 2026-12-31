@@ -481,6 +481,13 @@ function fixPrevClose(sym, q, bars) {
   const last = days.at(-1);
   if (!last || hole === "null") return null;
   if (hole) return near(q.pc, last.c) ? { pc: null, from: last.date } : null;
+  const lastT = bars.t[bars.t.findLastIndex((t) => clock(t, bars.tz).date === last.date)];
+  if (!fut && q.ms === "CLOSED" && q.p === last.c) {
+    const today = bars.t.findLastIndex((t) => clock(t, bars.tz).date === session2);
+    const before = days.at(-2);
+    if (today >= 0 && bars.c[today] === last.c && before)
+      return { t: lastT, pc: before.c, from: null };
+  }
   if (near(q.pc, last.c)) return null;
   const old = days.slice(0, -1).findLast((d) => near(q.pc, d.c));
   return old ? { pc: last.c, from: old.date } : null;
@@ -541,17 +548,20 @@ async function sparkChunk(symbols, deadline = null) {
 }
 var chunks = (arr, n) => Array.from({ length: Math.ceil(arr.length / n) }, (_, i) => arr.slice(i * n, i * n + n));
 var BARS_TTL = 15 * 6e4;
-var BARS_RETRY = 6e4;
+var BARS_RETRY = 3e4;
+var BARS_MAX = 2500;
 var barsCache = /* @__PURE__ */ new Map();
 async function dailyBars(symbols, deadline = null) {
   const now = Date.now();
+  deadline = Math.min(deadline ?? Infinity, now + BARS_MAX);
   const need = symbols.filter((x) => !(barsCache.get(x)?.at > now));
   await Promise.allSettled(
     chunks(need, 20).map(async (cs) => {
       const got = {};
       try {
-        const url = "https://query1.finance.yahoo.com/v7/finance/spark?range=10d&interval=1d&symbols=";
-        const r = await get(url + encodeURIComponent(cs.join(",")), {}, deadline);
+        const path = `/v7/finance/spark?range=10d&interval=1d&symbols=${encodeURIComponent(cs.join(","))}`;
+        let r = await get(`https://query1.finance.yahoo.com${path}`, {}, deadline);
+        if (!r.ok) r = await get(`https://query2.finance.yahoo.com${path}`, {}, deadline);
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
         for (const x of (await r.json())?.spark?.result ?? []) {
           const y = x.response?.[0];
@@ -571,7 +581,7 @@ async function dailyBars(symbols, deadline = null) {
 function applyPrevClose(quotes, barsOf) {
   for (const [sym, q] of Object.entries(quotes)) {
     const f = fixPrevClose(sym, q, barsOf(sym));
-    if (f) Object.assign(q, { pc: f.pc, pcFix: f.from });
+    if (f) Object.assign(q, { pc: f.pc }, f.from ? { pcFix: f.from } : { t: f.t });
   }
   return quotes;
 }
@@ -745,6 +755,8 @@ async function fetchAll(symbols = SYMBOLS, extra = [], { deadline = null } = {})
     });
   }
   await bars;
+  const blind = Object.keys(quotes).filter((x) => pcChecked(x) && !barsCache.get(x)?.v);
+  if (blind.length > 5) errors.push(`fechamento anterior sem confer\xEAncia: ${blind.length} ativos`);
   applyPrevClose(quotes, (x) => barsCache.get(x)?.v);
   applyFutContracts(quotes, fut, new Set(asked));
   if (quotes["^VIX"] && vixGthWindow(Date.now())) {

@@ -104,7 +104,11 @@ function overlay(table, live, key, symOf) {
     const s = out[key][code];
     // linha do último pregão regular inserida acima: o fechamento regular de cada ativo (mesmo sem preço agora)
     const rp = q.regP > 0 ? q.regP : q.p;
-    if (regIdx >= 0 && nyDate(q.regT ?? q.t) === regDay && Math.abs(rp / s[regIdx] - 1) < 0.25) {
+    if (
+      regIdx >= 0 &&
+      tradeDate(symOf(code), q.regT ?? q.t) === regDay &&
+      Math.abs(rp / s[regIdx] - 1) < 0.25
+    ) {
       s[regIdx] = rp;
       if (append && regIdx === s.length - 2) s[s.length - 1] = rp; // sem preço agora: repete o fechamento de ontem
     }
@@ -122,7 +126,8 @@ function overlay(table, live, key, symOf) {
     // com o preço da sessão da noite, ajuste de dividendo no dia "ex"). Diferença absurda (> 25%) não mexe.
     // Modo Off depois da meia-noite: o pc do Yahoo ainda é o de dois pregões atrás; o anterior certo à linha de
     // agora é o último fechamento regular (regP), quando ele é de um dia anterior ao de agora.
-    const prev = q.regP > 0 && q.regT > 0 && nyDate(q.regT) < session ? q.regP : q.pc;
+    const prev =
+      q.regP > 0 && q.regT > 0 && tradeDate(symOf(code), q.regT) < session ? q.regP : q.pc;
     if (!f && prev > 0 && s.length > 1 && Math.abs(prev / s[s.length - 2] - 1) < 0.25) {
       if (s[s.length - 2] !== prev) fixedPrev.push({ code, from: s[s.length - 2], to: prev });
       s[s.length - 2] = prev;

@@ -2,6 +2,7 @@
 // manchetes. Só lê o estado; não busca nada novo.
 // Partes de cálculo puras e testadas: sessionLine, pulseTiles, agendaNext, portfolioBrief, pendulumReading,
 // sparkPath, donutArcs, regimeWord. Direção visual: docs/design/measured-equilibrium-philosophy.md.
+import { dayBase } from "./prev-close.js";
 import { esc, num, pct } from "./format.js";
 import { TABS, hooks, savePrefs, state } from "./state.js";
 import { OVER_STEPS } from "./regime-history.js";
@@ -128,13 +129,14 @@ export const PULSE = [
   ["BTC-USD", "Bitcoin"],
 ];
 
-/** Variação do dia SEMPRE como p / pc (docs/COERENCIA.md). Só entra o que tem cotação. */
+/** Variação do dia igual à da Visão geral e da janela do ativo (docs/COERENCIA.md): no pré, contra o fechamento de ontem. */
 export function pulseTiles(quotes = {}) {
   return PULSE.map(([sym, label, kind]) => {
     const q = quotes?.[sym];
     if (!(q?.p > 0)) return null;
-    const c = q.pc > 0 ? q.p / q.pc - 1 : null;
-    const bps = kind === "yld" && q.pc > 0 ? (q.p - q.pc) * 100 : null;
+    const base = dayBase(q);
+    const c = base > 0 ? q.p / base - 1 : null;
+    const bps = kind === "yld" && base > 0 ? (q.p - base) * 100 : null;
     return { sym, label, kind: kind ?? "px", p: q.p, c, bps };
   }).filter(Boolean);
 }

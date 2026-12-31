@@ -182,7 +182,7 @@ export function offQuote(sym, q, quotes, nowSec = Date.now() / 1000, proxies = n
     offExtChg: q.xc ?? null,
   };
   if (!pick) return { ...q, ...extra };
-  return { ...q, ...extra, p: pick.p, t: barTime(q, pick.t) };
+  return { ...q, ...extra, p: pick.p, t: barTime(q, pick.t), offT: pick.t };
 }
 
 /** Todas as cotações no modo Off (futuros seguem como estão: já negociam fora do pregão). */

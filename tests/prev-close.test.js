@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { fixPrevClose, pcChecked } from "../assets/prev-close.js";
+import { dayBase, fixPrevClose, pcChecked } from "../assets/prev-close.js";
 import { applyPrevClose } from "../api/quotes.js";
 import { offQuote } from "../assets/offmarket.js";
+import { pulseTiles } from "../assets/home-view.js";
 import { applyLiveToFlow } from "../assets/live.js";
 
 const sec = (iso) => Date.parse(iso) / 1000;
@@ -99,5 +100,47 @@ describe("preço de hoje das bolsas do Oriente em dia de meio pregão", () => {
     };
     const s = applyLiveToFlow(t, { quotes }).table.close["^HSI"];
     expect(s).toEqual([22496.09, 22723.81, 22773.48]);
+  });
+});
+
+describe("achados do teste independente (31/12/2026)", () => {
+  it("modo Off: o pregão de hoje de Hong Kong não apaga o fechamento de ontem", () => {
+    const t = { dates: ["2026-12-29", "2026-12-30"], close: { SPY: [736.27, 729.61], "^HSI": [22496.09, 22723.81] }, last_real: {} }; // prettier-ignore
+    const raw = { p: 22773.48, pc: 22723.81, t: sec("2026-12-31T04:08Z"), ms: "POSTPOST" };
+    const quotes = {
+      SPY: { p: 727, pc: 736.27, regP: 729.61, regT: sec("2026-12-30T21:00Z"), t: sec("2026-12-31T12:43Z") }, // prettier-ignore
+      "^HSI": offQuote("^HSI", raw, { "^HSI": raw }, sec("2026-12-31T12:43Z")),
+    };
+    expect(quotes["^HSI"].regP).toBe(22773.48);
+    const want = [22496.09, 22723.81, 22773.48];
+    expect(applyLiveToFlow(t, { quotes }).table.close["^HSI"]).toEqual(want);
+    // base do app ainda sem o pregão de 30/12 (robô atrasado)
+    const old = {
+      dates: ["2026-12-29"],
+      close: { SPY: [736.27], "^HSI": [22496.09] },
+      last_real: {},
+    };
+    expect(applyLiveToFlow(old, { quotes }).table.close["^HSI"]).toEqual(want);
+  });
+  it("Início no pré: SPY mede contra o fechamento de ontem, não de anteontem", () => {
+    const raw = { p: 729.61, pc: 736.27, t: sec("2026-12-30T21:00Z"), xk: "pre", xp: 727.05, xt: sec("2026-12-31T12:43Z") }; // prettier-ignore
+    const q = offQuote("SPY", raw, { SPY: raw });
+    expect(pulseTiles({ SPY: q })[0].c * 100).toBeCloseTo(-0.35, 2);
+    // pós do mesmo dia: segue o dia inteiro (pc)
+    const post = offQuote("SPY", { ...raw, xk: "post", xt: sec("2026-12-30T22:00Z") }, {});
+    expect(dayBase(post)).toBe(736.27);
+    // pregão (modo On): pc
+    expect(dayBase({ p: 727, pc: 729.61, t: sec("2026-12-31T16:00Z") })).toBe(729.61);
+  });
+  it("índice parado na fonte (Euro Stoxx) volta para a data do último pregão de verdade", () => {
+    const b = {
+      tz: "Europe/Zurich",
+      t: ["2026-12-29T08:00Z", "2026-12-30T08:00Z", "2026-12-31T12:29Z"].map(sec),
+      c: [6296.88, 6311.32, 6311.32],
+    };
+    const q = { p: 6311.32, pc: 6296.88, t: sec("2026-12-31T12:29Z"), ms: "CLOSED" };
+    const r = applyPrevClose({ "^STOXX50E": q }, () => b)["^STOXX50E"];
+    expect(r).toMatchObject({ pc: 6296.88, t: b.t[1] });
+    expect(r.pcFix).toBeUndefined();
   });
 });

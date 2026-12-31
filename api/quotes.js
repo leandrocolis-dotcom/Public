@@ -104,18 +104,20 @@ const chunks = (arr, n) =>
 // Barras diárias dos últimos pregões (índices e futuros), para conferir o fechamento anterior do Yahoo
 // (assets/prev-close.js). Guardadas por instância: o robô de cotações chama a cada poucos segundos.
 const BARS_TTL = 15 * 60_000;
-const BARS_RETRY = 60_000;
+const BARS_RETRY = 30_000;
+const BARS_MAX = 2500; // prazo próprio: a conferência nunca segura as cotações
 const barsCache = new Map(); // SYM -> { at (próxima busca), v }
 async function dailyBars(symbols, deadline = null) {
   const now = Date.now();
+  deadline = Math.min(deadline ?? Infinity, now + BARS_MAX);
   const need = symbols.filter((x) => !(barsCache.get(x)?.at > now));
   await Promise.allSettled(
     chunks(need, 20).map(async (cs) => {
       const got = {};
       try {
-        const url =
-          "https://query1.finance.yahoo.com/v7/finance/spark?range=10d&interval=1d&symbols=";
-        const r = await get(url + encodeURIComponent(cs.join(",")), {}, deadline);
+        const path = `/v7/finance/spark?range=10d&interval=1d&symbols=${encodeURIComponent(cs.join(","))}`;
+        let r = await get(`https://query1.finance.yahoo.com${path}`, {}, deadline);
+        if (!r.ok) r = await get(`https://query2.finance.yahoo.com${path}`, {}, deadline);
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
         for (const x of (await r.json())?.spark?.result ?? []) {
           const y = x.response?.[0];
@@ -138,7 +140,7 @@ async function dailyBars(symbols, deadline = null) {
 export function applyPrevClose(quotes, barsOf) {
   for (const [sym, q] of Object.entries(quotes)) {
     const f = fixPrevClose(sym, q, barsOf(sym));
-    if (f) Object.assign(q, { pc: f.pc, pcFix: f.from });
+    if (f) Object.assign(q, { pc: f.pc }, f.from ? { pcFix: f.from } : { t: f.t });
   }
   return quotes;
 }
@@ -354,6 +356,8 @@ export async function fetchAll(symbols = SYMBOLS, extra = [], { deadline = null 
     });
   }
   await bars;
+  const blind = Object.keys(quotes).filter((x) => pcChecked(x) && !barsCache.get(x)?.v);
+  if (blind.length > 5) errors.push(`fechamento anterior sem conferência: ${blind.length} ativos`);
   applyPrevClose(quotes, (x) => barsCache.get(x)?.v); // antes da troca de nome: barras do próprio contrato
   applyFutContracts(quotes, fut, new Set(asked));
   // VIX real nas horas estendidas da CBOE (3:15–9:30 de NY): o /v7/quote repete o fechamento, mas o gráfico de 5 min

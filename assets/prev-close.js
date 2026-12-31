@@ -27,6 +27,17 @@ function clock(sec, tz) {
   return { date: `${p.year}-${p.month}-${p.day}`, hour: Number(p.hour) };
 }
 
+/**
+ * Base da variação do dia no modo Off: preço de um dia NOVO (pré de hoje contra o pregão de ontem) mede contra o
+ * último fechamento regular (regP), porque o pc ainda é o de dois pregões atrás; nos demais casos, o pc.
+ */
+export function dayBase(q) {
+  const day = (t) => clock(t, null).date;
+  if (q?.regP > 0 && q.regT > 0 && (q.offT ?? q.t) > 0 && day(q.offT ?? q.t) > day(q.regT))
+    return q.regP;
+  return q?.pc > 0 ? q.pc : null;
+}
+
 const isFut = (sym) => /=F$|\.(NYM|CME|CBT|CMX|NYB)$/.test(sym);
 /** Quem é conferido: índices, bolsas da China e futuros. */
 export const pcChecked = (sym) => /^\^/.test(sym) || /\.(SS|SZ)$/.test(sym) || isFut(sym);
@@ -35,6 +46,8 @@ const near = (a, b) => Math.abs(a / b - 1) < 1e-4;
 
 /**
  * bars = { tz, t: [s], c: [fechamento] } (barras diárias). q = { p, t, pc }.
+ * Índice PARADO na fonte (Euro Stoxx, 31/12/2026: hora andando, preço e barra de hoje iguais ao fechamento de ontem,
+ * bolsa "CLOSED"): devolve { t } da última sessão de verdade, para a tela não dizer que o preço é de hoje.
  * Devolve null (o pc do Yahoo vale) ou { pc, from } com o fechamento certo; pc: null = provado velho, mas o
  * fechamento certo ainda não está nas barras (melhor sem variação do que a de dois pregões).
  */
@@ -58,6 +71,13 @@ export function fixPrevClose(sym, q, bars) {
   const last = days.at(-1);
   if (!last || hole === "null") return null; // sem prova: fica o do Yahoo
   if (hole) return near(q.pc, last.c) ? { pc: null, from: last.date } : null;
+  const lastT = bars.t[bars.t.findLastIndex((t) => clock(t, bars.tz).date === last.date)];
+  if (!fut && q.ms === "CLOSED" && q.p === last.c) {
+    const today = bars.t.findLastIndex((t) => clock(t, bars.tz).date === session);
+    const before = days.at(-2);
+    if (today >= 0 && bars.c[today] === last.c && before)
+      return { t: lastT, pc: before.c, from: null };
+  }
   if (near(q.pc, last.c)) return null;
   const old = days.slice(0, -1).findLast((d) => near(q.pc, d.c));
   return old ? { pc: last.c, from: old.date } : null;

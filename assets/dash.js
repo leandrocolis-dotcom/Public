@@ -131,6 +131,7 @@ function stamp(sym) {
       : q.offSrc === "pre" || q.offSrc === "post" ? `${q.offSrc === "pre" ? "pré" : "pós"} ${hh}`
       : q.offSrc === "night" ? `noite ${hh}`
       : q.offSrc === "reg" && !/=F$|=X$|-USD$/.test(sym) ? `fechado · ${fmtStamp(q.regT ?? q.t)}`
+      : /=F$/.test(sym) && Date.now() / 1000 - q.t > 1800 ? `parado desde ${hh}`
       : q.offSrc === "live" || /=F$|=X$|-USD$/.test(sym) ? `aberto · ${hh}`
       : `fechado · ${fmtStamp(q.regT ?? q.t)}`; // prettier-ignore
     if (src.startsWith("fechado")) return `<small class="ts ts-closed">${src}</small>`;
