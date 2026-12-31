@@ -1,6 +1,6 @@
 {
  "v": 1,
- "updated": "2026-12-30",
+ "updated": "2026-12-31",
  "n": 62,
  "from": "2026-09-30",
  "to": "2026-12-30",
@@ -16,7 +16,7 @@
    "id": "H2",
    "title": "Abertura neutra (nota entre −20 e +20) é o dia mais traiçoeiro",
    "st": "up",
-   "now": "virou contra a abertura em 65% de 26 aberturas neutras; pregão médio -0.43σ",
+   "now": "virou contra a abertura em 65% de 26 aberturas neutras; pregão médio -0.44σ",
    "guide": "Com abertura neutra, prefira posição menor: é o cenário em que o dia mais vira."
   },
   {
