@@ -1,7 +1,7 @@
 {
  "meta": {
-  "generated": "2026-12-31 07:56 UTC",
-  "n": 18810,
+  "generated": "2026-12-31 21:25 UTC",
+  "n": 19055,
   "params": {
    "SIG_N": 36,
    "LEG_SIG": 4,
@@ -12,109 +12,109 @@
    "FRESH": 1800
   }
  },
- "cut": "2026-11-30",
- "days": 65,
- "trainN": 12792,
- "testN": 6018,
+ "cut": "2026-12-01",
+ "days": 66,
+ "trainN": 13080,
+ "testN": 5975,
  "train": {
   "band": {
-   "n": 77,
-   "whipsawPct": 6.5,
-   "confirm30": 41.6,
+   "n": 78,
+   "whipsawPct": 6.4,
+   "confirm30": 41,
    "meanFwd30": 0,
-   "confirm60": 59.2,
+   "confirm60": 59.7,
    "meanFwd60": 0.08,
    "medLateMin": 95,
    "medLeftPct": 23
   },
   "radarWatch": {
-   "n": 350,
+   "n": 359,
    "whipsawPct": null,
-   "confirm30": 46.5,
-   "meanFwd30": -0.01,
-   "confirm60": 47.8,
-   "meanFwd60": -0.01,
+   "confirm30": 45.9,
+   "meanFwd30": -0.03,
+   "confirm60": 48,
+   "meanFwd60": -0.03,
    "medLateMin": 55,
    "medLeftPct": 25
   },
   "radarConf": {
-   "n": 124,
+   "n": 126,
    "whipsawPct": null,
-   "confirm30": 48.8,
+   "confirm30": 48,
    "meanFwd30": 0.03,
    "confirm60": 52.5,
    "meanFwd60": 0.07,
-   "medLateMin": 60,
+   "medLateMin": 62.5,
    "medLeftPct": 22
   },
   "fast": {
-   "n": 211,
+   "n": 215,
    "whipsawPct": null,
-   "confirm30": 44.9,
+   "confirm30": 44,
    "meanFwd30": -0.03,
-   "confirm60": 44,
+   "confirm60": 43.6,
    "meanFwd60": -0.04,
    "medLateMin": 20,
    "medLeftPct": 34
   },
   "fastBig": {
-   "n": 101,
+   "n": 103,
    "whipsawPct": null,
-   "confirm30": 36.7,
+   "confirm30": 36,
    "meanFwd30": -0.06,
-   "confirm60": 37.1,
+   "confirm60": 37.4,
    "meanFwd60": -0.09,
    "medLateMin": 15,
    "medLeftPct": 30
   },
   "fastSmall": {
-   "n": 110,
+   "n": 112,
    "whipsawPct": null,
-   "confirm30": 52.3,
+   "confirm30": 51.4,
    "meanFwd30": 0,
-   "confirm60": 50.5,
-   "meanFwd60": 0.01,
+   "confirm60": 49.5,
+   "meanFwd60": 0,
    "medLateMin": 20,
    "medLeftPct": 35
   },
   "cont": {
-   "n": 101,
+   "n": 103,
    "whipsawPct": null,
-   "confirm30": 60.2,
+   "confirm30": 61,
    "meanFwd30": 0.06,
-   "confirm60": 62.9,
+   "confirm60": 62.6,
    "meanFwd60": 0.09,
    "medLateMin": 105,
-   "medLeftPct": 34
+   "medLeftPct": 34.5
   },
   "random": {
-   "n": 1668,
+   "n": 1706,
    "whipsawPct": null,
-   "confirm30": 44.5,
+   "confirm30": 44.3,
    "meanFwd30": -0.01,
-   "confirm60": 45.1,
+   "confirm60": 45,
    "meanFwd60": -0.01,
    "medLateMin": 55,
    "medLeftPct": 37
   },
-  "contP": 0.001,
+  "contP": 0,
   "bySes": {
    "pre": {
-    "n": 70,
+    "n": 71,
     "whipsawPct": null,
-    "confirm30": 41.4,
+    "confirm30": 40.8,
     "meanFwd30": -0.02,
-    "confirm60": 41.4,
+    "confirm60": 40.8,
     "meanFwd60": -0.01,
     "medLateMin": 20,
-    "medLeftPct": 36
+    "medLeftPct": 36.5
    },
    "reg": {
-    "n": 76,
+    "n": 78,
     "whipsawPct": null,
-    "confirm30": 44.3,
-    "meanFwd30": -0.05,
-    "confirm60": 40,
+    "confirm30": 43.1,
+    "meanFwd30": -0.06,
+    "confirm60": 40.3,
     "meanFwd60": -0.08,
     "medLateMin": 20,
     "medLeftPct": 34
@@ -130,57 +130,17 @@
     "medLeftPct": 20
    },
    "night": {
-    "n": 52,
+    "n": 53,
     "whipsawPct": null,
-    "confirm30": 53.8,
+    "confirm30": 52.8,
     "meanFwd30": 0.01,
-    "confirm60": 53.8,
+    "confirm60": 52.8,
     "meanFwd60": -0.01,
     "medLateMin": 20,
-    "medLeftPct": 45
+    "medLeftPct": 44
    }
   },
   "last": [
-   {
-    "t": 1795490700,
-    "ses": "night",
-    "d": 1,
-    "big": false,
-    "leg": 15,
-    "late": 20,
-    "left": 32,
-    "fwd30": 0.087
-   },
-   {
-    "t": 1795500000,
-    "ses": "night",
-    "d": -1,
-    "big": false,
-    "leg": 17,
-    "late": 20,
-    "left": 18,
-    "fwd30": -0.183
-   },
-   {
-    "t": 1795509600,
-    "ses": "night",
-    "d": 1,
-    "big": false,
-    "leg": 19,
-    "late": 15,
-    "left": 0,
-    "fwd30": -0.418
-   },
-   {
-    "t": 1795515300,
-    "ses": "pre",
-    "d": 1,
-    "big": true,
-    "leg": 24,
-    "late": 15,
-    "left": 0,
-    "fwd30": -0.518
-   },
    {
     "t": 1795594200,
     "ses": "night",
@@ -260,112 +220,152 @@
     "late": 15,
     "left": 26,
     "fwd30": -0.07800000000000007
+   },
+   {
+    "t": 1796096100,
+    "ses": "night",
+    "d": -1,
+    "big": false,
+    "leg": 18,
+    "late": 40,
+    "left": 19,
+    "fwd30": -0.04000000000000001
+   },
+   {
+    "t": 1796118300,
+    "ses": "pre",
+    "d": -1,
+    "big": false,
+    "leg": 19,
+    "late": 15,
+    "left": 47,
+    "fwd30": -0.06699999999999998
+   },
+   {
+    "t": 1796136000,
+    "ses": "reg",
+    "d": 1,
+    "big": true,
+    "leg": 23,
+    "late": 5,
+    "left": 50,
+    "fwd30": -0.372
+   },
+   {
+    "t": 1796149500,
+    "ses": "reg",
+    "d": -1,
+    "big": true,
+    "leg": 25,
+    "late": 95,
+    "left": 0,
+    "fwd30": -0.07199999999999995
    }
   ],
-  "nDays": 43
+  "nDays": 44
  },
  "test": {
   "band": {
-   "n": 40,
-   "whipsawPct": 12.5,
-   "confirm30": 43.2,
+   "n": 39,
+   "whipsawPct": 12.8,
+   "confirm30": 44.4,
    "meanFwd30": -0.04,
-   "confirm60": 50,
+   "confirm60": 48.6,
    "meanFwd60": 0.01,
    "medLateMin": 90,
-   "medLeftPct": 19
+   "medLeftPct": 20
   },
   "radarWatch": {
-   "n": 126,
+   "n": 124,
    "whipsawPct": null,
-   "confirm30": 37.6,
-   "meanFwd30": -0.08,
-   "confirm60": 41.7,
-   "meanFwd60": -0.07,
-   "medLateMin": 65,
-   "medLeftPct": 22
+   "confirm30": 39.8,
+   "meanFwd30": -0.03,
+   "confirm60": 41,
+   "meanFwd60": -0.01,
+   "medLateMin": 60,
+   "medLeftPct": 23
   },
   "radarConf": {
-   "n": 49,
+   "n": 51,
    "whipsawPct": null,
-   "confirm30": 44.7,
-   "meanFwd30": -0.04,
-   "confirm60": 44.4,
+   "confirm30": 44.9,
+   "meanFwd30": -0.05,
+   "confirm60": 44.7,
    "meanFwd60": -0.01,
    "medLateMin": 75,
-   "medLeftPct": 16
+   "medLeftPct": 17
   },
   "fast": {
-   "n": 83,
+   "n": 82,
    "whipsawPct": null,
-   "confirm30": 41.8,
+   "confirm30": 44.3,
    "meanFwd30": -0.03,
-   "confirm60": 43.6,
-   "meanFwd60": -0.05,
+   "confirm60": 46.2,
+   "meanFwd60": -0.04,
    "medLateMin": 20,
-   "medLeftPct": 32
+   "medLeftPct": 35
   },
   "fastBig": {
-   "n": 52,
+   "n": 50,
    "whipsawPct": null,
-   "confirm30": 36.7,
-   "meanFwd30": -0.04,
-   "confirm60": 43.8,
+   "confirm30": 37.5,
+   "meanFwd30": -0.03,
+   "confirm60": 42.6,
    "meanFwd60": -0.09,
    "medLateMin": 15,
    "medLeftPct": 34.5
   },
   "fastSmall": {
-   "n": 31,
+   "n": 32,
    "whipsawPct": null,
-   "confirm30": 50,
+   "confirm30": 54.8,
    "meanFwd30": -0.02,
-   "confirm60": 43.3,
-   "meanFwd60": 0.01,
-   "medLateMin": 20,
-   "medLeftPct": 29
+   "confirm60": 51.6,
+   "meanFwd60": 0.03,
+   "medLateMin": 25,
+   "medLeftPct": 35
   },
   "cont": {
-   "n": 52,
+   "n": 50,
    "whipsawPct": null,
-   "confirm30": 61.2,
-   "meanFwd30": 0.04,
-   "confirm60": 52.1,
+   "confirm30": 60.4,
+   "meanFwd30": 0.03,
+   "confirm60": 53.2,
    "meanFwd60": 0.09,
    "medLateMin": 100,
    "medLeftPct": 34
   },
   "random": {
-   "n": 781,
+   "n": 777,
    "whipsawPct": null,
-   "confirm30": 33.6,
+   "confirm30": 33.1,
    "meanFwd30": 0,
-   "confirm60": 34.4,
-   "meanFwd60": -0.01,
-   "medLateMin": 30,
-   "medLeftPct": 33
+   "confirm60": 35.6,
+   "meanFwd60": 0.01,
+   "medLateMin": 25,
+   "medLeftPct": 34
   },
-  "contP": 0.056,
+  "contP": 0.061,
   "bySes": {
    "pre": {
-    "n": 28,
+    "n": 29,
     "whipsawPct": null,
-    "confirm30": 57.1,
-    "meanFwd30": 0.01,
-    "confirm60": 57.1,
-    "meanFwd60": -0.01,
+    "confirm30": 62.1,
+    "meanFwd30": 0.02,
+    "confirm60": 62.1,
+    "meanFwd60": 0,
     "medLateMin": 25,
-    "medLeftPct": 39
+    "medLeftPct": 41.5
    },
    "reg": {
-    "n": 46,
+    "n": 45,
     "whipsawPct": null,
     "confirm30": 35.7,
     "meanFwd30": -0.07,
     "confirm60": 39,
     "meanFwd60": -0.08,
     "medLateMin": 15,
-    "medLeftPct": 29
+    "medLeftPct": 30
    },
    "post": {
     "n": 3,
@@ -378,47 +378,17 @@
     "medLeftPct": 0.5
    },
    "night": {
-    "n": 6,
+    "n": 5,
     "whipsawPct": null,
-    "confirm30": 16.7,
+    "confirm30": 20,
     "meanFwd30": -0.02,
-    "confirm60": 16.7,
+    "confirm60": 20,
     "meanFwd60": -0.05,
-    "medLateMin": 27.5,
+    "medLateMin": 15,
     "medLeftPct": 0
    }
   },
   "last": [
-   {
-    "t": 1797618000,
-    "ses": "reg",
-    "d": -1,
-    "big": true,
-    "leg": 21,
-    "late": 60,
-    "left": 4,
-    "fwd30": -0.05499999999999994
-   },
-   {
-    "t": 1797894000,
-    "ses": "post",
-    "d": 1,
-    "big": false,
-    "leg": 15,
-    "late": 20,
-    "left": 1,
-    "fwd30": 0.0010000000000000009
-   },
-   {
-    "t": 1797945900,
-    "ses": "pre",
-    "d": 1,
-    "big": true,
-    "leg": 20,
-    "late": 15,
-    "left": 73,
-    "fwd30": 0.06900000000000006
-   },
    {
     "t": 1798038600,
     "ses": "reg",
@@ -428,16 +398,6 @@
     "late": 30,
     "left": 63,
     "fwd30": 0.102
-   },
-   {
-    "t": 1798134000,
-    "ses": "reg",
-    "d": -1,
-    "big": true,
-    "leg": 27,
-    "late": 40,
-    "left": 0,
-    "fwd30": null
    },
    {
     "t": 1798462800,
@@ -508,6 +468,46 @@
     "late": 55,
     "left": 26,
     "fwd30": null
+   },
+   {
+    "t": 1798718700,
+    "ses": "pre",
+    "d": -1,
+    "big": false,
+    "leg": 17,
+    "late": 55,
+    "left": 66,
+    "fwd30": 0.019000000000000017
+   },
+   {
+    "t": 1798723500,
+    "ses": "pre",
+    "d": 1,
+    "big": false,
+    "leg": 15,
+    "late": 25,
+    "left": 75,
+    "fwd30": 0.125
+   },
+   {
+    "t": 1798727700,
+    "ses": "reg",
+    "d": -1,
+    "big": false,
+    "leg": 15,
+    "late": 25,
+    "left": 48,
+    "fwd30": -0.15500000000000003
+   },
+   {
+    "t": 1798739700,
+    "ses": "reg",
+    "d": 1,
+    "big": true,
+    "leg": 33,
+    "late": 15,
+    "left": 30,
+    "fwd30": -0.08199999999999985
    }
   ],
   "nDays": 22
@@ -524,31 +524,31 @@
    "medLeftPct": 22
   },
   "radarWatch": {
-   "n": 476,
+   "n": 483,
    "whipsawPct": null,
-   "confirm30": 44.1,
+   "confirm30": 44.3,
    "meanFwd30": -0.03,
    "confirm60": 46.2,
    "meanFwd60": -0.02,
    "medLateMin": 60,
-   "medLeftPct": 24.5
+   "medLeftPct": 25
   },
   "radarConf": {
-   "n": 173,
+   "n": 177,
    "whipsawPct": null,
-   "confirm30": 47.6,
+   "confirm30": 47.1,
    "meanFwd30": 0.01,
    "confirm60": 50.3,
-   "meanFwd60": 0.04,
+   "meanFwd60": 0.05,
    "medLateMin": 65,
    "medLeftPct": 22
   },
   "fast": {
-   "n": 294,
+   "n": 297,
    "whipsawPct": null,
-   "confirm30": 44,
+   "confirm30": 44.1,
    "meanFwd30": -0.03,
-   "confirm60": 43.9,
+   "confirm60": 44.3,
    "meanFwd60": -0.04,
    "medLateMin": 20,
    "medLeftPct": 34
@@ -556,19 +556,19 @@
   "fastBig": {
    "n": 153,
    "whipsawPct": null,
-   "confirm30": 36.7,
+   "confirm30": 36.5,
    "meanFwd30": -0.06,
-   "confirm60": 39.3,
+   "confirm60": 39,
    "meanFwd60": -0.09,
    "medLateMin": 15,
    "medLeftPct": 31
   },
   "fastSmall": {
-   "n": 141,
+   "n": 144,
    "whipsawPct": null,
-   "confirm30": 51.8,
+   "confirm30": 52.1,
    "meanFwd30": 0,
-   "confirm60": 48.9,
+   "confirm60": 50,
    "meanFwd60": 0.01,
    "medLateMin": 20,
    "medLeftPct": 35
@@ -576,44 +576,44 @@
   "cont": {
    "n": 153,
    "whipsawPct": null,
-   "confirm30": 60.5,
+   "confirm30": 60.8,
    "meanFwd30": 0.06,
-   "confirm60": 59.3,
+   "confirm60": 59.6,
    "meanFwd60": 0.09,
-   "medLateMin": 100,
+   "medLateMin": 105,
    "medLeftPct": 34
   },
   "random": {
-   "n": 2449,
+   "n": 2483,
    "whipsawPct": null,
-   "confirm30": 41.6,
+   "confirm30": 41.3,
    "meanFwd30": 0,
-   "confirm60": 43,
+   "confirm60": 42.7,
    "meanFwd60": 0,
    "medLateMin": 50,
    "medLeftPct": 37
   },
-  "contP": 0,
+  "contP": 0.001,
   "bySes": {
    "pre": {
-    "n": 98,
+    "n": 100,
     "whipsawPct": null,
-    "confirm30": 45.9,
+    "confirm30": 47,
     "meanFwd30": -0.01,
-    "confirm60": 45.9,
+    "confirm60": 47,
     "meanFwd60": -0.01,
     "medLateMin": 20,
-    "medLeftPct": 36.5
+    "medLeftPct": 37
    },
    "reg": {
-    "n": 122,
+    "n": 123,
     "whipsawPct": null,
-    "confirm30": 41.1,
+    "confirm30": 40.4,
     "meanFwd30": -0.06,
-    "confirm60": 39.6,
+    "confirm60": 39.8,
     "meanFwd60": -0.08,
-    "medLateMin": 17.5,
-    "medLeftPct": 32
+    "medLateMin": 15,
+    "medLeftPct": 33
    },
    "post": {
     "n": 16,
@@ -638,36 +638,6 @@
   },
   "last": [
    {
-    "t": 1797618000,
-    "ses": "reg",
-    "d": -1,
-    "big": true,
-    "leg": 21,
-    "late": 60,
-    "left": 4,
-    "fwd30": -0.05499999999999994
-   },
-   {
-    "t": 1797894000,
-    "ses": "post",
-    "d": 1,
-    "big": false,
-    "leg": 15,
-    "late": 20,
-    "left": 1,
-    "fwd30": 0.0010000000000000009
-   },
-   {
-    "t": 1797945900,
-    "ses": "pre",
-    "d": 1,
-    "big": true,
-    "leg": 20,
-    "late": 15,
-    "left": 73,
-    "fwd30": 0.06900000000000006
-   },
-   {
     "t": 1798038600,
     "ses": "reg",
     "d": -1,
@@ -676,16 +646,6 @@
     "late": 30,
     "left": 63,
     "fwd30": 0.102
-   },
-   {
-    "t": 1798134000,
-    "ses": "reg",
-    "d": -1,
-    "big": true,
-    "leg": 27,
-    "late": 40,
-    "left": 0,
-    "fwd30": null
    },
    {
     "t": 1798462800,
@@ -756,9 +716,49 @@
     "late": 55,
     "left": 26,
     "fwd30": null
+   },
+   {
+    "t": 1798718700,
+    "ses": "pre",
+    "d": -1,
+    "big": false,
+    "leg": 17,
+    "late": 55,
+    "left": 66,
+    "fwd30": 0.019000000000000017
+   },
+   {
+    "t": 1798723500,
+    "ses": "pre",
+    "d": 1,
+    "big": false,
+    "leg": 15,
+    "late": 25,
+    "left": 75,
+    "fwd30": 0.125
+   },
+   {
+    "t": 1798727700,
+    "ses": "reg",
+    "d": -1,
+    "big": false,
+    "leg": 15,
+    "late": 25,
+    "left": 48,
+    "fwd30": -0.15500000000000003
+   },
+   {
+    "t": 1798739700,
+    "ses": "reg",
+    "d": 1,
+    "big": true,
+    "leg": 33,
+    "late": 15,
+    "left": 30,
+    "fwd30": -0.08199999999999985
    }
   ],
-  "nDays": 65
+  "nDays": 66
  },
  "hv1": {
   "rules": {
