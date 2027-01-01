@@ -1,6 +1,6 @@
 # Estudo: pré, pós e noite × pregão, por regime e pêndulo (modo sombra)
 
-Gerado em 2026-12-31 por `scripts/session-study.mjs` a partir de `data/pend-accuracy-journal.json` (nota do pêndulo de 1 dia e SPY a cada 5 min, mesma regra da Início) e `data/hist/SPY.csv`. **63 ciclos completos** (pregões de 2026-09-30 a 2026-12-31). Unidade: desvios diários do SPY (σ de 250 pregões; 1 σ ≈ 1,00% no período). Ciclo = pós de D → noite → pré de D+1 → pregão de D+1. Não muda nota, pesos, telas nem avisos. Amostra pequena: p-valores são só orientação (sem correção por múltiplos testes). Material educacional; não é recomendação de investimento.
+Gerado em 2027-01-01 por `scripts/session-study.mjs` a partir de `data/pend-accuracy-journal.json` (nota do pêndulo de 1 dia e SPY a cada 5 min, mesma regra da Início) e `data/hist/SPY.csv`. **63 ciclos completos** (pregões de 2026-09-30 a 2026-12-31). Unidade: desvios diários do SPY (σ de 250 pregões; 1 σ ≈ 1,00% no período). Ciclo = pós de D → noite → pré de D+1 → pregão de D+1. Não muda nota, pesos, telas nem avisos. Amostra pequena: p-valores são só orientação (sem correção por múltiplos testes). Material educacional; não é recomendação de investimento.
 
 ## 1. Onde o SPY anda
 
@@ -42,7 +42,7 @@ Nota na abertura × fechamento→abertura: correlação 0.78 (a nota já incorpo
 | Nota às 10h30 → 10h30–16h | 0.19 | 1.54 | 58% | 33 |
 | Nota no fechamento → fechamento→abertura seguinte | -0.17 | -1.34 | 37% | 38 |
 
-Pregão ~ fechamento→abertura + nota às 9h30 (a nota agrega além do próprio SPY?): coef. do SPY -0.318 (t -1.27), coef. da nota 0.0178 por ponto (t 1.91), R² 0.06, n 63.
+Pregão ~ fechamento→abertura + nota às 9h30 (a nota agrega além do próprio SPY?): coef. do SPY -0.317 (t -1.26), coef. da nota 0.0177 por ponto (t 1.90), R² 0.06, n 63.
 
 ## 4. Por cenário
 
@@ -110,7 +110,7 @@ Troca de faixa da nota (5 faixas) e o SPY depois, no sentido da troca (σ; posit
 
 ## 6. Semanas e dias da semana
 
-Soma no período: fechamento→abertura 4.82 σ × pregão -11.91 σ. Nota média da semana (no fechamento) × SPY da mesma semana: 0.82; × semana seguinte: -0.72 (14 semanas).
+Soma no período: fechamento→abertura 4.82 σ × pregão -11.92 σ. Nota média da semana (no fechamento) × SPY da mesma semana: 0.82; × semana seguinte: -0.72 (14 semanas).
 
 | Semana (seg.) | Pregões | Fech.→abertura (σ) | Pregão (σ) | Nota média no fechamento |
 |---|---|---|---|---|

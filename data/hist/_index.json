@@ -4691,8 +4691,8 @@
    "currency": "USD"
   },
   "AVAZ": {
-   "last": "2026-12-30",
-   "n": 158,
+   "last": "2026-12-31",
+   "n": 159,
    "currency": "USD"
   },
   "AXTQ": {
@@ -4991,8 +4991,8 @@
    "currency": "USD"
   },
   "XLYX": {
-   "last": "2026-12-30",
-   "n": 146,
+   "last": "2026-12-31",
+   "n": 147,
    "currency": "USD"
   },
   "AMDL": {
@@ -5281,7 +5281,7 @@
    "currency": "USD"
   },
   "TMDV": {
-   "last": "2026-12-30",
+   "last": "2026-12-31",
    "n": 507,
    "currency": "USD"
   },
@@ -5356,7 +5356,7 @@
    "currency": "USD"
   }
  },
- "updated_at": "2026-12-31T21:24:22.145Z",
+ "updated_at": "2027-01-01T08:08:46.633Z",
  "n": 1071,
  "errors": [
   "AIL: histórico curto",
