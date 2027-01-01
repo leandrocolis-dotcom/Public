@@ -1,6 +1,6 @@
 # Estudo: pesos do pêndulo e radar de virada (backtest no diário de assertividade)
 
-> `node scripts/pend-backtest-study.mjs` → `data/pend-backtest.json` (cron diário, depois de `pend-accuracy-study.mjs`). Gerado em 2027-01-01 08:09 UTC.
+> `node scripts/pend-backtest-study.mjs` → `data/pend-backtest.json` (cron diário, depois de `pend-accuracy-study.mjs`). Gerado em 2027-01-01 21:24 UTC.
 > Amostra: 19098 pontos de 5 min, 66 pregões de referência; treino até 2026-12-01 (exclusive, 13080 pontos), teste depois (6018 pontos).
 > Regras registradas em 26/11/2026, antes de rodar (cabeçalho de `assets/pend-backtest.js`). Modo sombra: aprovar não muda a nota; mudar pesos só por ordem do usuário.
 > Material educacional; não é recomendação de investimento.
