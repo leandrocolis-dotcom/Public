@@ -1,18 +1,18 @@
 {
  "meta": {
-  "generated": "2027-01-01 21:24 UTC",
+  "generated": "2027-01-02 07:42 UTC",
   "from": "29/09, 16:00",
   "to": "31/12, 19:55",
   "days": 66,
   "range": "5d",
   "fresh": 1332,
   "missing": [
-   "NKD=F",
-   "ES=F",
+   "GC=F",
    "HG=F",
    "NQ=F",
    "RTY=F",
-   "GC=F"
+   "ES=F",
+   "NKD=F"
   ]
  },
  "params": {
